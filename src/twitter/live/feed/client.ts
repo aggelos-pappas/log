@@ -8,7 +8,7 @@ import { insertEventRow } from '../../../storage/platform/index'
 import { BACKFILL_BATCH, inBatches } from '../../../storage/schema/helpers/backfill'
 import { twitterStateRoot } from '../../../directApi/engine/client'
 import { localTime } from '../../../inbox/watch/index'
-import { activityLine } from '../../dm/person/client'
+import { activityLine, postThreadLines } from '../../dm/person/client'
 import type { AccountLive, LiveEvent } from './types'
 
 export const LIVE_FILE = 'live.jsonl'
@@ -100,7 +100,7 @@ export function networkOnly(event: LiveEvent): boolean {
 }
 
 export function liveEventLine(event: LiveEvent): string | null {
-  if (event.type === 'notification') return `@${event.handle ?? event.userId}: ${activityLine(event)}`
+  if (event.type === 'notification') return [`@${event.handle ?? event.userId}: ${activityLine(event)}`, ...postThreadLines(event)].join('\n')
   if (networkOnly(event)) return `the connection dropped on one live read at ${localTime(event.seenAt)} (a network error, not X refusing; the poll goes on): ${(event as { error?: string }).error?.slice(0, 80) ?? ''}`
   if (event.type === 'notificationsRefused' || event.type === 'pollRefused') return `X refused the live read at ${localTime(event.seenAt)}: ${event.code ?? ''} ${event.detail ?? event.error ?? ''}`.trim()
   return null

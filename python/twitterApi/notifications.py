@@ -125,6 +125,11 @@ def rows_of(page: dict[str, Any], me: str, my_handle: str | None) -> list[dict[s
             "postUrl": post_url(my_handle, target.get("id")),
             "tweetId": tweet["id"],
             "tweetUrl": post_url(who["handle"], tweet["id"]),
+            "inReplyTo": tweet.get("in_reply_to_status_id"),
+            "postUserId": target.get("user_id"),
+            "postReplyTo": target.get("in_reply_to_status_id"),
+            "postAt": target.get("created_at"),
+            "postKnown": bool(target.get("created_at")),
             "text": tweet.get("text") or "",
             "source": "notification",
         })
@@ -141,7 +146,7 @@ def add_rows(store: dict[str, Any], rows: list[dict[str, Any]]) -> int:
             continue
         if row.get("at") and (not held.get("at") or row["at"] < held["at"]):
             held["at"] = row["at"]
-        for field in ("handle", "name", "followsYou", "youFollow", "followers", "postText", "text"):
+        for field in ("handle", "name", "followsYou", "youFollow", "followers", "postText", "text", "thread"):
             if row.get(field) is not None:
                 held[field] = row[field]
         if row.get("source") == "notification" and held.get("source") == "engagements":

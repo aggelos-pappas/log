@@ -1402,15 +1402,38 @@ def notification_rose(before: dict[str, Any] | None, after: dict[str, Any]) -> b
 
 
 async def new_notifications(client: Any, cookies: dict[str, str], spec: dict[str, Any], governor: Any) -> list[dict[str, Any]]:
-    from twitterApi.notifications import read_store
+    from twitterApi.notifications import read_store, write_store
 
     path = notifications_path(str(spec["account"]))
     before = set((read_store(path) or {"rows": {}})["rows"])
     answer = await notifications(client, cookies, {**spec, "full": False, "pages": 1}, governor)
     if not answer.get("ok"):
         return [{"type": "notificationsRefused", "code": answer.get("code"), "detail": answer.get("detail")}]
-    rows = (read_store(path) or {"rows": {}})["rows"]
-    return [{"type": "notification", **row} for key, row in rows.items() if key not in before and live_worthy(row, before)]
+    store = read_store(path) or {"rows": {}}
+    fresh = [row for key, row in store["rows"].items() if key not in before and live_worthy(row, before)]
+    await threads_of(client, cookies, spec, governor, fresh)
+    if any(row.get("thread") for row in fresh) and store.get("version"):
+        write_store(path, store)
+    return [{"type": "notification", **row} for row in fresh]
+
+
+async def threads_of(client: Any, cookies: dict[str, str], spec: dict[str, Any], governor: Any, rows: list[dict[str, Any]]) -> None:
+    from twitterApi import thread
+
+    if not any(thread.start_of(row) for row in rows):
+        return
+    account = str(spec["account"])
+    me = own_user_id(cookies) or ""
+    posts = thread.read_posts(account)
+
+    def count() -> None:
+        if governor is not None:
+            governor.before_request(is_mutation=False, quiet=True)
+
+    try:
+        await thread.add_threads(rows, posts, client.get_tweet_by_id, count, me, spec.get("screenName"))
+    finally:
+        thread.write_posts(account, posts)
 
 
 LIVE_KINDS = ("like", "repost", "reply", "quote", "mention", "follow")

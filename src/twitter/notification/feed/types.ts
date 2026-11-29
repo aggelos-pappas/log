@@ -37,6 +37,26 @@ export interface TwitterNotification {
   notificationId?: string
   message?: string
   source?: NotificationSource
+  inReplyTo?: string | null
+  thread?: PostThread | null
+}
+
+export interface PostThreadTurn {
+  id: string
+  handle?: string | null
+  fromOwner: boolean
+  text: string
+  at?: string | null
+  url?: string | null
+}
+
+export interface PostThread {
+  turns: PostThreadTurn[]
+  complete: boolean
+  earlier?: boolean
+  missing?: string
+  note?: string
+  reads?: number
 }
 
 export interface EngagerProgress {
