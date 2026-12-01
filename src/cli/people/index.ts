@@ -5,6 +5,8 @@ import { localEmbedder } from "../../search/conversations/index.ts";
 import { DEFAULT_DECIDER, factDecider, factLine, factsAbout, gliner2Screener, percentile, promiseLines, resolveWho as whoOf } from "../../people/index.ts";
 import type { FactDecider, Screener } from "../../people/index.ts";
 import { runIndexPass } from "../../indexPass/index.ts";
+import { currentDescriber, describedCounts, describePeople, descriptionLine, descriptionsOf, labelledPeople, labelsWanted } from "../../people/describe/index.ts";
+import type { DescribeReport } from "../../people/describe/index.ts";
 import type { PassReport } from "../../indexPass/index.ts";
 import { storedEmbedder } from "../../inbox/store/index.ts";
 import { pointerOf, recallGraph } from "../../relate/graph/index.ts";
@@ -25,6 +27,10 @@ export const PEOPLE_USAGE = [
   "       log people facts extract [--who <w>] [--since <t>] [--limit <n>] [--platform <p>]",
   "       log people facts recall \"<q>\" [--limit <n>]",
   "       log people bots [--platform <p>] [--json]",
+  "       log people describe [--limit <n>] [--who <w>] [--threads <n>] [--noLlm] [--again] [--json]",
+  "       log people describe <who> [--json]",
+  "       log people labelled [<label>...] [--group <name>] [--followsMe] [--notMessaged] [--stale] [--limit <n>] [--json]",
+  "describe: labels each stored bio with the labels in describer.yaml (in the log home), the local classifier first and the small local LLM only when it is unsure; every saved answer quotes the bio word for word. labelled lists who got which label.",
   "bots: records who each platform itself says is automated (Discord member lists, Slack is_bot), so a bot with an ordinary name leaves the network view; names are never guessed, and a platform with no such flag is skipped and said so.",
   "<who> is a person id (p_…), a linked person's name, or an identity. An identity is platform:handle or platform:id, e.g. discord:someone, twitter:@someone, twitter:1234567890.",
 ].join("\n");
@@ -42,6 +48,8 @@ export const PEOPLE_INPUT: CommandInput = {
     { words: ["facts", "extract"], effect: "write", summary: "Find facts in new DM lines and record them as events (sends nothing)", positionals: [], flags: [{ name: "who", kind: "string", description: "Only this person" }, { name: "since", kind: "string", description: "Only lines since this time" }, { name: "limit", kind: "integer", min: 1, max: 200, description: "How many recent DMs, default 20" }, { name: "platform", kind: "string", description: "One platform" }, JSON_FLAG] },
     { words: ["facts", "recall"], summary: "Recall current facts by meaning, with evidence", positionals: [{ name: "question", kind: "string", required: true, description: "What to recall" }], flags: [{ name: "limit", kind: "integer", min: 1, max: 50, description: "How many, default 5" }, JSON_FLAG] },
     { words: ["bots"], effect: "write", summary: "Record who each platform itself says is automated, so a bot with an ordinary name leaves the network view", positionals: [], flags: [{ name: "platform", kind: "string", description: "Only this platform (discord, slack, x, instagram, linkedin)" }, JSON_FLAG] },
+    { words: ["describe"], effect: "write", summary: "Label stored bios with the describer.yaml labels on this machine: the local classifier, then the small local LLM only when unsure, each answer quoting the bio (sends nothing)", positionals: [{ name: "who", kind: "string", description: "Show one person's labels instead: a person id, a linked person's name, or platform:handle" }], flags: [{ name: "limit", kind: "integer", min: 1, max: 50000, description: "How many bios to describe, default 200" }, { name: "who", kind: "string", description: "Only this person's bios" }, { name: "threads", kind: "integer", min: 1, max: 64, description: "CPU threads, default from describer.yaml (4)" }, { name: "noLlm", kind: "boolean", description: "Classifier only: an unsure bio is saved as unknown" }, { name: "again", kind: "boolean", description: "Describe bios that already have an answer for this config" }, JSON_FLAG] },
+    { words: ["labelled"], summary: "Who has which describer label, with the quote from their bio; filter by follows you or never messaged", positionals: [{ name: "labels", kind: "rest", description: "Labels from describer.yaml; none means every label" }], flags: [{ name: "group", kind: "string", description: "A named group of labels from describer.yaml" }, { name: "followsMe", kind: "boolean", description: "Only people who follow the owner" }, { name: "notMessaged", kind: "boolean", description: "Only people with no DM with the owner in log.db" }, { name: "stale", kind: "boolean", description: "Also answers made with an older describer.yaml" }, { name: "limit", kind: "integer", min: 1, max: 1000, description: "How many, default 50" }, JSON_FLAG] },
     { words: ["different"], effect: "write", summary: "Record that two identities are not the same person, after the owner says so, so they are never suggested again", positionals: [{ name: "first", kind: "string", required: true, description: "platform:handle or platform:id" }, { name: "second", kind: "string", required: true, description: "platform:handle or platform:id" }], flags: [APPROVED, JSON_FLAG] },
   ],
 };
@@ -100,6 +108,18 @@ function chatsOfIdentities(handle: ReturnType<typeof openDatabase>, identities: 
   return rows.map((r) => r.chatId);
 }
 
+export function describeText(report: DescribeReport & { created?: boolean }): string {
+  const t = report.timing;
+  const roles = Object.entries(report.roles).sort((a, b) => b[1] - a[1]).map(([r, n]) => `${r} ${n}`).join(", ");
+  return [
+    `log people describe: ${report.described} described (${report.byClassifier} by the classifier, ${report.byLlm} by the LLM), ${report.skipped} already done with config ${report.configHash}${report.problem ? `; stopped: ${report.problem}` : ""}`,
+    ...(roles ? [`  labels: ${roles}`] : []),
+    ...(report.droppedQuotes ? [`  ${report.droppedQuotes} LLM answer(s) quoted words not in the bio, saved as unknown`] : []),
+    `  time: classifier ${(t.classifyMs / 1000).toFixed(1)} s, LLM ${(t.llmMs / 1000).toFixed(1)} s over ${t.llmAsked} bio(s), ${report.secondsPerBio.toFixed(3)} s a bio`,
+    `  config: ${report.config}`,
+  ].join("\n");
+}
+
 export const peopleCommand: Command = {
   usage: PEOPLE_USAGE,
   platform: "any",
@@ -107,7 +127,7 @@ export const peopleCommand: Command = {
   effect: "read",
   input: PEOPLE_INPUT,
   summary: "People across platforms: links, suggestions, cards, facts",
-  args: "[show <who>|facts <who>|facts extract|facts recall <q>|suggest|link <identity>...|unlink <identity>|different <a> <b>] [--json]",
+  args: "[show <who>|facts <who>|facts extract|facts recall <q>|describe [<who>]|labelled [<label>...]|suggest|link <identity>...|unlink <identity>|different <a> <b>] [--json]",
   async run(_context, argv) {
     const parsed = parseArgs(argv, parserSpecOf(PEOPLE_INPUT));
     if (!parsed.ok) return refuseInput("people", parsed.error, PEOPLE_USAGE);
@@ -189,6 +209,46 @@ export const peopleCommand: Command = {
       } catch (error) {
         return refuseError("people bots", error);
       }
+    }
+    if (sub === "describe" && rest.length === 1) {
+      const current = currentDescriber();
+      if (!current.ok) return refuse("people describe", "describerConfigInvalid", `${current.path}: ${current.problem}`);
+      const who = whoOf(handle, rest[0]);
+      if (!who.ok) return refuseInput("people", who.problem, PEOPLE_USAGE);
+      const rows = descriptionsOf(handle, who.identities, current.configHash);
+      if (json) return { code: 0, stdout: JSON.stringify({ identities: who.identities, descriptions: rows }, null, 2) };
+      return { code: 0, stdout: rows.length ? rows.map(descriptionLine).join("\n") : `log people describe: no label for ${rest[0]} yet; log people describe --who ${rest[0]} labels their bio.` };
+    }
+    if (sub === "describe" && rest.length === 0) {
+      try {
+        const whoFlag = typeof parsed.flags["who"] === "string" ? whoOf(handle, parsed.flags["who"] as string) : null;
+        if (whoFlag && !whoFlag.ok) return refuseInput("people", whoFlag.problem, PEOPLE_USAGE);
+        const report = await describePeople(handle, {
+          ...(numberOf(parsed, "limit") ? { limit: numberOf(parsed, "limit")! } : {}),
+          ...(numberOf(parsed, "threads") ? { threads: numberOf(parsed, "threads")! } : {}),
+          ...(parsed.flags["noLlm"] === true ? { llm: false } : {}),
+          ...(parsed.flags["again"] === true ? { again: true } : {}),
+          ...(whoFlag && whoFlag.ok ? { who: whoFlag.identities.map((i) => ({ platform: i.platform, userId: i.userId })) } : {}),
+          log: (line) => _context.err(line),
+        });
+        if (report.problem) return { ...refuse("people describe", "describerUnavailable", report.problem), stdout: json ? JSON.stringify(report, null, 2) : describeText(report) };
+        return { code: 0, stdout: json ? JSON.stringify(report, null, 2) : describeText(report) };
+      } catch (error) {
+        return refuseError("people describe", error);
+      }
+    }
+    if (sub === "labelled") {
+      const current = currentDescriber();
+      if (!current.ok) return refuse("people labelled", "describerConfigInvalid", `${current.path}: ${current.problem}`);
+      const options = { labels: rest, ...(typeof parsed.flags["group"] === "string" ? { group: parsed.flags["group"] as string } : {}), followsMe: parsed.flags["followsMe"] === true, notMessaged: parsed.flags["notMessaged"] === true, includeStale: parsed.flags["stale"] === true, limit: numberOf(parsed, "limit") ?? 50 };
+      const wanted = labelsWanted(current.config, options);
+      if (!wanted.ok) return refuseInput("people", wanted.problem, PEOPLE_USAGE);
+      const rows = labelledPeople(handle, wanted.labels, current.configHash, options);
+      const counts = describedCounts(handle, current.configHash);
+      if (json) return { code: 0, stdout: JSON.stringify({ labels: wanted.labels, configHash: current.configHash, counts, people: rows }, null, 2) };
+      const filters = [options.followsMe ? "follow you" : "", options.notMessaged ? "never messaged" : ""].filter(Boolean).join(", ");
+      const head = `log people labelled: ${rows.length} with ${wanted.labels.join(", ")}${filters ? ` (${filters})` : ""}; ${counts.current} described with this config${counts.stale ? `, ${counts.stale} stale` : ""}`;
+      return { code: 0, stdout: [head, ...rows.map((r) => `  ${descriptionLine(r)}`)].join("\n") };
     }
     if (sub === "suggest" && rest.length === 0) {
       const limit = numberOf(parsed, "limit") ?? 20;

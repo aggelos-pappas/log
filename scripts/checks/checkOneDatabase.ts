@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { spawnSync } from 'node:child_process'
 
-type Kind = 'repo' | 'capture' | 'dataset' | 'index' | 'media' | 'log' | 'session' | 'fallback'
+type Kind = 'repo' | 'capture' | 'dataset' | 'index' | 'media' | 'log' | 'session' | 'fallback' | 'config'
 
 const WHY: Record<Kind, string> = {
   repo: 'writes files inside the repo (docs, skills, scaffolds)',
@@ -12,6 +12,7 @@ const WHY: Record<Kind, string> = {
   log: 'a log people watch as it is written (the live log, rule 26), a process log, or the private day log (~/.logCli/devlog)',
   session: 'a private per-run or per-account session file (cookies, specs, OAuth), never shared state',
   fallback: 'writes its old file only when log.db or its table is not there yet; the store itself lives in log.db',
+  config: 'a settings file in the log home that the owner writes and edits by hand, written once with defaults when missing',
 }
 
 const ALLOWED: Record<string, { writes: number; kind: Kind }> = {
@@ -19,6 +20,7 @@ const ALLOWED: Record<string, { writes: number; kind: Kind }> = {
   'src/config/userEnv/index.ts': { writes: 1, kind: 'session' },
   'src/directApi/governor/client.ts': { writes: 1, kind: 'session' },
   'src/inbox/judgeModel/client.ts': { writes: 1, kind: 'session' },
+  'src/people/describe/helpers/config.ts': { writes: 1, kind: 'config' },
   'scripts/checks/checkAgentHooks.ts': { writes: 1, kind: 'repo' },
   'scripts/checks/checkAgnostic.ts': { writes: 1, kind: 'repo' },
   'scripts/checks/checkAgentWording.ts': { writes: 1, kind: 'repo' },
@@ -94,7 +96,7 @@ const ALLOWED: Record<string, { writes: number; kind: Kind }> = {
   'src/voice/pairs/client.ts': { writes: 3, kind: 'index' },
   'src/voice/phrases/client.ts': { writes: 1, kind: 'index' },
   'src/warmup/viewer/client.ts': { writes: 1, kind: 'dataset' },
-  'src/models/store/helpers/effects.ts': { writes: 2, kind: 'index' },
+  'src/models/store/helpers/effects.ts': { writes: 1, kind: 'index' },
   'python/browser/browserViewer.py': { writes: 3, kind: 'capture' },
   'python/browser/harRecorder.py': { writes: 1, kind: 'capture' },
   'python/checks/comments.py': { writes: 1, kind: 'repo' },

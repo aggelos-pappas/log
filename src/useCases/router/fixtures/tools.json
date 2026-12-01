@@ -101,6 +101,8 @@
 {"name":"peopleFactsExtract","platform":null,"summary":"Find facts in new DM lines and record them as events (sends nothing)","flags":["who","since","limit","platform"],"required":[],"notes":"","effect":"write"},
 {"name":"peopleFactsRecall","platform":null,"summary":"Recall current facts by meaning, with evidence","flags":["limit"],"required":[],"notes":"","effect":"read"},
 {"name":"peopleBots","platform":null,"summary":"Record who each platform itself says is automated, so a bot with an ordinary name leaves the network view","flags":["platform"],"required":[],"notes":"","effect":"write"},
+{"name":"peopleDescribe","platform":null,"summary":"Label stored bios with the describer.yaml labels on this machine: the local classifier, then the small local LLM only when unsure, each answer quoting the bio (sends nothing)","flags":["limit","who","threads","noLlm","again"],"required":[],"notes":"","effect":"write"},
+{"name":"peopleLabelled","platform":null,"summary":"Who has which describer label, with the quote from their bio; filter by follows you or never messaged","flags":["group","followsMe","notMessaged","stale","limit"],"required":[],"notes":"","effect":"read"},
 {"name":"peopleDifferent","platform":null,"summary":"Record that two identities are not the same person, after the owner says so, so they are never suggested again","flags":["approvedBy"],"required":[],"notes":"","effect":"write"},
 {"name":"networkImport","platform":null,"summary":"Read your network into log.db, replacing the last import","flags":["from","account"],"required":[],"notes":"","effect":"write"},
 {"name":"networkStatus","platform":null,"summary":"Your network's rings per person, live","flags":["platform"],"required":[],"notes":"","effect":"read"},
