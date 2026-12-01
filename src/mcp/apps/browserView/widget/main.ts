@@ -640,8 +640,20 @@ app.ontoolinput = (params) => {
   }
   render();
 };
+function withStructured(answer: ToolAnswer): ToolAnswer {
+  if (answer.structuredContent) return answer;
+  const text = (answer as { content?: { type?: string; text?: string }[] }).content?.find((item) => item.type === "text")?.text;
+  if (!text) return answer;
+  try {
+    const parsed = JSON.parse(text) as unknown;
+    return parsed && typeof parsed === "object" ? { ...answer, structuredContent: parsed as Record<string, unknown> } : answer;
+  } catch {
+    return answer;
+  }
+}
+
 app.ontoolresult = (result) => {
-  const answer = result as ToolAnswer;
+  const answer = withStructured(result as ToolAnswer);
   const given = (answer.structuredContent?.view ?? answer.structuredContent?.json) as View | undefined;
   const view = given && typeof given.phase === "string" ? given : null;
   const relay = relayOf(answer.structuredContent?.relay);
