@@ -8,7 +8,7 @@ import type { Platform } from "../runner/helpers/platforms.ts";
 import type { Command, CommandContext, CommandResult } from "../runner/types.ts";
 import { parseSetupArgs, SETUP_EXTENSION_IDS, SETUP_HARNESS_IDS, SETUP_INPUT, SETUP_PLATFORM_IDS, validateSetupIds } from "./helpers/index.ts";
 import type { SetupArgs } from "./helpers/index.ts";
-import { setupExtensionStep, setupHarnessStep, setupPlatformStep } from "./helpers/index.ts";
+import { installClaudeDesktop, setupClaudeDesktopStep, setupExtensionStep, setupHarnessStep, setupPlatformStep } from "./helpers/index.ts";
 import type { SetupStep } from "./helpers/index.ts";
 import { renderSetupReport } from "./helpers/index.ts";
 import type { SetupReport } from "./helpers/index.ts";
@@ -97,6 +97,8 @@ export function runSetupCommand(context: CommandContext, argv: string[]): Comman
 
   const platforms = selection.platforms as Platform[];
   const pending: SetupStep[] = [];
+  const desktop = selection.harnesses.includes("none") ? null : setupClaudeDesktopStep(installClaudeDesktop(args.dryRun), args.dryRun);
+  if (desktop) (desktop.kind === "human" ? pending : agent).push(desktop);
   for (const platform of platforms) pending.push(setupPlatformStep(platform));
   for (const id of selection.extensions as ExtensionId[]) pending.push(setupExtensionStep(id));
   const next = pending.flatMap((step) => (step.command ? [step.command] : []));
