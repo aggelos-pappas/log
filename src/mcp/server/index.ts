@@ -41,7 +41,7 @@ import { browserViewLocation } from "../../cli/browser/index.ts";
 import { CARDS, cardResources, readCard, withCard } from "../apps/cards.ts";
 import { blocksTools, isBlocksTool, runBlocksTool } from "../apps/blocks/client.ts";
 import { hermesClient, MAP_TOOL, MACHINE_TOOL, REPORT_TOOL, reportTool, runMachine, runMap, runReport } from "../apps/report/index.ts";
-import { deferredElicitation, isSignInCall, localSignInSurface, SIGN_IN_INPUT_KEY, signInCall } from "../apps/signIn/index.ts";
+import { deferredElicitation, isSignInCall, localSignInSurface, SIGN_IN_INPUT_KEY, SIGN_IN_TOOL, signInCall } from "../apps/signIn/index.ts";
 import { answeredAction, argumentsDigest, dualEraTransport, hostAllowed, isModernHttp, statelessHttp, urlInputRequired } from "../stateless/index.ts";
 import type { StatelessHandlers } from "../stateless/index.ts";
 import { harnessOff } from "../../agentHooks/harness/off/client.ts";
@@ -343,7 +343,7 @@ export async function runToolCall(
   if (!entry || !guard.longRunning) {
     const ran = await runGuarded(name, guard.argv, context, onLine, progress, null, identity, signal);
     const answered = noted(withBrowsers(ran.base, ran.text, ran.base.exit !== 0, readBrowsers, ran.images));
-    return name === BROWSER_VIEW_TOOL ? withViewer(answered, input, hermesClient(client)) : answered;
+    return name === BROWSER_VIEW_TOOL ? withViewer(answered, input, hermesClient(client)) : name === SIGN_IN_TOOL ? withRelay(answered, input) : answered;
   }
   const account = guard.account;
   const job = startJob({ tool: name, argv: guard.argv, account, live: entry.live });
@@ -357,7 +357,7 @@ export async function runToolCall(
   let timer: ReturnType<typeof setTimeout> | undefined;
   const finished = await Promise.race([run, new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), wait)))]);
   clearTimeout(timer);
-  if (finished) return finished;
+  if (finished) return name === SIGN_IN_TOOL ? withRelay(finished, input) : finished;
   const running = `Still running as job ${job.id} (${name}). Follow it with jobStatus { jobId: "${job.id}", afterLine: ${progress.length} } (it waits for new lines), stop it at its next browser step with jobCancel { jobId: "${job.id}" }. Lines so far:\n${progress.map((p) => `${p.at.slice(11, 19)}  ${p.line}`).join("\n") || "(none yet)"}`;
   return withBrowsers({ exit: -1, ok: false, code: null, ...identity, stdout: "", stderr: "", log: [], progress: [...progress], job: { id: job.id, status: "running", afterLine: progress.length } }, running, false, readBrowsers);
 }
@@ -367,6 +367,19 @@ export function withCallFooter(name: string, input: LogToolInput | undefined, re
   const target = name === CALL_TOOL ? resolveCall(catalog(COMMANDS, savedFlows()), withoutHandle(input)) : null;
   const tool = target?.ok ? target.tool : currentToolName(name);
   return withPlayFooter(tool, capResult(tool, result, narrowingFlags(commandOfTool(tool)?.form?.flags ?? [])), activePlay(scope, handleOf(input)));
+}
+
+async function withRelay(result: CallToolResult, input: LogToolInput | undefined): Promise<CallToolResult> {
+  const account = accountOfArgs(input);
+  if (result.isError || !account || browserViewLocation() !== "local") return result;
+  try {
+    const relay = await relayControl(account);
+    if (!relay) return result;
+    const structured = (result.structuredContent ?? {}) as Record<string, unknown>;
+    return { ...result, structuredContent: { ...structured, relay: { origin: relay.origin, control: relay.control, generation: relay.generation, expiresIn: relay.expiresIn } } };
+  } catch {
+    return result;
+  }
 }
 
 async function withViewer(result: CallToolResult, input: LogToolInput | undefined, hermes: boolean = false): Promise<CallToolResult> {

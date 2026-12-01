@@ -141,13 +141,15 @@ async function call(name: string, args: Record<string, unknown>): Promise<ToolAn
 }
 
 function relayFor(view: View | null): RelayControl | null {
-  return state.relay && view?.generation && state.relay.generation === view.generation ? state.relay : null;
+  if (!state.relay) return null;
+  if (!view?.generation) return state.relay;
+  return state.relay.generation === view.generation ? state.relay : null;
 }
 
 function adoptRelayView(given: Partial<View> | null): void {
   if (!given || typeof given.phase !== "string") return;
   const base = state.view;
-  adopt({ ...(base ?? {}), ...given, location: base?.location ?? "local", streamKind: base?.streamKind ?? "cast", platform: base?.platform ?? null, browser: base?.browser ?? null } as View);
+  adopt({ ...(base ?? {}), ...given, location: base?.location ?? "local", streamKind: given.generation ? "cast" : "none", platform: base?.platform ?? null, browser: base?.browser ?? null } as View);
 }
 
 function relayRefused(error: string | null): void {
@@ -375,6 +377,10 @@ async function loop(): Promise<void> {
         render();
       } catch (error) {
         state.live = false;
+        if (state.noCalls && !state.relay) {
+          moveAway();
+          break;
+        }
         state.error = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
         try {
           render();
@@ -568,6 +574,11 @@ app.ontoolresult = (result) => {
   const view = given && typeof given.phase === "string" ? given : null;
   const relay = relayOf(answer.structuredContent?.relay);
   if (relay) state.relay = relay;
+  const account = (answer.structuredContent?.json as { signIn?: { account?: unknown } } | undefined)?.signIn?.account;
+  if (!view && relay && typeof account === "string" && !state.account) {
+    state.account = account;
+    claimFor(account);
+  }
   if (view) {
     state.account = view.account;
     claimFor(view.account);
