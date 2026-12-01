@@ -135,6 +135,7 @@ function render(): void {
 }
 
 const CALL_TIMEOUT_MS = 10_000;
+const RELAY_TO_CALLS = 2;
 
 function setStage(text: string): void {
   if (state.stage === text) return;
@@ -153,7 +154,7 @@ async function call(name: string, args: Record<string, unknown>): Promise<ToolAn
     timer = setTimeout(() => reject(new Error(`Claude didn't pass this card's ${name} call to log within ${CALL_TIMEOUT_MS / 1000} s`)), CALL_TIMEOUT_MS);
   });
   try {
-    return (await Promise.race([app.callServerTool({ name, arguments: args }), late])) as ToolAnswer;
+    return withStructured((await Promise.race([app.callServerTool({ name, arguments: args }), late])) as ToolAnswer);
   } catch (error) {
     if (callsUnavailable(error) || (error instanceof Error && error.message.startsWith("Claude didn't pass"))) state.noCalls = true;
     setStage(`Claude didn't pass the card's call to log: ${failureText(error)}`);
@@ -424,6 +425,14 @@ function retryRelay(): void {
 async function backoff(): Promise<void> {
   state.reconnects++;
   state.castTried = false;
+  if (state.relay && !state.noCalls && state.reconnects >= RELAY_TO_CALLS && !stillOpening(state.failure)) {
+    const origin = state.relay.origin;
+    state.relay = null;
+    state.reconnects = 0;
+    stopCast();
+    setStage(`Can't reach ${origin} from this card (${state.failure ?? "no answer"}); showing the browser through log's own calls instead`);
+    return;
+  }
   render();
   if (gaveUp()) return;
   await sleep(Math.min(10_000, 500 * 2 ** Math.min(state.reconnects, 5)));
