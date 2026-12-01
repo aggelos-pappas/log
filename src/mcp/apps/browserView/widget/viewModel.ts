@@ -68,6 +68,10 @@ export function pullFailure(code: string): { refresh: boolean; error: string | n
 export const RELAY_GIVE_UP = 6;
 export const TRY_AGAIN = "Try again";
 
+export function stillOpening(reason: string | null): boolean {
+  return Boolean(reason && /browserStreamUnavailable|browserBusy/.test(reason));
+}
+
 export interface RelayRetry {
   attempt: number;
   reason: string;
@@ -75,6 +79,7 @@ export interface RelayRetry {
 }
 
 export function relayRetryText(retry: RelayRetry): { label: string; note: string; failed: boolean } {
+  if (stillOpening(retry.reason)) return { failed: false, label: "The browser is still opening", note: "The picture starts as soon as its first page has loaded." };
   if (retry.attempt >= RELAY_GIVE_UP) return { failed: true, label: "This chat can't reach log on this computer", note: `The card tried ${retry.origin} ${retry.attempt} times and each try failed (${retry.reason}). The relay may be down, or this chat may not let the card call this computer. Press Try again, or ask Claude to open the browser outside the chat.` };
   return { failed: false, label: `Can't reach log on this computer, trying again (try ${retry.attempt} of ${RELAY_GIVE_UP})`, note: `${retry.origin} answered: ${retry.reason}` };
 }

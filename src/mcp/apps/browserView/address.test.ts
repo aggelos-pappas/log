@@ -87,4 +87,9 @@ describe("a card whose stream fails says so instead of spinning on Connecting", 
     expect(stopped).toMatchObject({ connecting: false, failed: true });
     expect(frameModel({ ...base, ...stopped }).cover.note).toContain("127.0.0.1:47613");
   });
+
+  test("while the browser is still opening the card says so and never gives up on it", () => {
+    const opening = viewStatus(ready, false, null, { attempt: RELAY_GIVE_UP + 2, reason: "Error: browserStreamUnavailable", origin: "https://relay.example" });
+    expect(opening).toMatchObject({ connecting: true, failed: false, label: "The browser is still opening" });
+  });
 });

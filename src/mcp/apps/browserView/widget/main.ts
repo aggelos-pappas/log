@@ -4,7 +4,7 @@ import type { McpUiHostContext } from "@modelcontextprotocol/ext-apps";
 import { drawBlob, jpegBlob, readCast } from "./cast.ts";
 import { broadcastLink, liveClaim } from "./liveClaim.ts";
 import type { LiveClaim } from "./liveClaim.ts";
-import { cardActions, ERROR_TITLES, RELAY_GIVE_UP, TRY_AGAIN, frameModel, ICONS, MOVED_NOTE, MOVED_TITLE, mountBrowserFrame, pullFailure, SHOW_HERE, viewStatus } from "./view.ts";
+import { cardActions, ERROR_TITLES, RELAY_GIVE_UP, stillOpening, TRY_AGAIN, frameModel, ICONS, MOVED_NOTE, MOVED_TITLE, mountBrowserFrame, pullFailure, SHOW_HERE, viewStatus } from "./view.ts";
 import type { FramePhase } from "./view.ts";
 import { callsUnavailable, relayInput, relayOf, relayState, relayStreamUrl } from "./relayLink.ts";
 import type { RelayControl } from "./relayLink.ts";
@@ -410,7 +410,7 @@ function failureText(error: unknown): string {
 }
 
 function gaveUp(): boolean {
-  return Boolean(state.relay) && state.reconnects >= RELAY_GIVE_UP;
+  return Boolean(state.relay) && state.reconnects >= RELAY_GIVE_UP && !stillOpening(state.failure);
 }
 
 function retryRelay(): void {
