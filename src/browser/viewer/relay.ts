@@ -108,6 +108,24 @@ export const relayDeps: { serve: (port: number) => { stop: (force?: boolean) => 
 let running: Promise<boolean> | null = null
 let server: { stop: (force?: boolean) => void } | null = null
 
+export const RELAY_WATCH_MS = 5000
+let watch: ReturnType<typeof setInterval> | null = null
+
+function watchShared(env: Record<string, string | undefined>): void {
+  if (watch) return
+  watch = setInterval(() => {
+    void (async () => {
+      if (server || (await relayDeps.probe(relayOrigin(env)))) return
+      try {
+        server = relayDeps.serve(relayPort(env))
+        if (watch) clearInterval(watch)
+        watch = null
+      } catch {}
+    })()
+  }, RELAY_WATCH_MS)
+  ;(watch as { unref?: () => void }).unref?.()
+}
+
 export function ensureRelay(env: Record<string, string | undefined> = process.env): Promise<boolean> {
   running ??= (async () => {
     try {
@@ -116,6 +134,7 @@ export function ensureRelay(env: Record<string, string | undefined> = process.en
     } catch {
       const shared = await relayDeps.probe(relayOrigin(env))
       if (!shared) running = null
+      else watchShared(env)
       return shared
     }
   })()
@@ -123,6 +142,8 @@ export function ensureRelay(env: Record<string, string | undefined> = process.en
 }
 
 export function stopRelay(): void {
+  if (watch) clearInterval(watch)
+  watch = null
   server?.stop(true)
   server = null
   running = null
