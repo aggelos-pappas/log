@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { relayOrigin, relayTicket, ViewerError, VIEWER_ERROR_TEXT, viewerFrame, viewerInput, viewerState, voxlOrigins } from "../../../browser/viewer/index.ts";
-import type { ViewerView } from "../../../browser/viewer/index.ts";
+import type { RelayControl, ViewerView } from "../../../browser/viewer/index.ts";
 import { browserViewJson, browserViewLocation, browserViewText } from "../../../cli/browser/index.ts";
 import type { BrowserViewLocation } from "../../../cli/browser/index.ts";
 import { SIGN_IN_TOOL } from "../signIn/types.ts";
@@ -153,8 +153,9 @@ export function hermesBrowserLine(account: string): string {
   return `In Hermes, put this line on its own line in your reply so the person sees the live browser inline: ${browserDirective(account)}`;
 }
 
-export function withBrowserView(result: CallToolResult, view: ViewerView, location: BrowserViewLocation = browserViewLocation(), hermes: boolean = false): CallToolResult {
+export function withBrowserView(result: CallToolResult, view: ViewerView, location: BrowserViewLocation = browserViewLocation(), hermes: boolean = false, relay: RelayControl | null = null): CallToolResult {
   const structured = (result.structuredContent ?? {}) as Record<string, unknown>;
   const content = hermes && view.generation ? [...(result.content ?? []), { type: "text" as const, text: hermesBrowserLine(view.account) }] : result.content;
-  return { ...result, content, structuredContent: { ...structured, json: browserViewJson(view, location) } };
+  const usable = relay && location === "local" && relay.generation === view.generation ? { origin: relay.origin, control: relay.control, generation: relay.generation, expiresIn: relay.expiresIn } : null;
+  return { ...result, content, structuredContent: { ...structured, json: browserViewJson(view, location), ...(usable ? { relay: usable } : {}) } };
 }

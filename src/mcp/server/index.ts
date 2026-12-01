@@ -35,7 +35,7 @@ import type { LogStream } from "./helpers/index.ts";
 import type { LogToolInput, ProgressLine, ResultIdentity, ToolResult } from "./types.ts";
 import { RESULT_SIZE_META } from "./types.ts";
 import { readConsoleEvents } from "../../observability/console/index.ts";
-import { viewerState } from "../../browser/viewer/index.ts";
+import { relayControl, viewerState } from "../../browser/viewer/index.ts";
 import { accountOfArgs, appTools, BROWSER_VIEW_TOOL, httpLocation, isAppTool, MCP_APP_MIME_TYPE, runAppTool, settleLocation, UI_EXTENSION_ID, uiCapable, withBrowserView } from "../apps/browserView/index.ts";
 import { browserViewLocation } from "../../cli/browser/index.ts";
 import { CARDS, cardResources, readCard, withCard } from "../apps/cards.ts";
@@ -373,7 +373,9 @@ async function withViewer(result: CallToolResult, input: LogToolInput | undefine
   const account = accountOfArgs(input);
   if (result.isError || !account) return result;
   try {
-    return withBrowserView(result, await viewerState(account), undefined, hermes);
+    const view = await viewerState(account);
+    const relay = view.generation && browserViewLocation() === "local" ? await relayControl(account).catch(() => null) : null;
+    return withBrowserView(result, view, undefined, hermes, relay);
   } catch {
     return result;
   }

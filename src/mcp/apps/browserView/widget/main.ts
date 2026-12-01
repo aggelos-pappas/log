@@ -6,6 +6,8 @@ import { broadcastLink, liveClaim } from "./liveClaim.ts";
 import type { LiveClaim } from "./liveClaim.ts";
 import { cardActions, ERROR_TITLES, frameModel, ICONS, MOVED_NOTE, MOVED_TITLE, mountBrowserFrame, pullFailure, SHOW_HERE, viewStatus } from "./view.ts";
 import type { FramePhase } from "./view.ts";
+import { callsUnavailable, relayInput, relayOf, relayState, relayStreamUrl } from "./relayLink.ts";
+import type { RelayControl } from "./relayLink.ts";
 import { connectVoxl, voxlSupported } from "./voxl.ts";
 import type { VoxlConnection, VoxlStream } from "./voxl.ts";
 
@@ -75,8 +77,8 @@ const tool = (name: string) => frame.tools.querySelector(`[data-ref="${name}"]`)
 const canvas = frame.canvas;
 
 type Source = "cast" | "pull" | "voxl" | null;
-const state: { account: string | null; view: View | null; revision: string | null; live: boolean; hasControl: boolean; pending: boolean; queue: Input[]; stream: VoxlStream | null; voxl: VoxlConnection | null; finished: boolean; closed: boolean; autoMode: boolean; mode: string; streamAsked: boolean; seq: number; cast: AbortController | null; castTried: boolean; looping: boolean; torn: boolean; frames: number; source: Source; stateAt: number; error: string | null; castAt: number; moved: boolean; visible: boolean; claim: LiveClaim | null } = {
-  account: null, view: null, revision: null, live: false, hasControl: false, pending: false, queue: [], stream: null, voxl: null, finished: false, closed: false, autoMode: false, mode: "inline", streamAsked: false, seq: 0, cast: null, castTried: false, looping: false, torn: false, frames: 0, source: null, stateAt: 0, error: null, castAt: 0, moved: false, visible: true, claim: null,
+const state: { account: string | null; view: View | null; revision: string | null; live: boolean; hasControl: boolean; pending: boolean; queue: Input[]; stream: VoxlStream | null; voxl: VoxlConnection | null; finished: boolean; closed: boolean; autoMode: boolean; mode: string; streamAsked: boolean; seq: number; cast: AbortController | null; castTried: boolean; looping: boolean; torn: boolean; frames: number; source: Source; stateAt: number; error: string | null; castAt: number; moved: boolean; visible: boolean; claim: LiveClaim | null; relay: RelayControl | null; noCalls: boolean } = {
+  account: null, view: null, revision: null, live: false, hasControl: false, pending: false, queue: [], stream: null, voxl: null, finished: false, closed: false, autoMode: false, mode: "inline", streamAsked: false, seq: 0, cast: null, castTried: false, looping: false, torn: false, frames: 0, source: null, stateAt: 0, error: null, castAt: 0, moved: false, visible: true, claim: null, relay: null, noCalls: false,
 };
 const MOUNTED = `${Date.now()}${Math.random().toString(36).slice(2, 10)}`;
 const STATE_EVERY_MS = 1000;
@@ -130,7 +132,26 @@ function render(): void {
 }
 
 async function call(name: string, args: Record<string, unknown>): Promise<ToolAnswer> {
-  return (await app.callServerTool({ name, arguments: args })) as ToolAnswer;
+  try {
+    return (await app.callServerTool({ name, arguments: args })) as ToolAnswer;
+  } catch (error) {
+    if (callsUnavailable(error)) state.noCalls = true;
+    throw error;
+  }
+}
+
+function relayFor(view: View | null): RelayControl | null {
+  return state.relay && view?.generation && state.relay.generation === view.generation ? state.relay : null;
+}
+
+function adoptRelayView(given: Partial<View> | null): void {
+  if (!given || typeof given.phase !== "string") return;
+  const base = state.view;
+  adopt({ ...(base ?? {}), ...given, location: base?.location ?? "local", streamKind: base?.streamKind ?? "cast", platform: base?.platform ?? null, browser: base?.browser ?? null } as View);
+}
+
+function relayRefused(error: string | null): void {
+  if (error === "browserAccessDenied") state.relay = null;
 }
 
 function errorOf(answer: ToolAnswer): string {
@@ -262,6 +283,14 @@ function claimFor(account: string): void {
 }
 
 async function refreshState(): Promise<void> {
+  const relay = relayFor(state.view);
+  if (relay && state.account) {
+    const answer = await relayState<View>(relay, state.account);
+    state.stateAt = Date.now();
+    if (answer.ok) adoptRelayView(answer.view);
+    else relayRefused(answer.error);
+    return;
+  }
   const answer = await call("browserViewDone", { account: state.account });
   state.stateAt = Date.now();
   adopt((answer.structuredContent?.view as View | undefined) ?? null);
@@ -310,6 +339,11 @@ async function step(): Promise<void> {
     state.source = "voxl";
     await refreshState();
     await sleep(STATE_EVERY_MS);
+    return;
+  }
+  if (view.streamKind === "cast" && !state.castTried && typeof fetch === "function" && relayFor(view) && state.account) {
+    state.castTried = true;
+    startCast(relayStreamUrl(relayFor(view)!, state.account));
     return;
   }
   if (view.streamKind === "cast" && !state.castTried && typeof fetch === "function") {
@@ -363,6 +397,20 @@ async function pump(): Promise<void> {
   state.pending = true;
   render();
   try {
+    const relay = relayFor(state.view);
+    if (relay) {
+      const sent = await relayInput<View>(relay, state.account, state.revision, event);
+      state.pending = false;
+      if (sent.ok) adoptRelayView(sent.view);
+      else {
+        state.queue = [];
+        relayRefused(sent.error);
+        toast(sent.error ?? "browserViewerUnavailable");
+      }
+      if (state.queue.length) window.setTimeout(() => void pump(), state.queue[0]?.type === "text" ? 120 : 0);
+      void loop();
+      return;
+    }
     const answer = await call("browserViewInput", { account: state.account, generation: state.view.generation, revision: state.revision, event });
     if (answer.isError) {
       state.queue = [];
@@ -422,7 +470,7 @@ async function closeBrowser(): Promise<void> {
       stopCast();
     }
   } catch {
-    toast("The browser did not close. Try again.");
+    toast(state.noCalls ? "This chat can't close the browser from the card. Ask Claude to close it." : "The browser did not close. Try again.");
   } finally {
     state.pending = false;
     render();
@@ -434,9 +482,15 @@ async function done(): Promise<void> {
   state.pending = true;
   render();
   try {
-    const answer = await call("browserViewDone", { account: state.account });
-    adopt((answer.structuredContent?.view as View | undefined) ?? null);
-    const finished = answer.structuredContent?.done === true;
+    let finished: boolean;
+    if (relayFor(state.view)) {
+      await refreshState();
+      finished = state.view?.phase !== "signInRequired" && state.view?.phase !== "needsAttention";
+    } else {
+      const answer = await call("browserViewDone", { account: state.account });
+      adopt((answer.structuredContent?.view as View | undefined) ?? null);
+      finished = answer.structuredContent?.done === true;
+    }
     const view = state.view;
     const text = finished
       ? `I finished in ${state.account}'s browser: the page no longer asks for sign-in${view?.address ? ` (now on ${view.address})` : ""}. Check it with browserView and carry on.`
@@ -512,6 +566,8 @@ app.ontoolresult = (result) => {
   const answer = result as ToolAnswer;
   const given = (answer.structuredContent?.view ?? answer.structuredContent?.json) as View | undefined;
   const view = given && typeof given.phase === "string" ? given : null;
+  const relay = relayOf(answer.structuredContent?.relay);
+  if (relay) state.relay = relay;
   if (view) {
     state.account = view.account;
     claimFor(view.account);

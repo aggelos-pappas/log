@@ -1,11 +1,15 @@
-import { STREAM_TYPE, TICKET_SECONDS, viewerDeps, viewerDescriptor, viewerOwner, viewerTicket } from './client'
+import { STREAM_TYPE, TICKET_SECONDS, viewerDeps, viewerDescriptor, viewerInput, viewerOwner, viewerState, viewerTicket } from './client'
+import { controlDescriptor, controlToken, CONTROL_SECONDS } from './control'
+import { ViewerError } from './types'
 
 export const RELAY_SERVICE = 'logBrowserStream'
 export const DEFAULT_RELAY_PORT = 47613
 export const RELAY_PATH = '/browserStream'
+export const RELAY_STATE_PATH = '/browserState'
+export const RELAY_INPUT_PATH = '/browserInput'
 export const RELAY_CORS: Readonly<Record<string, string>> = {
   'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET',
+  'Access-Control-Allow-Methods': 'GET, POST',
   'Access-Control-Allow-Headers': '*',
   'Access-Control-Allow-Private-Network': 'true',
   'Access-Control-Expose-Headers': 'X-Log-Browser-Generation',
@@ -30,14 +34,28 @@ function answer(status: number, body: unknown): Response {
 export async function relayAnswer(request: Request): Promise<Response> {
   const url = new URL(request.url)
   if (request.method === 'OPTIONS') return answer(204, null)
-  if (request.method !== 'GET') return answer(405, { error: 'browserRouteMissing' })
   if (url.pathname === '/health') return answer(200, { service: RELAY_SERVICE })
-  if (url.pathname !== RELAY_PATH) return answer(404, { error: 'browserRouteMissing' })
   const account = url.searchParams.get('account') ?? ''
-  const ticket = url.searchParams.get('ticket') ?? ''
-  if (!ACCOUNT.test(account) || !TICKET.test(ticket)) return answer(403, { error: 'browserAccessDenied' })
-  const owner = viewerOwner(account)
-  const descriptor = owner ? viewerDescriptor(owner) : null
+  const control = url.searchParams.get('control') ?? ''
+  if (url.pathname === RELAY_STATE_PATH || url.pathname === RELAY_INPUT_PATH) return controlAnswer(request, url.pathname, account, control)
+  if (request.method !== 'GET') return answer(405, { error: 'browserRouteMissing' })
+  if (url.pathname !== RELAY_PATH) return answer(404, { error: 'browserRouteMissing' })
+  if (!ACCOUNT.test(account)) return answer(403, { error: 'browserAccessDenied' })
+  let ticket = url.searchParams.get('ticket') ?? ''
+  let descriptor = null as ReturnType<typeof viewerDescriptor>
+  if (control) {
+    descriptor = controlDescriptor(account, control)
+    if (!descriptor) return answer(403, { error: 'browserAccessDenied' })
+    try {
+      ticket = (await viewerTicket(account, descriptor.generation)).ticket
+    } catch {
+      return answer(503, { error: 'browserViewerUnavailable' })
+    }
+  } else {
+    if (!TICKET.test(ticket)) return answer(403, { error: 'browserAccessDenied' })
+    const owner = viewerOwner(account)
+    descriptor = owner ? viewerDescriptor(owner) : null
+  }
   if (!descriptor) return answer(503, { error: 'browserViewerUnavailable' })
   let upstream: Response
   try {
@@ -51,6 +69,27 @@ export async function relayAnswer(request: Request): Promise<Response> {
     return answer(upstream.status === 403 ? 403 : 503, { error: upstream.status === 403 ? 'browserAccessDenied' : 'browserStreamUnavailable' })
   }
   return new Response(upstream.body, { status: 200, headers: { ...RELAY_CORS, 'Content-Type': type, 'Cache-Control': 'no-store', 'X-Log-Browser-Generation': upstream.headers.get('X-Log-Browser-Generation') ?? '' } })
+}
+
+async function controlAnswer(request: Request, path: string, account: string, control: string): Promise<Response> {
+  if (!ACCOUNT.test(account)) return answer(403, { error: 'browserAccessDenied' })
+  const descriptor = controlDescriptor(account, control)
+  if (!descriptor) return answer(403, { error: 'browserAccessDenied' })
+  try {
+    if (path === RELAY_STATE_PATH) {
+      if (request.method !== 'GET') return answer(405, { error: 'browserRouteMissing' })
+      const { stream: _stream, ...view } = await viewerState(account)
+      return answer(200, { view })
+    }
+    if (request.method !== 'POST') return answer(405, { error: 'browserRouteMissing' })
+    const body = (await request.json().catch(() => null)) as { revision?: unknown; event?: unknown } | null
+    if (!body) return answer(400, { error: 'browserInputInvalid' })
+    const { stream: _stream, ...view } = await viewerInput(account, { generation: descriptor.generation, revision: body.revision, event: body.event })
+    return answer(200, { view })
+  } catch (error) {
+    const code = error instanceof ViewerError ? error.code : 'browserViewerUnavailable'
+    return answer(code === 'browserInputInvalid' ? 400 : code === 'browserMissing' ? 404 : 409, { error: code })
+  }
 }
 
 export const relayDeps: { serve: (port: number) => { stop: (force?: boolean) => void }; probe: (origin: string) => Promise<boolean> } = {
@@ -93,4 +132,18 @@ export async function relayTicket(account: string, generation: unknown, seconds:
   if (!(await ensureRelay(env))) return null
   const given = await viewerTicket(account, generation, seconds)
   return { url: `${relayOrigin(env)}${RELAY_PATH}?account=${encodeURIComponent(account)}&ticket=${given.ticket}`, expiresIn: given.expiresIn }
+}
+
+export interface RelayControl {
+  origin: string
+  account: string
+  control: string
+  generation: string
+  expiresIn: number
+}
+
+export async function relayControl(account: string, seconds: number = CONTROL_SECONDS, env: Record<string, string | undefined> = process.env): Promise<RelayControl | null> {
+  if (!(await ensureRelay(env))) return null
+  const given = controlToken(account, seconds)
+  return given ? { origin: relayOrigin(env), account, ...given } : null
 }
