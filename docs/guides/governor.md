@@ -10,7 +10,7 @@ When the owner asks for one of these, follow its page step by step.
 
 | Use case | What it is | How the owner asks for it |
 |---|---|---|
-| `getGuide({ useCase: "inbox/governorReset" })` | Resetting an account's governor count | "reset the governor on X back to 0", "confirm it's in the db", "reset X to 0", "reset the limit back to 0 from 500", "reset the platforms count to 0" |
+| `getGuide({ useCase: "inbox/governorReset" })` | Resetting an account's governor count | "reset the governor on X back to 0", "confirm it's in the db", "reset X to 0", "reset the limit back to 0 from 500", "reset the platforms count to 0", "clear the launch budget", "let the browser open now" |
 
 ## The tools in this guide
 
@@ -20,6 +20,7 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 |---|---|---|
 | `governorShow` | Every platform account's governor count today | `log governor show [--platform <p>] [--json]` |
 | `governorReset` | Put a platform account's governor count | `log governor reset --platform <p> --account <accountName\|all> --by <who> [--reason <text>] [--json]` |
+| `governorResetLaunches` | Clear an account's browser launch budget | `log governor resetLaunches --account <accountName\|all> --by <who> [--platform <p>] [--reason <text>] [--json]` |
 
 ## The work, step by step: governor
 
