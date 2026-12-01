@@ -2,7 +2,11 @@ import { inboxTextWithVoiceNotes } from '../../media/voiceNotes/index'
 import { readByHand, sentByLog, sentByLogIds } from '../byHand/index'
 import { db } from '../store/index'
 import { claimContext } from '../claims/index'
-import { chatMessages } from '../dbRead/index'
+import { chatMessages, replyChainOf } from '../dbRead/index'
+import { threadLines, turnText } from '../thread/client'
+import { THREAD_TURNS } from '../thread/types'
+import type { ReplyChain, ThreadRead } from '../thread/types'
+import { chatIdOf } from '../../storage/platform/index'
 import { withoutIgnored } from '../ignore/index'
 import { heldText, judgeText, judgedMessages } from '../judge/index'
 import type { DbMessage } from '../dbRead/types'
@@ -55,6 +59,34 @@ function safeByHand(reader: string): string | null {
   }
 }
 
+function safeChain(replyToKey: string, depth: number, before?: { at: string; key?: string; chatId?: string }): ThreadRead {
+  try {
+    return replyChainOf(replyToKey, depth, undefined, before)
+  } catch {
+    return { turns: [], complete: true, earlier: false }
+  }
+}
+
+export function replyLines(live: readonly InboxMessage[], shown: readonly DbMessage[], chain: ReplyChain = safeChain): string[] {
+  const shownIds = new Set(shown.map((r) => r.id))
+  const lines: string[] = []
+  for (const m of live) {
+    if (!m.replyTo || m.replyTo === m.id) continue
+    const chatId = chatIdOf(m.platform, m.account, m.conversationId)
+    const read = chain(`${chatId}:${m.replyTo}`, THREAD_TURNS, { at: m.at, chatId, ...(m.id ? { key: `${chatId}:${m.id}` } : {}) })
+    const parent = read.turns.find((t) => t.id === read.answers)
+    const said = `${m.with}'s message at ${localTime(m.at)}`
+    if (!read.turns.length) {
+      if (!read.complete) lines.push(`  ${said} replies to a message the .db doesn't hold (context incomplete): read the chat with the platform's read tool before answering`)
+      continue
+    }
+    const hidden = threadLines(read, { indent: '  ', title: `${said} replies in this thread (oldest first)`, skip: shownIds, time: localTime })
+    if (hidden.length) lines.push(...hidden, ...(parent && shownIds.has(parent.id) ? [`    (what it answers is ${parent.fromOwner ? 'the owner' : parent.who}'s message from ${parent.at ? localTime(parent.at) : 'above'}, shown above)`] : []))
+    else if (parent) lines.push(`  ${said} replies to ${parent.fromOwner ? 'the owner' : parent.who}'s message from ${parent.at ? localTime(parent.at) : 'above'}: "${turnText(parent, 80)}"`)
+  }
+  return lines
+}
+
 function rowText(r: DbMessage): string {
   const judged = r.fromMe ? null : judgeText(r.text ?? '')
   if (judged?.verdict === 'held') return heldText(judged, (r.text ?? '').length)
@@ -62,7 +94,7 @@ function rowText(r: DbMessage): string {
   return text.replace(/\s+/g, ' ').slice(0, 240)
 }
 
-export function againstTheDb(messages: readonly InboxMessage[], read: ChatRead = chatMessages, whoLine: WhoLine = safeWhoLine, logSent: LogSent = safeLogSent): { fresh: InboxMessage[]; behind: InboxMessage[]; conversations: string[] } {
+export function againstTheDb(messages: readonly InboxMessage[], read: ChatRead = chatMessages, whoLine: WhoLine = safeWhoLine, logSent: LogSent = safeLogSent, chain: ReplyChain = safeChain): { fresh: InboxMessage[]; behind: InboxMessage[]; conversations: string[] } {
   const chats = new Map<string, InboxMessage[]>()
   for (const m of messages) chats.set(chatKeyOf(m), [...(chats.get(chatKeyOf(m)) ?? []), m])
   const fresh: InboxMessage[] = []
@@ -82,6 +114,7 @@ export function againstTheDb(messages: readonly InboxMessage[], read: ChatRead =
     conversations.push([
       `>>> THE CONVERSATION WITH ${who}${placeLabel(group[0])} NOW (${platform} ${account}, chat ${conversationId}), read from the .db as this turn starts, newest last. Answer this, not the single lines above: everything they sent since the owner last wrote is the context.`,
       ...rows.map((r) => `  ${localTime(r.at)} ${r.fromMe ? (byLog(r.id) ? 'the owner (sent by log)' : 'the owner (by hand)') : r.from}: ${rowText(r)}`),
+      ...replyLines(live, rows, chain),
       ...[whoLine(platform, account, conversationId)].filter((l): l is string => Boolean(l)),
     ].join('\n'))
   }

@@ -51,3 +51,9 @@ Checked by: code and SubQ
 When the new events hold a refused live read that is not only a network error, the hook says that the poll on that account stopped and nothing resumes until the owner says so. Rules 94 and 115.
 
 Checked by: code and SubQ
+
+### REQ-XLIVE-08: A reply, quote or mention arrives with the thread it answers
+
+For each new reply, quote or mention the poll passes on, `new_notifications` adds the thread it belongs to (`threads_of`, `python/twitterApi/thread.py`): the posts above it, oldest first, up to the owner's own post, each with author, text (up to `TEXT_MAX`) and link, keeping the last `TURNS`. The reply and the owner's post that the notifications page already carries are cached for free; a missing parent is read once with `TweetDetail` (`get_tweet_by_id`), which answers the post and every post above it. Each read is counted by the governor first, at most `READS_PER_POLL` per poll, and every post read is kept in log.db (`engineState` store `xThreads`) so it is never read twice. When the governor refuses or the cap is reached, the thread holds what is cached and says the context is incomplete and why. The thread is saved on the notification row too, so `twitterDms` { with } shows it under that person's newest replies. `xLiveContext` prints it under the reply line (`postThreadLines`), the owner's own turn named as the owner and the post the reply answers marked; other people's turns pass the judge. Rules 94 and 115.
+
+Checked by: code and SubQ

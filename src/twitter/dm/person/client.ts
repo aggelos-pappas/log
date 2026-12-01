@@ -1,6 +1,7 @@
 import type { NotificationKind, TwitterNotification } from '../../notification/feed/types'
 import type { TwitterDmMessage, TwitterDmThread } from '../../account/session/index'
 import { MIRROR_SECONDS } from './types'
+import { threadLines } from '../../../inbox/thread/client'
 import type { MirrorMessage } from './types'
 
 const URL = /https?:\/\/\S+/g
@@ -118,6 +119,14 @@ export function activityLine(row: TwitterNotification): string {
   const said = row.text ? `: "${short(row.text)}"` : ''
   const on = row.postText ? ` ("${short(row.postText, 60)}")` : ''
   return `${row.at ?? 'unknown time'} they ${ACTIVITY_WORDS[row.kind]}${on}${said}`
+}
+
+export function postThreadLines(row: Pick<TwitterNotification, 'thread' | 'kind'>, indent?: string): string[] {
+  const thread = row.thread
+  if (!thread || !Array.isArray(thread.turns)) return []
+  const turns = thread.turns.map((t) => ({ id: t.id, who: `@${t.handle ?? 'someone'}`, fromOwner: t.fromOwner, text: t.text, at: t.at ?? null, url: t.url ?? null }))
+  const title = row.kind === 'quote' ? 'the post they quoted, in its thread, oldest first' : 'the thread it answers, oldest first'
+  return threadLines({ turns, complete: thread.complete, earlier: Boolean(thread.earlier), note: thread.note ?? null, answers: turns.at(-1)?.id ?? null }, { indent, title })
 }
 
 export function contextChangesSince(messages: readonly TwitterDmMessage[], activity: readonly TwitterNotification[], since: string, ownTexts: readonly string[] = [], sentByThisRun: (text: string) => boolean = () => false): string[] {

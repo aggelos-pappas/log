@@ -147,6 +147,13 @@ export const agentHooks = {
       { kind: 'uses', file: 'src/agentHooks/handRolled/client.ts', name: 'freshBlock' },
       { kind: 'uses', file: 'scripts/hooks/engines.ts', name: 'enginesAnswer' },
     ],
+    'REQ-HOOKS-35': [
+      { kind: 'symbol', file: INBOX_PENDING, name: 'replyLines' },
+      { kind: 'symbol', file: 'src/inbox/dbRead/client.ts', name: 'replyChainOf' },
+      { kind: 'symbol', file: 'src/inbox/thread/client.ts', name: 'threadLines' },
+      { kind: 'value', file: 'src/inbox/thread/types.ts', name: 'THREAD_TURNS', equals: 4 },
+      { kind: 'value', file: 'src/inbox/thread/types.ts', name: 'THREAD_CHARS', equals: 280 },
+    ],
     'REQ-HOOKS-30': [
       { kind: 'symbol', file: 'src/useCases/router/client.ts', name: 'routerCatalog' },
       { kind: 'symbol', file: 'src/useCases/router/helpers/catalog.ts', name: 'skillsIn' },
@@ -304,6 +311,7 @@ export const agentHooks = {
     'REQ-HOOKS-32': noul('Does nameHints read each prompt word with promptTokens context (an @, a capital not starting a sentence, a short all-caps word, a handle shape, or a NAME_CUES word before it); does editLimit let a common word (isCommonWord) count only with strong context, a word near a common word (commonWordNear) only with context, a short word with no context only exactly or by one swapped pair, and never fuzzy-match a name token shorter than FUZZY_MIN_TOKEN; is a later common word of a chat name not a token of it; does a fuzzy match to a chat older than RECENT_DAYS before the newest chat lose STALE_PENALTY; and does scripts/bench/nameHints.ts label pointers with labelMatch and report precision and wrong pointers per 50 prompts?'),
     'REQ-HOOKS-33': noul('Does playSkipOf return typos when at least TYPO_HEAVY_SHARE of a prompt with TYPO_MIN_WORDS or more words are neither common words nor router vocabulary, and buildingLog for a prompt about building log; does hookAnswer then write no PLAY MATCH or MAYBE A PLAY line, pass noPlay to routerSection and record playSkipped with the reason in the router span attrs; and does askAnswer load no play for such an ask?'),
     'REQ-HOOKS-34': noul('Do storageAnswer, enginesAnswer and handRolledText pass their text through freshBlock, which keeps one fingerprint per session and block in the hookBlocks state scope and returns the text only when that session has not seen the fingerprint; does the storage fingerprint drop numbers, the accounts fingerprint drop pids, call counts and clocks and bucket requests by REQUESTS_BUCKET, the hand-rolled one key on label and target while every call is still recorded; and does a SessionStart that is not a startup always say them again?'),
+    'REQ-HOOKS-35': noul('Does againstTheDb add replyLines for the live messages of each conversation, and does replyLines, for each message with a replyTo, read replyChainOf on the chat key of that replyTo (parents by replyToKey up to the root plus earlier replies to the same parent, from log.db only), print threadLines with the last THREAD_TURNS turns cut at THREAD_CHARS, skip turns the block already shows (naming the one it answers when nothing else is left), say a missing parent as incomplete context, and pass other people text through judgeText?'),
     'REQ-HOOKS-30': noul('Does routerCatalog list every play (title, asks, steps), every tool in tools.json (name, summary, its first clause, steps of plays naming it) and every skill in SKILL_DIRS; does buildMeaningIndex embed them with the local embedder through storedEmbedder into log.db embeddings and record the catalog hash in aiIndexes, and openMeaningIndex refuse a stale hash; does the context service open or build it and send meaningWithin per prompt with its /route answer, racing ROUTER_BUDGET_MS and falling back to null meaning; does fuseToolsOver fuse the word list and the filtered meaning list by reciprocal rank fusion with k 60 and give nothing when askTermsOf is empty; does playToolsFirst put the step tools of the routed play (playToolsOf) first when hookAnswer passes a PLAY MATCH; do fuseSkills and fusePlay follow their floors, the play only when no play text was shown and without its own skill copy; does routerText keep one line each within TOOL_TEXT_BUDGET; does hookAnswer record hook:UserPromptSubmit:router with the meaning outcome in its attrs; and does log router index show the state and build it only with apply?'),
     'REQ-HOOKS-27': noul('Does checkAgentHooks run every hook and every adapter probe with scratchHookEnv, whose LOG_DB, LOG_INBOX_STATE, LOG_CONTEXT_LAYER, LOG_QUEUES_DIR, LOG_TWITTER_STATE, LOG_PLATFORM_STATE, LOG_FBK_STATE and LOG_HOOK_MEMORY are inside the scratch folder, with LOG_CONTEXT_SERVICE and LOG_INBOX_POLL off; do readService and startService do nothing when serviceDisabled; and does the check fail when watcherLogsIn finds a watch.log or a service.log exists in the scratch folder?'),
     'REQ-HOOKS-28': noul('Is SETUP_HARNESSES the HARNESSES rows with installedBy launchSetup; does launchDeps offer each one whose home exists and call installHermes for hermes and installOpenCode for opencode; does installHermes copy plugin.yaml (with log_root set) and __init__.py into <home>/plugins/logHooks and report changed false when nothing differs; does the __init__.py register pre_llm_call, which POSTs each event to the warm context service at /hooks/<event>?host=hermes (ask_service, SERVICE_CONNECT_SECONDS to connect) and runs event.ts with --host hermes only when the service is off or its port refuses, for UserPromptSubmit (SessionStart beside it when is_first_turn), stamping log_sent_at, and returns its context; and does syncSiteSkills write the play skills into hermesPlugin/skills and fail the check on any other entry there?'),
@@ -366,6 +374,7 @@ export const agentHooks = {
     'REQ-HOOKS-32': MET,
     'REQ-HOOKS-33': MET,
     'REQ-HOOKS-34': MET,
+    'REQ-HOOKS-35': MET,
     unspecifiedBehavior: NOT_VIOLATED,
   },
 }

@@ -8,6 +8,8 @@ import type { MessageAttachment } from '../catchUp/types'
 import { timed } from '../../observability/timing/index'
 import { chatIdOf } from '../../storage/platform/index'
 import { logHome } from '../../config/logHome/index'
+import { THREAD_TURNS } from '../thread/types'
+import type { ThreadRead, ThreadTurn } from '../thread/types'
 
 export const readSourceDeps: ReadSourceDeps = {
   live: (platform, account) => sessionLive(readSession(platform, account)),
@@ -125,4 +127,43 @@ export function findInChatList<T, M extends { ok: boolean }>(platform: string, a
   if (!listed.ok) return { from: 'platform', failed: listed.detail }
   saveChatList(platform, account, listed.chats)
   return { from: 'platform', found: match(listed.chats, said) }
+}
+
+interface ChainRow {
+  messageKey: string
+  platformMessageId: string | null
+  senderLabel: string | null
+  senderUserId: string
+  fromOwner: number
+  sentAt: string
+  text: string
+  replyToKey: string | null
+}
+
+const CHAIN_COLUMNS = 'm.messageKey, m.platformMessageId, COALESCE(i.handle, m.senderLabel) AS senderLabel, m.senderUserId, m.fromOwner, m.sentAt, m.text, m.replyToKey FROM messages m LEFT JOIN identities i ON i.platform = m.senderPlatform AND i.userId = m.senderUserId'
+
+const turnOfRow = (row: ChainRow): ThreadTurn => ({ id: row.platformMessageId ?? row.messageKey, who: row.fromOwner ? 'the owner' : row.senderLabel ?? row.senderUserId, fromOwner: row.fromOwner === 1, text: row.text, at: row.sentAt })
+
+export function replyChainOf(replyToKey: string, depth: number = THREAD_TURNS, handle = db(), before?: { at: string; key?: string; chatId?: string }): ThreadRead {
+  const one = handle.prepare(`SELECT ${CHAIN_COLUMNS} WHERE m.messageKey = ?`)
+  const parents: ThreadTurn[] = []
+  const seen = new Set<string>()
+  let key: string | null = replyToKey
+  let missing = false
+  while (key && !seen.has(key) && parents.length < depth) {
+    seen.add(key)
+    const row = one.get(key) as ChainRow | null
+    if (!row) {
+      missing = true
+      break
+    }
+    parents.push(turnOfRow(row))
+    key = row.replyToKey
+  }
+  const rootAt = parents[0]?.at ?? null
+  const siblings = before?.chatId && rootAt ? (handle.prepare(`SELECT ${CHAIN_COLUMNS} WHERE m.chatId = ? AND m.sentAtMs >= ? AND m.sentAtMs < ? AND m.replyToKey = ? AND m.messageKey != ? ORDER BY m.sentAtMs DESC, m.seq DESC LIMIT ?`).all(before.chatId, Date.parse(rootAt) || 0, Date.parse(before.at) || 0, replyToKey, before.key ?? '', depth) as ChainRow[]).reverse().map(turnOfRow) : []
+  const answers = parents[0]?.id ?? null
+  const turns = [...parents.reverse(), ...siblings]
+  const earlier = (!missing && Boolean(key)) || turns.length > depth
+  return { turns: turns.slice(-depth), complete: !missing, earlier, answers, ...(missing ? { note: parents.length ? 'an earlier message of the thread is not in the .db' : 'the message it replies to is not in the .db' } : {}) }
 }

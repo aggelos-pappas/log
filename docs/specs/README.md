@@ -4,7 +4,7 @@ title: "Specs"
 
 # Specs
 
-What log-cli must do, in order by domain: 57 domains, 683 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
+What log-cli must do, in order by domain: 57 domains, 685 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
 
 ## [Command shape](./commandShape.md)
 
@@ -166,6 +166,7 @@ The agent hooks put log-cli's state in front of the agent (Claude Code or Codex)
 - **REQ-HOOKS-32** A typo of a common word is never pointed at a chat
 - **REQ-HOOKS-33** A typo-heavy prompt or one about building log names no play
 - **REQ-HOOKS-34** An unchanged block is said once per session
+- **REQ-HOOKS-35** A reply in a chat arrives with the thread it answers
 
 ## [Inspect rule one](./inspectRuleOne.md)
 
@@ -585,6 +586,7 @@ While an account's X Chat watch is open, its one session keeps X's own notificat
 - **REQ-XLIVE-05** The X live hook puts new events in front of the agent
 - **REQ-XLIVE-06** Each Claude session reads from its own cursor
 - **REQ-XLIVE-07** A refused read is said to the owner
+- **REQ-XLIVE-08** A reply, quote or mention arrives with the thread it answers
 
 ## [X notifications](./xNotifications.md)
 

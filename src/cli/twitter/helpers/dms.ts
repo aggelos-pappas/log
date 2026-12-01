@@ -12,7 +12,7 @@ import { loadConversations, saveConversations, twitterConversationOf } from "../
 import { localAccountId, twitterStateRoot } from "../../../directApi/engine/index.ts";
 import { JSON_FLAG, numberOf, parseArgs, parserSpecOf, refuse, refuseError, refuseInput } from "../../runner/helpers/index.ts";
 import type { Command, CommandInput } from "../../runner/types.ts";
-import { activityLine, activityOf, dropMirrors, followUpDue, mergeThreads, ONE_INBOX_NOTE, openedNoReply, reactedOnly, storedThreads, waitingOnYou } from "../../../twitter/dm/person/index.ts";
+import { activityLine, activityOf, dropMirrors, postThreadLines, followUpDue, mergeThreads, ONE_INBOX_NOTE, openedNoReply, reactedOnly, storedThreads, waitingOnYou } from "../../../twitter/dm/person/index.ts";
 import { notificationsFresh, notificationStorePath, readNotificationStore } from "../../../twitter/notification/feed/index.ts";
 import { governorLine, openTwitterAccount } from "./account.ts";
 import { withVoiceNotes } from "../../transcribe/index.ts";
@@ -179,7 +179,7 @@ export const dmsCommand: Command = {
           const answer = { ok: true, messages, conversationId: messages[messages.length - 1]?.conversationId } as TwitterSessionAnswer & { messages: TwitterDmMessage[] };
           if (parsed.flags["json"]) return { code: 0, stdout: JSON.stringify({ engine: "db", account: ref, source, ...answer, activity }, null, 2) };
           const thread = messages.length ? render(ref, answer, false) : `log twitter dms: @${ref} has no conversation with @${needle} in the .db yet`;
-          const activityLines = activity.length ? [`  what @${needle} did on your posts, newest first (${activity.length}):`, ...activity.map((r) => `    ${activityLine(r)}`)] : [`  @${needle} hasn't liked, retweeted, replied to, quoted, mentioned or followed you in the notifications kept`];
+          const activityLines = activity.length ? [`  what @${needle} did on your posts, newest first (${activity.length}):`, ...activity.flatMap((r, n) => [`    ${activityLine(r)}`, ...(n < 3 ? postThreadLines(r, "        ") : [])])] : [`  @${needle} hasn't liked, retweeted, replied to, quoted, mentioned or followed you in the notifications kept`];
           return { code: 0, stdout: [thread, ...activityLines].join("\n") };
         }
         context.err(sourceLine(source, "X", ref, 0));
@@ -218,7 +218,7 @@ export const dmsCommand: Command = {
         const governor = governorLine(merged);
         const thread = answer.messages.length ? render(opened.account.accountName, answer, false) : `log twitter dms: @${opened.account.accountName} has no conversation with @${needle} yet`;
         const activityLines = activity.length
-          ? [`  what @${needle} did on your posts, newest first (${activity.length}):`, ...activity.map((r) => `    ${activityLine(r)}`)]
+          ? [`  what @${needle} did on your posts, newest first (${activity.length}):`, ...activity.flatMap((r, n) => [`    ${activityLine(r)}`, ...(n < 3 ? postThreadLines(r, "        ") : [])])]
           : [`  @${needle} hasn't liked, retweeted, replied to, quoted, mentioned or followed you in the notifications kept${notes.answer.ok ? "" : ` (the notifications read failed: ${notes.answer.code ?? "?"}, so this is from what was kept)`}`];
         return { code: answer.ok ? 0 : 1, stdout: [thread, ...activityLines, ...(governor ? [governor] : [])].join("\n") };
       }

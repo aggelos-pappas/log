@@ -49,6 +49,19 @@ describe("X's live client state in the agent context, per Claude session (rule 1
     expect(importLiveFiles(root)).toEqual([{ account, lines: 1, added: 0 }])
   })
 
+  test('a reply arrives with the thread it answers: the root post, the owner\'s full reply, links', () => {
+    const own = "@grace_ships okay valid but i have a question if you're working on it, what happens when the project you rely on stops shipping?"
+    const event = { type: 'notification' as const, seenAt: '2026-11-28T11:00:05Z', key: 'reply:3', kind: 'reply' as const, at: '2026-11-28T11:00:00Z', userId: '200', handle: 'grace_ships', postId: '2', postText: own, tweetId: '3', text: '@someone in that sense there is no guarantee', thread: { complete: true, turns: [{ id: '1', handle: 'grace_ships', fromOwner: false, text: 'why build your own editor when you can contribute to one that exists', url: 'https://x.com/grace_ships/status/1' }, { id: '2', handle: 'someone', fromOwner: true, text: own, url: 'https://x.com/i/status/2' }] } }
+    const text = xLiveContext([{ account: 'acct', latest: null, firstLook: false, events: [event] }])!
+    expect(text).toContain('they replied to your post')
+    expect(text).toContain('the thread it answers, oldest first')
+    expect(text).toContain('@grace_ships: "why build your own editor when you can contribute to one that exists" https://x.com/grace_ships/status/1')
+    expect(text).toContain(`the owner: "${own}" https://x.com/i/status/2 <- what it answers`)
+    const refused = xLiveContext([{ account: 'acct', latest: null, firstLook: false, events: [{ ...event, thread: { complete: false, missing: '1', note: 'the governor refused the read: 500 today', turns: event.thread.turns.slice(1) } }] }])!
+    expect(refused).toContain('context incomplete: the governor refused the read')
+    expect(refused).not.toContain('status/1')
+  })
+
   test('a dropped connection reads as a network error, a 429 as X refusing', () => {
     const at = '2026-11-02T03:00:47Z'
     const dropped = xLiveContext([{ account: 'acct', latest: null, firstLook: false, events: [{ type: 'pollRefused', seenAt: at, error: 'Failed to perform, curl: (35) Recv failure: Connection was reset.' }] }])!

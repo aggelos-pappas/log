@@ -224,3 +224,9 @@ Checked by: code and SubQ
 The storage notice, the accounts and engines block and the hand-rolled advice go through `freshBlock` (`src/agentHooks/sessionBlocks/client.ts`), which keeps one fingerprint per session and block in log.db's `state` (scope `hookBlocks`, pruned after `BLOCKS_KEEP_MS`) and returns the text only when that session hasn't seen the same fingerprint. The storage fingerprint leaves numbers out (`numbersOut`), so a notice comes back only when another warning starts or stops; the accounts fingerprint (`accountsFingerprint`) leaves out each open session's pid and call count and the checked clock, and counts requests in steps of `REQUESTS_BUCKET`, so it comes back when a session state, a pause or the writes change; the hand-rolled advice is shown once per session for each label and target, while every call is still counted (a call with no session id gets it every time). A `SessionStart` that is not a fresh start (resume, clear, compact: `resumedSession`) always says them again.
 
 Checked by: code and SubQ
+
+### REQ-HOOKS-35: A reply in a chat arrives with the thread it answers
+
+When a new message in the pending read replies to another one (Discord's reply, Slack's thread), the conversation block adds the thread it belongs to (`replyLines` in `src/inbox/pending/client.ts`): the parent chain up to the root, read from log.db's `messages` by `replyToKey` (`replyChainOf`), plus the earlier replies to the same parent, oldest first, the last `THREAD_TURNS` turns, each cut at `THREAD_CHARS`, the owner's turns named as the owner and the message it answers marked. Lines the block already shows are not repeated; when only those, it names the one it answers. No platform is read; a parent the .db doesn't hold is said as incomplete context with the read tool to use. Other people's turns pass the judge.
+
+Checked by: code and SubQ
