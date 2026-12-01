@@ -1,11 +1,10 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { BM25, tokenize } from 'bm25s'
 import { VectorDB } from 'verso-db'
 import type { Collection } from 'verso-db'
-import { chunksOf, onePerPerson } from '../../search/conversations/helpers/index'
+import { chunksOf, indexReadable, onePerPerson, readIndexJson, withIndexLock } from '../../search/conversations/helpers/index'
 import type { Chunk, Conversation, Embedder } from '../../search/conversations/types'
-import { searchRoot } from '../../search/conversations/client'
+import { searchRoot, writeKeywordAndChunks } from '../../search/conversations/client'
 
 type ChunkMeta = { platform: string; account: string; conversationId: string; at: string }
 type Store = Awaited<ReturnType<typeof VectorDB.open>>
@@ -37,6 +36,7 @@ export class SearchStage {
   private collection: Collection<ChunkMeta> | null = null
   private embedded = 0
   private created = false
+  private made = false
   private started = performance.now()
 
   constructor(embedder: Embedder, dir = conversationsDir(), batch = 64) {
@@ -47,9 +47,10 @@ export class SearchStage {
 
   private load(): Map<string, Chunk> {
     if (this.held) return this.held
-    const file = join(this.dir, 'chunks.json')
-    const chunks = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Chunk[]) : []
-    this.created = !existsSync(file) || !existsSync(join(this.dir, 'model.json'))
+    const readable = indexReadable(this.dir)
+    if (!readable && existsSync(join(this.dir, 'chunks.json'))) rmSync(this.dir, { recursive: true, force: true })
+    const chunks = readable ? readIndexJson<Chunk[]>(join(this.dir, 'chunks.json')) : []
+    this.created = !readable
     this.held = new Map(chunks.map((c) => [c.id, c]))
     return this.held
   }
@@ -71,14 +72,17 @@ export class SearchStage {
       this.pending.delete(id)
     }
     if (!changed.length && !this.gone.size) return { chunks: fresh.length, embedded: 0 }
-    await this.open()
-    const removal = [...this.gone].filter((id) => held.has(id))
-    if (removal.length) await this.collection!.delete(removal)
-    for (let start = 0; start < changed.length; start += this.batch) {
-      const slice = changed.slice(start, start + this.batch)
-      const vectors = await this.embedder.embed(slice.map((c) => c.text))
-      await this.collection!.upsert(slice.map((c, i) => ({ id: c.id, vector: vectors[i], metadata: metaOf(c) })))
-    }
+    await withIndexLock(this.dir, async () => {
+      await this.open()
+      const removal = [...this.gone].filter((id) => held.has(id))
+      if (removal.length) await this.collection!.delete(removal)
+      for (let start = 0; start < changed.length; start += this.batch) {
+        const slice = changed.slice(start, start + this.batch)
+        const vectors = await this.embedder.embed(slice.map((c) => c.text))
+        await this.collection!.upsert(slice.map((c, i) => ({ id: c.id, vector: vectors[i], metadata: metaOf(c) })))
+      }
+      await this.close()
+    })
     this.embedded += changed.length
     return { chunks: fresh.length, embedded: changed.length }
   }
@@ -87,9 +91,10 @@ export class SearchStage {
     if (this.collection) return
     mkdirSync(this.dir, { recursive: true })
     this.db = await VectorDB.open({ path: join(this.dir, 'vectors') })
-    this.collection = this.created
+    this.collection = this.created && !this.made
       ? await this.db.createCollection<ChunkMeta>('chunks', { vector: { dimensions: this.embedder.dimensions, metric: 'cosine' }, index: { type: 'hnsw', profile: 'balanced' } })
       : await this.db.collection<ChunkMeta>('chunks')
+    this.made = true
   }
 
   pendingCount(): number {
@@ -109,12 +114,7 @@ export class SearchStage {
     for (const [id, chunk] of this.pending) held.set(id, chunk)
     const chunks = [...held.values()]
     await this.close()
-    mkdirSync(this.dir, { recursive: true })
-    writeFileSync(join(this.dir, 'chunks.json'), JSON.stringify(chunks))
-    writeFileSync(join(this.dir, 'model.json'), JSON.stringify({ model: this.embedder.model, dimensions: this.embedder.dimensions, builtAt: new Date().toISOString() }))
-    const keyword = new BM25()
-    keyword.index(tokenize(chunks.map((c) => c.text)))
-    await keyword.save(join(this.dir, 'bm25'))
+    await withIndexLock(this.dir, () => writeKeywordAndChunks(this.dir, chunks, this.embedder))
     this.pending.clear()
     this.gone.clear()
     this.embedded = 0
@@ -142,6 +142,6 @@ export async function embedConversations(conversations: readonly Conversation[],
 }
 
 export function chunkCountOf(dir = conversationsDir()): number {
-  const file = join(dir, 'chunks.json')
-  return existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as Chunk[]).length : 0
+  if (!indexReadable(dir)) return 0
+  return readIndexJson<Chunk[]>(join(dir, 'chunks.json')).length
 }
