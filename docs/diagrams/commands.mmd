@@ -486,7 +486,7 @@ flowchart TB
   cli --> c_tiktokDelete
   mcp --> c_tiktokDelete
   cli --> c_tiktokSearch
-  mcp --> c_tiktokSearch
+  c_tiktokSearch -.- terminal
   cli --> c_tiktokScrape
   mcp --> c_tiktokScrape
   f_deletePost["facebookFlowDeletePost: flow run deletePost"]
