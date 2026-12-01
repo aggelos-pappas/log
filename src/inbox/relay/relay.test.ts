@@ -102,6 +102,7 @@ describe("who stopped a catch-up", () => {
   test("a network failure or our own crash isn't the platform refusing", () => {
     expect(notThePlatform("DNSError: Failed to perform, curl: (6) Could not resolve host: api.x.com.")).toBe(true);
     expect(notThePlatform("xSessionHostError: name 'XCHAT_MEDIA_PART_BYTES' is not defined")).toBe(true);
+    expect(notThePlatform("reading 1573640392803492002: platformError: channel 1573640392803492002 messages: the network dropped, Discord didn't answer")).toBe(true);
     expect(notThePlatform("CertificateVerifyError: Failed to perform, curl: (60) SSL: certificate subject name 'www.example.com' does not match target hostname 'api.x.com'")).toBe(true);
   });
 

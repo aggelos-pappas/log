@@ -59,7 +59,7 @@ export interface CatchUpActors {
   log: (line: string) => void
 }
 
-export const NETWORK_FAILURE = /could not resolve host|curl: \(\d+\)|operation timed out|timed out|timeout|connection (reset|refused|aborted|closed|lost)|failed to connect|network is unreachable|getaddrinfo|econnreset|econnrefused|etimedout|enotfound|ssl|tls|certificate|handshake/i
+export const NETWORK_FAILURE = /could not resolve host|curl: \(\d+\)|operation timed out|timed out|timeout|connection (reset|refused|aborted|closed|lost)|failed to connect|network is unreachable|getaddrinfo|econnreset|econnrefused|etimedout|enotfound|ssl|tls|certificate|handshake|network dropped|didn'?t answer|did not answer|socket hang up|other side closed/i
 
 export const PLATFORM_REFUSAL = /\b(429|226|344)\b|soft.?block|rate.?limit|too many requests|\bsuspended\b|\b(?:locked|lockout)\b/i
 
