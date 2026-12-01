@@ -78,8 +78,8 @@ const tool = (name: string) => frame.tools.querySelector(`[data-ref="${name}"]`)
 const canvas = frame.canvas;
 
 type Source = "cast" | "pull" | "voxl" | null;
-const state: { account: string | null; view: View | null; revision: string | null; live: boolean; hasControl: boolean; pending: boolean; queue: Input[]; stream: VoxlStream | null; voxl: VoxlConnection | null; finished: boolean; closed: boolean; autoMode: boolean; mode: string; streamAsked: boolean; seq: number; cast: AbortController | null; castTried: boolean; looping: boolean; torn: boolean; frames: number; source: Source; stateAt: number; error: string | null; castAt: number; moved: boolean; visible: boolean; claim: LiveClaim | null; relay: RelayControl | null; noCalls: boolean; reconnects: number; failure: string | null } = {
-  account: null, view: null, revision: null, live: false, hasControl: false, pending: false, queue: [], stream: null, voxl: null, finished: false, closed: false, autoMode: false, mode: "inline", streamAsked: false, seq: 0, cast: null, castTried: false, looping: false, torn: false, frames: 0, source: null, stateAt: 0, error: null, castAt: 0, moved: false, visible: true, claim: null, relay: null, noCalls: false, reconnects: 0, failure: null,
+const state: { account: string | null; view: View | null; revision: string | null; live: boolean; hasControl: boolean; pending: boolean; queue: Input[]; stream: VoxlStream | null; voxl: VoxlConnection | null; finished: boolean; closed: boolean; autoMode: boolean; mode: string; streamAsked: boolean; seq: number; cast: AbortController | null; castTried: boolean; looping: boolean; torn: boolean; frames: number; source: Source; stateAt: number; error: string | null; castAt: number; moved: boolean; visible: boolean; claim: LiveClaim | null; relay: RelayControl | null; noCalls: boolean; reconnects: number; failure: string | null; stage: string } = {
+  account: null, view: null, revision: null, live: false, hasControl: false, pending: false, queue: [], stream: null, voxl: null, finished: false, closed: false, autoMode: false, mode: "inline", streamAsked: false, seq: 0, cast: null, castTried: false, looping: false, torn: false, frames: 0, source: null, stateAt: 0, error: null, castAt: 0, moved: false, visible: true, claim: null, relay: null, noCalls: false, reconnects: 0, failure: null, stage: "Waiting for Claude to hand this card log's answer",
 };
 const MOUNTED = `${Date.now()}${Math.random().toString(36).slice(2, 10)}`;
 const STATE_EVERY_MS = 1000;
@@ -114,7 +114,7 @@ function render(): void {
     connecting: moved ? false : status.connecting,
     failed: moved ? false : status.failed,
     label: moved ? MOVED_TITLE : status.label,
-    note: moved ? MOVED_NOTE : status.note,
+    note: moved ? MOVED_NOTE : (status.note ?? (status.connecting ? state.stage : null)),
     coverActions: moved ? [{ id: "here", label: SHOW_HERE, icon: "screen", primary: true }] : stuck ? [{ id: "retry", label: TRY_AGAIN, icon: "screen", primary: true }] : [],
     address: view?.address ?? null,
     generation: view?.generation ?? null,
@@ -134,12 +134,32 @@ function render(): void {
   tool("full").innerHTML = state.mode === "fullscreen" ? ICONS.shrink : ICONS.expand;
 }
 
-async function call(name: string, args: Record<string, unknown>): Promise<ToolAnswer> {
+const CALL_TIMEOUT_MS = 10_000;
+
+function setStage(text: string): void {
+  if (state.stage === text) return;
+  state.stage = text;
   try {
-    return (await app.callServerTool({ name, arguments: args })) as ToolAnswer;
+    render();
+  } catch {
+    root.dataset.stage = text;
+  }
+}
+
+async function call(name: string, args: Record<string, unknown>): Promise<ToolAnswer> {
+  setStage(`Asking log through Claude (${name})`);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`Claude didn't pass this card's ${name} call to log within ${CALL_TIMEOUT_MS / 1000} s`)), CALL_TIMEOUT_MS);
+  });
+  try {
+    return (await Promise.race([app.callServerTool({ name, arguments: args }), late])) as ToolAnswer;
   } catch (error) {
-    if (callsUnavailable(error)) state.noCalls = true;
+    if (callsUnavailable(error) || (error instanceof Error && error.message.startsWith("Claude didn't pass"))) state.noCalls = true;
+    setStage(`Claude didn't pass the card's call to log: ${failureText(error)}`);
     throw error;
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -237,7 +257,10 @@ function startCast(url: string): void {
   })
     .catch((error: unknown) => {
       if (error instanceof Error && error.message === "browserStreamReplaced" && state.cast === control) moveAway();
-      else if (!control.signal.aborted) state.failure = failureText(error);
+      else if (!control.signal.aborted) {
+        state.failure = failureText(error);
+        setStage(`The stream stopped: ${state.failure}`);
+      }
     })
     .finally(() => {
       if (state.cast !== control) return;
@@ -351,6 +374,7 @@ async function step(): Promise<void> {
   }
   if (view.streamKind === "cast" && !state.castTried && typeof fetch === "function" && relayFor(view) && state.account) {
     state.castTried = true;
+    setStage(`Opening the stream at ${relayFor(view)!.origin}`);
     startCast(relayStreamUrl(relayFor(view)!, state.account));
     return;
   }
@@ -591,6 +615,7 @@ if (typeof IntersectionObserver === "function") {
     state.visible = visible;
     if (!visible) {
       pause();
+      setStage("Paused while this card is scrolled out of view");
       return;
     }
     void loop();
@@ -608,6 +633,7 @@ document.addEventListener("visibilitychange", () => {
 
 app.ontoolinput = (params) => {
   const account = (params.arguments as { account?: unknown } | undefined)?.account;
+  setStage(typeof account === "string" ? `Claude asked log to show ${account}'s browser; waiting for log's answer` : "Claude started the call; waiting for log's answer");
   if (typeof account === "string") {
     state.account = account;
     claimFor(account);
@@ -620,6 +646,7 @@ app.ontoolresult = (result) => {
   const view = given && typeof given.phase === "string" ? given : null;
   const relay = relayOf(answer.structuredContent?.relay);
   if (relay) state.relay = relay;
+  setStage(relay ? `Got log's answer; next, the stream at ${relay.origin}` : view ? "Got log's answer, but it has no stream address; asking log through Claude instead" : "Got log's answer, but it has no browser in it");
   const account = (answer.structuredContent?.json as { signIn?: { account?: unknown } } | undefined)?.signIn?.account;
   if (!view && relay && typeof account === "string" && !state.account) {
     state.account = account;
