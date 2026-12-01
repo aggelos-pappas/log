@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { relayOrigin, relayTicket, ViewerError, VIEWER_ERROR_TEXT, viewerFrame, viewerInput, viewerState, voxlOrigins } from "../../../browser/viewer/index.ts";
+import { relayOrigin, relayReachableOrigin, relayTicket, ViewerError, VIEWER_ERROR_TEXT, viewerFrame, viewerInput, viewerState, voxlOrigins } from "../../../browser/viewer/index.ts";
 import type { RelayControl, ViewerView } from "../../../browser/viewer/index.ts";
 import { browserViewJson, browserViewLocation, browserViewText } from "../../../cli/browser/index.ts";
 import type { BrowserViewLocation } from "../../../cli/browser/index.ts";
@@ -128,7 +128,8 @@ export async function runAppTool(name: AppToolName, input: Record<string, unknow
 
 export function browserViewCsp(env: Record<string, string | undefined> = process.env, location: BrowserViewLocation = browserViewLocation(env)): BrowserViewCsp {
   const voxl = voxlOrigins(env.LOG_VOXL_URL?.trim());
-  return { connectDomains: location === "local" ? [...voxl, relayOrigin(env)] : voxl, resourceDomains: [] };
+  const reachable = relayReachableOrigin(env);
+  return { connectDomains: location === "local" ? [...voxl, relayOrigin(env), ...(reachable ? [reachable] : [])] : voxl, resourceDomains: [] };
 }
 
 export function browserViewResource() {

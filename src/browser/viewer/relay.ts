@@ -30,6 +30,21 @@ export function relayOrigin(env: Record<string, string | undefined> = process.en
   return `http://127.0.0.1:${relayPort(env)}`
 }
 
+export function relayReachableOrigin(env: Record<string, string | undefined> = process.env): string | null {
+  const given = env.LOG_BROWSER_STREAM_URL?.trim()
+  if (!given) return null
+  try {
+    const url = new URL(given)
+    return url.protocol === 'https:' && !url.username && !url.password ? url.origin : null
+  } catch {
+    return null
+  }
+}
+
+export function relayCardOrigin(env: Record<string, string | undefined> = process.env): string {
+  return relayReachableOrigin(env) ?? relayOrigin(env)
+}
+
 function answer(status: number, body: unknown): Response {
   return new Response(body === null ? null : JSON.stringify(body), { status, headers: { ...RELAY_CORS, 'Cache-Control': 'no-store', ...(body === null ? {} : { 'Content-Type': 'application/json' }) } })
 }
@@ -188,5 +203,5 @@ export interface RelayControl {
 export async function relayControl(account: string, seconds: number = CONTROL_SECONDS, env: Record<string, string | undefined> = process.env): Promise<RelayControl | null> {
   if (!(await ensureRelay(env))) return null
   const given = controlToken(account, seconds)
-  return given ? { origin: relayOrigin(env), account, ...given } : null
+  return given ? { origin: relayCardOrigin(env), account, ...given } : null
 }

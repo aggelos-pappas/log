@@ -15,7 +15,7 @@ export interface RelayAnswer<T> {
 export function relayOf(value: unknown): RelayControl | null {
   const row = value as Partial<RelayControl> | null;
   if (!row || typeof row.origin !== "string" || typeof row.control !== "string" || typeof row.generation !== "string") return null;
-  if (!/^http:\/\/(127\.0\.0\.1|localhost|\[::1\]):\d{1,5}$/.test(row.origin)) return null;
+  if (!/^(http:\/\/(127\.0\.0\.1|localhost|\[::1\]):\d{1,5}|https:\/\/[A-Za-z0-9.-]+(:\d{1,5})?)$/.test(row.origin)) return null;
   return { origin: row.origin, control: row.control, generation: row.generation, expiresIn: typeof row.expiresIn === "number" ? row.expiresIn : 0 };
 }
 
