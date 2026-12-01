@@ -67,4 +67,17 @@ describe("the loopback stream relay a view on this machine reads", () => {
     expect(frameAfter("3")).toBe(0);
     expect(frameAfter(1.5)).toBe(0);
   });
+
+  test("a relay asked on another port gets its own server, not the answer cached for the first port", async () => {
+    const ports: number[] = [];
+    relayDeps.serve = (port) => {
+      if (port === DEFAULT_RELAY_PORT) throw new Error("EADDRINUSE");
+      ports.push(port);
+      return { stop: () => {} };
+    };
+    relayDeps.probe = async () => true;
+    expect(await ensureRelay({})).toBe(true);
+    expect(await ensureRelay({ LOG_BROWSER_STREAM_PORT: "50999" })).toBe(true);
+    expect(ports).toEqual([50999]);
+  });
 });

@@ -53,7 +53,7 @@ export const RELAY_HITS_FILE = join(homedir(), '.logCli', 'mcp', 'relayHits.json
 
 export function relayHit(request: Request, status: number, at: Date = new Date()): Record<string, unknown> {
   const url = new URL(request.url)
-  return { at: at.toISOString(), method: request.method, path: url.pathname, origin: request.headers.get('origin'), site: request.headers.get('sec-fetch-site'), mode: request.headers.get('sec-fetch-mode'), privateNetwork: request.headers.get('access-control-request-private-network'), status }
+  return { at: at.toISOString(), method: request.method, path: url.pathname, origin: request.headers.get('origin'), site: request.headers.get('sec-fetch-site'), mode: request.headers.get('sec-fetch-mode'), privateNetwork: request.headers.get('Access-Control-Request-Private-Network'), status }
 }
 
 export async function recordedAnswer(request: Request): Promise<Response> {
@@ -163,7 +163,11 @@ function watchShared(env: Record<string, string | undefined>): void {
   ;(watch as { unref?: () => void }).unref?.()
 }
 
+let runningPort: number | null = null
+
 export function ensureRelay(env: Record<string, string | undefined> = process.env): Promise<boolean> {
+  if (running && runningPort !== relayPort(env)) stopRelay()
+  runningPort = relayPort(env)
   running ??= (async () => {
     try {
       server = relayDeps.serve(relayPort(env))
@@ -184,6 +188,7 @@ export function stopRelay(): void {
   server?.stop(true)
   server = null
   running = null
+  runningPort = null
 }
 
 export async function relayTicket(account: string, generation: unknown, seconds: number = TICKET_SECONDS, env: Record<string, string | undefined> = process.env): Promise<{ url: string; expiresIn: number } | null> {
