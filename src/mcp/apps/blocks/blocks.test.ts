@@ -112,7 +112,7 @@ describe("the blocks card is wired like log's other MCP Apps", () => {
     expect(page.mimeType).toBe("text/html;profile=mcp-app");
     expect(page.text.startsWith("<!doctype html>")).toBe(true);
     expect(page.text).toContain('<div id="root"></div>');
-    expect(page.text).toContain("hb-blocks");
+    expect(page.text).toContain("logBlocksHead");
     expect(page.text).not.toMatch(/<script[^>]+src=/);
   }, 60_000);
 });
