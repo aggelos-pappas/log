@@ -49,4 +49,11 @@ describe("log setup puts the live browser card's server in Claude desktop's own 
     expect(installClaudeDesktop(true)?.changed.length).toBe(1);
     expect(dry.written).toEqual({});
   });
+
+  test("a folder Claude moved its data out of is skipped", () => {
+    const moved = stub({ "claude_desktop_config.json": "{}" }, ["claude_store1", "R\Claude"]);
+    claudeDesktopDeps.list = (dir) => (dir.endsWith("Claude-Data") ? ["claude_store1"] : dir.endsWith("Claude") ? [".user-data-left.claude_store1"] : []);
+    expect(installClaudeDesktop()?.paths.every((path) => path.includes("claude_store1"))).toBe(true);
+    expect(Object.keys(moved.written).length).toBe(1);
+  });
 });

@@ -61,7 +61,7 @@ export function claudeDesktopDirs(): string[] {
   } else {
     candidates.push(join(env.XDG_CONFIG_HOME ?? join(home, ".config"), "Claude"));
   }
-  return candidates.filter((dir) => claudeDesktopDeps.exists(dir));
+  return candidates.filter((dir) => claudeDesktopDeps.exists(dir) && !claudeDesktopDeps.list(dir).some((name) => name.startsWith(".user-data-left")));
 }
 
 function sameEntry(given: unknown, entry: ClaudeDesktopEntry): boolean {
