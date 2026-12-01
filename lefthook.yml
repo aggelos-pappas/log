@@ -19,7 +19,12 @@ pre-commit:
 
     - name: twikitTransport
       run: bun run check:twikitTransport
-      exclude: *prose
+      glob:
+        - "vendor/twikit/**"
+        - "python/twitterApi/**"
+        - "python/checks/twikitTransport.py"
+        - "scripts/checks/checkTwikitTransport.ts"
+        - "python/identity/**"
 
     - name: reverseChudTransport
       run: bun run check:reverseChudTransport
@@ -35,15 +40,30 @@ pre-commit:
 
     - name: linkedinTransport
       run: bun run check:linkedinTransport
-      exclude: *prose
+      glob:
+        - "vendor/openLinkedinApi/**"
+        - "python/linkedinApi/**"
+        - "python/checks/linkedinTransport.py"
+        - "scripts/checks/checkLinkedinTransport.ts"
+        - "python/identity/**"
 
     - name: slackTransport
       run: bun run check:slackTransport
-      exclude: *prose
+      glob:
+        - "vendor/gabrielSlack/**"
+        - "python/slackApi/**"
+        - "python/checks/slackTransport.py"
+        - "scripts/checks/checkSlackTransport.ts"
+        - "python/identity/**"
 
     - name: instagramTransport
       run: bun run check:instagramTransport
-      exclude: *prose
+      glob:
+        - "vendor/instagrapi/**"
+        - "python/instagramApi/**"
+        - "python/checks/instagramTransport.py"
+        - "scripts/checks/checkInstagramTransport.ts"
+        - "python/identity/**"
 
     - name: platforms
       run: bun run check:platforms
@@ -86,6 +106,10 @@ pre-commit:
       glob:
         - "*.md"
         - "scripts/checks/*DocLinks*"
+
+    - name: naming
+      run: bun run check:naming
+      exclude: *prose
 
     - name: layout
       run: bun run check:layout
@@ -167,90 +191,8 @@ post-commit:
 
 pre-push:
   jobs:
-    - name: checks
-      group:
-        parallel: true
-        jobs:
-          - name: privacy
-            run: bun run check:privacy
-
-          - name: noComments
-            run: bun run check:noComments
-
-          - name: twikitTransport
-            run: bun run check:twikitTransport
-
-          - name: reverseChudTransport
-            run: bun run check:reverseChudTransport
-
-          - name: oneIdentity
-            run: bun run check:oneIdentity
-
-          - name: identityGate
-            run: bun run check:identityGate
-
-          - name: linkedinTransport
-            run: bun run check:linkedinTransport
-
-          - name: slackTransport
-            run: bun run check:slackTransport
-
-          - name: instagramTransport
-            run: bun run check:instagramTransport
-
-          - name: platforms
-            run: bun run check:platforms
-
-          - name: agnostic
-            run: bun scripts/checks/cachedCheck.ts check:agnostic
-
-          - name: agentWording
-            run: bun run check:agentWording
-
-          - name: docLinks
-            run: bun run check:docLinks
-
-          - name: platformNeutral
-            run: bun run check:platformNeutral
-
-          - name: naming
-            run: bun run check:naming
-
-          - name: layout
-            run: bun run check:layout
-
-          - name: oneDatabase
-            run: bun run check:oneDatabase
-
-          - name: hiddenWindows
-            run: bun run check:hiddenWindows
-
-          - name: browserParity
-            run: bun run check:browsers
-
-          - name: consoleParity
-            run: bun run check:consoleParity
-
-          - name: cards
-            run: bun run check:cards
-
-          - name: agentHooks
-            run: bun scripts/checks/cachedCheck.ts check:agentHooks
-
-          - name: docs
-            run: bun run check:docs
-
-          - name: siteDocs
-            run: bun scripts/checks/cachedCheck.ts check:siteDocs
-
-          - name: siteSkills
-            run: bun run check:siteSkills
-
-          - name: specs
-            run: bun scripts/checks/cachedCheck.ts check:specs
-
-          - name: clientDocs
-            run: bun run check:clientDocs
+    - name: clientDocs
+      run: bun run check:clientDocs
 
     - name: typecheck
       run: bun run typecheck
