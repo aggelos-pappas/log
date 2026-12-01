@@ -83,7 +83,7 @@ export function renderSurface(entries: readonly CommandEntry[], flows: readonly 
   out.push(
     "### Every command",
     "",
-    `Every command also takes ${GLOBAL_FLAGS.map(flagText).join(", ")} (this run's proxy speed limit, rule 33). \`--live\` acts on the platform and over MCP needs \`confirmLive: true\`; \`--bypass\` needs \`confirmBypass: true\` (rules 8, 10, 20).`,
+    `Every command also takes ${GLOBAL_FLAGS.map(flagText).join(", ")} (this run's proxy speed limit, rule 33). \`--live\` acts on the platform and over MCP needs \`confirmLive: true\` (rules 8, 10).`,
     "",
     "| Command | What it does | Platform | Flags | Engine | Browser | MCP tool | Hooks: shell · MCP | Live log | Rules |",
     "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |",

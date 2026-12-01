@@ -26,15 +26,14 @@ import { renderConnect, renderDoctor, renderLoss, renderScan, summarizeConnect }
 export * from "./helpers/index.ts";
 
 export const DOCTOR_USAGE = "Usage: log facebook doctor [--json]";
-export const CONNECT_USAGE = "Usage: log facebook connect --account <accountName> [--noPrompt] [--wait <seconds>] [--bypass] [--now]";
+export const CONNECT_USAGE = "Usage: log facebook connect --account <accountName> [--noPrompt] [--wait <seconds>] [--now]";
 
 export const CONNECT_WAIT_SECONDS = 600;
-export const SCAN_USAGE = "Usage: log facebook scan --account <accountName> [--json] [--bypass]\nRetired (#339): Marketplace listings were kept in Twenty, which log no longer uses.";
-export const STATUS_USAGE = "Usage: log facebook status <listingId> --account <accountName> [--json] [--bypass]";
+export const SCAN_USAGE = "Usage: log facebook scan --account <accountName> [--json]\nRetired (#339): Marketplace listings were kept in Twenty, which log no longer uses.";
+export const STATUS_USAGE = "Usage: log facebook status <listingId> --account <accountName> [--json]";
 
 export const FACEBOOK_ACCOUNT_FLAG: FlagSpec = { name: "account", kind: "string", required: true, description: "The Facebook socialAccount's accountName" };
 
-export const BYPASS_FLAG: FlagSpec = { name: "bypass", kind: "boolean", bypass: true, description: "Outside the account's waking hours, only when the owner asked (rule 86)" };
 
 export const DOCTOR_INPUT: CommandInput = { forms: [{ words: [], summary: "Check python, facebook-camofox-client, Camoufox, the accounts, and which Facebook accounts may run", positionals: [], flags: [JSON_FLAG] }] };
 
@@ -48,14 +47,13 @@ export const CONNECT_INPUT: CommandInput = {
         FACEBOOK_ACCOUNT_FLAG,
         { name: "wait", kind: "integer", min: 10, max: 1800, description: `How long anything it can't handle waits for the owner in the visible window, in seconds (default ${CONNECT_WAIT_SECONDS})` },
         { name: "noPrompt", kind: "boolean", description: "Never prompt in the terminal (always set over MCP)" },
-        BYPASS_FLAG,
         { name: "now", kind: "boolean", description: "Skip the 10-minute launch gap only (rule 35)" },
       ],
     },
   ],
 };
 
-export const SCAN_INPUT: CommandInput = { forms: [{ words: [], summary: "Retired (#339): Read Marketplace > Selling live for one account and update its listings", positionals: [], flags: [FACEBOOK_ACCOUNT_FLAG, JSON_FLAG, BYPASS_FLAG] }] };
+export const SCAN_INPUT: CommandInput = { forms: [{ words: [], summary: "Retired (#339): Read Marketplace > Selling live for one account and update its listings", positionals: [], flags: [FACEBOOK_ACCOUNT_FLAG, JSON_FLAG] }] };
 
 export const STATUS_INPUT: CommandInput = {
   forms: [
@@ -63,7 +61,7 @@ export const STATUS_INPUT: CommandInput = {
       words: [],
       summary: "Open one Marketplace item page live and classify its status",
       positionals: [{ name: "listingId", kind: "string", required: true, description: "The Marketplace listing id" }],
-      flags: [FACEBOOK_ACCOUNT_FLAG, JSON_FLAG, BYPASS_FLAG],
+      flags: [FACEBOOK_ACCOUNT_FLAG, JSON_FLAG],
     },
   ],
 };
@@ -74,7 +72,6 @@ export async function openAccount(
   usage: string,
   value: string | true | undefined,
   purpose: RunPurpose,
-  bypassHours = false,
   withLogin = false,
   skipLaunchGap = false,
 ): Promise<{ account: FacebookAccount; run: PreparedRun; login: LoginSecrets | null } | CommandResult> {
@@ -93,7 +90,7 @@ export async function openAccount(
       return refuseError(name, error);
     }
   }
-  const prepared = prepareRun(account, purpose, { now: (context.now ?? (() => new Date()))(), bypassHours, login, action: name, skipLaunchGap });
+  const prepared = prepareRun(account, purpose, { now: (context.now ?? (() => new Date()))(), login, action: name, skipLaunchGap });
   if (!prepared.ok) return refuse(name, prepared.code, prepared.detail);
   return { account, run: prepared.run, login };
 }
@@ -223,13 +220,13 @@ export const connectCommand: Command = {
   effect: "browser",
   input: CONNECT_INPUT,
   summary: "Sign a Facebook account in through its proxy (the connect machine), save its cookies",
-  args: "--account <name> [--noPrompt] [--wait <seconds>] [--bypass] [--now]",
+  args: "--account <name> [--noPrompt] [--wait <seconds>] [--now]",
   async run(context, argv) {
     const parsed = parseArgs(argv, parserSpecOf(CONNECT_INPUT));
     if (!parsed.ok) return refuseInput("facebook connect", parsed.error, CONNECT_USAGE);
     const noPrompt = Boolean(parsed.flags["noPrompt"]);
     const waitSeconds = numberOf(parsed, "wait") ?? CONNECT_WAIT_SECONDS;
-    const opened = await openAccount(context, "connect", CONNECT_USAGE, parsed.flags["account"], "connect", Boolean(parsed.flags["bypass"]), noPrompt, Boolean(parsed.flags["now"]));
+    const opened = await openAccount(context, "connect", CONNECT_USAGE, parsed.flags["account"], "connect", noPrompt, Boolean(parsed.flags["now"]));
     if (!("run" in opened)) return opened;
     const { account, run, login } = opened;
     return withRun(context, "connect", account, run, async () => {
@@ -320,11 +317,11 @@ export const scanCommand: Command = {
   effect: "browser",
   input: SCAN_INPUT,
   summary: "Retired (#339): the Selling scan",
-  args: "--account <name> [--json] [--bypass]",
+  args: "--account <name> [--json]",
   async run(context, argv) {
     const parsed = parseArgs(argv, parserSpecOf(SCAN_INPUT));
     if (!parsed.ok) return refuseInput("facebook scan", parsed.error, SCAN_USAGE);
-    const opened = await openAccount(context, "scan", SCAN_USAGE, parsed.flags["account"], "run", Boolean(parsed.flags["bypass"]));
+    const opened = await openAccount(context, "scan", SCAN_USAGE, parsed.flags["account"], "run");
     if (!("run" in opened)) return opened;
     const { account, run } = opened;
     return withRun(context, "scan", account, run, async () => {
@@ -355,14 +352,14 @@ export const statusCommand: Command = {
   effect: "browser",
   input: STATUS_INPUT,
   summary: "Open one Marketplace item page live and classify its status",
-  args: "<listingId> --account <name> [--json] [--bypass]",
+  args: "<listingId> --account <name> [--json]",
   async run(context, argv) {
     const parsed = parseArgs(argv, parserSpecOf(STATUS_INPUT));
     if (!parsed.ok) return refuseInput("facebook status", parsed.error, STATUS_USAGE);
     const [listingId, extra] = parsed.positionals;
     if (listingId === undefined) return { code: 1, error: "inputInvalid", stderr: `log facebook status: a listing id is required\n${STATUS_USAGE}` };
     if (extra !== undefined) return { code: 1, error: "inputInvalid", stderr: `log facebook status: unexpected argument "${extra}"\n${STATUS_USAGE}` };
-    const opened = await openAccount(context, "status", STATUS_USAGE, parsed.flags["account"], "run", Boolean(parsed.flags["bypass"]));
+    const opened = await openAccount(context, "status", STATUS_USAGE, parsed.flags["account"], "run");
     if (!("run" in opened)) return opened;
     const { account, run } = opened;
     return withRun(context, "status", account, run, async () => {

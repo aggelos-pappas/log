@@ -142,7 +142,7 @@ export function askAiPrompt(platform: Platform) {
     '- One command, `log`, and one MCP server, `logMcp`, so Claude Code, Codex or Cursor can run every command as a tool.',
     '- Nothing acts until I say so: anything that sends, posts or likes is a dry run until `--live`, and replies wait for my approval.',
     '- Safety, with the test for each control and what is not done yet: https://github.com/matthewdonsemail-lab/log/blob/main/docs/trust.md',
-    '- Each account keeps its own daily limits, pacing between actions and waking hours in its home timezone.',
+    '- Each account keeps its own daily limits and pacing between actions.',
     '- Platforms: X, Facebook (Marketplace and groups), Discord, Slack, Instagram, Reddit and LinkedIn.',
     '- Install: curl -fsSL https://log.listeningkit.com/install.sh | sh, then `claude mcp add log -- logMcp`.',
     '',

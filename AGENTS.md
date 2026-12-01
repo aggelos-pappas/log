@@ -50,7 +50,7 @@ For platform work, read the relevant skill/use-case and current domain spec. Pla
 
 31. 2026-10-19 · Turn a repeatable recorded browser procedure into its flow, deterministic machine, documentation and matching CLI/MCP surface. Confirm each consequential step by the request and answer it causes.
 
-35. 2026-10-19 · Browser work uses one account browser through its active day, with actions as tabs/steps; close only for a logged lifecycle reason. Preserve existing proxy-country, locale/timezone, device/profile, headed visibility, capture, active-hours and launch-budget gates. Keep checkpoint stops and account-specific constraints in the browser/flow guides. Do not create a fresh browser per action.
+35. 2026-12-02 · Browser work uses one account browser through its day, with actions as tabs/steps; close only for a logged lifecycle reason. Preserve existing proxy-country, locale/timezone, device/profile, headed visibility, capture and launch-budget gates. Keep checkpoint stops and account-specific constraints in the browser/flow guides. Do not create a fresh browser per action.
 
 38. 2026-10-19 · Do not introduce discussions of Meta/Facebook rules, terms, eligibility or account ownership unless The owner raises them.
 
@@ -80,7 +80,7 @@ For platform work, read the relevant skill/use-case and current domain spec. Pla
 
 83. 2026-10-25 · New platforms use the existing scaffold, shared account/session boundary, command/catalog wiring, platform documentation and spec anchors. Native hosted scaffolds must not recreate a Twenty dependency.
 
-86. 2026-10-26 · Governor, waking-hours, voice-gate and other overrides apply only when The owner asks for the specific supported override. Overrides never disable unrelated gates.
+86. 2026-12-02 · Governor, voice-gate and other overrides apply only when The owner asks for the specific supported override. Overrides never disable unrelated gates.
 
 89. 2026-10-26 · Find conversational context by scoped search and existing private records. Do not reread every thread for a single person or task.
 

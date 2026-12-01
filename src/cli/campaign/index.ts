@@ -10,7 +10,7 @@ import { liveThroughAction } from "../../platformKit/action/index.ts";
 export const CAMPAIGN_USAGE = [
   "Usage: log facebook campaign fill --campaign <agencyCampaignId> --from <agencyListingId> --accounts <n>",
   "       log facebook campaign heal --campaign <agencyCampaignId>",
-  "       log facebook campaign run  --campaign <agencyCampaignId> [--live] [--bypass]",
+  "       log facebook campaign run  --campaign <agencyCampaignId> [--live]",
   "       log facebook campaign show --campaign <agencyCampaignId> [--json]",
   "Retired (#339): Marketplace listings were kept in Twenty, which log no longer uses.",
 ].join("\n");
@@ -32,7 +32,7 @@ export const CAMPAIGN_INPUT: CommandInput = {
       liveEffect: "write",
       summary: "Retired (#339): Publish the campaign's READY listings (a dry run unless live)",
       positionals: [],
-      flags: [CAMPAIGN, { name: "live", kind: "boolean", live: true, description: "Publish them on Facebook, only when the owner asked (rule 8)" }, { name: "bypass", kind: "boolean", bypass: true, description: "Outside the accounts' waking hours, only when the owner asked (rule 86)" }],
+      flags: [CAMPAIGN, { name: "live", kind: "boolean", live: true, description: "Publish them on Facebook, only when the owner asked (rule 8)" }],
     },
     { words: ["show"], effect: "read", summary: "Retired (#339): The campaign's listings and the account each is on", positionals: [], flags: [CAMPAIGN, JSON_FLAG] },
   ],
@@ -96,7 +96,7 @@ export const campaignCommand: Command = liveThroughAction<Command>({
       const summary: string[] = [];
       let failed = 0;
       for (const listing of ready) {
-        const args = ["--listing", listing.id, ...(parsed.flags["live"] ? ["--live"] : []), ...(parsed.flags["bypass"] ? ["--bypass"] : [])];
+        const args = ["--listing", listing.id, ...(parsed.flags["live"] ? ["--live"] : [])];
         const result = await publishCommand.run(context, args);
         if (result.code !== 0) failed++;
         summary.push(`  ${listing.id} "${listing.title}": ${result.code === 0 ? "ok" : (result.stderr ?? result.stdout ?? "").split("\n")[0]}`);

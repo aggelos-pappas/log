@@ -30,8 +30,6 @@ export function marketplaceFixture(photo = '/photos/van.png') {
     homeCity: 'Galway',
     homeCountry: 'IE',
     cookies: FIXTURE_COOKIES,
-    activeHoursStart: 0,
-    activeHoursEnd: 24,
     ...extra
   })
   return createMemoryAccountStore({

@@ -1,7 +1,6 @@
 import { checkRunnable, maskProxyUrl, toFacebookCookies } from "../../../platformKit/socialAccount/index.ts";
 import type { FacebookAccount } from "../../../platformKit/socialAccount/index.ts";
 import { deviceSummary, toDeviceProfile } from "../../../camofox/device/index.ts";
-import { activeWindow, hourLabel } from "../../../platformKit/home/index.ts";
 import { renderTable } from "../../runner/helpers/index.ts";
 
 export function safeAccount(a: FacebookAccount): Record<string, unknown> {
@@ -40,7 +39,6 @@ export function renderAccountDetail(a: FacebookAccount): string {
     `  Cookies        ${toFacebookCookies(a.cookies).length} saved`,
     `  Daily cap      ${a.dailyListingCap}   last posted ${a.lastPostedAt ?? "never"}`,
     `  Device         ${deviceSummary(toDeviceProfile(a.deviceProfile))}`,
-    `  Active hours   ${(({ start, end }) => `${hourLabel(start)}-${hourLabel(end)}`)(activeWindow(a))} local`,
     `  Vendor         ${a.vendor ?? "-"}`,
     `  May run        ${check.ok ? "yes" : `no: ${check.code} (${check.detail})`}`,
   ].join("\n");

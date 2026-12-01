@@ -4,7 +4,7 @@ title: "Specs"
 
 # Specs
 
-What log-cli must do, in order by domain: 57 domains, 685 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
+What log-cli must do, in order by domain: 57 domains, 681 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
 
 ## [Command shape](./commandShape.md)
 
@@ -286,11 +286,8 @@ Before an account's browser loads anything, it goes through one gate: a headed l
 
 ## [Launch budget](./launchBudget.md)
 
-Before a run opens an account's browser, `prepareRun` checks when it may open: only inside the account's local waking hours, at most 8 launches a local day and at least 10 minutes apart. `--bypass` skips the hours only, `--now` skips the gap only, and only the owner resets the count, with `log facebook account resetOpens`. Rules 18, 20, 24, 30 and 37.
+Before a run opens an account's browser, `prepareRun` checks when it may open: at most 8 launches a local day and at least 10 minutes apart. `--now` skips the gap only, and only the owner resets the count, with `log facebook account resetOpens`. Rules 24, 30 and 37.
 
-- **REQ-LAUNCH-01** No run outside the account's waking hours
-- **REQ-LAUNCH-02** The account's own hours replace the default
-- **REQ-LAUNCH-03** --bypass skips the waking hours and nothing else
 - **REQ-LAUNCH-04** At most 8 launches a local day
 - **REQ-LAUNCH-05** Launches are at least 10 minutes apart
 - **REQ-LAUNCH-06** A launch counts once it passed the self-check
@@ -331,7 +328,6 @@ Every account runs one lifecycle machine (`lifecycleMachine`, XState) that holds
 - **REQ-LIFE-03** The browser opens at most twice a local day
 - **REQ-LIFE-04** An action runs in the open browser
 - **REQ-LIFE-05** Every close is logged with its reason
-- **REQ-LIFE-06** The end of the active hours closes the browser until morning
 - **REQ-LIFE-07** Shutdown and a lost account close the browser
 - **REQ-LIFE-08** A restriction or a ban closes the browser
 - **REQ-LIFE-09** A crash is logged and the browser is opened again

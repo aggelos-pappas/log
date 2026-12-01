@@ -42,7 +42,7 @@ const openBrowser = () => writeCurrentInspect({ account: "galwayOne", runDir: "/
 
 describe("parsePollArgs", () => {
   test("<group> <account> [<how long to poll>], or --request alone", () => {
-    expect(parsePollArgs([GROUP_ID, "galwayOne"])).toEqual({ ok: true, mode: "group", group: GROUP_ID, account: "galwayOne", forMs: null, bypass: false });
+    expect(parsePollArgs([GROUP_ID, "galwayOne"])).toEqual({ ok: true, mode: "group", group: GROUP_ID, account: "galwayOne", forMs: null });
     expect(parsePollArgs([GROUP_ID, "galwayOne", "2h"])).toMatchObject({ ok: true, forMs: 2 * 3_600_000 });
     expect(parsePollArgs([GROUP_ID, "galwayOne", "soon"])).toMatchObject({ ok: false });
     expect(parsePollArgs([GROUP_ID])).toMatchObject({ ok: false });

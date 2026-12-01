@@ -42,11 +42,10 @@ import { renderPublishOutput, summarizePublish } from "./helpers/index.ts";
 export * from "./helpers/index.ts";
 
 export const PUBLISH_USAGE = [
-  "Usage: log facebook publish --listing <agencyListingId> [--live] [--json] [--formUrl <url>] [--bypass] [--now]",
+  "Usage: log facebook publish --listing <agencyListingId> [--live] [--json] [--formUrl <url>] [--now]",
   "Retired (#339): Marketplace listings were kept in Twenty, which log no longer uses.",
   "Dry run unless --live: fills and checks everything, never clicks Publish.",
   "The listing, its account and the account's proxy all come from the account store.",
-  "--bypass skips only the account's waking hours (rule 18); every other gate still runs.",
   "--now skips only the 10-minute launch gap (rule 24); the 8 launches a day still hold.",
 ].join("\n");
 
@@ -109,7 +108,6 @@ export const PUBLISH_INPUT: CommandInput = {
         { name: "listing", kind: "string", required: true, description: "The agencyListing id" },
         { name: "live", kind: "boolean", live: true, description: "Click Publish, only when the owner asked (rule 10)" },
         { name: "formUrl", kind: "string", description: "Fill a saved form instead (file://...), not counted as a launch" },
-        { name: "bypass", kind: "boolean", bypass: true, description: "Outside the account's waking hours, only when the owner asked (rule 20)" },
         { name: "now", kind: "boolean", description: "Skip the 10-minute launch gap only (rule 24)" },
         JSON_FLAG,
         PROXY_MS_FLAG,
@@ -126,7 +124,7 @@ export const publishCommand: Command = {
   effect: "browser",
   input: PUBLISH_INPUT,
   summary: "Retired (#339): posting a stored listing",
-  args: "--listing <id> [--live] [--json] [--bypass] [--now]",
+  args: "--listing <id> [--live] [--json] [--now]",
   async run(context, argv) {
     const parsed = parseArgs(argv, parserSpecOf(PUBLISH_INPUT));
     if (!parsed.ok) return refuseInput("facebook publish", parsed.error, PUBLISH_USAGE);
@@ -155,7 +153,7 @@ export const publishCommand: Command = {
     } catch {
       login = null;
     }
-    const prepared = prepareRun(account, "run", { now, bypassHours: Boolean(parsed.flags["bypass"]), skipLaunchBudget: fixture, login, skipLaunchGap: Boolean(parsed.flags["now"]) });
+    const prepared = prepareRun(account, "run", { now, skipLaunchBudget: fixture, login, skipLaunchGap: Boolean(parsed.flags["now"]) });
     if (!prepared.ok) return refuseListing(context, listing, prepared.code, prepared.detail);
     const run = prepared.run;
 

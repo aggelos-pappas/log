@@ -2,7 +2,7 @@
 
 This is how log learns to do something on a website once and then repeat it on any account. You do the task step by step with `log inspect`, which records everything; log turns that recording into a flow, a state machine, a command and an MCP tool. Read this if you want to automate a new task, or understand where the saved flows come from.
 
-It works on every platform with a browser path (Facebook, Reddit). Every run passes the same gates as any other: proxy, device, locale, self-check, active hours, launch budget and a raw recording of the network (HAR).
+It works on every platform with a browser path (Facebook, Reddit). Every run passes the same gates as any other: proxy, device, locale, self-check, launch budget and a raw recording of the network (HAR).
 
 ## The pipeline
 

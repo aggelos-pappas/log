@@ -61,18 +61,6 @@ describe("the log MCP server over Streamable HTTP (remote)", () => {
   });
 });
 
-describe("--bypass over MCP (rule 20)", () => {
-  test("refused without confirmBypass, before anything runs; runs with it", async () => {
-    const client = await clientOf(serve(null).url, null);
-    const args = ["group", "--account", "galwayOne", "--group", "123", "--show", "--bypass"];
-    const refused = await client.callTool({ name: "facebookJoin", arguments: { args } });
-    expect(refused.isError).toBe(true);
-    expect((refused.structuredContent as { stderr: string }).stderr).toContain("confirmBypass");
-    const ran = await client.callTool({ name: "facebookJoin", arguments: { args, confirmBypass: true } });
-    expect((ran.structuredContent as { exit: number }).exit).toBe(0);
-  });
-});
-
 describe("what a client needs from the server (MCP client best practices)", () => {
   test("every tool declares the same outputSchema, and listChanged is on", async () => {
     const server = createLogMcpServer({ accounts: marketplaceFixture() }, { logDir: null, watchFlows: false });

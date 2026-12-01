@@ -32,7 +32,6 @@ export interface CatalogEntry {
   effect: ToolEffect;
   inputs: CatalogInput[];
   liveInputs: CatalogInput[];
-  bypass: boolean;
   longRunning: boolean;
   guide: string | null;
   terminalOnly: string | null;

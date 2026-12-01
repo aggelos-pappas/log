@@ -30,7 +30,7 @@ export function statePath(value: unknown): string {
 
 export function whereNow(standing: AccountStanding): { state: string; firstStep: string | null } {
   const idle = fromPromise<StepOutcome, unknown>(() => new Promise<StepOutcome>(() => {}))
-  const names = ['checkProxy', 'openBrowser', 'closeBrowser', 'signIn', 'checkAccount', 'setProfile', 'setName', 'setLocation', 'warmupActivity', 'watchCheck', 'act', 'waitForActiveHours']
+  const names = ['checkProxy', 'openBrowser', 'closeBrowser', 'signIn', 'checkAccount', 'setProfile', 'setName', 'setLocation', 'warmupActivity', 'watchCheck', 'act']
   const actor = createActor(lifecycleMachine.provide({ actors: Object.fromEntries(names.map((n) => [n, idle])) as never }), {
     input: { standing, liveActions: false }
   })

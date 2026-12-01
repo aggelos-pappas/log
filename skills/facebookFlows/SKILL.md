@@ -43,7 +43,7 @@ The flows recorded on Facebook (`src/browser/flow/definitions/`):
 ## The profileSetup example
 
 ```bash
-log inspect start --account <a> --url https://www.facebook.com/me --bypass --now
+log inspect start --account <a> --url https://www.facebook.com/me --now
 log inspect do click <ref> --live ...   # one step at a time
 log inspect do stop
 
@@ -52,7 +52,7 @@ log flow fromInspect ~/.logCli/runs/inspect/<run> --name profileSetup \
 
 log flow run profileSetup --account <a> --set firstName=Bethlehem --set lastName=Trash \
   --set profilePhoto=<path|url> --set coverPhoto=<path|url>
-log flow run profileSetup --account <a> ... --live --bypass --now
+log flow run profileSetup --account <a> ... --live --now
 ```
 
 Over MCP: `facebookFlowProfileSetup` with `account` and the params by name;

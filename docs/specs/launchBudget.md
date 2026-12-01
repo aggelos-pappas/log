@@ -4,27 +4,7 @@ title: "Launch budget"
 
 # Launch budget
 
-Before a run opens an account's browser, `prepareRun` checks when it may open: only inside the account's local waking hours, at most 8 launches a local day and at least 10 minutes apart. `--bypass` skips the hours only, `--now` skips the gap only, and only the owner resets the count, with `log facebook account resetOpens`. Rules 18, 20, 24, 30 and 37.
-
-## Active hours
-
-### REQ-LAUNCH-01: No run outside the account's waking hours
-
-A run that opens a browser is refused with `outsideActiveHours` when the account's local time is outside its window. The window is 08:00 to 22:00 in its home timezone. Rule 18.
-
-Checked by: code and SubQ
-
-### REQ-LAUNCH-02: The account's own hours replace the default
-
-When the account has valid `activeHoursStart` and `activeHoursEnd` that are not equal, its window is those hours instead of 08:00 to 22:00, and a window that crosses midnight is handled. Rule 18.
-
-Checked by: code and SubQ
-
-### REQ-LAUNCH-03: --bypass skips the waking hours and nothing else
-
-With `--bypass` the hours check is skipped for that run. The launch budget, the proxy gate, the home locale, the device and the self-check still run. It is never on by default. Rule 20.
-
-Checked by: code and SubQ
+Before a run opens an account's browser, `prepareRun` checks when it may open: at most 8 launches a local day and at least 10 minutes apart. `--now` skips the gap only, and only the owner resets the count, with `log facebook account resetOpens`. Rules 24, 30 and 37.
 
 ## Launches
 
@@ -48,7 +28,7 @@ Checked by: code and SubQ
 
 ### REQ-LAUNCH-07: The day is the account's local day
 
-Today's launches are the ones on the same calendar day as now in the account's home timezone. Rules 18 and 24.
+Today's launches are the ones on the same calendar day as now in the account's home timezone. Rule 24.
 
 Checked by: code and SubQ
 
@@ -60,7 +40,7 @@ Checked by: code and SubQ
 
 ### REQ-LAUNCH-09: Only a publish against the saved fixture form is not counted
 
-The launch budget is skipped only for a publish whose `--formUrl` is a `file:` URL. `--bypass` does not skip it. Rule 24.
+The launch budget is skipped only for a publish whose `--formUrl` is a `file:` URL. Rule 24.
 
 Checked by: code and SubQ
 

@@ -69,7 +69,6 @@ export function renderGet(entry: CatalogEntry): string {
     `platform: ${isPlatform(entry.platform) ? PLATFORM_LABELS[entry.platform as Platform] : entry.platform === "byArgument" ? "named in args, first" : "any"}`,
     `acts: ${actsOf(entry)}`,
     ...(entry.longRunning ? ["runs: seconds to minutes; watch `tail -f ~/.logCli/mcp/<day>.log` while it runs (rule 26), and a run past waitMs comes back as a job (jobStatus)"] : []),
-    ...(entry.bypass ? ["bypass: outside the account's hours only when the owner asked, with confirmBypass: true (rule 20)"] : []),
     ...table("inputs", ["name", "type", "required", "note"], inputRows(entry.inputs)),
     ...(entry.liveInputs.length ? table("liveInputs", ["name", "type", "required", "note"], inputRows(entry.liveInputs)) : []),
     `call: ${callLine(entry, inputs)}`,

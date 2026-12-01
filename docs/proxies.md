@@ -32,7 +32,7 @@ through `gate_attached` and `check_attached` (see [Browsers](browsers.md)).
 In short:
 
 1. **Before any browser starts**, log refuses an account that isn't usable,
-   has no proxy or home country, is outside its local hours, or whose stored
+   has no proxy or home country, or whose stored
    device can't be read.
 2. **The run's private files** (proxy, device, session) are written to a
    temporary folder. Python gets the file paths, never credentials on the
@@ -56,9 +56,8 @@ log facebook scan / status / watch / publish / campaign run / connect / proxy ch
   │      not FACEBOOK / unusable status / no proxy / no homeCountry ──▶ refused, no Python started
   │      (publish) listing country ≠ homeCountry ──▶ listingCountryMismatch
   │      no locale / timezone for the home (platformKit/home) ──▶ noHomeLocale / noHomeTimezone
-  │      outside 08:00-22:00 in the home timezone (or activeHoursStart/End) ──▶ outsideActiveHours
   │      deviceProfile stored but unreadable ──▶ deviceProfileInvalid
-  │      (proxy check skips home, hours and device: it opens no browser)
+  │      (proxy check skips home and device: it opens no browser)
   ▼
 browser/run writes proxy.json, device.json (pinned locale, home timezone, stored
 device) and state.json (cookies + localStorage) from the account row to a private temp
@@ -151,13 +150,12 @@ IE).
 - The context locale is never set: Playwright's would change
   `navigator.languages` in the page only.
 
-### Local hours
+### Local day
 
-`outsideActiveHours` (`src/platformKit/home/helpers/activeHours.ts`) reads the
+`localClock` (`src/platformKit/home/helpers/localClock.ts`) reads the
 wall clock in the home timezone through Intl, so daylight saving is handled.
-Countries with several time zones need the city in `CITY_TIMEZONES`.
-`log facebook watch` checks before every scan, not only at the start. The
-daily listing cap counts the account's local date.
+Countries with several time zones need the city in `CITY_TIMEZONES`. The
+daily listing cap and the launch budget count the account's local date.
 
 ### Captchas and photos
 
@@ -291,9 +289,6 @@ never loaded; it used about 9 MB of proxy traffic.
 - **Bypass attempts** were all refused with `unguardedLaunch`: importing
   `Camoufox` directly with `geoip=False`, a caller `locale`, and
   `persistent_context`.
-- **Hours:** with a narrow window, `log facebook scan`, `log facebook publish`
-  and `log facebook connect` were refused with `outsideActiveHours`, showing
-  the local time and when the window opens.
 - **Photos:** photo URL downloads left through the proxy's exit IP, and were
   refused without a proxy (`photoNeedsProxy`).
 - **Not checked live:** an exit-IP change during a run (unit-tested), a

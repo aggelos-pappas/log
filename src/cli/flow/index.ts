@@ -24,7 +24,7 @@ export const FLOW_USAGE = [
   "       log flow docs <name>",
   "       log flow list",
   "       log flow show <name>",
-  "       log flow run <name> --account <accountName> [--set <param>=<value>]... [--live] [--bypass] [--now] [--json]",
+  "       log flow run <name> --account <accountName> [--set <param>=<value>]... [--live] [--now] [--json]",
 ].join("\n");
 
 const FLOW_NAME: PositionalSpec = { name: "name", kind: "string", required: true, description: "The flow's name (log flow list)" };
@@ -53,7 +53,6 @@ export const FLOW_INPUT: CommandInput = {
         { name: "account", kind: "string", required: true, description: "The account it runs on" },
         { name: "set", kind: "pairs", description: "The flow's parameters, as name=value" },
         { name: "live", kind: "boolean", live: true, description: "Run every step in the account's browser, only when the owner asked (rule 8)" },
-        { name: "bypass", kind: "boolean", bypass: true, description: "Outside the account's waking hours, only when the owner asked (rule 86)" },
         { name: "now", kind: "boolean", description: "Skip the 10-minute launch gap only (rule 35)" },
         PROXY_MS_FLAG,
         JSON_FLAG,
@@ -129,7 +128,7 @@ export async function runFlow(
     if (flags["json"]) return { code: output.result === "done" ? 0 : 1, stdout: JSON.stringify({ ...output, ...(afterLines.length ? { after: afterLines } : {}) }, null, 2) };
     return { code: output.result === "done" ? 0 : 1, stdout: [renderRun(flow, output, already.runDir), ...afterLines].join("\n") };
   }
-  const opened = await openAccount(context, "flow", FLOW_USAGE, flags["account"], "connect", Boolean(flags["bypass"]), true, Boolean(flags["now"]));
+  const opened = await openAccount(context, "flow", FLOW_USAGE, flags["account"], "connect", true, Boolean(flags["now"]));
   if (!("run" in opened)) return opened;
   const { account, run } = opened;
   const runDir = dirname(run.captureDir!);

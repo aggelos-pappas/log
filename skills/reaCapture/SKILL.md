@@ -25,7 +25,7 @@ Why a HAR plus scripts, read offline: `docs/rea/matrix/` and
    host, warm-up, `facebookConnect`, `facebookScan`, `facebookStatus`, each
    `facebookWatch` check and `log facebook publish` (dry run unless `--live`,
    rule 8). There is no flag to skip it. Those runs follow the launch rules
-   as they are (rule 35): headed, proxy in country, self-check, waking hours.
+   as they are (rule 35): headed, proxy in country, self-check.
 3. **REA reads files, never the window.** No CDP, no attach. The rea
    commands that need a live target (`inspect-web-page`,
    `analyze-web-bundle`, `observe-web-*`, `export-web-scripts`) aren't

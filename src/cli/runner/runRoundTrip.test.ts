@@ -105,7 +105,7 @@ function minimalInput(form: InputForm, platform: string): Record<string, unknown
 function twentyFixture() {
   const store = marketplaceFixture();
   for (const platform of ["twitter", "discord", "slack", "instagram", "reddit", "linkedin"]) {
-    store.rows.socialAccounts!.push({ id: accountOf(platform), accountName: accountOf(platform), platform: platform.toUpperCase(), cookies: {}, proxy: null, activeHoursStart: 0, activeHoursEnd: 24 });
+    store.rows.socialAccounts!.push({ id: accountOf(platform), accountName: accountOf(platform), platform: platform.toUpperCase(), cookies: {}, proxy: null });
   }
   return store;
 }

@@ -58,7 +58,6 @@ logCall { "id": "twitter.dm", "inputs": { "account": "yourAccount", "userId": "1
 - It runs the command through its own tool, so every check still applies: the voice gate, the play, claims, the governor and jobs.
 - An unknown input is refused by name, with the inputs it takes. Nothing runs.
 - `live: true` runs the live form. It needs `confirmLive: true`, and only when the owner asked for this live run (rule 8).
-- `confirmBypass: true` is only for a run outside the account's hours that the owner asked for.
 - A long run comes back as a job after `waitMs`. Follow it with `jobStatus`, and watch `tail -f ~/.logCli/mcp/<day>.log` while it runs (rule 26).
 
 ## Ids

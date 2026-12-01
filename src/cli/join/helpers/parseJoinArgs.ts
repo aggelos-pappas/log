@@ -18,7 +18,6 @@ export const JOIN_INPUT: CommandInput = {
         { name: "fill", kind: "boolean", description: "Put the saved answers into the group's dialog, step by step" },
         { name: "submit", kind: "boolean", description: "Press Submit after a live fill" },
         { name: "live", kind: "boolean", live: true, description: "Press Join, or fill the dialog, on Facebook, only when the owner asked (rule 8)" },
-        { name: "bypass", kind: "boolean", bypass: true, description: "Outside the account's waking hours, only when the owner asked (rule 86)" },
         JSON_FLAG,
       ],
       groups: [{ rule: "atMostOne", names: ["show", "answer", "fill"] }],
@@ -30,7 +29,7 @@ export const JOIN_TARGETS = ["group"] as const;
 export type JoinTarget = (typeof JOIN_TARGETS)[number];
 
 export type ParseJoinArgsResult =
-  | { ok: true; target: JoinTarget; account: string | null; group: string | null; live: boolean; show: boolean; answer: boolean; agree: boolean; fill: boolean; submit: boolean; bypass: boolean; json: boolean }
+  | { ok: true; target: JoinTarget; account: string | null; group: string | null; live: boolean; show: boolean; answer: boolean; agree: boolean; fill: boolean; submit: boolean; json: boolean }
   | { ok: false; error: string };
 
 export function parseJoinArgs(argv: string[]): ParseJoinArgsResult {
@@ -43,5 +42,5 @@ export function parseJoinArgs(argv: string[]): ParseJoinArgsResult {
   if (!(JOIN_TARGETS as readonly string[]).includes(target)) return { ok: false, error: `unexpected argument "${target}" (pick ${JOIN_TARGETS.join(" or ")})` };
   if (extra !== undefined) return { ok: false, error: `unexpected argument "${extra}"` };
   const value = (name: string) => (typeof parsed.flags[name] === "string" ? (parsed.flags[name] as string) : null);
-  return { ok: true, target: target as JoinTarget, account: value("account"), group: value("group"), live: parsed.flags.live === true, show: parsed.flags.show === true, answer: parsed.flags.answer === true, agree: parsed.flags.agree === true, fill: parsed.flags.fill === true, submit: parsed.flags.submit === true, bypass: parsed.flags.bypass === true, json: parsed.flags.json === true };
+  return { ok: true, target: target as JoinTarget, account: value("account"), group: value("group"), live: parsed.flags.live === true, show: parsed.flags.show === true, answer: parsed.flags.answer === true, agree: parsed.flags.agree === true, fill: parsed.flags.fill === true, submit: parsed.flags.submit === true, json: parsed.flags.json === true };
 }

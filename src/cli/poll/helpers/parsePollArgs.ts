@@ -13,7 +13,6 @@ export const POLL_INPUT: CommandInput = {
       ],
       flags: [
         { name: "request", kind: "string", format: "jsonObject", description: "OpenMagpie's whole facebook_group request, as JSON: its groups come from it, and it never skips the hours" },
-        { name: "bypass", kind: "boolean", bypass: true, description: "Outside the account's waking hours, only when the owner asked (rule 86)" },
       ],
       groups: [
         { rule: "atLeastOne", names: ["group", "request"] },
@@ -28,7 +27,7 @@ export const POLL_TARGETS = ["group"] as const;
 export const MAX_POLL_MS = 24 * 3_600_000;
 
 export type ParsePollArgsResult =
-  | { ok: true; mode: "group"; group: string; account: string; forMs: number | null; bypass: boolean }
+  | { ok: true; mode: "group"; group: string; account: string; forMs: number | null }
   | { ok: true; mode: "request"; request: string }
   | { ok: false; error: string };
 
@@ -43,7 +42,7 @@ export function parsePollArgs(argv: string[]): ParsePollArgsResult {
   const parsed = parseArgs(argv, parserSpecOf(POLL_INPUT));
   if (!parsed.ok) return parsed;
   if (typeof parsed.flags.request === "string") {
-    if (parsed.positionals.length || parsed.flags.bypass) return { ok: false, error: "--request is OpenMagpie's whole call: its groups come from the request, and it never skips the hours" };
+    if (parsed.positionals.length) return { ok: false, error: "--request is OpenMagpie's whole call: its groups come from the request" };
     return { ok: true, mode: "request", request: parsed.flags.request };
   }
   const [group, account, howLong, extra] = parsed.positionals;
@@ -51,5 +50,5 @@ export function parsePollArgs(argv: string[]): ParsePollArgsResult {
   if (extra !== undefined) return { ok: false, error: `unexpected argument "${extra}"` };
   const forMs = howLong === undefined ? null : durationMs(howLong);
   if (howLong !== undefined && forMs === null) return { ok: false, error: `how long to poll is a number and s, m or h, up to 24h (30m, 2h), not "${howLong}"` };
-  return { ok: true, mode: "group", group, account, forMs, bypass: parsed.flags.bypass === true };
+  return { ok: true, mode: "group", group, account, forMs };
 }

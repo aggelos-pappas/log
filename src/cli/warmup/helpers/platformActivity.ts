@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { createActor, fromPromise, toPromise } from "xstate";
 import { readCurrentInspect } from "../../../browser/inspect/index.ts";
 import type { InspectAction } from "../../../browser/inspect/index.ts";
-import { homeOf, outsideActiveHours } from "../../../platformKit/home/index.ts";
+import { homeOf } from "../../../platformKit/home/index.ts";
 import { checkRunnable, findAccount } from "../../../platformKit/socialAccount/index.ts";
 import { createInspector, formatTraceLine } from "../../../observability/trace/index.ts";
 import { answerWaitOf, DEFAULT_SESSION, describeSession, FACEBOOK_ACTIVITIES, parseRange, planSession, WARMUP_PLATFORMS, warmupActivityMachine } from "../../../facebook/warmup/activities/index.ts";
@@ -17,13 +17,13 @@ import { readInterestEffect, viewerFor } from "../../../warmup/viewer/index.ts";
 import { seeded } from "../../../facebook/warmup/activities/index.ts";
 
 export const PLATFORM_USAGE = [
-  "       log <platform> warmup <activity> [--account <a>] [--live] [--likes] [--bypass] [--now]   (record: the account's browser opened primed with the activity, each step checked, the outline written)",
+  "       log <platform> warmup <activity> [--account <a>] [--live] [--likes] [--now]   (record: the account's browser opened primed with the activity, each step checked, the outline written)",
   "       log <platform> warmup <activity> plan [--json]   (the activity's steps and what each must do)",
   "       log <platform> warmup persona --account <a> [--newPersona] [--seed <n>]   (the account's behaviour profile and real viewer, from the datasets; no browser, no SubQ)",
   "       log <platform> warmup reel plan [--reels 8-20] [--watch 4-25] [--skip 0.6] [--comments 0.3] [--profile 0.15] [--likes] [--seed <n>] [--json]   (a drawn Reels session)",
-  "       log <platform> warmup reel run --account <a> [reel plan flags] [--live] [--likes] [--bypass]   (a drawn session, stopped at the first step that doesn't do what it should)",
-  "       log <platform> warmup reel run --account <a> --persona [--newPersona] [--reels 8-20] [--trafficMb 1024] [--live] [--likes] [--bypass]   (the persona's For you feed: SubQ reads each reel, the orderer plans it from the pack and real viewer)",
-  "       log <platform> warmup feed run --account <a> --persona [--posts 8-15] [--trafficMb 1024] [--live] [--likes] [--bypass]   (the home feed post by post: SubQ reads each post, a glance or a read and a like where the persona would, then the listings pages)",
+  "       log <platform> warmup reel run --account <a> [reel plan flags] [--live] [--likes]   (a drawn session, stopped at the first step that doesn't do what it should)",
+  "       log <platform> warmup reel run --account <a> --persona [--newPersona] [--reels 8-20] [--trafficMb 1024] [--live] [--likes]   (the persona's For you feed: SubQ reads each reel, the orderer plans it from the pack and real viewer)",
+  "       log <platform> warmup feed run --account <a> --persona [--posts 8-15] [--trafficMb 1024] [--live] [--likes]   (the home feed post by post: SubQ reads each post, a glance or a read and a like where the persona would, then the listings pages)",
   `  Platforms: ${WARMUP_PLATFORMS.map((p) => `${p} (${[...Object.keys(FACEBOOK_ACTIVITIES), "stages"].join(", ")})`).join(", ")}.`,
 ].join("\n");
 
@@ -105,13 +105,11 @@ export async function runPlatformActivity(context: CommandContext, positionals: 
     if (!check.ok) return refuse("warmup", check.code, check.detail);
     const home = homeOf(account);
     if (!home.ok) return refuse("warmup", home.code, home.detail);
-    const outside = flags.bypass ? null : outsideActiveHours(account, home.home.timezone, context.now?.() ?? new Date());
-    if (outside) return refuse("warmup", "outsideActiveHours", outside);
 
     let current = readCurrentInspect(undefined, account.accountName);
     if (!current) {
       context.err(`Opening ${account.accountName}'s browser for the warm-up (${platform} ${activity.activity}), as its own process…`);
-      const opened = await inspectCommand.run(context, ["start", "--account", account.accountName, "--detach", ...(flags.bypass ? ["--bypass"] : []), ...(flags.now ? ["--now"] : [])]);
+      const opened = await inspectCommand.run(context, ["start", "--account", account.accountName, "--detach", ...(flags.now ? ["--now"] : [])]);
       if (opened.code !== 0) return opened;
       if (opened.stdout) context.err(opened.stdout);
       current = readCurrentInspect(undefined, account.accountName);

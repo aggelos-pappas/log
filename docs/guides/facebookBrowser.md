@@ -31,17 +31,17 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 | `facebookPreflight` | Before any browser opens, check each Facebook account will get through | `log facebook preflight [--account <accountName>] [--homes <US,CA>] [--noProxy] [--apply] [--json]` |
 | `facebookPreflightLive` | Before any browser opens, check each Facebook account…, live on Facebook | `log facebook preflight [--account <accountName>] [--homes <US,CA>] [--noProxy] [--apply] [--json]` |
 | `facebookDoctor` | Check python, facebook-camofox-client, Camoufox, the accounts, and… | `log facebook doctor [--json]` |
-| `facebookConnect` | Sign a Facebook account in through its proxy | `log facebook connect --account <accountName> [--noPrompt] [--wait <seconds>] [--bypass] [--now]` |
-| `facebookProfileSetup` | Set a Facebook account's profile picture and cover photo from its… | `log facebook profile setup --account <accountName> [--live] [--bypass] [--json]` |
-| `facebookProfileSetupLive` | Set a Facebook account's profile picture and cover…, live on Facebook | `log facebook profile setup --account <accountName> [--live] [--bypass] [--json]` |
-| `facebookHostStart` | Run the account's lifecycle in one open browser through its active… | `log facebook host start --account <accountName> [--live] [--likes] [--bypass] [--now] [--gapSeconds <n>] [--watchMinutes <n>]   (--live: profile, name, location; --likes: the warm-up's likes)` |
-| `facebookHostStartLive` | Run the account's lifecycle in one open browser…, live on Facebook | `log facebook host start --account <accountName> [--live] [--likes] [--bypass] [--now] [--gapSeconds <n>] [--watchMinutes <n>]   (--live: profile, name, location; --likes: the warm-up's likes)` |
+| `facebookConnect` | Sign a Facebook account in through its proxy | `log facebook connect --account <accountName> [--noPrompt] [--wait <seconds>] [--now]` |
+| `facebookProfileSetup` | Set a Facebook account's profile picture and cover photo from its… | `log facebook profile setup --account <accountName> [--live] [--json]` |
+| `facebookProfileSetupLive` | Set a Facebook account's profile picture and cover…, live on Facebook | `log facebook profile setup --account <accountName> [--live] [--json]` |
+| `facebookHostStart` | Run the account's lifecycle in one open browser | `log facebook host start --account <accountName> [--live] [--likes] [--now] [--gapSeconds <n>] [--watchMinutes <n>]   (--live: profile, name, location; --likes: the warm-up's likes)` |
+| `facebookHostStartLive` | Run the account's lifecycle in one open browser, live on Facebook | `log facebook host start --account <accountName> [--live] [--likes] [--now] [--gapSeconds <n>] [--watchMinutes <n>]   (--live: profile, name, location; --likes: the warm-up's likes)` |
 | `facebookHostSend` | Send an event to the account's running host | `log facebook host send --account <accountName> <PERSON_DONE\|PAUSE\|RESUME\|SHUTDOWN\|LOST>` |
 | `facebookHostStatus` | Where each host is | `log facebook host status [--account <accountName>]` |
-| `facebookCheck` | Retired: #339) | `log facebook check --account <accountName> [--bypass] [--json]   (in the account's open browser: Marketplace status, each listing's state and clicks in the last 14 days on Selling into the account store, the seller inbox's chats; nothing clicked)` |
-| `facebookScan` | Retired: #339) | `log facebook scan --account <accountName> [--json] [--bypass]` |
-| `facebookStatus` | Open one Marketplace item page live and classify its status | `log facebook status <listingId> --account <accountName> [--json] [--bypass]` |
-| `facebookWatch` | Retired: #339) | `log facebook watch --account <accountName> [--checks <n>] [--interval <minutes>] [--json] [--bypass]` |
+| `facebookCheck` | Retired: #339) | `log facebook check --account <accountName> [--json]   (in the account's open browser: Marketplace status, each listing's state and clicks in the last 14 days on Selling into the account store, the seller inbox's chats; nothing clicked)` |
+| `facebookScan` | Retired: #339) | `log facebook scan --account <accountName> [--json]` |
+| `facebookStatus` | Open one Marketplace item page live and classify its status | `log facebook status <listingId> --account <accountName> [--json]` |
+| `facebookWatch` | Retired: #339) | `log facebook watch --account <accountName> [--checks <n>] [--interval <minutes>] [--json]` |
 
 ## The work, step by step: facebookInspect
 
@@ -139,7 +139,7 @@ From `skills/host/SKILL.md`.
 
 ```bash
 log facebook host start --account <a> [--live] [--likes] --gapSeconds 10 --watchMinutes 2   # watched; default 10 s / 12 min
-log facebook check --account <a> [--bypass]   # the host's check once, by hand, in the open browser
+log facebook check --account <a>   # the host's check once, by hand, in the open browser
 log facebook host status [--account <a>]          # state, warm-up done, opens today, every close and its reason
 log facebook host send --account <a> PERSON_DONE  # after clearing a checkpoint by hand in the window
 log facebook host send --account <a> SHUTDOWN
@@ -283,7 +283,7 @@ of its warm-up. This does that for one account, both photos in one run (the owne
    the name page (`nameFound.txt`); the rename itself is built from an inspect
    recording first (rule 29). Bio and every other field stay read-only.
 4. **It is a launch** (rule 35): it counts against the 8 a day, 10 minutes
-   apart, and needs waking hours, the proxy gate and a saved
+   apart, and needs the proxy gate and a saved
    session (`log facebook connect` first).
 5. **Run it live** (rule 26): through Monitor, every machine state prints.
 
@@ -336,7 +336,7 @@ Each by its number and first line. The full text is in AGENTS.md (`log://agents`
 - **Rule 19.** Every browser action records its raw HAR and timed step evidence, with no switch to disable capture.
 - **Rule 29.** Record a browser page with the existing inspect tool before implementing actions on it.
 - **Rule 30.** Complete the authorized task.
-- **Rule 35.** Browser work uses one account browser through its active day, with actions as tabs/steps; close only for a logged lifecycle reason.
+- **Rule 35.** Browser work uses one account browser through its day, with actions as tabs/steps; close only for a logged lifecycle reason.
 - **Rule 38.** Do not introduce discussions of Meta/Facebook rules, terms, eligibility or account ownership unless The owner raises them.
 - **Rule 39.** Use only the scope, options and intent The owner stated or implied.
 - **Rule 40.** Do not propose physical infrastructure unless The owner asks.

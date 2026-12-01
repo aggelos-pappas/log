@@ -22,7 +22,6 @@ export interface PreparedRun {
 export interface PrepareRunOptions {
   root?: string
   now?: Date
-  bypassHours?: boolean
   skipLaunchGap?: boolean
   login?: LoginSecrets | null
   action?: string

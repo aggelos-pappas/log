@@ -9,7 +9,7 @@ export const GATE_CALLERS = ["cli", "mcp", "stateless", "logCall", "alias", "con
 
 export type GateCaller = (typeof GATE_CALLERS)[number];
 
-export const GATE_ORDER = ["terminalOnly", "input", "live", "approval", "bypass", "platform", "play", "session", "hosted", "busy"] as const;
+export const GATE_ORDER = ["terminalOnly", "input", "live", "approval", "platform", "play", "session", "hosted", "busy"] as const;
 
 export type GateStep = (typeof GATE_ORDER)[number];
 

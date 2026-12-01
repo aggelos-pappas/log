@@ -330,7 +330,7 @@ export async function runToolCall(
   if (flowCall) {
     const built = flowRunInput(flowCall.flow, fields as Record<string, unknown>, flowCall.live);
     if (!built.ok) return refused(built.message, "inputInvalid", readBrowsers, flowIdentity(flowCall.flow));
-    const ran = await again(flowCall.live ? FLOW_LIVE_TOOL : FLOW_RUN_TOOL, { ...built.input, confirmLive: fields.confirmLive, confirmBypass: fields.confirmBypass, ...(waitMs === undefined ? {} : { waitMs }) });
+    const ran = await again(flowCall.live ? FLOW_LIVE_TOOL : FLOW_RUN_TOOL, { ...built.input, confirmLive: fields.confirmLive, ...(waitMs === undefined ? {} : { waitMs }) });
     return ran.structuredContent ? { ...ran, structuredContent: { ...ran.structuredContent, ...flowIdentity(flowCall.flow) } } : ran;
   }
   const guard = gateCall(name, given === undefined ? undefined : fields, caller, { commands: COMMANDS, flows, accounts: gateDeps.accounts, play: gate, session: gateDeps.session, busy: gateDeps.busy });
