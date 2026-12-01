@@ -15,6 +15,7 @@ const WHY: Record<Kind, string> = {
 }
 
 const ALLOWED: Record<string, { writes: number; kind: Kind }> = {
+  'src/browser/viewer/relay.ts': { writes: 1, kind: 'log' },
   'src/config/userEnv/index.ts': { writes: 1, kind: 'session' },
   'src/directApi/governor/client.ts': { writes: 1, kind: 'session' },
   'src/inbox/judgeModel/client.ts': { writes: 1, kind: 'session' },

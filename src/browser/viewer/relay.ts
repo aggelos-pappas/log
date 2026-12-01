@@ -1,6 +1,9 @@
 import { STREAM_TYPE, TICKET_SECONDS, viewerDeps, viewerDescriptor, viewerInput, viewerOwner, viewerState, viewerTicket } from './client'
 import { controlDescriptor, controlToken, CONTROL_SECONDS } from './control'
 import { ViewerError } from './types'
+import { appendFileSync, mkdirSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
 
 export const RELAY_SERVICE = 'logBrowserStream'
 export const DEFAULT_RELAY_PORT = 47613
@@ -29,6 +32,25 @@ export function relayOrigin(env: Record<string, string | undefined> = process.en
 
 function answer(status: number, body: unknown): Response {
   return new Response(body === null ? null : JSON.stringify(body), { status, headers: { ...RELAY_CORS, 'Cache-Control': 'no-store', ...(body === null ? {} : { 'Content-Type': 'application/json' }) } })
+}
+
+export const RELAY_HITS_FILE = join(homedir(), '.logCli', 'mcp', 'relayHits.jsonl')
+
+export function relayHit(request: Request, status: number, at: Date = new Date()): Record<string, unknown> {
+  const url = new URL(request.url)
+  return { at: at.toISOString(), method: request.method, path: url.pathname, origin: request.headers.get('origin'), site: request.headers.get('sec-fetch-site'), mode: request.headers.get('sec-fetch-mode'), privateNetwork: request.headers.get('access-control-request-private-network'), status }
+}
+
+export async function recordedAnswer(request: Request): Promise<Response> {
+  const response = await relayAnswer(request)
+  try {
+    mkdirSync(join(homedir(), '.logCli', 'mcp'), { recursive: true })
+    appendFileSync(RELAY_HITS_FILE, `${JSON.stringify(relayHit(request, response.status))}
+`)
+  } catch {
+    return response
+  }
+  return response
 }
 
 export async function relayAnswer(request: Request): Promise<Response> {
@@ -93,7 +115,7 @@ async function controlAnswer(request: Request, path: string, account: string, co
 }
 
 export const relayDeps: { serve: (port: number) => { stop: (force?: boolean) => void }; probe: (origin: string) => Promise<boolean> } = {
-  serve: (port) => Bun.serve({ hostname: '127.0.0.1', port, idleTimeout: 30, fetch: relayAnswer }),
+  serve: (port) => Bun.serve({ hostname: '127.0.0.1', port, idleTimeout: 30, fetch: recordedAnswer }),
   probe: async (origin) => {
     try {
       const response = await fetch(`${origin}/health`, { signal: AbortSignal.timeout(1500) })

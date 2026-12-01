@@ -65,10 +65,28 @@ export function pullFailure(code: string): { refresh: boolean; error: string | n
   return { refresh: true, error: code === "browserGenerationChanged" || code === "browserMissing" ? null : code };
 }
 
-export function viewStatus(view: { phase: string | null; generation: string | null } | null, live: boolean, error: string | null): { connecting: boolean; failed: boolean; label: string | null } {
-  if (error && !live) return { connecting: false, failed: true, label: errorLabel(error) };
+export const RELAY_GIVE_UP = 6;
+export const TRY_AGAIN = "Try again";
+
+export interface RelayRetry {
+  attempt: number;
+  reason: string;
+  origin: string;
+}
+
+export function relayRetryText(retry: RelayRetry): { label: string; note: string; failed: boolean } {
+  if (retry.attempt >= RELAY_GIVE_UP) return { failed: true, label: "This chat can't reach log on this computer", note: `The card tried ${retry.origin} ${retry.attempt} times and each try failed (${retry.reason}). The relay may be down, or this chat may not let the card call this computer. Press Try again, or ask Claude to open the browser outside the chat.` };
+  return { failed: false, label: `Can't reach log on this computer, trying again (try ${retry.attempt} of ${RELAY_GIVE_UP})`, note: `${retry.origin} answered: ${retry.reason}` };
+}
+
+export function viewStatus(view: { phase: string | null; generation: string | null } | null, live: boolean, error: string | null, retry: RelayRetry | null = null): { connecting: boolean; failed: boolean; label: string | null; note: string | null } {
+  if (error && !live) return { connecting: false, failed: true, label: errorLabel(error), note: null };
+  if (retry && !live) {
+    const text = relayRetryText(retry);
+    return { connecting: !text.failed, failed: text.failed, label: text.label, note: text.note };
+  }
   const connecting = !view || (Boolean(view.generation) && !live && view.phase !== "browserMissing" && view.phase !== "viewerUnavailable");
-  return { connecting, failed: false, label: null };
+  return { connecting, failed: false, label: null, note: null };
 }
 
 export function phaseLabel(phase: FramePhase, canInteract: boolean): string {
@@ -166,7 +184,7 @@ export function frameModel(input: FrameInput): FrameModel {
     address: addressText({ address: input.address, generation: input.generation }, input.live),
     secure: Boolean(input.address?.startsWith("https://")),
     nav: { back: input.canNavigate && input.canGoBack, reload: input.canNavigate, spinning: Boolean(input.navigating) },
-    cover: { hidden: !showCover, spin: busy, shade: input.live, title: label, note: busy ? "" : note },
+    cover: { hidden: !showCover, spin: busy, shade: input.live, title: label, note: busy ? (input.note ?? "") : note },
     take: input.live && input.canInteract && !input.hasControl && !busy,
     bubble: input.live && !showCover && phase && phase !== "signInRequired" && !driving ? note || null : null,
     status: { tone: busy ? "busy" : input.failed || stopped ? "stop" : phase === "verified" || phase === "ready" ? "ok" : "idle", text: label },

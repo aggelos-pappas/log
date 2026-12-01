@@ -4,7 +4,7 @@ import type { McpUiHostContext } from "@modelcontextprotocol/ext-apps";
 import { drawBlob, jpegBlob, readCast } from "./cast.ts";
 import { broadcastLink, liveClaim } from "./liveClaim.ts";
 import type { LiveClaim } from "./liveClaim.ts";
-import { cardActions, ERROR_TITLES, frameModel, ICONS, MOVED_NOTE, MOVED_TITLE, mountBrowserFrame, pullFailure, SHOW_HERE, viewStatus } from "./view.ts";
+import { cardActions, ERROR_TITLES, RELAY_GIVE_UP, TRY_AGAIN, frameModel, ICONS, MOVED_NOTE, MOVED_TITLE, mountBrowserFrame, pullFailure, SHOW_HERE, viewStatus } from "./view.ts";
 import type { FramePhase } from "./view.ts";
 import { callsUnavailable, relayInput, relayOf, relayState, relayStreamUrl } from "./relayLink.ts";
 import type { RelayControl } from "./relayLink.ts";
@@ -53,6 +53,7 @@ const frame = mountBrowserFrame(root, {
     if (id === "full") void setMode(state.mode === "fullscreen" ? "inline" : "fullscreen");
     if (id === "pip") void setMode("pip");
     if (id === "here") showHere();
+    if (id === "retry") retryRelay();
   },
   onPoint: (fx, fy) => {
     if (!state.view?.canInteract) return;
@@ -77,8 +78,8 @@ const tool = (name: string) => frame.tools.querySelector(`[data-ref="${name}"]`)
 const canvas = frame.canvas;
 
 type Source = "cast" | "pull" | "voxl" | null;
-const state: { account: string | null; view: View | null; revision: string | null; live: boolean; hasControl: boolean; pending: boolean; queue: Input[]; stream: VoxlStream | null; voxl: VoxlConnection | null; finished: boolean; closed: boolean; autoMode: boolean; mode: string; streamAsked: boolean; seq: number; cast: AbortController | null; castTried: boolean; looping: boolean; torn: boolean; frames: number; source: Source; stateAt: number; error: string | null; castAt: number; moved: boolean; visible: boolean; claim: LiveClaim | null; relay: RelayControl | null; noCalls: boolean; reconnects: number } = {
-  account: null, view: null, revision: null, live: false, hasControl: false, pending: false, queue: [], stream: null, voxl: null, finished: false, closed: false, autoMode: false, mode: "inline", streamAsked: false, seq: 0, cast: null, castTried: false, looping: false, torn: false, frames: 0, source: null, stateAt: 0, error: null, castAt: 0, moved: false, visible: true, claim: null, relay: null, noCalls: false, reconnects: 0,
+const state: { account: string | null; view: View | null; revision: string | null; live: boolean; hasControl: boolean; pending: boolean; queue: Input[]; stream: VoxlStream | null; voxl: VoxlConnection | null; finished: boolean; closed: boolean; autoMode: boolean; mode: string; streamAsked: boolean; seq: number; cast: AbortController | null; castTried: boolean; looping: boolean; torn: boolean; frames: number; source: Source; stateAt: number; error: string | null; castAt: number; moved: boolean; visible: boolean; claim: LiveClaim | null; relay: RelayControl | null; noCalls: boolean; reconnects: number; failure: string | null } = {
+  account: null, view: null, revision: null, live: false, hasControl: false, pending: false, queue: [], stream: null, voxl: null, finished: false, closed: false, autoMode: false, mode: "inline", streamAsked: false, seq: 0, cast: null, castTried: false, looping: false, torn: false, frames: 0, source: null, stateAt: 0, error: null, castAt: 0, moved: false, visible: true, claim: null, relay: null, noCalls: false, reconnects: 0, failure: null,
 };
 const MOUNTED = `${Date.now()}${Math.random().toString(36).slice(2, 10)}`;
 const STATE_EVERY_MS = 1000;
@@ -99,7 +100,9 @@ function render(): void {
   const view = state.view;
   const moved = state.moved;
   const phase = moved ? null : (view?.phase ?? null);
-  const status = viewStatus(view, state.live, state.error);
+  const retry = state.relay && state.reconnects > 0 ? { attempt: state.reconnects, reason: state.failure ?? "no picture came back", origin: state.relay.origin } : null;
+  const status = viewStatus(view, state.live, state.error, retry);
+  const stuck = Boolean(retry) && status.failed && !state.error;
   const browser = view?.browser ? { ...view.browser, logo: LOGOS[view.browser.name] ?? null } : null;
   frame.paint(frameModel({
     platform: view?.platform ?? null,
@@ -111,8 +114,8 @@ function render(): void {
     connecting: moved ? false : status.connecting,
     failed: moved ? false : status.failed,
     label: moved ? MOVED_TITLE : status.label,
-    note: moved ? MOVED_NOTE : null,
-    coverActions: moved ? [{ id: "here", label: SHOW_HERE, icon: "screen", primary: true }] : [],
+    note: moved ? MOVED_NOTE : status.note,
+    coverActions: moved ? [{ id: "here", label: SHOW_HERE, icon: "screen", primary: true }] : stuck ? [{ id: "retry", label: TRY_AGAIN, icon: "screen", primary: true }] : [],
     address: view?.address ?? null,
     generation: view?.generation ?? null,
     canNavigate: false,
@@ -165,6 +168,7 @@ async function drawFrame(blob: Blob, source: Source): Promise<void> {
   await drawBlob(canvas, blob);
   state.frames++;
   state.reconnects = 0;
+  state.failure = null;
   state.source = source;
   state.error = null;
   root.dataset.frames = String(state.frames);
@@ -233,6 +237,7 @@ function startCast(url: string): void {
   })
     .catch((error: unknown) => {
       if (error instanceof Error && error.message === "browserStreamReplaced" && state.cast === control) moveAway();
+      else if (!control.signal.aborted) state.failure = failureText(error);
     })
     .finally(() => {
       if (state.cast !== control) return;
@@ -376,9 +381,27 @@ function networkFailure(error: unknown): boolean {
   return error instanceof TypeError || /Failed to fetch|NetworkError|network|aborted|ECONNRESET|socket/i.test(error instanceof Error ? error.message : String(error));
 }
 
+function failureText(error: unknown): string {
+  return error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+}
+
+function gaveUp(): boolean {
+  return Boolean(state.relay) && state.reconnects >= RELAY_GIVE_UP;
+}
+
+function retryRelay(): void {
+  state.reconnects = 0;
+  state.failure = null;
+  state.castTried = false;
+  render();
+  void loop();
+}
+
 async function backoff(): Promise<void> {
   state.reconnects++;
   state.castTried = false;
+  render();
+  if (gaveUp()) return;
   await sleep(Math.min(10_000, 500 * 2 ** Math.min(state.reconnects, 5)));
 }
 
@@ -386,7 +409,7 @@ async function loop(): Promise<void> {
   if (state.looping) return;
   state.looping = true;
   try {
-    while (running()) {
+    while (running() && !gaveUp()) {
       try {
         await step();
         render();
@@ -394,6 +417,7 @@ async function loop(): Promise<void> {
         state.live = false;
         if (state.relay && networkFailure(error)) {
           state.error = null;
+          state.failure = failureText(error);
           stopCast();
           render();
           await backoff();
