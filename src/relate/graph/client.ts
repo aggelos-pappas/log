@@ -12,7 +12,7 @@ import { checkGraphFence, claimGraphOwner, fencedWrite, GraphOwnerFenced, ownerR
 import { OWNER_REBUILD_MS } from '../owner/types'
 import { EMPTY_MEMORY, RECALL_CYPHER, currentFactsAbout, ensureMemoryIndexes, recallParams, recalledOf, writeMemory, EMPTY_NETWORK, mentionedTokens, networkCountsIn, networkCountsOf, paddedPrompt, pointedAt, projectionOf, writeNetwork } from './helpers/index'
 import { askOf, openStore } from './helpers/store'
-import { APPLY_MAX_EVENTS, MEMORY_EVENTS, MEMORY_RECALL, BUILD_CHILD_MS, CHECKPOINT_ROWS, CONTEXT_CHARS, QUERY_ROWS, GRAPH_FILE_PREFIX, GRAPH_FILE_SUFFIX, KEPT_SNAPSHOTS, KEYED_LABELS, LISTED, MENTIONED_PEOPLE, OPEN_RETRY_MS, PLATFORM_PARAM, OPEN_RETRY_STEP_MS, PRIOR_FLOOR, PRIOR_KAPPA, PRIOR_WEIGHT_NEAR, PRIOR_WEIGHT_SPOKE, PROJECTOR_VERSION, WRITE_BATCH } from './types'
+import { APPLY_MAX_EVENTS, MEMORY_EVENTS, MEMORY_RECALL, BUILD_CHILD_MS, CHECKPOINT_ROWS, CONTEXT_CHARS, QUERY_ROWS, GRAPH_FILE_PREFIX, GRAPH_FILE_SUFFIX, KEPT_SNAPSHOTS, KEYED_LABELS, LISTED, MENTIONED_PEOPLE, OPEN_RETRY_MS, PLATFORM_PARAM, OPEN_RETRY_STEP_MS, PRIOR_FLOOR, READ_RETRY_MS, PRIOR_KAPPA, PRIOR_WEIGHT_NEAR, PRIOR_WEIGHT_SPOKE, PROJECTOR_VERSION, WRITE_BATCH } from './types'
 import type { Ask, BuiltFile, RecalledFact, ConnectedContext, GraphCounts, GraphPointer, GraphStore, GraphVerify, NetworkGraphCounts, PersonFound, Projection, ProjectionScope, StoreOffset } from './types'
 
 export function graphDir(dbPath: string = defaultDbPath()): string {
@@ -43,13 +43,40 @@ export class GraphOwned extends Error {
 
 export type Served = 'owner' | 'file'
 
-export async function readFromFile<T>(file: string, work: (ask: Ask, conn: Connection) => Promise<T>): Promise<T> {
-  let store: GraphStore
+export const readDeps = {
+  open: (file: string): GraphStore => openStore(file, { readOnly: true }),
+  wait: (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms)),
+  older: (file: string): string[] => {
+    const dir = dirname(file)
+    try {
+      return readdirSync(dir).filter((f) => f.startsWith(GRAPH_FILE_PREFIX) && f.endsWith(GRAPH_FILE_SUFFIX)).sort().reverse().map((f) => join(dir, f)).filter((f) => resolve(f) !== resolve(file) && f < file).slice(0, KEPT_SNAPSHOTS)
+    } catch {
+      return []
+    }
+  },
+}
+
+export async function openReadable(file: string): Promise<GraphStore> {
+  let first: unknown
   try {
-    store = openStore(file, { readOnly: true })
+    return readDeps.open(file)
   } catch (error) {
-    throw new GraphUnreadable(`graphUnreadable: the Relate graph ${file} can't be opened read-only (${error instanceof Error ? error.message : String(error)}); its owner process may hold it`)
+    first = error
   }
+  await readDeps.wait(READ_RETRY_MS)
+  try {
+    return readDeps.open(file)
+  } catch {}
+  for (const older of readDeps.older(file)) {
+    try {
+      return readDeps.open(older)
+    } catch {}
+  }
+  throw new GraphUnreadable(`graphUnreadable: the Relate graph ${file} can't be opened read-only (${first instanceof Error ? first.message : String(first)}), and no older snapshot could be opened either; its owner process may hold it`)
+}
+
+export async function readFromFile<T>(file: string, work: (ask: Ask, conn: Connection) => Promise<T>): Promise<T> {
+  const store = await openReadable(file)
   try {
     const conn = store.connect()
     return await work(askOf(conn), conn)

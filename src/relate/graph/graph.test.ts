@@ -7,7 +7,7 @@ import { getState, putState } from '../../storage/state/index'
 import { DEMO_NOW, seedDemoWorld } from './fixtures/demoWorld'
 import { BUILD_WEEK, CONNECTED_NOW, CONNECTED_OWNER, MAKER_SERVER, seedConnectedWorld } from './fixtures/connectedWorld'
 import { spawnSync } from 'node:child_process'
-import { writeFileSync } from 'node:fs'
+import { rmSync, writeFileSync } from 'node:fs'
 import { buildGraph, edgePrior, graphDir, graphPriorFor, pointerOf, queryGraph, relateContext, verifyGraph, workspaceOf } from './index'
 import { mentionedTokens } from './helpers/index'
 import type { GraphPointer } from './index'
@@ -172,6 +172,8 @@ describe('rooms, servers, people and replies in the graph (#266)', () => {
     const broken = join(graphDir(path), 'graph-broken.rl')
     writeFileSync(broken, 'not a graph')
     putState('relateGraph', workspaceOf(path), { ...pointer, file: broken }, DEMO_NOW, handle)
+    expect((await relateContext('@ada_codes', path, DEMO_NOW)).outcome).not.toBe('graphUnreadable')
+    rmSync(pointer.file, { force: true })
     const answer = await relateContext('@ada_codes', path, DEMO_NOW)
     expect(answer.outcome).toBe('graphUnreadable')
     expect(answer.detail).toStartWith('graphUnreadable:')
