@@ -37,6 +37,12 @@ const SAMPLES: Record<string, { args: Record<string, unknown>; ok: boolean }[]> 
     { args: { title: "Fake numbers", blocks: [{ type: "stat", items: [{ label: "Messages in", value: 3 }] }] }, ok: true },
     { args: { title: "Fake numbers", blocks: [{ type: "nothing" }] }, ok: false },
   ],
+  showBlocks: [
+    { args: { title: "Fake numbers", blocks: [{ type: "kpis", items: [{ label: "Replies", value: 3 }] }, { type: "nothing" }] }, ok: true },
+    { args: { blocks: [{ type: "nothing" }] }, ok: false },
+    { args: { blocks: "kpis" }, ok: false },
+  ],
+  logOverview: [{ args: {}, ok: true }],
 };
 
 const scratch = mkdtempSync(join(tmpdir(), "logOutputSchema"));

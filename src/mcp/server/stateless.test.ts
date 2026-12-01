@@ -59,7 +59,7 @@ describe("the local log server speaks 2026-07-28 beside the older revisions", ()
     expect(String(discovered.instructions)).toContain("getGuide");
     expect((discovered._meta as Record<string, unknown>)[META_KEYS.serverInfo]).toEqual({ name: "log", version: "0.1.0" });
     const resources = (await ask(call("r", "resources/list"))).result as { resources: { uri: string }[] };
-    expect(resources.resources.map((r) => r.uri)).toEqual(["log://agents", "ui://log/browserView", "ui://log/report"]);
+    expect(resources.resources.map((r) => r.uri)).toEqual(["log://agents", "ui://log/browserView", "ui://log/report", "ui://log/blocks"]);
     const agents = (await ask(call("a", "resources/read", { uri: "log://agents" }))).result as { contents: { text: string }[]; resultType: string };
     expect(agents.resultType).toBe("complete");
     expect(agents.contents[0].text).toContain("AGENTS.md");
