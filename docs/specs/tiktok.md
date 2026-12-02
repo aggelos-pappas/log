@@ -14,7 +14,11 @@ TikTok account sessions and recorded browser video search. Rules 83, 117 and 123
 
 Checked by: code, schema-preservation checks and live bundled extraction
 
-Each video object also has a `comments` array. Log follows TikTok's pagination cursors for top-level comments and for replies, normalizes both with the bundled comment parser, and nests replies under their parent comment's `replies` array. A comment or reply request failure retains the video and collected comments, adds a failure for the link, and stops the export with incomplete coverage.
+Broad mode exports top-level comments. Competitor mode also follows reply cursors and nests normalized replies under each parent. On the 1,001st distinct comment or reply for a video, extraction stops with `videoCommentLimitReached` and retains the first 1,000. A failed comment or reply request retains the video and collected comments and records the link as a failure with incomplete coverage.
+
+Profiles mode requires a query and records the four latest available videos under `recentVideos` on the first seed from each creator. A blank signed creator-posts response is retried once on the same session before the unsigned creator list request. A creator-specific refusal is recorded on the seed. An account refusal still stops extraction.
+
+An explicit `--resume` reads the existing `--output` file for the same account, mode and input and processes failed and pending links through the normal governor. It skips unavailable links and videos that reached the competitor limit. Search collects at most 100 videos and 10 batches. Broad and profiles pause before every group of 30 additional seeds.
 
 ### REQ-TIKTOK-05: Text and hashtag searches use the existing account browser
 

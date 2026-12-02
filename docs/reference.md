@@ -436,7 +436,7 @@ Every command also takes `--proxyMs <ms>` (this run's proxy speed limit, rule 33
 | [`log tiktok post`](#log-tiktok-post) | Post one video on TikTok on the direct-API engine, with no browser; a dry run unless --live | `tiktok` first | `--account <accountName>` `--video <path>` `--caption <text>` `[--visibility <text>]` `[--approvedBy <who>]` `[--live]` `[--json]` | direct API only | none | `tiktokPost`, `tiktokPostLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 73, 94, 30, 38, 39, 40, 41 |
 | [`log tiktok delete`](#log-tiktok-delete) | Delete one of the account's own TikTok posts on the direct-API engine, with no browser; a dry run unless --live | `tiktok` first | `--account <accountName>` `--id <postId>` `[--approvedBy <who>]` `[--live]` `[--json]` | direct API only | none | `tiktokDelete`, `tiktokDeleteLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 73, 94, 30, 38, 39, 40, 41 |
 | [`log tiktok search`](#log-tiktok-search) | Search video links and card metadata in the open TikTok browser | `tiktok` first | `--account <name>` `--query <text or #hashtag>` `[--limit <integer>]` `[--pages <integer>]` `[--json]` | browser | none | `tiktokSearch` | PreToolUse, PostToolUse · PostToolUse | no | 8, 19, 26, 29, 35, 73, 94, 30, 38, 39, 40, 41 |
-| [`log tiktok scrape`](#log-tiktok-scrape) | Export full video JSON with the bundled scraper, from search or one link | `tiktok` first | `--account <name>` `[--query <text or #hashtag>]` `[--url <video link>]` `[--limit <integer>]` `[--pages <integer>]` `[--output <file.json>]` `[--json]` | browser | none | `tiktokScrape` | PreToolUse, PostToolUse · PostToolUse | no | 8, 19, 26, 29, 35, 73, 94, 30, 38, 39, 40, 41 |
+| [`log tiktok scrape`](#log-tiktok-scrape) | Export video JSON with the bundled scraper | `tiktok` first | `--account <name>` `[--query <text>]` `[--url <link>]` `[--mode <mode>]` `[--limit <integer>]` `[--pages <integer>]` `[--output <file>]` `[--resume]` `[--json]` | browser | none | `tiktokScrape` | PreToolUse, PostToolUse · PostToolUse | no | 8, 19, 26, 29, 35, 73, 94, 30, 38, 39, 40, 41 |
 
 ### Saved flows: MCP tools of their own (rule 31)
 
@@ -2762,11 +2762,11 @@ Uses the open account browser. Returns deduplicated video cards in source order 
 
 #### log tiktok scrape
 
-Export full video JSON with the bundled scraper, from search or one link MCP tools: `tiktokScrape`, one per form, with named fields.
+Export video JSON with the bundled scraper MCP tools: `tiktokScrape`, one per form, with named fields.
 
 ```text
-log tiktok scrape --account <name> (--query <text or #hashtag> | --url <video link>) [--limit <1-100>] [--pages <1-10>] [--output <file.json>] [--json]
-Searches the open browser, then extracts sequentially with the bundled scraper. Preserves upstream video JSON and checkpoints output. Reports failures, pending links and bounded coverage; refusals stop.
+log tiktok scrape --account <name> (--query <text> | --url <link>) [--mode <mode>] [--limit <1-100>] [--pages <1-10>] [--output <file>] [--resume] [--json]
+Exports details from the open browser or a video link. Modes: broad, profiles, competitor.
 ```
 
 <!-- surface:end -->

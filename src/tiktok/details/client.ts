@@ -18,8 +18,8 @@ export function fetchDetails(link: string, extract: (id: string) => PlatformAnsw
   const detail = data && typeof data === 'object' && !Array.isArray(data) && 'id' in data && data.id === id
     ? data as Record<string, unknown>
     : undefined
-  if (!answer.ok) return { ok: false as const, status: typeof answer.status === 'number' ? answer.status : null, error: `${answer.code ?? 'extractionFailed'}: ${answer.detail ?? 'Video extraction failed'}`, stop: answer.code !== 'videoNotFound', data: detail }
-  if (!detail) return { ok: false as const, status: null, error: 'The scraper returned no matching video-detail object', stop: true, data: undefined }
+  if (!answer.ok) return { ok: false as const, code: answer.code, status: typeof answer.status === 'number' ? answer.status : null, error: `${answer.code ?? 'extractionFailed'}: ${answer.detail ?? 'Video extraction failed'}`, stop: answer.code !== 'videoNotFound', data: detail }
+  if (!detail) return { ok: false as const, code: 'videoDetailMissing', status: null, error: 'The scraper returned no matching video-detail object', stop: true, data: undefined }
   return { ok: true as const, data: detail }
 }
 

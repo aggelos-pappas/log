@@ -1,7 +1,7 @@
 ---
 name: log-tiktok-video-research
 description: "Researching public TikTok videos. A log play (docs/useCases/tiktok/videoResearch.md): Find videos for a literal query or hashtag and export their full details in one JSON file using Log's bundled extractor."
-when_to_use: "Use when the owner asks for this, in words like: \"export videos with this hashtag\", \"search TikTok for this query\", \"get full data from these TikTok videos\""
+when_to_use: "Use when the owner asks for this, in words like: \"find TikTok profiles\", \"export videos with this hashtag\", \"search TikTok for this query\""
 metadata:
   summary: "Researching public TikTok videos"
 ---
@@ -14,22 +14,29 @@ Draft every message from that person's own thread and the owner's real replies (
 
 Find videos for a literal query or hashtag and export their full details in one JSON file using Log's bundled extractor.
 
-How the owner asks for it: "export videos with this hashtag", "search TikTok for this query", "get full data from these TikTok videos"
+How the owner asks for it: "find TikTok profiles", "export videos with this hashtag", "search TikTok for this query"
 
 ## The steps
 
 
 | # | Step | Tool | Done when |
 | --- | --- | --- | --- |
-| 0 | Read the TikTok guide and select the saved account | `getGuide` { topic: "tiktok" } | The account and query or canonical video URL are known |
-| 1 | Open the saved account browser when querying | `inspectStart` { account, url: "https://www.tiktok.com/", detach: true } | The existing session is open; any login or checkpoint is resolved by the owner |
-| 2 | Preview matching video cards when useful | `tiktokSearch` { account, query, limit, pages, json: true } | The bounded result includes links, source order and the stopping reason |
-| 3 | Export full details | `tiktokScrape` { account, query, limit, pages, output, json: true }, or { account, url, output, json: true } | The file contains videos, failures, pending links, extractionComplete and coverage metadata |
-| 4 | Report the evidence and limits | the reply to the owner | The file path, extracted count, failures and incomplete coverage are stated |
+| 0 | Read the TikTok guide and select the saved account | `getGuide` { useCase: "tiktok/videoResearch" } | The account and query or canonical video URL are known |
+| 1 | Open the saved account browser for a query | `inspectStart` { account, url: "https://www.tiktok.com/", detach: true } | The session is open. If the call returns a job, follow it to completion before exporting |
+| 2 | Export full details or preview video cards | `tiktokScrape` { account, query, mode, output, json: true } or { account, url, mode, output, json: true }. For preview only, use `tiktokSearch` | Follow any job until it stops. The export records videos, failures, pending links, extractionComplete and coverage |
+| 3 | Report the evidence and limits | the reply to the owner | Give the output path, extracted count, failures and incomplete coverage. For profiles, count distinct creators separately from seed videos |
+
+A request to find TikTok profiles goes straight from `inspectStart` to `tiktokScrape` with `mode: "profiles"`. Log runs its own discovery in the same account browser. Use the saved account selected in step 0, the literal query, and the requested output path. Use `now: true` only when the owner requests skipping the launch gap.
+
+For example, after opening the saved account browser, call `tiktokScrape({ account: "<saved account>", mode: "profiles", query: "uni", output: "./runs/uni-profiles.json", json: true })`.
+
+In profiles mode, `limit` caps seed videos. It does not set a profile count. Report how many distinct creators the export contains. A search-only request can use `tiktokSearch` with the query after opening the browser.
 
 Use the open account browser. A single canonical URL needs only the internal engine. Search accepts a literal leading hash; it does not guarantee every returned video carries that exact hashtag. Check the extracted hashtags when exact membership matters. Limit is 1–100 videos and pages is 1–10 browser batches. Detail objects preserve the upstream extractor format, including string IDs, nested media and nulls.
 
 No localhost extractor service is needed. Stop on a refusal, checkpoint, cooldown or rate limit. Preserve partial exports and pending links; do not retry through another identity or provider. Raw session evidence stays in the private runtime.
+
+Use broad mode for seed videos and top-level comments, profiles mode for recent videos by each seed creator, and competitor mode for nested replies with a combined comment and reply cap of 1,000 per video. Use `--resume` with the same input and output file to continue failed and pending links through the account governor.
 
 ## Related
 
