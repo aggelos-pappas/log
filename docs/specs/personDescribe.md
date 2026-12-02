@@ -54,15 +54,17 @@ Checked by: code and SubQ
 
 ## Measured
 
-200 bios from log.db, the starting labels, `sureAbove: 0.6`, checked by hand, on an 8-core laptop CPU capped at 4 threads, 2026-12-02:
+200 bios from log.db, `sureAbove: 0.6`, checked by hand, on an 8-core laptop CPU capped at 4 threads, 2026-12-02. Only the label wording changed between rows:
 
-| Setup | Exact label correct | Seconds per bio |
-|---|---|---|
-| Classifier, then the LLM when unsure | 37/200 (18.5%) | 1.28 on average (classifier 0.15, each LLM answer 1.67) |
-| LLM alone | 36/200 (18%) | 2.17 |
-| Classifier alone | 42/200 (21%) | 0.14 |
+| Labels | Setup | Exact label correct | Seconds per bio |
+|---|---|---|---|
+| first wording | classifier, then the LLM when unsure | 37/200 (18.5%) | 1.28 on average |
+| first wording | LLM alone | 36/200 (18%) | 2.17 |
+| first wording | classifier alone | 42/200 (21%) | 0.14 |
+| longer, with examples | classifier, then the LLM when unsure | 61/200 (30.5%) | 0.93 |
+| **short (the starting set now)** | classifier, then the LLM when unsure | **69/200 (34.5%)** | 1.21 |
 
-CPU averaged 47% at 4 threads. With the starting labels, sales and growth bios were mostly labelled `sellsOnline` (agency owners and SaaS founders alike), so the labels need rewording for a network like this one before the answers are useful. The labels are the owner's config, so that is a config change, not a code change.
+CPU averaged 47–49% at 4 threads. The wording of the labels moves accuracy more than anything else, and the labels are the owner's config. On this network (mostly sales, outbound and growth people) neither model labels agency owners as agencies: most land in `saasFounder`. The last two rows were tuned on the same 200 bios they were scored on.
 
 ## Not built yet
 

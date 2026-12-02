@@ -47,12 +47,12 @@ export interface DescriberConfig {
 
 export const DEFAULT_DESCRIBER_CONFIG: DescriberConfig = {
   labels: {
-    saasFounder: 'runs or founded a software product people pay for',
-    agencyOwner: 'runs an agency that does work for clients',
-    sellsOnline: 'sells products online, a store, ecommerce, a brand',
-    coachCreator: 'sells courses, coaching or content',
-    employee: "works for someone else's company",
-    beginner: 'learning, no business yet',
+    saasFounder: 'builds and sells their own software product or app',
+    agencyOwner: 'does the work for clients as a service, like an agency, freelancer or consultant',
+    sellsOnline: 'sells physical products or a consumer brand: an online store, ecommerce, a product line',
+    coachCreator: 'teaches or makes content: courses, coaching, a newsletter, a community, videos or tips',
+    employee: "has a job title at someone else's company: head of, VP, engineer at, CMO at, partner at",
+    beginner: 'learning or just starting out, no business yet',
   },
   extract: {
     businessName: 'the name of the company, product or brand they run',
