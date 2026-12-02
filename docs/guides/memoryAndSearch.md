@@ -49,8 +49,8 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 | `peopleFactsExtract` | Find facts in new DM lines and record them as events | `log people facts extract [--who <w>] [--since <t>] [--limit <n>] [--platform <p>]` |
 | `peopleFactsRecall` | Recall current facts by meaning, with evidence | `log people facts recall "<q>" [--limit <n>]` |
 | `peopleBots` | Record who each platform itself says is automated, so a bot with an… | `log people bots [--platform <p>] [--json]` |
-| `peopleDescribe` | Label stored bios with the describer.yaml labels on this machine | `log people describe [--limit <n>] [--who <w>] [--threads <n>] [--noLlm] [--again] [--json]` |
-| `peopleLabelled` | Who has which describer label, with the quote from their bio | `log people labelled [<label>...] [--group <name>] [--followsMe] [--notMessaged] [--stale] [--limit <n>] [--json]` |
+| `peopleDescribe` | Label stored bios with the describer.yaml labels on this machine | `log people describe [--limit <n>] [--person <w>] [--threads <n>] [--noLlm] [--again] [--json]` |
+| `peopleLabelled` | People by describer label, with the quote from their bio | `log people labelled [<label>...] [--group <name>] [--followsMe] [--notMessaged] [--stale] [--limit <n>] [--json]` |
 | `peopleDifferent` | Record that two identities are not the same person, after the owner… | `log people different <identity> <identity> --approvedBy "<the owner's words>"` |
 | `networkImport` | Read your network into log.db, replacing the last import | `log network import [--from <dir>] [--account <handle>] [--json]` |
 | `networkStatus` | Your network's rings per person, live | `log network status [--platform <p>] [--json]` |

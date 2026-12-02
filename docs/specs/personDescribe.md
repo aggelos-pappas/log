@@ -42,7 +42,7 @@ Checked by: code and SubQ
 
 ## REQ-DESCRIBE-05: The run and the query
 
-`log people describe` (MCP `peopleDescribe`) runs the describe machine: reading, classifying, asking. It streams one line per stage and batch, and skips bios already described with the same bio and config. `--limit` (default 200), `--who`, `--threads`, `--again` and `--noLlm` shape a run; `log people describe <who>` shows one person's labels. `log people labelled [<label>...]` (MCP `peopleLabelled`) lists who has which label with the quote, by label or `--group`, filtered by `--followsMe` and `--notMessaged`.
+`log people describe` (MCP `peopleDescribe`) runs the describe machine: reading, classifying, asking. It streams one line per stage and batch, and skips bios already described with the same bio and config. `--limit` (default 200), `--person`, `--threads`, `--again` and `--noLlm` shape a run; `log people describe <who>` shows one person's labels. `log people labelled [<label>...]` (MCP `peopleLabelled`) lists who has which label with the quote, by label or `--group`, filtered by `--followsMe` and `--notMessaged`.
 
 Checked by: code and SubQ
 
