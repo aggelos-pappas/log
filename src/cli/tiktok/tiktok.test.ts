@@ -43,7 +43,7 @@ test("query scrape checkpoints links and stops its Camoufox session before extra
     writeCurrentInspect({ account: "tiktokOne", runDir: folder, commandsPath: "c", repliesPath: "r", startedAt: new Date().toISOString() });
     const accounts = fixture();
     Object.assign(accounts.rows.socialAccounts!.find(r => r.accountName === "tiktokOne")!, { browserDriver: "camoufox" });
-    const result = await runCli(["tiktok", "scrape", "--query", "campus", "--account", "tiktokOne", "--output", output], {
+    const result = await runCli(["tiktok", "scrape", "--query", "campus", "--live", "--account", "tiktokOne", "--output", output], {
       accounts, err: () => {}, out: () => {},
       sendInspect: async (session, action) => {
         expect(session.runDir).toBe(folder);
@@ -72,7 +72,7 @@ for (const mode of ["broad", "profiles", "competitor"]) {
     const pauses: number[][] = [];
     let attempts = 0;
     try {
-      const code = await runCli(["tiktok", "scrape", "--account", "tiktokOne", "--mode", mode, "--query", "campus", "--limit", mode === "profiles" ? "20" : "61"], {
+      const code = await runCli(["tiktok", "scrape", "--account", "tiktokOne", "--mode", mode, "--query", "campus", "--live", "--limit", mode === "profiles" ? "20" : "61"], {
         accounts: fixture(), err: () => {}, out: () => {},
         sleep: async ms => { pauses.push([attempts, ms]); },
         directTiktok: (_account, spec) => {
@@ -92,9 +92,9 @@ describe("TikTok discovery limits", () => {
     test(`${mode} forwards mode defaults to discovery`, async () => {
       const search = spyOn(tiktokSearchCommand, "run").mockImplementation(async () => ({ code: 0, stdout: '{"videos":[]}' }));
       try {
-        const result = await run(["tiktok", "scrape", "--account", "tiktokOne", "--query", "campus", "--mode", mode]);
+        const result = await run(["tiktok", "scrape", "--account", "tiktokOne", "--query", "campus", "--live", "--mode", mode]);
         expect(result.code).toBe(0);
-        expect(search.mock.calls[0][1]).toEqual(["--account", "tiktokOne", "--query", "campus", "--json", "--limit", "100", "--pages", mode === "profiles" ? "1" : "10"]);
+        expect(search.mock.calls[0][1]).toEqual(["--account", "tiktokOne", "--query", "campus", "--live", "--json", "--limit", "100", "--pages", mode === "profiles" ? "1" : "10"]);
       } finally { search.mockRestore(); }
     });
   }

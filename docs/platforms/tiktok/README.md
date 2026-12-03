@@ -42,7 +42,7 @@ The `tiktokPost` and `tiktokDelete` flows (the AdsPower browser) stay for when t
 
 The omkarcloud/tiktok-scraper extraction code is bundled under `vendor/tiktokScraper`. Log calls TikTok’s `/api/item/detail/` through its governed Python engine and uses the original `parsers.video` normalizer. Its snake_case fields, nulls, numbers and nested media arrays are preserved. No separate service, checkout or port 8000 is needed. The runtime needs `curl_cffi>=0.15`, already used by Log’s other platform engines. For a manually prepared runtime, install `vendor/tiktokScraper/requirements.txt` into the Python interpreter selected by `LOG_PYTHON`.
 
-`bun bin/log.ts tiktok scrape --account tiktok-signin --query "#duegooder" --limit 20 --pages 2 --output duegooder.json --json` searches the signed-in browser, then extracts the discovered videos sequentially through the bundled engine. Use `--url "https://www.tiktok.com/@creator/video/ID"` instead of `--query` to extract one known video. The MCP tool is `tiktokScrape`. The former `--apiUrl` option has been removed.
+`bun bin/log.ts tiktok scrape --account tiktok-signin --query "#duegooder" --limit 20 --pages 2 --live --output duegooder.json --json` searches the signed-in browser, then extracts the discovered videos sequentially through the bundled engine. Use `--url "https://www.tiktok.com/@creator/video/ID"` instead of `--query` to extract one known video. Use `tiktokScrapeLive` with `confirmLive: true` for MCP query discovery and `tiktokScrape` for a known URL. The former `--apiUrl` option has been removed.
 
 The export contains collection metadata, `videos`, `failures`, and `pending` links. Broad mode adds top-level comments to each seed video. Competitor mode also follows reply cursors, nests replies under their parents, and stops the export on the 1,001st distinct comment or reply for a seed. Both use the video detail request's account route. See [the comment endpoint reference](https://github.com/RomySaputraSihananda/tiktok-comment-scrapper).
 
@@ -56,7 +56,7 @@ Reference method and schema at commit `127209e86ae663e2427baf171b8f92933fa12d02`
 
 ## Searching videos
 
-Run `bun bin/log.ts tiktok search --account tiktok-signin --query "DueGooder" --limit 20 --pages 1 --json` with the account's inspect browser open. For a hashtag, pass `--query "#duegooder"`. This searches the Videos tab with the literal query, including the hash. The MCP tool is `tiktokSearch`, with the same named inputs.
+Run `bun bin/log.ts tiktok search --account tiktok-signin --query "DueGooder" --limit 20 --pages 1 --live --json` with the account's inspect browser open. For a hashtag, pass `--query "#duegooder"`. This searches the Videos tab with the literal query, including the hash.
 
 `--pages` bounds navigation and scroll batches, from 1 to 10. `--limit` bounds returned videos, from 1 to 100. Defaults are 1 batch and 20 videos. Results retain observed order and are deduplicated by video ID. The returned `stopped` value explains the collection boundary and `complete` is false because search coverage is not exhaustive.
 

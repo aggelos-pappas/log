@@ -11,7 +11,7 @@ How the owner asks for it: "find TikTok profiles", "export videos with this hash
 flowchart TD
   s0["0. Read the TikTok guide and select the saved account<br/><i>getGuide</i>"]
   s1["1. Open the saved account browser for a query<br/><i>inspectStart</i>"]
-  s2["2. Export full details or preview video cards<br/><i>tiktokScrape, tiktokSearch</i>"]
+  s2["2. Export full details or preview video cards<br/><i>tiktokScrapeLive, tiktokScrape, log</i>"]
   s3["3. Report the evidence and limits<br/><i>the reply to the owner</i>"]
   s0 --> s1
   s1 --> s2
@@ -23,14 +23,14 @@ flowchart TD
 | --- | --- | --- | --- |
 | 0 | Read the TikTok guide and select the saved account | `getGuide` { useCase: "tiktok/videoResearch" } | The account and query or canonical video URL are known |
 | 1 | Open the saved account browser for a query | `inspectStart` { account, url: "https://www.tiktok.com/", detach: true } | The session is open. If the call returns a job, follow it to completion before exporting |
-| 2 | Export full details or preview video cards | `tiktokScrape` { account, query, mode, output, json: true } or { account, url, mode, output, json: true }. For preview only, use `tiktokSearch` | Follow any job until it stops. The export records videos, failures, pending links, extractionComplete and coverage |
+| 2 | Export full details or preview video cards | `tiktokScrapeLive` { account, query, mode, output, confirmLive: true, json: true } or `tiktokScrape` { account, url, mode, output, json: true }. For preview only, run `log tiktok search --account <name> --query <text> --live --json` | Follow any job until it stops. The export records videos, failures, pending links, extractionComplete and coverage |
 | 3 | Report the evidence and limits | the reply to the owner | Give the output path, extracted count, failures and incomplete coverage. For profiles, count distinct creators separately from seed videos |
 
-A request to find TikTok profiles goes straight from `inspectStart` to `tiktokScrape` with `mode: "profiles"`. Log runs its own discovery in the same account browser. Use the saved account selected in step 0, the literal query, and the requested output path. Use `now: true` only when the owner requests skipping the launch gap.
+A request to find TikTok profiles goes straight from `inspectStart` to `tiktokScrapeLive` with `mode: "profiles"`. Log runs its own discovery in the same account browser. Use the saved account selected in step 0, the literal query, and the requested output path. Use `now: true` only when the owner requests skipping the launch gap.
 
-For example, after opening the saved account browser, call `tiktokScrape({ account: "<saved account>", mode: "profiles", query: "uni", output: "./runs/uni-profiles.json", json: true })`.
+For example, after opening the saved account browser, call `tiktokScrapeLive({ account: "<saved account>", mode: "profiles", query: "uni", output: "./runs/uni-profiles.json", confirmLive: true, json: true })`.
 
-In profiles mode, `limit` caps seed videos. It does not set a profile count. Report how many distinct creators the export contains. A search-only request can use `tiktokSearch` with the query after opening the browser.
+In profiles mode, `limit` caps seed videos. It does not set a profile count. Report how many distinct creators the export contains.
 
 Use the open account browser. A single canonical URL needs only the internal engine. Search accepts a literal leading hash; it does not guarantee every returned video carries that exact hashtag. Check the extracted hashtags when exact membership matters. Limit is 1–100 videos and pages is 1–10 browser batches. Detail objects preserve the upstream extractor format, including string IDs, nested media and nulls.
 
