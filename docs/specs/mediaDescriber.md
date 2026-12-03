@@ -57,7 +57,7 @@ Checked by: code and SubQ
 
 ### REQ-MEDIA-12: A model that can see gets the picture through MCP
 
-`log media view <id>` (MCP `mediaView`) gives the item's line and its kept preview. Over MCP the preview comes back as an image content block beside the text (`context.image`, `ToolImage`). Every item line with a kept preview ends `(picture: media view <id>)`. A Discord read shows a kept item by its line once its downloaded file is gone (`mediaByPath`).
+`log media view <id>` (MCP `mediaView`) gives the item's line and its kept preview. Over MCP the preview comes back as an image content block beside the text (`context.image`, `ToolImage`). Every item line with a kept preview ends `(picture: media view <id>)`. A Discord read shows a kept item by its line once its downloaded file is gone (`mediaByPath`). A Discord read also registers each image it saves (`attachmentLines` calls `enqueueAttachments`), so a read image has an id at once, before any watch saw it. Until the describer makes a preview, `mediaView` returns the saved file itself (`fileImageOf`), and it also takes the saved file's path in place of the id.
 
 Checked by: code and SubQ
 

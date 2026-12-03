@@ -222,16 +222,18 @@ export interface SavedFile extends MessageAttachment {
   preview?: string;
 }
 
-export function attachmentLines(m: { attachments?: { name: string; type?: string; path?: string; error?: string }[]; audio?: AudioOf[]; images?: MessageAttachment[]; files?: SavedFile[] }): string[] {
+export function attachmentLines(m: { id?: string; at?: string; text?: string; attachments?: { name: string; type?: string; path?: string; error?: string }[]; audio?: AudioOf[]; images?: MessageAttachment[]; files?: SavedFile[] }, where?: { account: string; conversationId: string }): string[] {
   const images = m.images ?? (m.attachments ?? []).filter((a) => isVisualAttachment(a));
   const files = m.files ?? [];
   const shown = new Set([...(m.audio ?? []).map((v) => v.name), ...images.map((a) => a.name), ...files.map((a) => a.name)]);
   const keptMedia = mediaByPath(images.map((a) => a.path ?? ""));
+  const unkept = images.filter((a) => a.path && !keptMedia.has(a.path) && existsSync(a.path));
+  if (where && m.at && unkept.length) for (const row of enqueueAttachments({ platform: "discord", account: where.account, conversationId: where.conversationId, at: m.at, text: m.text ?? "", id: m.id ?? null }, unkept)) if (row.path) keptMedia.set(row.path, row);
   return [
     ...images.map((a) => {
       const kept = a.path ? keptMedia.get(a.path) : undefined;
       if (kept && (kept.status === "described" || kept.fileRemovedAt || !existsSync(a.path!))) return `    [image] ${mediaLine(kept)}`;
-      return `    [image] ${a.name}${a.path ? `: ${a.path}` : a.error ? ` (not saved: ${a.error})` : " (not saved)"}`;
+      return `    [image] ${a.name}${a.path ? `: ${a.path}` : a.error ? ` (not saved: ${a.error})` : " (not saved)"}${kept ? ` (picture: media view ${kept.id})` : ""}`;
     }),
     ...files.flatMap((a) => (a.path ? [`    [file] ${a.name}: ${a.path}`, ...(a.preview !== undefined ? [`      ${UNTRUSTED_FILE_LINE}`, ...a.preview.split("\n").map((l) => `      | ${l}`)] : [])] : [`    [file] ${a.name} (not saved: ${a.error ?? "no copy kept"})`])),
     ...(m.attachments ?? []).filter((a) => !shown.has(a.name)).map((a) => `    [attachment] ${a.name}`),
@@ -309,7 +311,7 @@ export const discordReadCommand: Command = {
         const messages: DiscordRead[] = stored.map((m) => ({ id: m.id, at: m.at, from: m.from, bot: false, fromMe: m.fromMe, replyTo: null, text: m.text, embeds: [], ...(m.attachments?.length ? { attachments: m.attachments, images: m.attachments.filter((a) => isVisualAttachment(a)), files: filesOfStored(m.attachments) } : {}) }));
         context.err(sourceLine(source, "Discord", account.accountName, performance.now() - started));
         if (parsed.flags["json"]) return { code: 0, stdout: JSON.stringify({ engine: "db", platform: "discord", account: account.accountName, ok: true, source, messages }, null, 2) };
-        return { code: 0, stdout: [`log discord read: ${messages.length} message(s) in ${target}${after ? ` after ${after}` : ""}, from the .db`, ...messages.map((m) => [`  ${m.at} ${m.from}${m.fromMe ? " (me)" : ""} · ${m.id}`, ...(m.text ? m.text.split("\n").map((l) => `    ${l}`) : []), ...attachmentLines(m)].join("\n"))].join("\n") };
+        return { code: 0, stdout: [`log discord read: ${messages.length} message(s) in ${target}${after ? ` after ${after}` : ""}, from the .db`, ...messages.map((m) => [`  ${m.at} ${m.from}${m.fromMe ? " (me)" : ""} · ${m.id}`, ...(m.text ? m.text.split("\n").map((l) => `    ${l}`) : []), ...attachmentLines(m, { account: account.accountName, conversationId: target })].join("\n"))].join("\n") };
       }
       context.err(sourceLine(source, "Discord", account.accountName, 0));
       const run = direct(account, { action: "read", channel: target, limit, ...(after ? { after } : {}), ...(parsed.flags["noMedia"] ? { saveAudio: false, saveImages: false } : {}) });
@@ -323,7 +325,7 @@ export const discordReadCommand: Command = {
         code,
         stdout: [
           `log discord read: ${messages.length} message(s) in ${target}${after ? ` after ${after}` : ""}`,
-          ...messages.map((m) => [`  ${m.at} ${m.from}${m.bot ? " [bot]" : ""}${m.fromMe ? " (me)" : ""}${m.replyTo ? ` replying to ${m.replyTo}` : ""} · ${m.id}`, ...(m.text ? m.text.split("\n").map((l) => `    ${l}`) : []), ...m.embeds.map((e) => `    [embed] ${[e.title, e.description, e.url].filter(Boolean).join(" · ")}`), ...attachmentLines(m)].join("\n")),
+          ...messages.map((m) => [`  ${m.at} ${m.from}${m.bot ? " [bot]" : ""}${m.fromMe ? " (me)" : ""}${m.replyTo ? ` replying to ${m.replyTo}` : ""} · ${m.id}`, ...(m.text ? m.text.split("\n").map((l) => `    ${l}`) : []), ...m.embeds.map((e) => `    [embed] ${[e.title, e.description, e.url].filter(Boolean).join(" · ")}`), ...attachmentLines(m, { account: account.accountName, conversationId: target })].join("\n")),
         ].join("\n"),
       };
     } catch (error) {
