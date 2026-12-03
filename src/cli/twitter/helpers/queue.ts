@@ -294,6 +294,8 @@ async function runCommand(context: CommandContext, path: string, flags: Record<s
           if (plan.watermark) log(`#${item.n} @${item.handle ?? "?"}: ${watermarkLine(plan.watermark)}`);
           const spec = flags["force"] === true ? { ...plan.spec, force: true } : plan.spec;
           if (kind === "like" || item.action !== "dm" || !plan.spec.text || !item.userId) return (await opened.engine(spec)).answer;
+          const dmPin = String((await context.accounts.loginSecrets(opened.account.id).catch(() => null))?.messengerPin ?? "");
+          const dmSpec = dmPin ? { ...spec, chatPin: dmPin } : spec;
           const split = dmSplit(plan.spec.text, item.userId, false);
           if (split.parts.length > 1) log(`#${item.n} dm ${splitLine(split)}`);
           const caught = await waitCaughtUp("twitter", opened.account.accountName);
@@ -302,7 +304,7 @@ async function runCommand(context: CommandContext, path: string, flags: Record<s
           if (!guard.ok) return { ok: false, code: "chatClaimedElsewhere", detail: guard.refused };
           let parts: Awaited<ReturnType<typeof sendDmParts>>;
           try {
-            parts = await sendDmParts(context, opened.engine, spec, split, { account: opened.account.accountName, userId: item.userId }, guard);
+            parts = await sendDmParts(context, opened.engine, dmSpec, split, { account: opened.account.accountName, userId: item.userId }, guard);
           } catch (error) {
             guard.done("failed", error instanceof Error ? error.message : String(error));
             throw error;
