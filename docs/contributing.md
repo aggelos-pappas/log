@@ -3,13 +3,13 @@
 ## Changes
 
 - Work on a branch from `main`, one change per pull request.
-- Run `bun run check` before pushing: the commit and push hooks run the same gates (privacy, naming, specs, docs, typecheck), with pre-push running only the affected tests (see [Tests](#tests)).
+- Pre-commit runs the gates for what you staged (privacy, naming, specs, docs and the rest); pre-push adds `typecheck` and the affected tests (see [Tests](#tests)). CI runs the full `bun run check` before merge, so run it yourself only for a change that touches many areas.
 - Commit once, with the day-log fields in the message (see [Commits](#commits)).
 
 ## Commits
 
 - Write `What changed:`, `Why:` and `Checked:` lines in the commit message (`git commit -F <file>` or `-m`). The `commit-msg` hook writes the commit's day-log entry from them, under the AST of the staged code, and the commit goes through on the first try. A message without the three lines still stops the commit and leaves a `<fill in>` template in the day log, as before; fill it and commit again, or commit again with the lines in the message and the template is filled from them.
-- Pre-commit runs its checks in parallel, and each check runs only when a staged file is one it reads (`glob`/`exclude` in `lefthook.yml`): a commit of Markdown alone skips the code checks, and one of code alone skips the docs-site sync. Pre-push runs every check, in parallel, then `typecheck`, then `test:affected`.
+- Pre-commit runs its checks in parallel, and each check runs only when a staged file is one it reads (`glob`/`exclude` in `lefthook.yml`): a commit of Markdown alone skips the code checks, and one of code alone skips the docs-site sync. The Python transport checks run only when a file they guard is staged (the vendored client, its engine under `python/`, `python/identity/` or the check itself). Pre-push does not run the checks again, since each one already passed at commit: it runs `check:clientDocs`, `typecheck` and `test:affected`.
 - `agentHooks`, `specs`, `siteDocs` and `agnostic` run through `scripts/checks/cachedCheck.ts`: a check that already passed on exactly the same files (every tracked file's staged content, every edited or untracked file, `.env.local`, the Bun version and the command) says so and isn't run again, which makes a retried commit and the push after a commit fast. `LOG_CHECK_CACHE=off` runs them anyway. Each pass is kept as a git ref under `refs/logCheckCache/`, shared by the worktrees and never pushed.
 - `bun run typecheck` is incremental: `tsc` keeps its build info in `.cache/tsc/` (gitignored), so a second run only rechecks what changed.
 - CI runs `bun run check`: every check without the cache and without path filters, the full typecheck and the full test suite, on every pull request.
@@ -30,7 +30,7 @@ Each agent works in its own worktree and never in the live clone:
 1. `git fetch && git worktree add -b <branch> ../log-<name> origin/main`.
 2. Link the live clone's `node_modules` with a junction, never a copy or `bun install`: `New-Item -ItemType Junction -Path <worktree>\node_modules -Target <live clone>\node_modules` from PowerShell. Copy `.env.local`.
 3. Work and commit with the day-log fields in the message (see [Commits](#commits)); run `bun run test:affected` while working.
-4. Push. Pre-push runs every check and `test:affected`, never the full suite; push only once an affected run has passed for the tree you are pushing, and don't edit the worktree while its push runs (pre-push tests the working tree). CI's full run is the gate before merge.
+4. Push. Pre-push runs `check:clientDocs`, `typecheck` and `test:affected`, never the full suite; push only once an affected run has passed for the tree you are pushing, and don't edit the worktree while its push runs (pre-push tests the working tree). CI's full run is the gate before merge.
 5. Remove the junction first (PowerShell `(Get-Item <worktree>\node_modules).Delete()`), check the live clone's `node_modules` is still whole, then `git worktree remove --force <worktree>`: removing the worktree with the junction still in it empties the live clone's `node_modules`.
 
 Never `export LOG_DB` or `LOG_HOME` in a shared shell: every later command there, yours or another agent's, then reads and writes that database. Pass them inline per command (`LOG_DB=<copy> log people suggest`).
