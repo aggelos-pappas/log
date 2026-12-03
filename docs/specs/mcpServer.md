@@ -208,6 +208,12 @@ Checked by: code and SubQ
 
 Checked by: code and SubQ
 
+### REQ-MCP-31: People are GenUI blocks: one person, a list of people, and who to reach out to
+
+`show_blocks` takes three people blocks next to its own, so an answer about people is drawn as people instead of a table or a graph. `person` is one profile: the photo or first letter, name, what they run and a logo button per platform, a "Why now" line with one action (or one grey line saying why there is none), a strip of facts with an icon each, and About, History and Notes tabs. About is detail rows (runs, based in, team, followers) then the bio with where and when it was read and their latest post; History is a summary, "Coming up" first, then groups that say how long ago, each entry with who did what, the platform logo, the real words and any files or result; Notes is grouped sections (how you met, what they told you, money with the amount, groups). A tab with no data is left out, and a person known only by a handle shrinks to the handle and one action. `people` is a list with a title, count and filter chips, one row per person (face, name, platform logos, what they run, when you last talked, a status dot); a row with `run` sends that message when tapped. `reachOut` is the who-to-talk-to-today cards: a coloured reason tag, one sentence, a logo line and one button. Each block is read with its zod schema in `src/people/cards/schema.ts` (`personBlock`, `peopleBlock`, `reachOutBlock`), so a field out of its limits drops the block with its path and reason; they are registered in `src/mcp/apps/blocks/widget/register.ts` and `hermesDesktop.tsx` with `registerBlock` beside `networkMap`, named in `BLOCK_TYPE_NAMES`, drawn by `src/mcp/apps/report/view/peopleCards.tsx` with one stylesheet (`peopleCardsCss`) that follows the page's light or dark theme, and reach the text fallback as the person's name and line and the list's rows. Actions and row runs go out only through GenUI's `BlockActions.send`. Hermes's own Python `show_blocks` checker does not know these types yet. The owner, 2026-12-02: one profile and lists of people as GenUI, like the people apps on the Relate mood board.
+
+Checked by: code and SubQ
+
 ## What reaches the model, by capability and platform
 
 ### REQ-MCP-22: Guides are scoped by capability and platform, fit every host, and say "the owner"

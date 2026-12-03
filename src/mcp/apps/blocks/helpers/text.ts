@@ -34,8 +34,9 @@ function blockLines(block: Raw, depth: number): string[] {
   if (type === "text" || type === "source" || type === "callout") return [str(block.text) ?? str(block.title) ?? ""];
   if (type === "divider") return ["—"];
   if (type === "table") return [...(str(block.title) ? [str(block.title)!] : []), ...tableLines(block)];
-  const own = [str(block.title), str(block.text), str(block.label), str(block.summary)].filter(Boolean) as string[];
-  const items = ["items", "events", "steps", "nodes", "rows", "states"].flatMap((key) => (Array.isArray(block[key]) ? (block[key] as unknown[]).map(itemLine).filter(Boolean).map((line) => `- ${line}`) : []));
+  const person = block.person && typeof block.person === "object" ? (block.person as Raw) : null;
+  const own = [str(block.title), str(person?.name), str(person?.line), str(block.text), str(block.label), str(block.summary)].filter(Boolean) as string[];
+  const items = ["items", "events", "steps", "nodes", "rows", "states", "people", "cards"].flatMap((key) => (Array.isArray(block[key]) ? (block[key] as unknown[]).map(itemLine).filter(Boolean).map((line) => `- ${line}`) : []));
   const children = kids(block).flatMap((child) => blockLines(child, depth + 1));
   const lines = [...own, ...items, ...children];
   return lines.length ? lines : [`[${type}]`];
