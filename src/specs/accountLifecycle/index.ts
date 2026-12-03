@@ -29,7 +29,6 @@ export const accountLifecycle = {
       { kind: 'symbol', file: types, name: 'CloseReason' },
       { kind: 'symbol', file: machine, name: 'closing' },
     ],
-    'REQ-LIFE-06': [{ kind: 'string', file: machine, includes: 'endOfActiveHours' }],
     'REQ-LIFE-07': [
       { kind: 'string', file: machine, includes: 'shutdown' },
       { kind: 'string', file: machine, includes: 'accountLost' },
@@ -65,7 +64,6 @@ export const accountLifecycle = {
     'REQ-LIFE-03': noul('Does the opensLeft guard allow a launch only while browser.opensToday is below the opens per day, does the gate go to stuck with the opensSpent action otherwise, and does newDay set opensToday back to 0?'),
     'REQ-LIFE-04': noul('Does the ACT event in host.watching go to acting, which invokes the act actor without opening or closing the browser, and return to watching when it is done?'),
     'REQ-LIFE-05': noul('Does closing() invoke closeBrowser with a CloseReason and run logClose on both onDone and onError, appending the reason and the time to browser.closes and setting browser.open to false?'),
-    'REQ-LIFE-06': noul('When watchCheck returns endOfDay, does the machine go to overnight, close for the end of active hours, invoke waitForActiveHours, and then go back to opening with the newDay action?'),
     'REQ-LIFE-07': noul('Does SHUTDOWN go to stopping, which closes for shutdown and ends in stopped, and LOST go to losing, which closes for accountLost and ends in lost?'),
     'REQ-LIFE-08': noul('Does a restricted issue go to restricting, which closes for restricted and ends in restricted, and a banned issue go to banning, which closes for restricted and ends in banned?'),
     'REQ-LIFE-09': noul('When watchCheck returns the browser gone error code, does the host go to crashed, which appends a crash close to browser.closes, sets browser.open to false and goes back to host.opening?'),
@@ -84,7 +82,6 @@ export const accountLifecycle = {
     'REQ-LIFE-03': MET,
     'REQ-LIFE-04': MET,
     'REQ-LIFE-05': MET,
-    'REQ-LIFE-06': MET,
     'REQ-LIFE-07': MET,
     'REQ-LIFE-08': MET,
     'REQ-LIFE-09': MET,

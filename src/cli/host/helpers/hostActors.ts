@@ -7,7 +7,7 @@ import type { FlowStep } from "../../../browser/flow/index.ts";
 import type { InspectAction, InspectStepResult } from "../../../browser/inspect/index.ts";
 import type { PreparedRun } from "../../../browser/run/index.ts";
 import { classifySignal } from "../../../platformKit/account/index.ts";
-import { activeWindow, homeOf, hoursUntilOpen, localClock, outsideActiveHours } from "../../../platformKit/home/index.ts";
+import { homeOf, localClock } from "../../../platformKit/home/index.ts";
 import type { LifecycleActorInputs, StepOutcome, WarmupActivity } from "../../../platformKit/lifecycle/index.ts";
 import { fetchProxyUrl, saveSession } from "../../../platformKit/socialAccount/index.ts";
 import { preparePhotos } from "../../../media/photo/index.ts";
@@ -31,19 +31,17 @@ export interface HostBrowser {
   session: OpenSession | null;
 }
 
-const ok = (detail?: string, endOfDay?: boolean): StepOutcome => ({ kind: "ok", ...(detail ? { detail } : {}), ...(endOfDay ? { endOfDay } : {}) });
+const ok = (detail?: string): StepOutcome => ({ kind: "ok", ...(detail ? { detail } : {}) });
 const issue = (code: string, detail?: string): StepOutcome => ({ kind: "issue", issue: code as never, detail });
 const error = (code: string, detail?: string, retryable = false): StepOutcome => ({ kind: "error", code, detail, retryable });
 
-export function dayOf(account: FacebookAccount, now = new Date()): { today: string; over: boolean; msUntilOpen: number } {
+export function dayOf(account: FacebookAccount, now = new Date()): { today: string } {
   const home = homeOf(account);
-  if (!home.ok) return { today: now.toISOString().slice(0, 10), over: false, msUntilOpen: 0 };
-  const clock = localClock(now, home.home.timezone);
-  const over = outsideActiveHours(account, home.home.timezone, now) !== null;
-  return { today: clock.date, over, msUntilOpen: over ? Math.round(hoursUntilOpen(clock.hour, activeWindow(account)) * 3_600_000) : 0 };
+  if (!home.ok) return { today: now.toISOString().slice(0, 10) };
+  return { today: localClock(now, home.home.timezone).date };
 }
 
-export function hostActors(context: CommandContext, account: FacebookAccount, browser: HostBrowser, options: { bypassHours: boolean; now?: boolean; likes?: boolean; log: (line: string) => void }) {
+export function hostActors(context: CommandContext, account: FacebookAccount, browser: HostBrowser, options: { now?: boolean; likes?: boolean; log: (line: string) => void }) {
   const log = options.log;
   const send = async (action: InspectAction, args: string[] = [], timeoutMs = 240_000, expect?: { name: string; ms?: number }): Promise<InspectStepResult | null> => {
     if (!browser.session) return null;
@@ -75,12 +73,12 @@ export function hostActors(context: CommandContext, account: FacebookAccount, br
         const kernel = await ensureProfileKernel(context.adsPower ?? createAdsPowerClient(), account.adsPowerProfileId, log).catch((e: unknown) => ({ ok: false as const, detail: e instanceof Error ? e.message : String(e) }));
         if (!kernel.ok) return error("adsPowerKernelMissing", kernel.detail);
       }
-      let opened = await openAccount(context, "host", "log facebook host start --account <a>", account.accountName, "connect", options.bypassHours, true, Boolean(options.now));
+      let opened = await openAccount(context, "host", "log facebook host start --account <a>", account.accountName, "connect", true, Boolean(options.now));
       if (!("run" in opened) && /launchTooSoon/.test(opened.stderr ?? "")) {
         const minutes = Number((opened.stderr ?? "").match(/wait (\d+) min/)?.[1] ?? 10);
         log(`host ${account.accountName}: the last launch was under 10 minutes ago (rule 24): opening in ${minutes} min`);
         await new Promise((r) => setTimeout(r, (minutes * 60 + 15) * 1000));
-        opened = await openAccount(context, "host", "log facebook host start --account <a>", account.accountName, "connect", options.bypassHours, true, Boolean(options.now));
+        opened = await openAccount(context, "host", "log facebook host start --account <a>", account.accountName, "connect", true, Boolean(options.now));
       }
       if (!("run" in opened)) return error((opened.stderr ?? "").match(/: (\w+):/)?.[1] ?? "openRefused", opened.stderr);
       browser.run = opened.run;
@@ -224,7 +222,6 @@ export function hostActors(context: CommandContext, account: FacebookAccount, br
     }),
 
     warmupActivity: fromPromise<StepOutcome, LifecycleActorInputs["warmupActivity"]>(async ({ input }) => {
-      if (dayOf(account).over && !options.bypassHours) return ok("the day is over", true);
       const script = ACTIVITY_SCRIPTS[input.activity as WarmupActivity];
       const flow = loadFlow(script.flow);
       const steps: FlowStep[] = flow?.steps ?? script.steps.map((s, i) => ({ id: `s${i + 1}_${s.action}`, action: s.action, ...(s.action === "goto" ? { url: s.args[0] } : { args: s.args }), recorded: { step: "", ms: null, reaEvidenceId: null, requests: [] } }) as FlowStep);
@@ -249,7 +246,6 @@ export function hostActors(context: CommandContext, account: FacebookAccount, br
     }),
 
     watchCheck: fromPromise<StepOutcome, LifecycleActorInputs["watchCheck"]>(async () => {
-      if (dayOf(account).over && !options.bypassHours) return ok("the day is over", true);
       if (!browser.session) return error("browserGone", "the window went away");
       let landed: StepOutcome | null = null;
       const checked = async (action: InspectAction, args: string[] = []) => {
@@ -267,13 +263,6 @@ export function hostActors(context: CommandContext, account: FacebookAccount, br
 
     act: fromPromise<StepOutcome, LifecycleActorInputs["act"]>(async ({ input }) =>
       error("actNotBuilt", `${input.action.kind} as a tab in the host isn't built yet (plan P3)`)),
-
-    waitForActiveHours: fromPromise<StepOutcome, LifecycleActorInputs["waitForActiveHours"]>(async () => {
-      const { msUntilOpen } = dayOf(account);
-      log(`host ${account.accountName}: resting ${Math.round(msUntilOpen / 60_000)} min until the account's morning`);
-      await new Promise((r) => setTimeout(r, msUntilOpen));
-      return ok();
-    }),
   };
 }
 

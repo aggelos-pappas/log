@@ -217,7 +217,7 @@ describe("log facebook publish refuses before any browser opens", () => {
   });
 });
 
-describe("log facebook publish: device, exit IP and local hours (rules 12, 15, 18)", () => {
+describe("log facebook publish: device and exit IP (rules 12, 15)", () => {
   test("the session gets the run's device file, and a first-launch device is saved to the account store", async () => {
     const session = fakeSession();
     const factory = session.factory;
@@ -261,23 +261,6 @@ describe("log facebook publish: device, exit IP and local hours (rules 12, 15, 1
     expect(session.calls.filter((c) => c.step === "publish")).toHaveLength(1);
     expect(row(accounts, "agencyListings", "readyOne")).toMatchObject({ lastRunResult: "BLOCKED", lastErrorCode: "proxyCountryChanged" });
     expect(row(accounts, "socialAccounts", "galwayOne").accountStatus).toBe("ACTIVE");
-  });
-
-  test("at 03:00 in Galway nothing opens, dry run included", async () => {
-    const store = marketplaceFixture(photo);
-    await store.update("socialAccounts", "galwayOne", { activeHoursStart: null, activeHoursEnd: null });
-    const session = fakeSession();
-    const err: string[] = [];
-    const code = await runCli(["facebook", "publish", "--listing", "readyOne"], {
-      session: session.factory,
-      accounts: store,
-      now: () => new Date("2026-10-18T02:00:00Z"),
-      out: () => {},
-      err: (l) => err.push(l),
-    });
-    expect(code).toBe(1);
-    expect(err.join("\n")).toContain("outsideActiveHours");
-    expect(session.configs).toHaveLength(0);
   });
 });
 

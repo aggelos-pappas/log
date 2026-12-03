@@ -5,7 +5,7 @@ export const RESULT_CAP_BYTES = 40_000;
 const HEAD_ROWS = 8;
 const NESTED_ROWS = 3;
 const STRING_CHARS = 280;
-const QUIET_FLAGS = new Set(["account", "json", "confirmLive", "confirmBypass", "approvedBy", "waitMs", "live"]);
+const QUIET_FLAGS = new Set(["account", "json", "confirmLive", "approvedBy", "waitMs", "live"]);
 
 export function narrowingFlags(flags: readonly { name: string }[]): string[] {
   return flags.map((f) => f.name).filter((n) => !QUIET_FLAGS.has(n));

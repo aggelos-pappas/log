@@ -32,8 +32,6 @@ step it left.
 
 - Acting is meant to run a publish or a reply in a tab of the open browser,
   never in a browser of its own. It is next: [#42](https://github.com/matthewdonsemail-lab/log/issues/42).
-- At the end of the day the host goes `overnight`: it closes the browser for
-  `endOfActiveHours`, waits for the account's morning, and reopens.
 
 ## The warm-up: one day, in the browser that stays open
 
@@ -199,7 +197,7 @@ What the machine must do, requirement by requirement: [docs/specs/accountLifecyc
       - then → onboarding.attached | onboarding.warming.activity | onboarding.warming.waitingOutDay
     - **activity**
       - **run**: runs `warmupActivity`
-        - done → onboarding.overnight | onboarding.warming.gap | issue | onboarding.warming.activity.waitRetry | stuck
+        - done → onboarding.warming.gap | issue | onboarding.warming.activity.waitRetry | stuck
       - **waitRetry**
         - after retry → onboarding.warming.activity.run
     - **gap**
@@ -207,12 +205,7 @@ What the machine must do, requirement by requirement: [docs/specs/accountLifecyc
     - **waitingOutDay**
       - after untilNextLook → onboarding.warming.dayCheck
     - **dayCheck**: runs `watchCheck`
-      - done → onboarding.overnight | onboarding.warming.pick | issue | stuck
-  - **overnight**
-    - **close**: runs `closeBrowser`
-      - done → onboarding.overnight.rest
-    - **rest**: runs `waitForActiveHours`
-      - done → onboarding.opening
+      - done → onboarding.warming.pick | issue | stuck
   - **attached**
     - then → host
 - **host**
@@ -229,20 +222,15 @@ What the machine must do, requirement by requirement: [docs/specs/accountLifecyc
     - after watchInterval → host.checking
   - **checking**
     - **run**: runs `watchCheck`
-      - done → host.overnight | host.watching | issue | host.crashed | host.checking.waitRetry | stuck
+      - done → host.watching | issue | host.crashed | host.checking.waitRetry | stuck
     - **waitRetry**
       - after retry → host.checking.run
   - **acting**: runs `act`
     - done → issue | host.watching
   - **crashed**
     - then → host.opening
-  - **overnight**
-    - **close**: runs `closeBrowser`
-      - done → host.overnight.rest
-    - **rest**: runs `waitForActiveHours`
-      - done → host.opening
 - **issue**
-  - then → stuck | onboarding.signingIn | needsPerson | cooling | restricting | banning
+  - then → stuck | onboarding.signingIn | deactivating | needsPerson | cooling | restricting | banning
 - **needsPerson**
   - PERSON_DONE → onboarding.checkingAccount
 - **cooling**
@@ -254,6 +242,8 @@ What the machine must do, requirement by requirement: [docs/specs/accountLifecyc
   - done → restricted
 - **banning**: runs `closeBrowser`
   - done → banned
+- **deactivating**: runs `closeBrowser`
+  - done → deactivated
 - **losing**: runs `closeBrowser`
   - done → lost
 - **stopping**: runs `closeBrowser`
@@ -267,7 +257,3 @@ What the machine must do, requirement by requirement: [docs/specs/accountLifecyc
 - **banned** (final)
 - **lost** (final)
 - **stopped** (final)
-
-## Related
-
-- Up: [How log works](howItWorks.md) · [log's README](../README.md)

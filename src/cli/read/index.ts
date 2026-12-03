@@ -10,7 +10,7 @@ import type { GroupMember, MembersPlan, MembersReadOutput, MembersStepInput, Mem
 import { cursorOf, groupReadMachine, readStateOf, saveRead } from "../../facebook/group/read/index.ts";
 import type { GroupReadOutput, ReadStepInput, ReadStepReply, SavedRead } from "../../facebook/group/read/index.ts";
 import type { ErrorCode } from "../../errors/catalog/index.ts";
-import { homeOf, outsideActiveHours } from "../../platformKit/home/index.ts";
+import { homeOf } from "../../platformKit/home/index.ts";
 import { checkRunnable, findAccount } from "../../platformKit/socialAccount/index.ts";
 import type { FacebookAccount } from "../../platformKit/socialAccount/index.ts";
 import { createInspector, formatTraceLine } from "../../observability/trace/index.ts";
@@ -24,7 +24,7 @@ import type { ReadMembersArgs } from "./helpers/index.ts";
 export * from "./helpers/index.ts";
 
 export const READ_USAGE = [
-  "Usage: log facebook read group --account <accountName> --group <group url or id> [--scrolls <n>] [--commentPosts <n>] [--live] [--bypass] [--json]",
+  "Usage: log facebook read group --account <accountName> --group <group url or id> [--scrolls <n>] [--commentPosts <n>] [--live] [--json]",
   "       log facebook read group --account <accountName> --group <g> --show [--json]",
   "Retired (#339): read group; group records were kept in Twenty. read members still works: it writes only files.",
   "Reads the group's new posts (since its saved cursor) and the comments of the new posts that have some. Only the cursor is saved (rule 65); --show prints it.",
@@ -32,9 +32,8 @@ export const READ_USAGE = [
   "--scrolls: feed scrolls at most (default 6). --commentPosts: posts whose comments are read at most (default 5; 0 reads none).",
   "--worker (OpenMagpie's call) is refused here: it became its own command, log facebook poll (its usage).",
   "--live: each post's comments are switched to Newest first (two clicks, rule 8); without it nothing is clicked and the page's Most relevant comments are read.",
-  "Every step in the browser runs inside the account's local hours (rule 18); --bypass skips that for one run, only when the owner asked (rule 20).",
   "On the browser path the account's browser must be open (log inspect start --account <a>, or log facebook host start): a read is a step in it (rule 35).",
-  "log facebook read members --account <accountName> --group <group url or id> --count <n> [--secondsPerScroll <s>] [--maxScrolls <n>] [--owners] [--bypass] [--json]",
+  "log facebook read members --account <accountName> --group <group url or id> --count <n> [--secondsPerScroll <s>] [--maxScrolls <n>] [--owners] [--json]",
   "Reads the group's newest members from its People tab (/groups/<g>/members) in the account's open browser: the page's first 10, then a scroll at a time, each scroll's GroupsCometMembersPageNewMembersSectionRefetchQuery answers (about 10 members each, 2 a scroll). Nothing is clicked (rule 8).",
   "--count: members to read (1-5000). --secondsPerScroll: the wait before each scroll (default 15; the owner: the time 40 scrolls take is a variable). --maxScrolls: scrolls at most (default twice the plan's, plus 2). It says up front: count N → ~S scrolls, ~M min at Xs per scroll.",
   "It stops at --count members, when the list ends (has_next_page false) or at --maxScrolls. --owners keeps only owners: a bio naming owner, co-owner, founder, CEO, president, proprietor or self-employed, or a page (a category set).",
@@ -134,12 +133,9 @@ export async function readGroupOnce(context: CommandContext, current: CurrentIns
   return { output, saved };
 }
 
-export async function readInBrowser(context: CommandContext, account: FacebookAccount, group: Group, ref: GroupRef, options: ReadOptions & { bypass: boolean }): Promise<ReadInBrowser> {
+export async function readInBrowser(context: CommandContext, account: FacebookAccount, group: Group, ref: GroupRef, options: ReadOptions): Promise<ReadInBrowser> {
   const home = homeOf(account);
   if (!home.ok) return { ok: false, code: home.code, detail: home.detail };
-  const outside = options.bypass ? null : outsideActiveHours(account, home.home.timezone, context.now?.() ?? new Date());
-  if (outside) return { ok: false, code: "outsideActiveHours", detail: outside };
-  if (options.bypass) context.err("--bypass: the waking-hours gate is skipped for this run only (rule 20).");
   const current = readCurrentInspect(undefined, account.accountName);
   if (!current) return { ok: false, code: "groupBrowserNotOpen", detail: `no open browser for ${account.accountName}` };
   return { ok: true, ...(await readGroupOnce(context, current, account, group, ref, options)) };
@@ -231,9 +227,6 @@ async function runReadMembers(context: CommandContext, parsed: ReadMembersArgs):
   if (!check.ok) return refuse("read", check.code, check.detail);
   const home = homeOf(account);
   if (!home.ok) return refuse("read", home.code, home.detail);
-  const outside = parsed.bypass ? null : outsideActiveHours(account, home.home.timezone, context.now?.() ?? new Date());
-  if (outside) return refuse("read", "outsideActiveHours", outside);
-  if (parsed.bypass) context.err("--bypass: the waking-hours gate is skipped for this run only (rule 20).");
   const current = readCurrentInspect(undefined, account.accountName);
   if (!current) return refuse("read", "groupBrowserNotOpen", `no open browser for ${account.accountName}`);
   const plan = planMembers(parsed.count, parsed.secondsPerScroll, parsed.maxScrolls);
@@ -269,7 +262,7 @@ export async function runRead(context: CommandContext, argv: string[]): Promise<
 
     const now = context.now?.() ?? new Date();
     if (!parsed.live && ref.group.numeric && context.directRead) {
-      const gate = directGate(account, { bypass: parsed.bypass, now });
+      const gate = directGate(account);
       if (gate.ok) {
         const direct = context.directRead(account, ref.group.key);
         for (const line of await recordSessionState(context.accounts, account, direct.sessionState, now)) context.err(line);
@@ -289,7 +282,7 @@ export async function runRead(context: CommandContext, argv: string[]): Promise<
     if (!check.ok) return refuse("read", check.code, check.detail);
     const group = await ensureGroup(context.accounts, account.id, ref.group);
 
-    const read = await readInBrowser(context, account, group, ref.group, { scrolls: parsed.scrolls, commentPosts: parsed.commentPosts, live: parsed.live, bypass: parsed.bypass });
+    const read = await readInBrowser(context, account, group, ref.group, { scrolls: parsed.scrolls, commentPosts: parsed.commentPosts, live: parsed.live });
     if (!read.ok) return refuse("read", read.code, read.detail);
     const code = read.output.result === "stopped" ? 1 : 0;
     if (parsed.json) return { code, stdout: JSON.stringify({ ...read.output, saved: read.saved }, null, 2) };
@@ -306,7 +299,7 @@ export const readCommand: Command = {
   longRunning: true,
   effect: "browser",
   summary: "Read a Facebook group's newest members as one account, in its open browser, to a file; reading its new posts and comments is retired (#339)",
-  args: "group --account <a> --group <g> [--scrolls <n>] [--commentPosts <n>] [--live] [--bypass] [--json] | --show | members --account <a> --group <g> --count <n> [--secondsPerScroll <s>] [--maxScrolls <n>] [--owners] [--bypass] [--json]",
+  args: "group --account <a> --group <g> [--scrolls <n>] [--commentPosts <n>] [--live] [--json] | --show | members --account <a> --group <g> --count <n> [--secondsPerScroll <s>] [--maxScrolls <n>] [--owners] [--json]",
   input: READ_INPUT,
   run: runRead,
 };

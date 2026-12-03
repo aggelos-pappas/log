@@ -75,11 +75,11 @@ describe("one job per account, cancel at the next browser step", () => {
       return null;
     };
     const context = { accounts: marketplaceFixture(), sendInspect, now: () => new Date("2026-10-22T12:00:00Z") };
-    const started = await runToolCall("facebookCheck", { account: "galwayOne", bypass: true, confirmBypass: true, waitMs: 20 }, context, () => {}, () => []);
+    const started = await runToolCall("facebookCheck", { account: "galwayOne", waitMs: 20 }, context, () => {}, () => []);
     const id = structured(started).job!.id;
     expect(structured(started).exit).toBe(-1);
     expect(busyJob("galwayOne")?.id).toBe(id);
-    const second = await runToolCall("facebookCheck", { account: "galwayOne", bypass: true, confirmBypass: true, waitMs: 20 }, context, () => {}, () => []);
+    const second = await runToolCall("facebookCheck", { account: "galwayOne", waitMs: 20 }, context, () => {}, () => []);
     expect(textOf(second)).toContain("accountBusy");
     const cancel = await runToolCall("jobCancel", { jobId: id }, context, () => {}, () => []);
     expect(cancel.isError).toBe(false);

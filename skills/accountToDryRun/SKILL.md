@@ -16,17 +16,11 @@ they are rebuilt on log.db. The account steps still work.
 
 ## Hard boundaries
 
-1. **Waking hours (rule 35).** Steps 3 to 6 open the browser, so they only run
-   between 08:00 and 22:00 in the account's home timezone. For Pennsylvania
-   that's 12:00-02:00 GMT (EDT, until 1 Nov) or 19:00-09:00 in Vietnam. Outside
-   that, every step returns `outsideActiveHours`. When the owner asks for a run
-   outside those hours, add `"--bypass"` to the args. It skips only
-   the hours; the proxy gate and self-check still run.
-2. **No browser without the proxy (rule 35).** Step 1 must pass first.
-3. **Someone watches the window (rule 35).** Camoufox is always visible. If
+1. **No browser without the proxy (rule 35).** Step 1 must pass first.
+2. **Someone watches the window (rule 35).** Camoufox is always visible. If
    the cookies don't hold, the owner signs in in that window during step 3.
-4. **`checkpointed` or `suspended`: stop.** Tell the owner and don't retry.
-5. **Dry run only.** `facebookPublish` without `--live` stops before the Publish
+3. **`checkpointed` or `suspended`: stop.** Tell the owner and don't retry.
+4. **Dry run only.** `facebookPublish` without `--live` stops before the Publish
    button. Live is its own tool, `facebookPublishLive`, with `confirmLive: true` and the owner's go (rule 8).
 
 ## The steps

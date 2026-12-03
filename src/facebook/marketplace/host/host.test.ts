@@ -16,7 +16,7 @@ const fresh = (accountId: string): AccountStanding => ({
 function steps(script: Record<string, (input: never, n: number) => StepOutcome | Promise<StepOutcome>> = {}) {
   const calls: { name: string; input: unknown }[] = []
   const count: Record<string, number> = {}
-  const names = ['checkProxy', 'openBrowser', 'closeBrowser', 'signIn', 'checkAccount', 'setProfile', 'setName', 'setLocation', 'warmupActivity', 'watchCheck', 'act', 'waitForActiveHours']
+  const names = ['checkProxy', 'openBrowser', 'closeBrowser', 'signIn', 'checkAccount', 'setProfile', 'setName', 'setLocation', 'warmupActivity', 'watchCheck', 'act']
   const actors = Object.fromEntries(names.map((name) => [name, fromPromise(async ({ input }: { input: unknown }) => {
     count[name] = (count[name] ?? 0) + 1
     calls.push({ name, input })

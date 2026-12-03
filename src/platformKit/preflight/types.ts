@@ -1,4 +1,4 @@
-export type PreflightName = 'home' | 'location' | 'hours' | 'proxy' | 'adsPower' | 'kernel' | 'launches' | 'hostOpens' | 'session' | 'profilePhoto'
+export type PreflightName = 'home' | 'location' | 'proxy' | 'adsPower' | 'kernel' | 'launches' | 'hostOpens' | 'session' | 'profilePhoto'
 
 export interface PreflightCheck {
   name: PreflightName
@@ -36,8 +36,6 @@ export interface PreflightAccount {
   accountName: string
   homeCity: string | null
   homeCountry: string | null
-  activeHoursStart: number | null
-  activeHoursEnd: number | null
   proxy: string | null
   adsPowerProfileId: string | null
   browserDriver?: string | null

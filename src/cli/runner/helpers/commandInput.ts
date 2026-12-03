@@ -5,7 +5,7 @@ import { toolBaseName } from "./platforms.ts";
 
 export type TypedInput = Record<string, unknown>;
 
-export type InputArgv = { ok: true; argv: string[]; live: boolean; bypass: boolean } | { ok: false; message: string; code?: "notApproved" };
+export type InputArgv = { ok: true; argv: string[]; live: boolean } | { ok: false; message: string; code?: "notApproved" };
 
 export const PROXY_MS_FLAG: FlagSpec = { name: "proxyMs", kind: "integer", min: 500, max: 60_000, description: "This run's proxy speed limit to Facebook, in ms (500-60000, default 2500, rule 33)", global: true };
 
@@ -116,7 +116,6 @@ export function argvOfInput(form: InputForm, input: TypedInput | undefined, opti
   for (const key of Object.keys(given)) if (!known.has(key)) return { ok: false, message: `unknown field "${key}"` };
   const argv: string[] = [...form.words];
   let live = false;
-  let bypass = false;
   for (const spec of form.positionals) {
     const value = given[spec.name];
     if (value === undefined) {
@@ -138,7 +137,6 @@ export function argvOfInput(form: InputForm, input: TypedInput | undefined, opti
     const problem = checkFlag(spec, value);
     if (problem) return { ok: false, message: `${spec.name} ${problem}` };
     if (spec.live) live = true;
-    if (spec.bypass) bypass = true;
     if (spec.kind === "boolean") argv.push(`--${spec.name}`);
     else if (spec.kind === "pairs") for (const [k, v] of Object.entries(value as Record<string, string>)) argv.push(`--${spec.name}`, `${k}=${v}`);
     else if (spec.kind === "list") for (const item of value as string[]) argv.push(`--${spec.name}=${item}`);
@@ -147,7 +145,7 @@ export function argvOfInput(form: InputForm, input: TypedInput | undefined, opti
   const present = (name: string) => given[name] !== undefined && given[name] !== false && given[name] !== "";
   const problem = groupProblem(form.groups, present) ?? countProblem(form, (name) => given[name]);
   if (problem) return { ok: false, message: problem };
-  return { ok: true, argv, live, bypass };
+  return { ok: true, argv, live };
 }
 
 export function inputFlagNames(input: CommandInput): string[] {

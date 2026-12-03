@@ -14,7 +14,7 @@ import { actingAsOwnerTools } from "../../mcp/server/helpers/playGate.ts";
 import { isLongRunning } from "./helpers/index.ts";
 import type { GateCaller, GateDeps, GatedTool, GateInput, GateRefusal, GateResult, GateStep } from "./types.ts";
 
-const STEP_OF_CODE: Readonly<Record<string, GateStep>> = { terminalOnly: "terminalOnly", liveNotConfirmed: "live", notApproved: "approval", bypassNotConfirmed: "bypass" };
+const STEP_OF_CODE: Readonly<Record<string, GateStep>> = { terminalOnly: "terminalOnly", liveNotConfirmed: "live", notApproved: "approval" };
 
 const refusal = (step: GateStep, code: string, message: string, entry: CommandTool | null): GateRefusal => ({ ok: false, step, code, message, entry });
 

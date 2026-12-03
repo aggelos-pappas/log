@@ -264,7 +264,7 @@ print(json.dumps([a.classify(u, h, t, **{"password_field": False, "code_field": 
   });
 });
 
-describe("rules 15 and 18: the device and the local hours", () => {
+describe("rule 15: the device", () => {
   const NIGHT = () => new Date("2026-10-18T02:00:00Z");
   const DAY = () => new Date("2026-10-18T10:00:00Z");
   const DEVICE = {
@@ -280,34 +280,19 @@ describe("rules 15 and 18: the device and the local hours", () => {
   };
 
   async function runAt(argv: string[], now: () => Date, worker: WorkerClient, store = marketplaceFixture()) {
-    await store.update("socialAccounts", "galwayOne", { activeHoursStart: null, activeHoursEnd: null });
     const out: string[] = [];
     const err: string[] = [];
     const code = await runCli(argv, { worker, accounts: store, now, out: (l) => out.push(l), err: (l) => err.push(l) });
     return { code, out: out.join("\n"), err: err.join("\n"), accounts: store };
   }
 
-  test("scan at 03:00 Galway time is refused with the local time; no worker starts", async () => {
+  test("scan at 03:00 Galway time runs (the proxy gate still in the worker)", async () => {
     let started = 0;
     const worker = (async () => {
       started++;
       return SCAN;
     }) as WorkerClient;
     const result = await runAt(["facebook", "scan", "--account", "galwayOne"], NIGHT, worker);
-    expect(result.code).toBe(1);
-    expect(result.err).toContain("outsideActiveHours");
-    expect(result.err).toContain("it is 03:00 in Galway (Europe/Dublin)");
-    expect(started).toBe(0);
-  });
-
-  test("scan --bypass at 03:00 runs anyway (rule 18 skipped, the proxy gate still in the worker)", async () => {
-    let started = 0;
-    const worker = (async () => {
-      started++;
-      return SCAN;
-    }) as WorkerClient;
-    const result = await runAt(["facebook", "scan", "--account", "galwayOne", "--bypass"], NIGHT, worker);
-    expect(result.err).not.toContain("outsideActiveHours");
     expect(started).toBe(1);
   });
 

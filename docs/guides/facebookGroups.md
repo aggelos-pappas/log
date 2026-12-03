@@ -22,10 +22,10 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 |---|---|---|
 | `facebookJoinGroup` | Join a Facebook group as one account, in its open browser | `log facebook join group --account <accountName> --group <group url, id or name> [--live] [--json]` |
 | `facebookJoinGroupLive` | Join a Facebook group as one account, in its open…, live on Facebook | `log facebook join group --account <accountName> --group <group url, id or name> [--live] [--json]` |
-| `facebookReadGroup` | Retired: #339) | `log facebook read group --account <accountName> --group <group url or id> [--scrolls <n>] [--commentPosts <n>] [--live] [--bypass] [--json]` |
-| `facebookReadGroupLive` | Retired: #339), live on Facebook | `log facebook read group --account <accountName> --group <group url or id> [--scrolls <n>] [--commentPosts <n>] [--live] [--bypass] [--json]` |
-| `facebookReadMembers` | Read a Facebook group's newest members | `log facebook read members --account <accountName> --group <group url or id> --count <n> [--secondsPerScroll <s>] [--maxScrolls <n>] [--owners] [--bypass] [--json]` |
-| `facebookPoll` | Poll a Facebook group from one account in its open browser, once or… | `log facebook poll <group url or id> <accountName> [<how long to poll: 30m, 2h>] [--bypass]` |
+| `facebookReadGroup` | Retired: #339) | `log facebook read group --account <accountName> --group <group url or id> [--scrolls <n>] [--commentPosts <n>] [--live] [--json]` |
+| `facebookReadGroupLive` | Retired: #339), live on Facebook | `log facebook read group --account <accountName> --group <group url or id> [--scrolls <n>] [--commentPosts <n>] [--live] [--json]` |
+| `facebookReadMembers` | Read a Facebook group's newest members | `log facebook read members --account <accountName> --group <group url or id> --count <n> [--secondsPerScroll <s>] [--maxScrolls <n>] [--owners] [--json]` |
+| `facebookPoll` | Poll a Facebook group from one account in its open browser, once or… | `log facebook poll <group url or id> <accountName> [<how long to poll: 30m, 2h>]` |
 
 ## The rules these tools fall under
 
@@ -37,7 +37,7 @@ Each by its number and first line. The full text is in AGENTS.md (`log://agents`
 - **Rule 26.** Stream progress while work runs, one meaningful line per stage, with the run log retained.
 - **Rule 29.** Record a browser page with the existing inspect tool before implementing actions on it.
 - **Rule 30.** Complete the authorized task.
-- **Rule 35.** Browser work uses one account browser through its active day, with actions as tabs/steps; close only for a logged lifecycle reason.
+- **Rule 35.** Browser work uses one account browser through its day, with actions as tabs/steps; close only for a logged lifecycle reason.
 - **Rule 38.** Do not introduce discussions of Meta/Facebook rules, terms, eligibility or account ownership unless The owner raises them.
 - **Rule 39.** Use only the scope, options and intent The owner stated or implied.
 - **Rule 40.** Do not propose physical infrastructure unless The owner asks.

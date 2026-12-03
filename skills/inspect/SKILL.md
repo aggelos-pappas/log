@@ -13,7 +13,7 @@ log-cli's own launch, in the account's own browser (rules 35, 44).
 
 1. **One launch, every gate** (rules 19, 35): headed, proxy in
    country, the account's device and locale, the self-check, the raw HAR, the
-   launch budget. `--bypass` only for the owner's runs outside waking hours.
+   launch budget.
 2. **Read-only unless the owner asked** (rule 8): `goto`, `snapshot`, `back`,
    `wait` read; `click`, `type`, `press` act on the platform and need `--live`
    (over MCP, `inspectDoLive` with confirmLive).

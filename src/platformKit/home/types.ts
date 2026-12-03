@@ -197,13 +197,6 @@ export const CITY_COORDINATES: Readonly<Record<string, readonly [number, number]
   'NZ:christchurch': [-43.5321, 172.6362]
 }
 
-export const DEFAULT_ACTIVE_HOURS = { start: 8, end: 22 } as const
-
-export interface ActiveWindow {
-  start: number
-  end: number
-}
-
 export interface Home {
   country: string
   city: string | null

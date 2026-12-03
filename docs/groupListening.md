@@ -64,7 +64,7 @@ The service runs the script at `FACEBOOK_WORKER_PATH` with one JSON request on s
 - **Script:** `python/openMagpie/facebookWorker.py`. It calls `log facebook poll --request <request>`.
 - **Input:** `{"action": "groups.search", "params": {"group_ids", "terms", "limit"}, "account_id", "cookies", "proxy"}`. The script drops `cookies`, `proxy` and `account_id`. log uses the session the account's open browser already holds, and takes the account, proxy and device from the account's row in the account store.
 - **For each group:**
-  1. **Pick the account.** It needs an `agencyGroup` row for the group (members first) whose account may run, is inside its active hours (never bypassed here), and has its browser open. Nothing is launched: with no open browser, that group answers an error.
+  1. **Pick the account.** It needs an `agencyGroup` row for the group (members first) whose account may run and has its browser open. Nothing is launched: with no open browser, that group answers an error.
   2. **Read in that browser** with the group read machine (`src/facebook/group/read/machine.ts`): open the group and scroll. It stops when the feed has shown 3 posts the cursor has already seen (about one scroll's worth), when the feed ends, or at the scroll limit (worked out from `limit`, about three posts a scroll, at most 6 scrolls). Nothing is clicked.
   3. **Answer** with every post this read saw, newest first, at most `limit`, keeping only those matching `terms` when terms are given. Repeats are fine: the service drops duplicates by `external_id`.
   4. **Move `agencyGroup.readCursor`** (only once the feed read finished) and write `lastReadAt` and `lastReadReason`. No post is stored.

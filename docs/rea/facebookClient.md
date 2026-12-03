@@ -9,7 +9,7 @@
 Before anything opens:
 
 1. `checkRunnable` (`src/platformKit/socialAccount/helpers/checkRunnable.ts`) refuses anything that isn't a FACEBOOK account with a usable status, a readable proxy and a home country. Sign-in is included.
-2. `prepareRun` (`src/browser/run/client.ts`) refuses with `outsideActiveHours` outside the account's hours.
+2. `prepareRun` (`src/browser/run/client.ts`) refuses a run over the launch budget.
 3. `python/browser/proxyGate.py` checks the exit country.
 4. The launch self-check compares timezone, locale and exit IP before Facebook loads.
 

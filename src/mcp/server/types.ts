@@ -3,7 +3,6 @@ import type { BrowserView } from "../../browser/inspect/types.ts";
 export interface LogToolInput {
   args?: string[];
   confirmLive?: boolean;
-  confirmBypass?: boolean;
   waitMs?: number;
   [field: string]: unknown;
 }

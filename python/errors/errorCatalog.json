@@ -1108,18 +1108,6 @@
     "monitor": "blocked",
     "action": "Run `log proxy check --account <id>`; if it keeps leaving the country, `log proxy assign` it a new session."
   },
-  "outsideActiveHours": {
-    "layer": "account",
-    "meaning": "It is outside the account's local waking hours (08:00-22:00 in its home timezone unless activeHoursStart/End say otherwise). Nothing opened. The detail has the local time and when the window opens.",
-    "retryable": true,
-    "raisedIn": [
-      "browser/run",
-      "cli/watch"
-    ],
-    "publish": "blocked",
-    "monitor": "blocked",
-    "action": "Run it inside the window in the detail, or change activeHoursStart/activeHoursEnd on the socialAccount in the account store."
-  },
   "xSessionHostDown": {
     "layer": "account",
     "meaning": "The account's one X session (its engine host, rule 105) didn't start or didn't answer, so the call was not sent and no second session was opened.",
@@ -3064,15 +3052,6 @@
       "mcp/server"
     ],
     "action": "Call it again with confirmLive: true only when the owner asked for this live run (rule 8)."
-  },
-  "bypassNotConfirmed": {
-    "layer": "tool",
-    "meaning": "bypass (a run outside the account's waking hours) was given without confirmBypass: true, so nothing ran.",
-    "retryable": false,
-    "raisedIn": [
-      "mcp/server"
-    ],
-    "action": "Pass confirmBypass: true only when the owner asked for a run outside the hours (rule 86)."
   },
   "approvalRequired": {
     "layer": "tool",

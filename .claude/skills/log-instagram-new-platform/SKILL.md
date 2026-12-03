@@ -41,7 +41,6 @@ Say: **"go on docs/useCases/instagram/newPlatform.md for <platform>"**. The agen
 
 - **No proxy unless the owner says so.** A new platform defaults to needing a proxy in the account's home country. An account with no proxy and no home can't open until the platform is set to `proxy: "none"` or the account gets both.
 - **The MCP server keeps the old platform list until it restarts.** Sync and inspect on a platform made in the same session see none of its accounts; restart the app, never run `log` by hand around it.
-- **Outside the account's hours is the owner's call.** `inspectStart` refuses with `outsideActiveHours`; `bypass` with `confirmBypass` only when the owner says to open it now.
 - **The session reaches the account only when the browser closes.** `saveState` writes the browser's state to the run; `stop` saves it to the account.
 - **Search by the operations, not only by name.** Searching GitHub code for the recorded GraphQL operation names finds the clients that speak the same web API; a name search mostly finds mobile-API clients and bots.
 - **The client goes out like a browser.** Prefer the client's own curl_cffi transport, as X, LinkedIn and Slack do.

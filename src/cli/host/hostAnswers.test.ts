@@ -35,7 +35,7 @@ function hostWith(canPost: boolean) {
     },
   } as unknown as CommandContext;
   const browser: HostBrowser = { run: null, session: { current: { account: "99900000000001" } } as never };
-  return { actors: hostActors(context, BETHLEHEM, browser, { bypassHours: true, log: () => {} }), sent };
+  return { actors: hostActors(context, BETHLEHEM, browser, { log: () => {} }), sent };
 }
 
 describe("the host's warm-up decides each step on Facebook's answer (rule 73)", () => {
@@ -66,7 +66,7 @@ describe("the host's warm-up decides each step on Facebook's answer (rule 73)", 
       },
     } as unknown as CommandContext;
     const browser: HostBrowser = { run: null, session: { current: { account: "99900000000001" } } as never };
-    return hostActors(context, BETHLEHEM, browser, { bypassHours: true, log: () => {} });
+    return hostActors(context, BETHLEHEM, browser, { log: () => {} });
   }
 
   test("the account check reads Marketplace status from its answer: full access is ok, a ban or a profile not GOOD is the issue suspended", async () => {
