@@ -1,0 +1,83 @@
+{
+  "schemaVersion": "1.0",
+  "query": "heat pump defrost",
+  "queryType": "text",
+  "requestedUrl": null,
+  "search": {
+    "complete": true
+  },
+  "collectedAt": "2026-11-28T00:00:00Z",
+  "discoveredCount": 1,
+  "pending": [
+    "https://www.tiktok.com/@demoCreator/video/7410000000000000001"
+  ],
+  "failures": [
+    {
+      "link": "https://www.tiktok.com/@demoCreator/video/7410000000000000001",
+      "status": null,
+      "error": "videoCommentLimitReached: Video exceeded 1000 unique comments including replies"
+    }
+  ],
+  "mode": "competitor",
+  "extractedCount": 0,
+  "complete": false,
+  "extractionComplete": false,
+  "stopped": "videoCommentLimitReached",
+  "videos": [
+    {
+      "id": "7410000000000000001",
+      "link": "https://www.tiktok.com/@demoCreator/video/7410000000000000001",
+      "type": "video",
+      "description": "Heat pump defrost: Frostline outdoor units switched to a longer cycle during freezing rain.",
+      "created_at": "2026-11-25T12:00:00Z",
+      "author": {
+        "username": "demoCreator"
+      },
+      "stats": {
+        "play_count": 3200,
+        "like_count": 160,
+        "comment_count": 9
+      },
+      "comments": [
+        {
+          "id": "7420000000000000001",
+          "video_id": "7410000000000000001",
+          "link": "https://www.tiktok.com/@demoCreator/video/7410000000000000001?comment_id=7420000000000000001",
+          "text": "My Frostline heat pump stopped rattling after the defrost update.",
+          "created_at": "2026-11-26T14:00:00Z",
+          "like_count": 23,
+          "reply_count": 3,
+          "user": {
+            "username": "demoViewer"
+          },
+          "replies": [
+            {
+              "id": "7420000000000000002",
+              "video_id": "7410000000000000001",
+              "parent_comment_id": "7420000000000000001",
+              "text": "The defrost noise returns on my Frostline heat pump when the drain freezes.",
+              "created_at": "2026-11-27T14:00:00Z",
+              "like_count": 16,
+              "reply_count": 0,
+              "user": {
+                "username": "demoNestedViewer"
+              }
+            }
+          ]
+        },
+        {
+          "id": "7420000000000000003",
+          "video_id": "7410000000000000001",
+          "text": "Has anyone checked the Frostline drain?",
+          "created_at": "2026-11-27T15:00:00Z",
+          "like_count": 2,
+          "reply_count": 2,
+          "user": {
+            "username": "demoSecondViewer"
+          },
+          "replies": []
+        }
+      ]
+    }
+  ]
+}

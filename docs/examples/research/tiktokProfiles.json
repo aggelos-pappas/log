@@ -1,0 +1,52 @@
+{
+  "schemaVersion": "1.0",
+  "query": "heat pump defrost",
+  "queryType": "text",
+  "requestedUrl": null,
+  "search": {
+    "complete": true
+  },
+  "collectedAt": "2026-11-28T00:00:00Z",
+  "discoveredCount": 1,
+  "pending": [],
+  "failures": [],
+  "mode": "profiles",
+  "extractedCount": 1,
+  "complete": true,
+  "extractionComplete": true,
+  "stopped": "completed",
+  "videos": [
+    {
+      "id": "7410000000000000001",
+      "link": "https://www.tiktok.com/@demoCreator/video/7410000000000000001",
+      "type": "video",
+      "description": "Heat pump defrost: Frostline outdoor units switched to a longer cycle during freezing rain.",
+      "created_at": "2026-11-25T12:00:00Z",
+      "author": {
+        "username": "demoCreator"
+      },
+      "stats": {
+        "play_count": 3200,
+        "like_count": 160,
+        "comment_count": 9
+      },
+      "recentVideos": [
+        {
+          "id": "7410000000000000003",
+          "link": "https://www.tiktok.com/@demoCreator/video/7410000000000000003",
+          "type": "video",
+          "description": "Frostline heat pump defrost: a drain guard keeps ice away from the outlet.",
+          "created_at": "2026-11-25T12:00:00Z",
+          "author": {
+            "username": "demoCreator"
+          },
+          "stats": {
+            "play_count": 800,
+            "like_count": 40,
+            "comment_count": 0
+          }
+        }
+      ]
+    }
+  ]
+}

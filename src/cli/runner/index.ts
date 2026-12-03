@@ -72,6 +72,7 @@ import { instagramDmsCommand, instagramSendCommand, instagramSessionCommand, ins
 import { discordReactCommand, instagramReactCommand, slackReactCommand, twitterReactCommand } from "../react/index.ts";
 import { saidByCommand } from "../saidBy/index.ts";
 import { tiktokDeleteCommand, tiktokPostCommand, tiktokSessionCommand, tiktokStatsCommand } from "../tiktok/index.ts";
+import { researchCommand } from "../research/index.ts";
 import { tiktokSearchCommand, tiktokScrapeCommand } from "../tiktok/index.ts";
 
 export * from "./helpers/index.ts";
@@ -225,6 +226,7 @@ export const COMMANDS: Command[] = [
   tiktokDeleteCommand,
   tiktokSearchCommand,
   tiktokScrapeCommand,
+  researchCommand,
 ];
 
 export async function runCli(argv: string[], context?: Partial<CommandContext>): Promise<number> {

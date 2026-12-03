@@ -40,7 +40,8 @@
       "description": "Every command, MCP tool, hook and error code",
       "sections": [
         { "title": "Commands and tools", "pages": ["reference.md", "errorCatalog.md", "commandNaming.md"] },
-        { "title": "Agent guides", "folder": "guides" }
+        { "title": "Agent guides", "folder": "guides" },
+        { "title": "Research examples", "pages": ["examples/research/brief.md"] }
       ]
     },
     {
