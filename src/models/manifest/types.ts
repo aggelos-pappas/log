@@ -1,12 +1,16 @@
-export const MODEL_SOURCES = ['huggingFace', 'pip'] as const
+export const MODEL_SOURCES = ['huggingFace', 'pip', 'githubRelease'] as const
 
 export type ModelSource = (typeof MODEL_SOURCES)[number]
 
-export const MODEL_LOADERS = ['huggingfaceHub', 'transformersJs', 'pip'] as const
+export const MODEL_LOADERS = ['huggingfaceHub', 'transformersJs', 'pip', 'llamaCpp', 'release'] as const
 
 export type ModelLoader = (typeof MODEL_LOADERS)[number]
 
-export const MODEL_KEYS = ['judge', 'embed', 'emotion', 'vision', 'mouse', 'facts'] as const
+export const MODEL_KEYS = ['judge', 'embed', 'emotion', 'vision', 'mouse', 'facts', 'describe', 'llamaCpp'] as const
+
+export const RELEASE_TARGETS = ['win32X64', 'win32Arm64', 'darwinArm64', 'darwinX64', 'linuxX64', 'linuxArm64'] as const
+
+export type ReleaseTarget = (typeof RELEASE_TARGETS)[number]
 
 export type ModelKey = (typeof MODEL_KEYS)[number]
 
@@ -15,6 +19,8 @@ export interface ModelFile {
   size: number
   sha256?: string
   gitSha1?: string
+  target?: ReleaseTarget
+  unpack?: boolean
 }
 
 export interface LocalModel {
@@ -27,6 +33,8 @@ export interface LocalModel {
   process: string
   files: ModelFile[]
   bytes: number
+  optional?: boolean
+  runs?: string
 }
 
 export const LOCAL_MODELS: readonly LocalModel[] = [
@@ -130,6 +138,40 @@ export const LOCAL_MODELS: readonly LocalModel[] = [
     ],
     bytes: 303915018,
   },
+  {
+    key: 'describe',
+    id: 'ggml-org/Qwen3.5-0.8B-GGUF',
+    purpose: 'labels a profile bio with one of the describer labels when the classifier is unsure, grammar-locked, temperature 0',
+    source: 'huggingFace',
+    loader: 'llamaCpp',
+    revision: '1c0b5292de5ccd62235595d1557c0d70d46c3d9d',
+    process: 'the profile describer (log people describe), through llama-server',
+    files: [{ path: 'Qwen3.5-0.8B-Q4_0.gguf', size: 563036064, sha256: '57d1997790d1744fba5b40a7317df71ea5e2acee28c47e78f0cce39c0703f8cf' }],
+    bytes: 563036064,
+    optional: true,
+  },
+  {
+    key: 'llamaCpp',
+    id: 'ggml-org/llama.cpp',
+    purpose: 'the CPU runtime (llama-server) that runs the describe model',
+    source: 'githubRelease',
+    loader: 'release',
+    revision: 'b12909',
+    process: 'the profile describer (log people describe)',
+    files: [
+      { path: 'llama-b12909-bin-win-cpu-x64.zip', size: 25484891, sha256: '8b4156e15bedbca7cc9b3c60ec27e11624bc74f9fcc6970eb47071905f9b1116', target: 'win32X64', unpack: true },
+      { path: 'llama-b12909-bin-win-cpu-arm64.zip', size: 13511016, sha256: '82b1933f6d47523fb4b6314909903c5ef8573b986ef26e1ae2f5ba9f9872d548', target: 'win32Arm64', unpack: true },
+      { path: 'llama-b12909-bin-macos-arm64.tar.gz', size: 17027341, sha256: '13b33f7ce475c97b9030c3873a8d1d0bbbfee70544ea2d177395fb962edddd73', target: 'darwinArm64', unpack: true },
+      { path: 'llama-b12909-bin-macos-x64.tar.gz', size: 12757749, sha256: '48f0c866c64bad01cde02b52e869ea88affe447ee10d532859c78969dbaf22ec', target: 'darwinX64', unpack: true },
+      { path: 'llama-b12909-bin-ubuntu-x64.tar.gz', size: 23668950, sha256: 'ccccd27421ff50287d7cccc4a6e333f519693cbe5077f2c6af333fc562b7457d', target: 'linuxX64', unpack: true },
+      { path: 'llama-b12909-bin-ubuntu-arm64.tar.gz', size: 19205345, sha256: 'd09eb09dc77a9538ba1fb8b7dd6823242467dde17e03f857389b31a2d37dc730', target: 'linuxArm64', unpack: true },
+    ],
+    bytes: 25484891,
+    optional: true,
+    runs: 'llamaServer',
+  },
 ]
 
 export const HF_ENDPOINT = 'https://huggingface.co'
+
+export const GITHUB_ENDPOINT = 'https://github.com'

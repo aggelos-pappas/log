@@ -1,6 +1,6 @@
 import { join } from 'node:path'
 import { logHome } from '../../config/logHome/index'
-import { fileUrl, megabytes, pipSpecOf, shortRevision } from '../manifest/index'
+import { bytesFor, fileUrl, filesFor, megabytes, pipSpecOf, shortRevision } from '../manifest/index'
 import type { LocalModel, ModelFile } from '../manifest/index'
 import { JUDGE_DIR_NAME } from './types'
 import type { CheckOptions, FetchAction, ModelCheck, ModelFetch, ModelsDeps, ModelStatus } from './types'
@@ -21,7 +21,8 @@ export function judgeModelDir(env: Env = process.env): string {
 
 export function placeOf(model: LocalModel, env: Env = process.env): string | null {
   if (model.loader === 'huggingfaceHub') return model.key === 'judge' ? judgeModelDir(env) : join(hfCacheDir(env), model.id, model.revision)
-  if (model.loader === 'transformersJs') return join(hfCacheDir(env), model.id, model.revision)
+  if (model.loader === 'transformersJs' || model.loader === 'llamaCpp') return join(hfCacheDir(env), model.id, model.revision)
+  if (model.loader === 'release') return join(modelsHome(env), 'bin', model.key, model.revision)
   return null
 }
 
@@ -39,7 +40,7 @@ async function fileProblem(path: string, file: ModelFile, deps: ModelsDeps, veri
 }
 
 function base(model: LocalModel, place: string | null): Omit<ModelCheck, 'status' | 'ready' | 'installed' | 'problems'> {
-  return { key: model.key, id: model.id, revision: model.revision, source: model.source, process: model.process, bytes: model.bytes, place }
+  return { key: model.key, id: model.id, revision: model.revision, source: model.source, process: model.process, bytes: bytesFor(model), place }
 }
 
 export async function checkModel(model: LocalModel, deps: ModelsDeps, options: CheckOptions = {}): Promise<ModelCheck> {
@@ -49,15 +50,18 @@ export async function checkModel(model: LocalModel, deps: ModelsDeps, options: C
     const status: ModelStatus = installed === null ? 'notInstalled' : installed === model.revision ? 'ready' : 'wrongVersion'
     return { ...base(model, place), status, ready: status === 'ready', installed, problems: status === 'ready' ? [] : [installed === null ? `${model.id} is not installed in LOG_PYTHON` : `${model.id} ${installed} is installed, not ${model.revision}`] }
   }
+  const files = filesFor(model)
+  if (!files.length) return { ...base(model, place), status: 'missing', ready: false, installed: null, problems: [`no ${model.id} build for ${process.platform}-${process.arch}`] }
   const problems: string[] = []
   let missing = 0
-  for (const file of model.files) {
+  for (const file of files) {
     const problem = place ? await fileProblem(join(place, file.path), file, deps, options.verify === true) : 'missing'
     if (problem === 'missing') missing++
     if (problem) problems.push(`${file.path} ${problem}`)
   }
-  const status: ModelStatus = !problems.length ? 'ready' : missing === model.files.length ? 'missing' : 'mismatched'
-  const older = status === 'ready' ? undefined : deps.legacy(model).find((dir) => model.files.every((file) => deps.size(join(dir, file.path)) === file.size))
+  if (!problems.length && model.runs && place && deps.findFile && !deps.findFile(place, model.runs)) problems.push(`${model.runs} is not unpacked yet`)
+  const status: ModelStatus = !problems.length ? 'ready' : missing === files.length ? 'missing' : 'mismatched'
+  const older = status === 'ready' ? undefined : deps.legacy(model).find((dir) => files.every((file) => deps.size(join(dir, file.path)) === file.size))
   if (older) problems.unshift(`a copy sits at ${older}; --fetch moves it here after checking its hashes, no download`)
   return { ...base(model, place), status, ready: status === 'ready', installed: status === 'ready' ? model.revision : null, problems }
 }
@@ -68,7 +72,19 @@ export async function checkModels(models: readonly LocalModel[], deps: ModelsDep
   return out
 }
 
+async function unpacked(model: LocalModel, place: string, file: ModelFile, deps: ModelsDeps, action: FetchAction): Promise<FetchAction> {
+  if (!file.unpack || !model.runs || !deps.unpack || deps.findFile?.(place, model.runs)) return action
+  deps.log(`unpacking ${file.path}`)
+  const done = deps.unpack(join(place, file.path), place)
+  if (!done.ok || !deps.findFile?.(place, model.runs)) throw new Error(`${file.path}: unpacking did not leave ${model.runs} (${done.detail ?? 'not found'})`)
+  return action === 'already' ? 'installed' : action
+}
+
 async function fetchFile(model: LocalModel, place: string, file: ModelFile, deps: ModelsDeps): Promise<FetchAction> {
+  return unpacked(model, place, file, deps, await fetchOne(model, place, file, deps))
+}
+
+async function fetchOne(model: LocalModel, place: string, file: ModelFile, deps: ModelsDeps): Promise<FetchAction> {
   const target = join(place, file.path)
   if (!(await fileProblem(target, file, deps, true))) return 'already'
   for (const dir of deps.legacy(model)) {
@@ -98,7 +114,7 @@ export async function fetchModel(model: LocalModel, deps: ModelsDeps): Promise<M
   const actions: FetchAction[] = []
   let failure = ''
   if (!place) failure = 'no place to keep it'
-  for (const file of place ? model.files : []) {
+  for (const file of place ? filesFor(model) : []) {
     try {
       actions.push(await fetchFile(model, place!, file, deps))
     } catch (error) {
@@ -107,7 +123,7 @@ export async function fetchModel(model: LocalModel, deps: ModelsDeps): Promise<M
     }
   }
   const after = await checkModel(model, deps)
-  const action: FetchAction = failure || !after.ready ? 'failed' : actions.includes('downloaded') ? 'downloaded' : actions.includes('adopted') ? 'adopted' : 'already'
+  const action: FetchAction = failure || !after.ready ? 'failed' : actions.includes('downloaded') ? 'downloaded' : actions.includes('adopted') ? 'adopted' : actions.includes('installed') ? 'installed' : 'already'
   const counts = (['downloaded', 'adopted'] as const).map((a) => [a, actions.filter((x) => x === a).length] as const).filter(([, n]) => n).map(([a, n]) => `${n} ${a}`)
   return { ...after, action, detail: failure || (counts.length ? `${counts.join(', ')}, verified` : 'every file verified') }
 }
