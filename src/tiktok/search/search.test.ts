@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { searchUrl, videosOfSnapshot } from './client'
-import { readSearchStep } from './client'
+import { readSearchStep, searchControl } from './client'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -38,4 +38,9 @@ test('search captures report TikTok throttling and visible verification checkpoi
     writeFileSync(join(folder, 'network.har'), JSON.stringify({ log: { entries: [{ request: { url: 'https://www.tiktok.com/api/search/item/full/' }, response: { status: 429 } }] } }))
     expect(readSearchStep(folder)).toMatchObject({ blocked: true, checkpoint: true, videos: [] })
   } finally { rmSync(folder, { recursive: true, force: true }) }
+})
+test('search controls resolve from the current browser snapshot', () => {
+  expect(searchControl('- button "Search" [ref=e4]')).toEqual({ opener: 'e4', field: undefined })
+  expect(searchControl('- textbox "Comment" [ref=e3]\n- combobox "Search" [active] [ref=e9]').field).toBe('e9')
+  expect(searchControl('- searchbox [ref=e7]').field).toBe('e7')
 })

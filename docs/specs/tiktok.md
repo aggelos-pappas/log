@@ -22,7 +22,9 @@ An explicit `--resume` reads the existing `--output` file for the same account, 
 
 ### REQ-TIKTOK-05: Text and hashtag searches use the existing account browser
 
-`log tiktok search` accepts a nonempty query, including a leading hashtag, and navigates the open TikTok account's inspect session to the Videos search tab. The shared inspect command owns navigation, scroll motion and captures. A missing session is refused. The search command does not create an independent authenticated client.
+The inspect handler focuses an editable Search control or activates its opener, then waits for a focused editable searchbox, textbox or combobox before typing. Search checks the exact `q` value against the browser location captured for each results step. Inspect replies keep the redacted URL. The private step recording retains the full location and, for search submission, the focused value and active suggestion immediately before Enter.
+
+`log tiktok search` accepts a nonempty query, including a leading hashtag, and requires `--live`: typing into the account's own Search control is browser input. It types the query in the open TikTok account's inspect session, opens the Videos tab and only then records results. The shared inspect command owns typing, motion and captures. A missing session is refused. The search command does not create an independent authenticated client.
 
 Checked by: code and live browser
 

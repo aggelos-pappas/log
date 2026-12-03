@@ -955,7 +955,7 @@ flowchart TB
   cli --> c_tiktokDelete
   mcp --> c_tiktokDelete
   cli --> c_tiktokSearch
-  mcp --> c_tiktokSearch
+  c_tiktokSearch -.- terminal
   cli --> c_tiktokScrape
   mcp --> c_tiktokScrape
   f_deletePost["facebookFlowDeletePost: flow run deletePost"]
@@ -2753,10 +2753,10 @@ A dry run unless --live, which needs --approvedBy (rule 8). The id is the number
 
 #### log tiktok search
 
-Search video links and card metadata in the open TikTok browser MCP tools: `tiktokSearch`, one per form, with named fields.
+Search video links and card metadata in the open TikTok browser Terminal only: requires explicit browser input authorization in the terminal.
 
 ```text
-log tiktok search --account <name> --query <text or #hashtag> [--limit <1-100>] [--pages <1-10>] [--json]
+log tiktok search --account <name> --query <text or #hashtag> [--limit <1-100>] [--pages <1-10>] [--live] [--json]
 Uses the open account browser. Returns deduplicated video cards in source order with bounded coverage. Stops on checkpoints or rate limits.
 ```
 

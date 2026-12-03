@@ -156,8 +156,8 @@ describe("a play unlocks only the sends it covers", () => {
     expect(gate("discordSendLive", voice)).toStartWith("playNotCovering");
   });
 
-  test("the ten tools gated on main are never less gated: none runs with no play", () => {
-    expect(PLAY_GATED_ON_MAIN.size).toBe(10);
+  test("tools gated on main never run with no play", () => {
+    expect(PLAY_GATED_ON_MAIN.size).toBe(11);
     const required = playRequiredTools(COMMANDS, flows, pages);
     for (const tool of PLAY_GATED_ON_MAIN) {
       expect(required.has(tool)).toBe(true);
@@ -166,6 +166,13 @@ describe("a play unlocks only the sends it covers", () => {
     }
     expect(playGateMode("twitterQuoteLive", acting, [], "twitter")).toBe("anyPlay");
     expect(playRefusal("twitterQuoteLive", { mode: "anyPlay", useCases: [], play: setActivePlay("discord/channelReply", page("discord/channelReply")) })).toBeNull();
+  });
+
+  test("TikTok query scraping requires the video research play", () => {
+    expect(gate("tiktokScrapeLive", null)).toStartWith("playMissing");
+    const research = setActivePlay("tiktok/videoResearch", page("tiktok/videoResearch"));
+    expect(gate("tiktokScrapeLive", research)).toBeNull();
+    expect(gate("tiktokScrape", null)).toBeNull();
   });
 
   test("every acting tool takes a play handle in its schema", () => {
