@@ -15,7 +15,7 @@ function stub(files: Record<string, string | null>, dirs: string[]): { written: 
   claudeDesktopDeps.read = (path) => Object.entries(files).find(([key]) => path.endsWith(key))?.[1] ?? null;
   claudeDesktopDeps.write = (path, text) => void (written[path] = text);
   claudeDesktopDeps.backup = (path) => void backups.push(path);
-  claudeDesktopDeps.logMcp = () => "C:/bin/logMcp.exe";
+  claudeDesktopDeps.server = () => ({ command: "C:/bun.exe", args: ["C:/log/bin/logMcp.ts"] });
   return { written, backups };
 }
 
@@ -27,18 +27,25 @@ describe("log setup puts the live browser card's server in Claude desktop's own 
     expect(backups.length).toBe(1);
     const saved = JSON.parse(Object.values(written)[0]);
     expect(saved.preferences).toEqual({ a: 1 });
-    expect(saved.mcpServers[CLAUDE_DESKTOP_SERVER]).toEqual({ command: "C:/bin/logMcp.exe", args: [], env: {} });
+    expect(saved.mcpServers[CLAUDE_DESKTOP_SERVER]).toEqual({ command: "C:/bun.exe", args: ["C:/log/bin/logMcp.ts"], env: {} });
     expect(setupClaudeDesktopStep(result, false)?.detail).toContain("Quit Claude");
   });
 
   test("an entry already there is left alone, and nothing is written when Claude desktop isn't installed", () => {
-    const entry = { mcpServers: { [CLAUDE_DESKTOP_SERVER]: { command: "C:/bin/logMcp.exe", args: [], env: {} } } };
+    const entry = { mcpServers: { [CLAUDE_DESKTOP_SERVER]: { command: "C:/bun.exe", args: ["C:/log/bin/logMcp.ts"], env: {} } } };
     const kept = stub({ "claude_desktop_config.json": JSON.stringify(entry) }, ["claude_store1"]);
     expect(installClaudeDesktop()?.changed).toEqual([]);
     expect(kept.written).toEqual({});
     const none = stub({}, []);
     expect(setupClaudeDesktopStep(installClaudeDesktop(), false)).toBeNull();
     expect(none.written).toEqual({});
+  });
+
+  test("an entry that runs an installed copy of log is replaced with this checkout, so Claude never starts an older log", () => {
+    const old = { mcpServers: { [CLAUDE_DESKTOP_SERVER]: { command: "C:/node_modules/.bin/logMcp.exe", args: [], env: {} } } };
+    const { written } = stub({ "claude_desktop_config.json": JSON.stringify(old) }, ["claude_store1"]);
+    expect(installClaudeDesktop()?.changed.length).toBe(1);
+    expect(JSON.parse(Object.values(written)[0]).mcpServers[CLAUDE_DESKTOP_SERVER].args).toEqual(["C:/log/bin/logMcp.ts"]);
   });
 
   test("a config that isn't valid JSON is never overwritten, and a dry run writes nothing", () => {

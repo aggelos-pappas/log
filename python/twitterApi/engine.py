@@ -1691,7 +1691,15 @@ async def send(client: Any, spec: dict[str, Any]) -> dict[str, Any]:
         media = list(spec.get("media") or [])
         dm_media_id = await upload_dm_media(client, str(media[0])) if media else None
         typed_seconds = await typed("dm", spec["text"])
-        message = await client.send_dm(str(spec["userId"]), spec["text"], media_id=dm_media_id)
+        if not dm_media_id and str(spec["userId"]) in XCHAT_DIRECT:
+            return await xchat_direct_text(client, spec, typed_seconds)
+        try:
+            message = await client.send_dm(str(spec["userId"]), spec["text"], media_id=dm_media_id)
+        except Exception as refused:
+            if dm_media_id or not spec.get("pinPath") or not re.search(r'"code"\s*:\s*349|cannot send messages to this user', str(refused), re.I):
+                raise
+            print(f"dm {spec['userId']}: X refused the old DM route (code 349), so it goes through X Chat, as X's own app sends it", file=sys.stderr, flush=True)
+            return await xchat_direct_text(client, spec, typed_seconds)
         message_id = str(getattr(message, "id", "") or "") or None
         if not message_id:
             return {"ok": False, "event": "dropped", "code": "xSentNothing", "detail": "x answered the dm with no message id: nothing was sent"}
@@ -1840,6 +1848,33 @@ async def follow_author_first(client: Any, spec: dict[str, Any]) -> dict[str, An
 
 
 XCHAT_VOICE_FILENAME = "voice-note-{stamp}.m4a"
+
+
+XCHAT_DIRECT: set[str] = set()
+
+
+async def xchat_direct_text(client: Any, spec: dict[str, Any], typed_seconds: float) -> dict[str, Any]:
+    user_id = str(spec["userId"])
+    if getattr(client, "_xchat", None) is None:
+        if not spec.get("pinPath"):
+            return {"ok": False, "event": "dropped", "code": "xchatPinMissing", "detail": "X Chat has to be opened with the account's saved PIN to send"}
+        try:
+            await xchat_read_keys(client, spec)
+        except Exception as e:
+            return {"ok": False, "event": "dropped", "code": "xchatLocked", "detail": f"X Chat didn't unlock with the saved PIN: {str(e)[:200]}"}
+    me = str(await client.user_id())
+    low, high = sorted([int(me), int(user_id)])
+    conversation_id = f"{low}:{high}"
+    started = False
+    try:
+        key = await client.xchat_latest_key(conversation_id)
+    except Exception:
+        conversation_id, version, raw = await client.start_xchat_conversation(user_id)
+        key = (version, raw)
+        started = True
+    sent = await client.send_xchat_message(conversation_id, str(spec["text"]), key=key)
+    XCHAT_DIRECT.add(user_id)
+    return {"ok": True, "event": "sent", "mode": "xchat", "messageId": sent["message_id"], "conversationId": conversation_id, "userId": user_id, "keyVersion": sent["key_version"], "startedChat": started, "typedSeconds": round(typed_seconds, 1)}
 
 
 async def xchat_group_text(client: Any, spec: dict[str, Any]) -> dict[str, Any]:

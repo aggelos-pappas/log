@@ -2,7 +2,7 @@ import { STREAM_TYPE, TICKET_SECONDS, viewerDeps, viewerDescriptor, viewerInput,
 import { controlDescriptor, controlToken, CONTROL_SECONDS } from './control'
 import { ViewerError } from './types'
 import { appendFileSync, mkdirSync } from 'node:fs'
-import { homedir } from 'node:os'
+import { logHome } from '../../config/logHome/index.ts'
 import { join } from 'node:path'
 
 export const RELAY_SERVICE = 'logBrowserStream'
@@ -49,7 +49,7 @@ function answer(status: number, body: unknown): Response {
   return new Response(body === null ? null : JSON.stringify(body), { status, headers: { ...RELAY_CORS, 'Cache-Control': 'no-store', ...(body === null ? {} : { 'Content-Type': 'application/json' }) } })
 }
 
-export const RELAY_HITS_FILE = join(homedir(), '.logCli', 'mcp', 'relayHits.jsonl')
+export const RELAY_HITS_FILE = join(logHome(), 'mcp', 'relayHits.jsonl')
 
 export function relayHit(request: Request, status: number, at: Date = new Date()): Record<string, unknown> {
   const url = new URL(request.url)
@@ -59,7 +59,7 @@ export function relayHit(request: Request, status: number, at: Date = new Date()
 export async function recordedAnswer(request: Request): Promise<Response> {
   const response = await relayAnswer(request)
   try {
-    mkdirSync(join(homedir(), '.logCli', 'mcp'), { recursive: true })
+    mkdirSync(join(logHome(), 'mcp'), { recursive: true })
     appendFileSync(RELAY_HITS_FILE, `${JSON.stringify(relayHit(request, response.status))}
 `)
   } catch {
