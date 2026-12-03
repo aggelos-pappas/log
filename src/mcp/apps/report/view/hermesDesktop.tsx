@@ -8,6 +8,8 @@ import genui from "../../../../../vendor/hermesGenui/web/src/plugin.tsx";
 import { MAP_BLOCK } from "../../../../relate/map/types.ts";
 import { MACHINE_BLOCK } from "../../../../relate/machine/types.ts";
 import { NETWORK_MAP_GENUI_ENTRY } from "./genuiNetwork.tsx";
+import { PEOPLE_GENUI_ENTRY, PERSON_GENUI_ENTRY, REACH_OUT_GENUI_ENTRY } from "./genuiPeople.tsx";
+import { PEOPLE_BLOCK, PERSON_BLOCK, REACH_OUT_BLOCK } from "../../../../people/cards/types.ts";
 import { MACHINE_GENUI_ENTRY } from "./genuiMachine.tsx";
 import { APP_DIRECTIVE, appApi, parseAppDirective } from "./appBridge.ts";
 import { injectAppStyles, LogApp } from "./hermesApp.tsx";
@@ -86,6 +88,9 @@ export default {
   register(ctx: { rest: (path: string, opts?: { method?: string; body?: unknown }) => Promise<unknown>; register: (contribution: unknown) => unknown }) {
     genui.registerBlock(MACHINE_BLOCK, MACHINE_GENUI_ENTRY);
     genui.registerBlock(MAP_BLOCK, NETWORK_MAP_GENUI_ENTRY);
+    genui.registerBlock(PERSON_BLOCK, PERSON_GENUI_ENTRY);
+    genui.registerBlock(PEOPLE_BLOCK, PEOPLE_GENUI_ENTRY);
+    genui.registerBlock(REACH_OUT_BLOCK, REACH_OUT_GENUI_ENTRY);
     genui.register(ctx);
     injectStyles();
     injectAppStyles();

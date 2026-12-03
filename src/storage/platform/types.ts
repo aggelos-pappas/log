@@ -151,7 +151,7 @@ export const MESSAGE_TYPES: readonly string[] = ['message', 'ownMessage']
 
 export const RING_MOVING_EVENTS: readonly string[] = ['identityLinked', 'identityUnlinked']
 
-export const DERIVED_EVENT_TYPES: readonly string[] = ['attachmentsSeen', 'messageEdited', 'conversationSeen', 'identityLearned', 'accountIdentified', 'profileSeen', 'personNamed', 'identityLinked', 'identityUnlinked', 'identityNotLinked', 'personFactRecorded']
+export const DERIVED_EVENT_TYPES: readonly string[] = ['attachmentsSeen', 'messageEdited', 'conversationSeen', 'identityLearned', 'accountIdentified', 'profileSeen', 'personNamed', 'identityLinked', 'identityUnlinked', 'identityNotLinked', 'personFactRecorded', 'personDescribed']
 
 export const FACT_SLOTS = ['job', 'workplace', 'building', 'location', 'relationship', 'promisedByOwner', 'promisedByThem', 'owes', 'owedToOwner', 'interest'] as const
 
@@ -176,10 +176,26 @@ export interface PersonFactInput {
   supersedes?: readonly string[]
 }
 
+export interface PersonDescriptionInput {
+  platform: string
+  subject: string
+  userId: string | null
+  handle: string | null
+  role: string
+  extracted: Record<string, string>
+  evidence: string | null
+  source: string
+  score: number
+  describedBy: string
+  configHash: string
+  inputHash: string
+  describedAt: string
+}
+
 export const PEOPLE_PLATFORM = 'log'
 
 export const PEOPLE_ACCOUNT = 'people'
 
-export const DERIVED_TABLES: readonly string[] = ['attachments', 'memberships', 'messages', 'interactions', 'chats', 'identityProfiles', 'identities', 'accounts', 'handleAliases', 'identityMerges', 'persons', 'identityLinks', 'identityNotLinked', 'personFacts']
+export const DERIVED_TABLES: readonly string[] = ['attachments', 'memberships', 'messages', 'interactions', 'chats', 'identityProfiles', 'identities', 'accounts', 'handleAliases', 'identityMerges', 'persons', 'identityLinks', 'identityNotLinked', 'personFacts', 'personDescriptions']
 
 export const EXTENDER_VERSION = 2

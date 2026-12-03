@@ -4,7 +4,7 @@ title: "Specs"
 
 # Specs
 
-What log-cli must do, in order by domain: 57 domains, 682 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
+What log-cli must do, in order by domain: 58 domains, 683 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
 
 ## [Command shape](./commandShape.md)
 
@@ -61,6 +61,7 @@ The log MCP server is how every agent works with log-cli: it carries the owner's
 - **REQ-MCP-20** report draws a report from log's block catalog in every host, inline where the host can and as markdown where it can't
 - **REQ-MCP-27** log's MCP App views draw in Hermes Desktop through one vendored host card (`::logapp`)
 - **REQ-MCP-29** The relationship state machine is a Hermes GenUI block, drawn with log's own machine
+- **REQ-MCP-31** People are GenUI blocks: one person, a list of people, and who to reach out to
 - **REQ-MCP-22** Guides are scoped by capability and platform, fit every host, and say "the owner"
 - **REQ-MCP-23** Every result carries its code, platform and capability
 - **REQ-MCP-24** Both servers serve revision 2026-07-28 statelessly beside the older revisions
@@ -698,6 +699,11 @@ log keeps lasting facts about the people the owner talks to: their job, where th
 - **REQ-FACTS-04** Two tiers over new lines only
 - **REQ-FACTS-05** Promises the owner made are checked before a draft goes out
 - **REQ-FACTS-06** Projected into Relate's agent-memory model, recalled with evidence
+
+## [Profile describer](./personDescribe.md)
+
+log can label the people in your network from their bios: who runs a software product, who runs an agency, who is learning, or whatever kinds of people *you* are looking for. Different owners look for different people, so the labels are not in the code: they live in `describer.yaml` in the log home, written in plain words, and changing them takes effect on the next run. Everything runs on your own CPU with two small local models and nothing is sent anywhere. Every saved label carries the words from the bio that show it, copied word for word.
+
 
 ## [Local accounts](./localAccounts.md)
 

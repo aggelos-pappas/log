@@ -308,6 +308,24 @@
     ],
     "action": "Run log models --fetch for the facts model and log update so gliner2 is installed in LOG_PYTHON, then run log people facts extract again."
   },
+  "describerUnavailable": {
+    "layer": "tool",
+    "meaning": "The profile describer could not run: the classifier (GLiNER2 in LOG_PYTHON) or llama-server with the describe model did not start or answer. Answers saved before it stopped are kept.",
+    "retryable": true,
+    "raisedIn": [
+      "cli/people"
+    ],
+    "action": "Run log models --fetch for the facts, describe and llamaCpp models, then run log people describe again; it carries on where it stopped. --noLlm runs the classifier alone."
+  },
+  "describerConfigInvalid": {
+    "layer": "tool",
+    "meaning": "describer.yaml in the log home is not a valid describer config (labels, extract, sureAbove, threads, llm, groups), so nothing was described.",
+    "retryable": false,
+    "raisedIn": [
+      "cli/people"
+    ],
+    "action": "Fix the line the refusal names in describer.yaml, or delete the file so log writes the starting labels again."
+  },
   "factDeciderUnavailable": {
     "layer": "tool",
     "meaning": "The fact decider (tier 2, the model named by LOG_FACTS_DECIDER) has no key or is not wired, so the marked messages stay queued and no fact was written.",

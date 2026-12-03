@@ -6,6 +6,8 @@ title: "Relate graph"
 
 log keeps a Relate (Neo4j's embedded graph database) projection of log.db: the owner's accounts, the people they meet, the rooms they share, the owner's posts and who engaged them. The hook layer reads it for the people a prompt names and injects their connected context before the agent answers. log.db's events stay the record; the graph is derived from them and can always be thrown away and rebuilt. How it works and why: [Relate graph](../relateGraph.md).
 
+A picture of the schema with live counts, one person traced from messages to the map, and a proposed readable redesign with every rename: [Relate a person can read](../proposals/relateReadable.md) (proposal, #382).
+
 ## The projection
 
 ### REQ-RELATE-01: The graph is built from log.db's typed tables in one read snapshot
