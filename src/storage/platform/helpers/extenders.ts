@@ -42,7 +42,7 @@ function twitterNotificationProfile(event: EventInput): IdentityProfileRow | nul
   const userId = textOf(event.payload.userId)
   const followers = event.payload.followers
   if (!userId || typeof followers !== 'number' || !Number.isFinite(followers)) return null
-  return { platform: 'twitter', userId, bio: null, avatarHash: null, followerCount: followers, verified: null, extra: null, fetchedAt: event.receivedAt }
+  return { platform: 'twitter', userId, bio: textOf(event.payload.bio), avatarHash: null, followerCount: followers, verified: null, extra: null, fetchedAt: event.receivedAt }
 }
 
 export const twitterExtender = makeExtender({

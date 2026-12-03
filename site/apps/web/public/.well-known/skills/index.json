@@ -325,6 +325,14 @@
       "summary": "Bots"
     },
     {
+      "name": "log-people-describe",
+      "description": "Describing people from their bios. A log play (docs/useCases/people/describe.md): log labels the people in your network from their bios with labels you write yourself (who runs a software product, who runs an agency, who is learning, or whatever kinds of people you look for), on your own CPU, and keeps each label with the words from the bio that show it. Then it lists who has which label, for example the ones who follow you and you never messaged.",
+      "files": [
+        "SKILL.md"
+      ],
+      "summary": "Describing people from their bios"
+    },
+    {
       "name": "log-people-facts",
       "description": "Person facts. A log play (docs/useCases/people/facts.md): log keeps what people said that stays true (their job, where they work, what they are building, what the owner promised them, money owed) as events in log.db, each with the exact message it came from. A draft that says a promise again is held by the voice gate as already promised, and the person card, the conversation card and the Relate graph show the current facts.",
       "files": [

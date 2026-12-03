@@ -76,7 +76,7 @@ def post_url(handle: Any, tweet_id: Any) -> str | None:
 
 
 def person(user: dict[str, Any]) -> dict[str, Any]:
-    return {"userId": str(user.get("user_id") or ""), "handle": user.get("screen_name"), "name": user.get("name"), "followsYou": user.get("followed_by"), "youFollow": user.get("following"), "followers": user.get("followers_count"), "pictureUrl": user.get("profile_image_url_https")}
+    return {"userId": str(user.get("user_id") or ""), "handle": user.get("screen_name"), "name": user.get("name"), "followsYou": user.get("followed_by"), "youFollow": user.get("following"), "followers": user.get("followers_count"), "bio": user.get("description"), "pictureUrl": user.get("profile_image_url_https")}
 
 
 def rows_of(page: dict[str, Any], me: str, my_handle: str | None) -> list[dict[str, Any]]:
@@ -146,7 +146,7 @@ def add_rows(store: dict[str, Any], rows: list[dict[str, Any]]) -> int:
             continue
         if row.get("at") and (not held.get("at") or row["at"] < held["at"]):
             held["at"] = row["at"]
-        for field in ("handle", "name", "followsYou", "youFollow", "followers", "postText", "text", "thread"):
+        for field in ("handle", "name", "followsYou", "youFollow", "followers", "bio", "postText", "text", "thread"):
             if row.get(field) is not None:
                 held[field] = row[field]
         if row.get("source") == "notification" and held.get("source") == "engagements":
@@ -162,7 +162,7 @@ Pace = Callable[[], Awaitable[None]]
 
 
 def engager(user: Any) -> dict[str, Any]:
-    return {"userId": str(getattr(user, "id", "") or ""), "handle": getattr(user, "screen_name", None), "name": getattr(user, "name", None), "followsYou": None, "youFollow": None, "followers": getattr(user, "followers_count", None), "pictureUrl": getattr(user, "profile_image_url", None)}
+    return {"userId": str(getattr(user, "id", "") or ""), "handle": getattr(user, "screen_name", None), "name": getattr(user, "name", None), "followsYou": None, "youFollow": None, "followers": getattr(user, "followers_count", None), "bio": getattr(user, "description", None), "pictureUrl": getattr(user, "profile_image_url", None)}
 
 
 def engager_rows(users: list[Any], kind: str, post_id: str, me: str, my_handle: str | None, post_text: str | None) -> list[dict[str, Any]]:
