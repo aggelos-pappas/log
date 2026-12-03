@@ -192,6 +192,7 @@ const SOURCE_COMMAND_RULES: Readonly<Record<string, number[]>> = {
   instagramSession: [13, 63, 64, 73, 83, 129],
   instagramDms: [13, 63, 64, 73, 83, 94, 126, 129],
   instagramSend: [8, 13, 63, 64, 73, 83, 90, 94, 111, 129, 130, 133, 135, 137, 138],
+  instagramPost: [8, 13, 63, 64, 73, 83, 94, 129],
   instagramWatch: [13, 26, 63, 64, 73, 83, 94, 123, 129, 131, 132],
   tiktokSession: [13, 63, 64, 73, 83],
   tiktokSearch: [8, 19, 26, 29, 35, 63, 73, 94],
@@ -200,6 +201,10 @@ const SOURCE_COMMAND_RULES: Readonly<Record<string, number[]>> = {
   tiktokStats: [63, 64, 73, 94],
   tiktokPost: [8, 63, 64, 73, 94],
   tiktokDelete: [8, 63, 64, 73, 94],
+  youtubeSession: [13, 63, 64, 73, 83],
+  youtubePost: [8, 29, 31, 35, 63, 64, 73, 94],
+  youtubeDelete: [8, 29, 31, 35, 63, 64, 73, 94],
+  youtubeCookies: [13, 21, 63, 64, 73, 83],
 };
 
 const CONSOLIDATED_RULES: Readonly<Record<number, number | null>> = {

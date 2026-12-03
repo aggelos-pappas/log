@@ -1,6 +1,6 @@
 # instagram
 
-An Instagram account: its session, reading its DMs, sending text and photos, and the live realtime watch.
+An Instagram account: its session, reading its DMs, sending text and photos, posting a video as a Reel, and the live realtime watch.
 
 Written by `bun run docs:build` from the code, the skills and AGENTS.md. Not edited by hand: change the command's usage, its skill or the rule, and rebuild.
 
@@ -15,6 +15,7 @@ When the owner asks for one of these, follow its page step by step.
 | `getGuide({ useCase: "inbox/reactions" })` | Reacting to a message | "react to that", "heart his message", "put a 😂 on what she said", "send a reaction to <person>" |
 | `getGuide({ useCase: "inbox/voiceNote" })` | Sending a voice note | "send <person> a voice note saying …", "voice note him that …", "send a vn to the group saying …" |
 | `getGuide({ useCase: "instagram/dmReply" })` | Reading and answering an Instagram DM | "read my instagram dms", "what did <someone> say on instagram", "reply to <someone> on instagram", "send <someone> a meme on instagram" |
+| `getGuide({ useCase: "instagram/post" })` | Posting a video as an Instagram Reel | "post this on instagram", "put the video on instagram as a reel", "post it to instagram with this caption", "post this reel and tag them" |
 
 ## The tools in this guide
 
@@ -27,6 +28,8 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 | `instagramSend` | Send text and a photo to an Instagram DM | `log instagram send --account <accountName> --with <handle\|thread name\|thread id> [--text "<message>"] [--photo <file>] [--asOne] [--approvedBy <who>] [--live] [--json]` |
 | `instagramSendLive` | Send text and a photo to an Instagram DM, live on Instagram | `log instagram send --account <accountName> --with <handle\|thread name\|thread id> [--text "<message>"] [--photo <file>] [--asOne] [--approvedBy <who>] [--live] [--json]` |
 | `instagramWatch` | Every Instagram DM as Instagram's realtime connection pushes it… | `log instagram watch --account <accountName> [--seconds <s>] [--inbox] [--json]` |
+| `instagramPost` | Post one video as an Instagram Reel with no browser | `log instagram post --account <accountName> --video <path> --caption "<caption>" [--cover <image.jpg>] [--tag <handle> ...] [--aiLabel] [--approvedBy <who>] [--live] [--json]` |
+| `instagramPostLive` | Post one video as an Instagram Reel with no browser, live on Instagram | `log instagram post --account <accountName> --video <path> --caption "<caption>" [--cover <image.jpg>] [--tag <handle> ...] [--aiLabel] [--approvedBy <who>] [--live] [--json]` |
 | `instagramReact` | React to a Instagram message with an emoji, on the direct-API engine | `log instagram react --account <accountName> --thread <thread> --message <id> --emoji <emoji> [--remove] [--approvedBy <who>] [--live] [--json]` |
 | `instagramReactLive` | React to a Instagram message with an emoji, on the…, live on Instagram | `log instagram react --account <accountName> --thread <thread> --message <id> --emoji <emoji> [--remove] [--approvedBy <who>] [--live] [--json]` |
 | `instagramVoice` | Send a voice note in the owner's cloned voice as Instagram's own… | `log instagram voice --account <accountName> --with <with> --text "<what the owner says>" [--provider inworld\|fishAudio] [--ownersWords] [--translationOf "<what it translates>" --language <code>] [--approvedBy <who>] [--live] [--json]` |

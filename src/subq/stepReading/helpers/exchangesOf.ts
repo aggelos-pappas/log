@@ -74,6 +74,8 @@ export function sentOf(entry: HarEntry): unknown {
 export function answerOf(text: string | undefined): unknown {
   if (!text) return null
   const clean = text.replace(/^for \(;;\);/, '').trim()
+  const whole = parseJson(clean)
+  if (whole !== null && typeof whole === 'object') return trimValue(whole)
   const lines = clean.split('\n').filter((l) => l.trim())
   const first = parseJson(lines[0] ?? '')
   if (first === null) return trimValue(clean)

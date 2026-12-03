@@ -46,9 +46,10 @@ export const GUIDE_TOPICS: Readonly<Record<string, GuideTopic>> = {
   console: { about: "The local console: this machine's log.db, MCP, accounts, usage, events, AI client config, settings and provider keys, read in the terminal, as JSON per screen, or in the web console on loopback with no sign-in", commands: ["any:console", "any:credentials"], skills: ["console"] },
   governor: { about: "Every platform account's governor: its daily count of requests and writes, reading it, and putting it back to 0 when the owner says so, recorded in log.db", commands: ["any:governor"], skills: ["governor"] },
   newPlatform: { about: "Making a new platform whole with one command, and where every new file goes", commands: ["any:new", "any:tool"], skills: ["layout"] },
-  instagram: { about: "An Instagram account: its session, reading its DMs, sending text and photos, and the live realtime watch", commands: ["instagram:session", "instagram:dms", "instagram:send", "instagram:react", "instagram:voice", "instagram:watch"], skills: ["instagram"] },
+  instagram: { about: "An Instagram account: its session, reading its DMs, sending text and photos, posting a video as a Reel, and the live realtime watch", commands: ["instagram:session", "instagram:dms", "instagram:send", "instagram:react", "instagram:voice", "instagram:watch", "instagram:post"], skills: ["instagram"] },
   ui: { about: "Generative UI in the chat: the report tool, where you write a small React view against log's kit and log draws it with data from log.db, or send just data for a starter view; text everywhere else", commands: ["any:report"], skills: ["report"], serverTools: ["report"] },
   tiktok: { about: "TikTok search, full video exports, account sessions and TikTok Studio commands", commands: ["tiktok:session", "tiktok:search", "tiktok:scrape", "tiktok:stats", "tiktok:post", "tiktok:delete"], skills: [] },
+  youtube: { about: "A YouTube account's session, its cookies, and posting or deleting a video through YouTube Studio", commands: ["youtube:session", "youtube:post", "youtube:delete", "youtube:cookies"], skills: [] },
 };
 
 export const guideKey = (command: Pick<Command, "platform" | "name">): string => `${command.platform}:${command.name}`;

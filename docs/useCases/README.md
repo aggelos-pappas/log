@@ -51,6 +51,9 @@ What log-cli is built to do, one page each, by platform. Each page gives the ide
 | Reddit | [Contributor maxxing: builders by what they share](reddit/contributorMaxxing.md) | finds builders through the GitHub repos they post in a subreddit, ranked, reads only |
 | TikTok | [Researching public TikTok videos](tiktok/videoResearch.md) | searches public video cards and exports full video details into one JSON file |
 | TikTok | [Posting a video on TikTok, and deleting it](tiktok/post.md) | posts one video with a caption, or deletes one of the account's posts, on the direct-API engine |
+| YouTube | [Posting a video on YouTube](youtube/post.md) | uploads one video with its title, description, visibility and altered content answer, in the account's own browser |
+| YouTube | [Deleting a video on YouTube](youtube/delete.md) | deletes one of the account's own videos for good, in the account's own browser, checked on YouTube's video/delete answer |
+| Instagram | [Posting a video as an Instagram Reel](instagram/post.md) | posts one video as a Reel with a caption, a cover and people tagged, on the direct-API engine; the AI label is refused, since nothing can set it |
 | Every chat | [Triage: scoping someone's job and handing it to whoever does it](inbox/triage.md) | reads what someone needs built, gets the scope out of them and hands it to whoever does it |
 | Every chat | [Scoping a job out of someone in a DM](inbox/scopeAJob.md) | gets the scope of a job out of someone in a DM |
 | Every chat | [Working the warm people in your dms](inbox/warmPeople.md) | works the people already in the owner's DMs, by who they are and where they are |

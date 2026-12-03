@@ -43,6 +43,7 @@ With no prompt hook, getGuide({ ask }) routes the owner's words to the one that 
 | `getGuide({ useCase: "inbox/warmPeople" })` | Working the warm people in your dms |
 | `getGuide({ useCase: "instagram/dmReply" })` | Reading and answering an Instagram DM |
 | `getGuide({ useCase: "instagram/newPlatform" })` | Bringing a new platform up, then vendoring its client |
+| `getGuide({ useCase: "instagram/post" })` | Posting a video as an Instagram Reel |
 | `getGuide({ useCase: "linkedin/network" })` | Growing a LinkedIn network, and reading and answering its inbox |
 | `getGuide({ useCase: "linkedin/posts" })` | Posting on LinkedIn, liking or reposting, and taking a post down |
 | `getGuide({ useCase: "log/agentSetup" })` | Set up log in one pass |
@@ -78,6 +79,8 @@ With no prompt hook, getGuide({ ask }) routes the owner's words to the one that 
 | `getGuide({ useCase: "twitter/topicReplies" })` | Replying to everyone posting about one topic |
 | `getGuide({ useCase: "twitter/whoNeedsYou" })` | Finding who needs something from you, or who matters |
 | `getGuide({ useCase: "web/competitorTraffic" })` | Competitor traffic: finding how to rank on your competitors' names |
+| `getGuide({ useCase: "youtube/delete" })` | Deleting a video on YouTube |
+| `getGuide({ useCase: "youtube/post" })` | Posting a video on YouTube |
 
 ## Rule one: if we don't know, we do this
 
@@ -128,9 +131,10 @@ Each tool's description names its guide. Load it with `getGuide({ topic })` befo
 | `console` | The local console: this machine's log.db, MCP, accounts, usage, events, AI client config, settings and provider keys, read in the terminal, as JSON per screen, or in the web console on loopback with no sign-in |
 | `governor` | Every platform account's governor: its daily count of requests and writes, reading it, and putting it back to 0 when the owner says so, recorded in log.db |
 | `newPlatform` | Making a new platform whole with one command, and where every new file goes |
-| `instagram` | An Instagram account: its session, reading its DMs, sending text and photos, and the live realtime watch |
+| `instagram` | An Instagram account: its session, reading its DMs, sending text and photos, posting a video as a Reel, and the live realtime watch |
 | `ui` | Generative UI in the chat: the report tool, where you write a small React view against log's kit and log draws it with data from log.db, or send just data for a starter view; text everywhere else |
 | `tiktok` | TikTok search, full video exports, account sessions and TikTok Studio commands |
+| `youtube` | A YouTube account's session, its cookies, and posting or deleting a video through YouTube Studio |
 
 ## How a run reports back
 

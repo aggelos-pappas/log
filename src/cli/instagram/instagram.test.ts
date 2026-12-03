@@ -185,3 +185,71 @@ describe("log instagram watch", () => {
     expect(JSON.parse(engine.stdout.trim().split("\n").pop()!)).toMatchObject({ ok: false, code: "nothingToSend" });
   }, SPAWNS_PROCESS_MS);
 });
+
+function reel(name = "reel.mp4"): string {
+  const path = join(mkdtempSync(join(tmpdir(), "instagramPost")), name);
+  writeFileSync(path, "not really a video");
+  return path;
+}
+
+describe("log instagram post", () => {
+  test("without --live it is a dry run, says there is no AI label, and the engine isn't called", async () => {
+    const r = await run(["instagram", "post", "--account", "instagramOne", "--video", reel(), "--caption", "hello", "--tag", "@pal", "--tag", "friend,pal"]);
+    expect(r.code).toBe(0);
+    expect(r.out).toContain("dry run");
+    expect(r.out).toContain("tagging @pal, @friend");
+    expect(r.out).toContain("no AI label");
+    expect(r.calls).toEqual([]);
+  });
+
+  test("--live needs --approvedBy", async () => {
+    const r = await run(["instagram", "post", "--account", "instagramOne", "--video", reel(), "--caption", "hello", "--live"]);
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("notApproved");
+    expect(r.calls).toEqual([]);
+  });
+
+  test("--aiLabel is refused, since nothing can set it, even on a dry run", async () => {
+    const r = await run(["instagram", "post", "--account", "instagramOne", "--video", reel(), "--caption", "hello", "--aiLabel"]);
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("aiLabelUnsupported");
+    expect(r.calls).toEqual([]);
+  });
+
+  test("bad files, captions and tags are refused before anything is sent", async () => {
+    const live = ["--live", "--approvedBy", "m"];
+    const post = (...more: string[]) => run(["instagram", "post", "--account", "instagramOne", ...more, ...live]);
+    expect((await post("--video", "nowhere.mp4", "--caption", "x")).err).toContain("videoMissing");
+    expect((await post("--video", reel("notes.txt"), "--caption", "x")).err).toContain("videoTypeUnsupported");
+    expect((await post("--video", reel(), "--caption", "x".repeat(2201))).err).toContain("captionTooLong");
+    expect((await post("--video", reel(), "--caption", Array.from({ length: 31 }, (_, i) => `#t${i}`).join(" "))).err).toContain("hashtagsTooMany");
+    expect((await post("--video", reel(), "--caption", Array.from({ length: 21 }, (_, i) => `@p${i}`).join(" "))).err).toContain("tagsTooMany");
+    expect((await post("--video", reel(), "--caption", "x", "--tag", Array.from({ length: 21 }, (_, i) => `p${i}`).join(","))).err).toContain("tagsTooMany");
+    expect((await post("--video", reel(), "--caption", "x", "--tag", "not a handle")).err).toContain("tagInvalid");
+    expect((await post("--video", reel(), "--caption", "x", "--cover", "nowhere.jpg")).err).toContain("coverMissing");
+    expect((await post("--video", reel(), "--caption", "x", "--cover", reel("cover.png"))).err).toContain("coverTypeUnsupported");
+  });
+
+  test("live, the engine posts the Reel and its answer names the link", async () => {
+    const seen: Record<string, unknown>[] = [];
+    const out: string[] = [];
+    const path = reel();
+    const cover = reel("cover.jpg");
+    const code = await runCli(["instagram", "post", "--account", "instagramOne", "--video", path, "--caption", "hello", "--cover", cover, "--tag", "pal", "--live", "--approvedBy", "mandeep"], {
+      accounts: fixture(),
+      out: (l) => out.push(l),
+      err: () => {},
+      directInstagram: (_a, spec) => (seen.push(spec), { answer: { ok: true, loginState: "loggedIn", mediaCode: "DAbc123xyz", mediaId: "35_42", url: "https://www.instagram.com/reel/DAbc123xyz/", tags: ["pal"] }, refreshed: null }),
+    });
+    expect(code).toBe(0);
+    expect(seen).toEqual([{ action: "post", live: true, approvedBy: "mandeep", video: path, caption: "hello", cover, tags: ["pal"] }]);
+    expect(out.join("\n")).toContain("https://www.instagram.com/reel/DAbc123xyz/");
+  });
+
+  test("Instagram's refusal stops the run, nothing retried", async () => {
+    const r = await run(["instagram", "post", "--account", "instagramOne", "--video", reel(), "--caption", "x", "--live", "--approvedBy", "m"], { answer: { ok: false, code: "reelRefused", detail: "configure failed" }, refreshed: null });
+    expect(r.code).toBe(1);
+    expect(r.err).toContain("reelRefused");
+    expect(r.calls).toEqual(["instagramOne:post"]);
+  });
+});

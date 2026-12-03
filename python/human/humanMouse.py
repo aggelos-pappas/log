@@ -9,6 +9,7 @@ from typing import Any, Callable
 from human import myuriInput, scrollMotion
 
 MOVE_TIMEOUT = 5.0
+NAV_LOAD_HOLD = 20.0
 EMIT_HZ = 60
 
 
@@ -39,15 +40,17 @@ TARGETS_JS = """() => {
 }"""
 
 
-HIT_JS = "([x, y]) => { const hit = document.elementFromPoint(x, y); return { on: !!hit, hit: hit ? (hit.getAttribute('aria-label') || hit.textContent || hit.tagName).trim().slice(0, 60) : '' } }"
-ON_TARGET_JS = "(el, [x, y]) => { const hit = document.elementFromPoint(x, y); return !!hit && (el === hit || el.contains(hit)) }"
+DEEP_HIT_JS = "const deepHit = (x, y) => { let hit = document.elementFromPoint(x, y); while (hit && hit.shadowRoot) { const inner = hit.shadowRoot.elementFromPoint(x, y); if (!inner || inner === hit) break; hit = inner; } return hit; }; const owns = (el, hit) => { for (let n = hit; n; n = n.parentNode || n.host) if (n === el) return true; return false; };"
+HIT_JS = "([x, y]) => { " + DEEP_HIT_JS + " const hit = deepHit(x, y); return { on: !!hit, hit: hit ? (hit.getAttribute('aria-label') || hit.textContent || hit.tagName).trim().slice(0, 60) : '' } }"
+ON_TARGET_JS = "(el, [x, y]) => { " + DEEP_HIT_JS + " const hit = deepHit(x, y); return !!hit && owns(el, hit) }"
 VISIBLE_POINT_JS = """(el) => {
+  """ + DEEP_HIT_JS + """
   const r = el.getBoundingClientRect(), points = [];
   for (const fx of [0.5, 0.3, 0.7, 0.15, 0.85]) for (const fy of [0.5, 0.3, 0.7, 0.15, 0.85]) points.push([r.left + r.width * fx, r.top + r.height * fy]);
   for (const [x, y] of points) {
     if (x < 0 || y < 0 || x > innerWidth || y > innerHeight) continue;
-    const hit = document.elementFromPoint(x, y);
-    if (hit && (hit === el || el.contains(hit))) return { x, y };
+    const hit = deepHit(x, y);
+    if (hit && owns(el, hit)) return { x, y };
   }
   return null;
 }"""
@@ -475,7 +478,7 @@ class HumanMouse(MouseBase):
                 if self.navigating or self.lock.locked():
                     await asyncio.sleep(0.1)
                     continue
-                if self.busy() and time.monotonic() - self.nav_at < 2.5:
+                if self.busy() and time.monotonic() - self.nav_at < NAV_LOAD_HOLD:
                     await asyncio.sleep(0.1)
                     continue
                 await self.measure()

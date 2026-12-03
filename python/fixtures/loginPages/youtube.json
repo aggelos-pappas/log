@@ -1,0 +1,41 @@
+{
+  "platform": "youtube",
+  "pages": [
+    {
+      "name": "login",
+      "signals": {
+        "url": "https://accounts.google.com/v3/signin/challenge/pwd?continue=https%3A%2F%2Fstudio.youtube.com%2F",
+        "heading": "Welcome",
+        "text": "Welcome. Enter your password. Show password. Forgot password? Next",
+        "password": true,
+        "code": false,
+        "width": 1280,
+        "height": 800,
+        "historyLength": 2
+      },
+      "expect": {
+        "state": "youtubeLogin",
+        "blocked": false,
+        "inputAllowed": true
+      }
+    },
+    {
+      "name": "signedIn",
+      "signals": {
+        "url": "https://studio.youtube.com/channel/UC0000000000000000000000",
+        "heading": "Channel dashboard",
+        "text": "Channel dashboard. Upload videos. Create",
+        "password": false,
+        "code": false,
+        "width": 1280,
+        "height": 800,
+        "historyLength": 1
+      },
+      "expect": {
+        "state": "unknown",
+        "blocked": false,
+        "inputAllowed": false
+      }
+    }
+  ]
+}

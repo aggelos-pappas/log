@@ -229,6 +229,14 @@
       "summary": "Bringing a new platform up, then vendoring its client"
     },
     {
+      "name": "log-instagram-post",
+      "description": "Posting a video as an Instagram Reel. A log play (docs/useCases/instagram/post.md): Post one video on the account's Instagram as a Reel, with a caption, a cover and the people in it tagged, on the direct-API engine through vendor/instagrapi (`clip_upload`). No browser. Instagram's own answer decides: the Reel's link comes back, or the run stops.",
+      "files": [
+        "SKILL.md"
+      ],
+      "summary": "Posting a video as an Instagram Reel"
+    },
+    {
       "name": "log-linkedin-network",
       "description": "Growing a LinkedIn network, and reading and answering its inbox. A log play (docs/useCases/linkedin/network.md): Invite the people LinkedIn suggests on My Network, slowly, and read and answer the account's conversations, from its own session with no browser.",
       "files": [
@@ -507,6 +515,22 @@
         "SKILL.md"
       ],
       "summary": "Competitor traffic: finding how to rank on your competitors' names"
+    },
+    {
+      "name": "log-youtube-delete",
+      "description": "Deleting a video on YouTube. A log play (docs/useCases/youtube/delete.md): Delete one of the account's own YouTube videos for good, through the account's own browser (the `youtubeDelete` flow). YouTube's own answer decides (rule 73). There is no undo.",
+      "files": [
+        "SKILL.md"
+      ],
+      "summary": "Deleting a video on YouTube"
+    },
+    {
+      "name": "log-youtube-post",
+      "description": "Posting a video on YouTube. A log play (docs/useCases/youtube/post.md): Publish one video to the account's YouTube channel with a title, a description and the altered content answer, through the account's own browser (the `youtubePublish` flow), so YouTube Studio's own page makes the BotGuard-signed calls the cookie engine can't. YouTube's own answers decide each step (rule 73). It publishes as a private video with AI disclosed, the recorded choices.",
+      "files": [
+        "SKILL.md"
+      ],
+      "summary": "Posting a video on YouTube"
     }
   ]
 }

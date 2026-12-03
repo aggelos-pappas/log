@@ -67,6 +67,7 @@ export const PLATFORM_WORDS: Readonly<Record<string, string>> = {
   messenger: 'facebook',
   linkedin: 'linkedin',
   tiktok: 'tiktok',
+  youtube: 'youtube',
 }
 
 export const PLATFORM_FOLDERS: ReadonlySet<string> = new Set(Object.values(PLATFORM_WORDS))
