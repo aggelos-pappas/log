@@ -15,6 +15,7 @@ const WHY: Record<Kind, string> = {
 }
 
 const ALLOWED: Record<string, { writes: number; kind: Kind }> = {
+  'src/browser/viewer/relay.ts': { writes: 1, kind: 'log' },
   'src/config/userEnv/index.ts': { writes: 1, kind: 'session' },
   'src/directApi/governor/client.ts': { writes: 1, kind: 'session' },
   'src/inbox/judgeModel/client.ts': { writes: 1, kind: 'session' },
@@ -41,6 +42,7 @@ const ALLOWED: Record<string, { writes: number; kind: Kind }> = {
   'scripts/media/personaPictures.ts': { writes: 1, kind: 'dataset' },
   'scripts/useCases/benchRouter.ts': { writes: 1, kind: 'dataset' },
   'scripts/useCases/evalSkillRouter.ts': { writes: 1, kind: 'dataset' },
+  'src/cli/setup/helpers/claudeDesktop.ts': { writes: 2, kind: 'repo' },
   'src/agentHooks/opencode/client.ts': { writes: 2, kind: 'repo' },
   'src/agentHooks/hermes/client.ts': { writes: 2, kind: 'repo' },
   'src/agentHooks/harness/client.ts': { writes: 1, kind: 'session' },
