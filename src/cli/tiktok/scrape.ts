@@ -1,5 +1,3 @@
-import { readCurrentInspect } from '../../browser/inspect/index'
-import { browserFor } from '../../browser/driver/index'
 import { readFileSync } from 'node:fs'
 import { fetchDetails, videoId, saveExport } from '../../tiktok/details/index'
 import { runScrape } from '../../tiktok/details/machine'
@@ -31,9 +29,9 @@ export const tiktokScrapeCommand: Command = {
     const query = String(parsed.flags.query ?? '').trim()
     const link = String(parsed.flags.url ?? '').trim()
     const output = parsed.flags.output ? String(parsed.flags.output) : null
-    const mode = String(parsed.flags.mode ?? 'broad')
+    const mode = String(parsed.flags.mode ?? (link ? 'detail' : 'broad'))
     if (parsed.flags.resume && !output) return refuseInput('tiktok scrape', '--resume requires --output')
-    if (!['broad', 'profiles', 'competitor'].includes(mode)) return refuseInput('tiktok scrape', 'Choose broad, profiles or competitor')
+    if (parsed.flags.mode !== undefined && !['broad', 'profiles', 'competitor'].includes(mode)) return refuseInput('tiktok scrape', 'Choose broad, profiles or competitor')
     if (mode === 'profiles' && !query) return refuseInput('tiktok scrape', 'Profile discovery requires a keyword query')
     const limit = numberOf(parsed, 'limit') ?? 100
     const pages = numberOf(parsed, 'pages') ?? (mode === 'profiles' ? 1 : 10)
@@ -47,15 +45,22 @@ export const tiktokScrapeCommand: Command = {
       if (!gate.ok) return refuseGated('tiktok scrape', gate, 'accountNotUsable')
       if (!context.directTiktok) return refuseInput('tiktok scrape', 'The TikTok detail engine is not wired in this context')
       const saved = parsed.flags.resume ? JSON.parse(readFileSync(output!, 'utf8')) : null
-      const discoverySession = query && !parsed.flags.resume && browserFor(account).driver === 'camoufox'
-        ? readCurrentInspect(undefined, account.accountName) : null
+      const newCollection = (links: string[], search: { complete?: boolean } | null) => ({
+        timings: { endpoints: {} as Record<string, { requests: number; ms: number }>, extractionMsThisRun: 0, engineMsThisRun: 0, checkpointMsThisRun: 0 },
+        account: account.accountName, mode, requestsUsed: 0, schemaVersion: '1.0', query: query || null, queryType: query ? (query.startsWith('#') ? 'hashtag' : 'text') : 'video',
+        requestedUrl: link || null, collectedAt: (context.now?.() ?? new Date()).toISOString(),
+        source: { repository: 'https://github.com/omkarcloud/tiktok-scraper', revision: '127209e86ae663e2427baf171b8f92933fa12d02', engine: 'bundled', method: 'item/detail + parsers.video' },
+        search, complete: false, extractionComplete: false, stopped: 'inProgress', discoveredCount: links.length,
+        extractedCount: 0, videos: [] as Record<string, unknown>[],
+        failures: [] as { link: string; error: string; status: number | null }[], pending: [...links],
+      })
       return await runScrape({
         async discover() {
           let search: any = null
           let links = link ? [link] : []
           if (parsed.flags.resume) {
             if (saved?.discoveredCount > 100) return { refusal: refuseInput('tiktok scrape', 'This saved discovery exceeds the current limit; use a new output file for a bounded run') }
-            if (!saved || saved.schemaVersion !== '1.0' || (saved.mode ?? 'broad') !== mode || saved.query !== (query || null) || saved.requestedUrl !== (link || null) || (saved.account && saved.account !== account.accountName) || !Array.isArray(saved.pending) || !Array.isArray(saved.failures) || !Array.isArray(saved.videos)) throw Error('Checkpoint does not match this account, mode or input')
+            if (!saved || saved.schemaVersion !== '1.0' || saved.mode !== mode || saved.query !== (query || null) || saved.requestedUrl !== (link || null) || saved.account !== account.accountName || !Array.isArray(saved.pending) || !Array.isArray(saved.failures) || !Array.isArray(saved.videos)) throw Error('Checkpoint does not match this account, mode or input')
             const capped = new Set(saved.failures.filter((f: { error: string }) => f.error?.startsWith('videoCommentLimitReached:')).map((f: { link: string }) => f.link))
             links = [...new Set<string>([...saved.failures.filter((f: {status: number | null}) => f.status !== 404).map((f: {link: string}) => f.link), ...saved.pending])].filter(url => !capped.has(url))
             links.forEach(videoId)
@@ -65,28 +70,32 @@ export const tiktokScrapeCommand: Command = {
             args.push('--limit', String(limit))
             args.push('--pages', String(pages))
             const result = await tiktokSearchCommand.run(context, args)
-            if (result.code !== 0) return { refusal: result }
-            const { videos, ...metadata } = JSON.parse(result.stdout ?? '{}')
+            if (result.code !== 0 && !output) return { refusal: result }
+            let discovery
+            try { discovery = JSON.parse(result.stdout ?? 'null') }
+            catch (error) {
+              if (result.code !== 0) return { refusal: result }
+              throw error
+            }
+            if (result.code !== 0 && (!Array.isArray(discovery?.videos) || !discovery.videos.length)) return { refusal: result }
+            const { videos, ...metadata } = discovery
             search = metadata
             links = videos.slice(0, limit).map((video: { url: string }) => video.url)
+            if (result.code !== 0) {
+              saveExport(output!, { ...newCollection(links, search), stopped: 'discoveryRefused' })
+              return { refusal: result }
+            }
           }
           return { links, search }
         },
         async extract({ links, search }) {
           const start = performance.now()
-          const endpoints: Record<string, { requests: number; ms: number }> = saved?.timings?.endpoints ?? {}
-          const timings = { endpoints, extractionMsThisRun: 0, engineMsThisRun: 0, checkpointMsThisRun: 0 }
+          const collection = newCollection(links, search)
+          const { timings } = collection
+          timings.endpoints = saved?.timings?.endpoints ?? timings.endpoints
+          const { endpoints } = timings
           let engineMs = 0
           let checkpointMs = 0
-          const collection = {
-            timings,
-            account: account.accountName, mode, requestsUsed: 0, schemaVersion: '1.0', query: query || null, queryType: query ? (query.startsWith('#') ? 'hashtag' : 'text') : 'video',
-            requestedUrl: link || null, collectedAt: (context.now?.() ?? new Date()).toISOString(),
-            source: { repository: 'https://github.com/omkarcloud/tiktok-scraper', revision: '127209e86ae663e2427baf171b8f92933fa12d02', engine: 'bundled', method: 'item/detail + parsers.video' },
-            search, complete: false, extractionComplete: false, stopped: 'inProgress', discoveredCount: links.length,
-            extractedCount: 0, videos: [] as Record<string, unknown>[],
-            failures: [] as { link: string; error: string; status: number | null }[], pending: [...links],
-          }
           if (saved) Object.assign(collection, saved, { timings, account: account.accountName, pending: [...links], stopped: 'inProgress', complete: false, extractionComplete: false })
           const persist = () => {
             timings.extractionMsThisRun = Math.round(performance.now() - start)
@@ -105,14 +114,6 @@ export const tiktokScrapeCommand: Command = {
             if (creator && v.recentVideos && !retryIds.has(String(v.id))) knownCreators.add(creator)
           }
           persist()
-          if (links.length && discoverySession) {
-            try {
-              const reply = await context.sendInspect(discoverySession, 'stop', [], 10_000)
-              context.err(reply?.stopped ? 'Discovery complete. Camoufox acknowledged shutdown; extracting saved links.' : 'Camoufox shutdown was not confirmed; continuing extraction.')
-            } catch (error) {
-              context.err(`Camoufox shutdown failed; continuing extraction: ${error instanceof Error ? error.message : String(error)}`)
-            }
-          }
           for (const [index, url] of links.entries()) {
             if (mode !== 'competitor' && index > 0 && index % 30 === 0) {
               context.err(`${account.accountName}: pausing 30 seconds before video ${index + 1}/${links.length}`)

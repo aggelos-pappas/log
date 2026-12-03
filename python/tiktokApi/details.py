@@ -133,8 +133,8 @@ def collectComments(client, videoId, output, commentId=None, collected=None):
 
 
 def extractDetails(spec, cookies):
-    mode = spec.get("mode", "broad")
-    if mode not in ("broad", "profiles", "competitor"):
+    mode = spec.get("mode", "detail")
+    if mode not in ("detail", "broad", "profiles", "competitor"):
         return {"ok": False, "code": "invalidMode"}
     counter = SimpleNamespace(used=0, endpoints={})
     result = extractVideo(spec, cookies, mode, counter)
@@ -178,7 +178,7 @@ def extractVideo(spec, cookies, mode, counter):
                     except (fetch.TikTokBadRequest, fetch.TikTokUpstreamError) as refusal:
                         data["creatorPostsStatus"] = "creatorPostsRefused"
                         data["creatorPostsDetail"] = str(refusal)
-            else:
+            elif mode in ("broad", "competitor"):
                 data["comments"] = []
                 collected = set() if mode == "competitor" else None
                 collectComments(client, videoId, data["comments"], collected=collected)

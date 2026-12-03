@@ -30,24 +30,23 @@ async function run(argv: string[], engine?: PlatformEngineRun, store = fixture()
   return { code, out: out.join("\n"), err: err.join("\n"), calls, row };
 }
 
-test("query scrape checkpoints links and stops its Camoufox session before extraction", async () => {
+test("refused query scrape checkpoints links for resume and leaves Camoufox open", async () => {
   const folder = mkdtempSync(join(tmpdir(), "tiktokHandoff"));
   const output = join(folder, "videos.json");
   const url = "https://www.tiktok.com/@creator/video/7676887069293153566";
   const previous = process.env.LOG_INSPECT_CURRENT;
   process.env.LOG_INSPECT_CURRENT = join(folder, "current.json");
   const { writeCurrentInspect } = await import("../../browser/inspect/index.ts");
-  const search = spyOn(tiktokSearchCommand, "run").mockImplementation(async () => ({ code: 0, stdout: JSON.stringify({ videos: [{url}] }) }));
+  const search = spyOn(tiktokSearchCommand, "run").mockImplementation(async () => ({ code: 1, stdout: JSON.stringify({ stopped: "browserError", videos: [{url}] }) }));
   const events: string[] = [];
   try {
     writeCurrentInspect({ account: "tiktokOne", runDir: folder, commandsPath: "c", repliesPath: "r", startedAt: new Date().toISOString() });
     const accounts = fixture();
     Object.assign(accounts.rows.socialAccounts!.find(r => r.accountName === "tiktokOne")!, { browserDriver: "camoufox" });
-    const result = await runCli(["tiktok", "scrape", "--query", "campus", "--live", "--account", "tiktokOne", "--output", output], {
+    const args = ["tiktok", "scrape", "--query", "campus", "--account", "tiktokOne", "--output", output];
+    const context: Parameters<typeof runCli>[1] = {
       accounts, err: () => {}, out: () => {},
-      sendInspect: async (session, action) => {
-        expect(session.runDir).toBe(folder);
-        expect(JSON.parse(readFileSync(output, "utf8")).pending).toEqual([url]);
+      sendInspect: async (_session, action) => {
         events.push(action);
         return { ok: true, stopped: true };
       },
@@ -55,9 +54,12 @@ test("query scrape checkpoints links and stops its Camoufox session before extra
         events.push("extract");
         return { answer: { ok: true, data: { id: spec.videoId } }, refreshed: null };
       },
-    });
-    expect(result).toBe(0);
-    expect(events).toEqual(["stop", "extract"]);
+    };
+    expect(await runCli([...args, "--live"], context)).toBe(1);
+    expect(JSON.parse(readFileSync(output, "utf8"))).toMatchObject({ account: "tiktokOne", stopped: "discoveryRefused", pending: [url] });
+    expect(events).toEqual([]);
+    expect(await runCli([...args, "--resume"], context)).toBe(0);
+    expect(events).toEqual(["extract"]);
   } finally {
     search.mockRestore();
     if (previous === undefined) delete process.env.LOG_INSPECT_CURRENT;
@@ -104,7 +106,7 @@ test("resume replaces a failed seed and processes pending links without searchin
   const output = join(mkdtempSync(join(tmpdir(), "discoveryResume")), "profiles.json");
   const ids = ["7676887069293153566", "7676887069293153567", "7676887069293153568"];
   const links = ids.map(id => `https://www.tiktok.com/@creator/video/${id}`);
-  writeFileSync(output, JSON.stringify({ schemaVersion: "1.0", mode: "profiles", query: "campus", requestedUrl: null, extractedCount: 1, requestsUsed: 3, videos: [{ id: ids[0], author: { sec_uid: "known" }, recentVideos: [] }, { id: ids[1] }], failures: [{ link: links[1], status: null }], pending: [links[2]], search: { complete: true } }));
+  writeFileSync(output, JSON.stringify({ schemaVersion: "1.0", account: "tiktokOne", mode: "profiles", query: "campus", requestedUrl: null, extractedCount: 1, requestsUsed: 3, videos: [{ id: ids[0], author: { sec_uid: "known" }, recentVideos: [] }, { id: ids[1] }], failures: [{ link: links[1], status: null }], pending: [links[2]], search: { complete: true } }));
   const seen: unknown[] = [];
   const waits: number[] = [];
   const resume = () => runCli(["tiktok", "scrape", "--account", "tiktokOne", "--mode", "profiles", "--query", "campus", "--resume", "--output", output], {

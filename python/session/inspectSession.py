@@ -440,10 +440,10 @@ class Inspector:
             "input:not([readonly]):not(:disabled), textarea:not([readonly]):not(:disabled), "
             "[contenteditable]:not([contenteditable=false])"
         ))
-        if await field.and_(editable).count() and await field.is_editable(timeout=5000):
-            await field.focus(timeout=5000)
-        else:
-            await self.mouse.click(field)
+        target = field.and_(editable)
+        if await target.count() != 1 or not await target.is_editable(timeout=5000):
+            raise RuntimeError("Search reference does not identify an editable Search field")
+        await target.focus(timeout=5000)
         active = editable.and_(page.locator(":focus"))
         await active.wait_for(state="visible", timeout=5000)
         if not await active.is_editable(timeout=5000):
