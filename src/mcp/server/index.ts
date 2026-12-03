@@ -39,6 +39,7 @@ import { viewerState } from "../../browser/viewer/index.ts";
 import { accountOfArgs, appTools, BROWSER_VIEW_TOOL, httpLocation, isAppTool, MCP_APP_MIME_TYPE, runAppTool, settleLocation, UI_EXTENSION_ID, uiCapable, withBrowserView } from "../apps/browserView/index.ts";
 import { browserViewLocation } from "../../cli/browser/index.ts";
 import { CARDS, cardResources, readCard, withCard } from "../apps/cards.ts";
+import { blocksTools, isBlocksTool, runBlocksTool } from "../apps/blocks/client.ts";
 import { hermesClient, MAP_TOOL, MACHINE_TOOL, REPORT_TOOL, reportTool, runMachine, runMap, runReport } from "../apps/report/index.ts";
 import { deferredElicitation, isSignInCall, localSignInSurface, SIGN_IN_INPUT_KEY, signInCall } from "../apps/signIn/index.ts";
 import { answeredAction, argumentsDigest, dualEraTransport, hostAllowed, isModernHttp, statelessHttp, urlInputRequired } from "../stateless/index.ts";
@@ -289,6 +290,7 @@ export async function runToolCall(
   if (renamedTool(name)) return withRenamedNote(name, await again(currentToolName(name), input, appCaller, caller === "mcp" ? "alias" : caller));
   if (isAppTool(name)) return runAppTool(name, given, appCaller || caller === "mcp" || caller === "stateless");
   if (name === REPORT_TOOL) return runReport(given, appCaller, {}, { hermes: hermesClient(client) });
+  if (isBlocksTool(name)) return runBlocksTool(name, given, appCaller && !hermesClient(client));
   if (name === MACHINE_TOOL) {
     const entry = commandOfTool(name);
     return withEnvelope(await runMachine(given, appCaller, { hermes: hermesClient(client) }), entry ? identityOf(entry, []) : NO_IDENTITY, readBrowsers);
@@ -361,7 +363,7 @@ export async function runToolCall(
 }
 
 export function withCallFooter(name: string, input: LogToolInput | undefined, result: CallToolResult, scope: PlayScope = processPlayScope()): CallToolResult {
-  if (name === GUIDE_TOOL || name === REPORT_TOOL || name === MACHINE_TOOL || name === MAP_TOOL) return result;
+  if (name === GUIDE_TOOL || name === REPORT_TOOL || name === MACHINE_TOOL || name === MAP_TOOL || isBlocksTool(name)) return result;
   const target = name === CALL_TOOL ? resolveCall(catalog(COMMANDS, savedFlows()), withoutHandle(input)) : null;
   const tool = target?.ok ? target.tool : currentToolName(name);
   return withPlayFooter(tool, capResult(tool, result, narrowingFlags(commandOfTool(tool)?.form?.flags ?? [])), activePlay(scope, handleOf(input)));
@@ -407,7 +409,8 @@ export function createLogMcpServer(context: Partial<CommandContext> = {}, option
     const capable = uiCapable(server.getClientCapabilities());
     const sized = listed.map((tool) => ({ ...tool, _meta: { ...RESULT_SIZE_META } as Record<string, unknown> }));
     const report = { ...reportTool(), _meta: { ...RESULT_SIZE_META } as Record<string, unknown> };
-    return { tools: [...sized.map((tool) => withCard(tool, capable)), withCard(report, capable), ...appTools().map((tool) => ({ ...tool, _meta: { ...tool._meta, ...RESULT_SIZE_META } }))] };
+    const genui = blocksTools().map((tool) => withCard({ ...tool, _meta: { ...RESULT_SIZE_META } as Record<string, unknown> }, capable));
+    return { tools: [...sized.map((tool) => withCard(tool, capable)), withCard(report, capable), ...genui, ...appTools().map((tool) => ({ ...tool, _meta: { ...tool._meta, ...RESULT_SIZE_META } }))] };
   });
   server.setRequestHandler(ListResourcesRequestSchema, async () => ({
     resources: [
@@ -467,7 +470,7 @@ export function statelessTools(): Record<string, unknown>[] {
   if (harnessOff()) return commands.map((tool) => ({ ...tool, _meta: { ...RESULT_SIZE_META } as Record<string, unknown> })) as unknown as Record<string, unknown>[];
   const listed = [guideTool(), ...catalogTools(), ...withUseCases(commands, listUseCases(commands.map((t) => t.name)))];
   const sized = listed.map((tool) => withCard({ ...tool, _meta: { ...RESULT_SIZE_META } as Record<string, unknown> }));
-  return [...sized, withCard({ ...reportTool(), _meta: { ...RESULT_SIZE_META } as Record<string, unknown> }), ...appTools().map((tool) => ({ ...tool, _meta: { ...tool._meta, ...RESULT_SIZE_META } }))] as unknown as Record<string, unknown>[];
+  return [...sized, withCard({ ...reportTool(), _meta: { ...RESULT_SIZE_META } as Record<string, unknown> }), ...blocksTools().map((tool) => withCard({ ...tool, _meta: { ...RESULT_SIZE_META } as Record<string, unknown> })), ...appTools().map((tool) => ({ ...tool, _meta: { ...tool._meta, ...RESULT_SIZE_META } }))] as unknown as Record<string, unknown>[];
 }
 
 export function statelessLogHandlers(context: Partial<CommandContext> = {}, options: StatelessLogOptions = {}): StatelessHandlers {

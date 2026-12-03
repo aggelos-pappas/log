@@ -12,6 +12,7 @@ import { renderSurface, withSurface } from "../../src/surface/readme/index.ts";
 import { withStepsDiagrams } from "../../src/surface/stepsDiagram/index.ts";
 import { SPEC_ORDER, specDomains, specsIndex, specSummary } from "../../src/specs/index.ts";
 import { REPORT_DESCRIPTION, REPORT_TOOL, reportTool } from "../../src/mcp/apps/index.ts";
+import { blocksTools } from "../../src/mcp/apps/blocks/client.ts";
 import { withCardAsks } from "../../src/mcp/apps/cards.ts";
 import { DESKTOP_BUNDLES, desktopBundle } from "../hermes/desktopBundles.ts";
 import { GENUI_MACHINE_OUT, genuiMachineJson } from "../hermes/genuiMachine.ts";
@@ -169,7 +170,8 @@ put("docs/specs/README.md", specsIndex(specDomains(root).filter((d) => existsSyn
 
 const reportDef = reportTool();
 const reportFlags = Object.keys((reportDef.inputSchema as { properties?: Record<string, unknown> }).properties ?? {});
-const cardExtra = { [reportDef.name]: { title: `${reportDef.title}: ${REPORT_DESCRIPTION.split(". ")[0]}`, flags: reportFlags, required: (reportDef.inputSchema as { required?: string[] }).required ?? [] } };
+const cardExtra: Record<string, { title: string; flags: string[]; required: string[] }> = { [reportDef.name]: { title: `${reportDef.title}: ${REPORT_DESCRIPTION.split(". ")[0]}`, flags: reportFlags, required: (reportDef.inputSchema as { required?: string[] }).required ?? [] } };
+for (const tool of blocksTools()) cardExtra[tool.name] = { title: `${tool.title}: ${tool.description.split("\n")[0].split(". ")[0]}`, flags: Object.keys((tool.inputSchema as { properties?: Record<string, unknown> }).properties ?? {}), required: (tool.inputSchema as { required?: string[] }).required ?? [] };
 put("src/useCases/router/fixtures/tools.json", `[\n${withCardAsks(toolFactsOf(commandTools(COMMANDS), isPlatform), cardExtra).map((f) => JSON.stringify(f)).join(",\n")}\n]\n`);
 
 put(HOSTED_INSTRUCTIONS_FILE, `${serverInstructions("hosted")}\n`);
