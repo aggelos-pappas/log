@@ -8,8 +8,8 @@ import genui from "../../../../../vendor/hermesGenui/web/src/plugin.tsx";
 import { MAP_BLOCK } from "../../../../relate/map/types.ts";
 import { MACHINE_BLOCK } from "../../../../relate/machine/types.ts";
 import { NETWORK_MAP_GENUI_ENTRY } from "./genuiNetwork.tsx";
-import { PEOPLE_GENUI_ENTRY, PERSON_GENUI_ENTRY, REACH_OUT_GENUI_ENTRY } from "./genuiPeople.tsx";
-import { PEOPLE_BLOCK, PERSON_BLOCK, REACH_OUT_BLOCK } from "../../../../people/cards/types.ts";
+import { PEOPLE_GENUI_ENTRY, PERSON_GENUI_ENTRY, REACH_OUT_GENUI_ENTRY, THREAD_GENUI_ENTRY } from "./genuiPeople.tsx";
+import { PEOPLE_BLOCK, PERSON_BLOCK, REACH_OUT_BLOCK, THREAD_BLOCK } from "../../../../people/cards/types.ts";
 import { MACHINE_GENUI_ENTRY } from "./genuiMachine.tsx";
 import { APP_DIRECTIVE, appApi, parseAppDirective } from "./appBridge.ts";
 import { injectAppStyles, LogApp } from "./hermesApp.tsx";
@@ -91,6 +91,7 @@ export default {
     genui.registerBlock(PERSON_BLOCK, PERSON_GENUI_ENTRY);
     genui.registerBlock(PEOPLE_BLOCK, PEOPLE_GENUI_ENTRY);
     genui.registerBlock(REACH_OUT_BLOCK, REACH_OUT_GENUI_ENTRY);
+    genui.registerBlock(THREAD_BLOCK, THREAD_GENUI_ENTRY);
     genui.register(ctx);
     injectStyles();
     injectAppStyles();

@@ -28,12 +28,22 @@ function tableLines(block: Raw): string[] {
   return out;
 }
 
+function threadLines(block: Raw): string[] {
+  const person = (block.person ?? {}) as Raw;
+  const messages = Array.isArray(block.messages) ? (block.messages as Raw[]) : [];
+  const draft = (block.draft ?? null) as Raw | null;
+  const said = messages.map((m) => `${m.mine ? "me" : str(m.who) ?? str(person.name) ?? "them"}${str(m.when) ? ` (${[str(m.day), str(m.when)].filter(Boolean).join(" ")})` : ""}: ${str(m.text) ?? (Array.isArray(m.files) ? `[${(m.files as unknown[]).join(", ")}]` : "")}`);
+  const proposed = draft && Array.isArray(draft.lines) ? [`${str(draft.label) ?? "Proposed reply, not sent"}${str(draft.score) ? ` (${str(draft.score)})` : ""}:`, ...(draft.lines as unknown[]).map((l) => `> ${str(l) ?? ""}`)] : [];
+  return [`Chat with ${str(person.name) ?? "them"}`, ...said, ...proposed, ...(str(block.note) ? [str(block.note)!] : [])];
+}
+
 function blockLines(block: Raw, depth: number): string[] {
   const type = str(block.type) ?? "block";
   if (type === "heading") return [`## ${str(block.text) ?? ""}`];
   if (type === "text" || type === "source" || type === "callout") return [str(block.text) ?? str(block.title) ?? ""];
   if (type === "divider") return ["—"];
   if (type === "table") return [...(str(block.title) ? [str(block.title)!] : []), ...tableLines(block)];
+  if (type === "thread") return threadLines(block);
   const person = block.person && typeof block.person === "object" ? (block.person as Raw) : null;
   const own = [str(block.title), str(person?.name), str(person?.line), str(block.text), str(block.label), str(block.summary)].filter(Boolean) as string[];
   const items = ["items", "events", "steps", "nodes", "rows", "states", "people", "cards"].flatMap((key) => (Array.isArray(block[key]) ? (block[key] as unknown[]).map(itemLine).filter(Boolean).map((line) => `- ${line}`) : []));

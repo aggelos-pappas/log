@@ -7,6 +7,7 @@ import { fileURLToPath } from "node:url";
 import { OVERVIEW_DEPS, overviewBlocks } from "./helpers/index.ts";
 import type { OverviewDeps } from "./helpers/index.ts";
 import { blocksText } from "./helpers/text.ts";
+import { fillThreads } from "../../../people/threadFill/index.ts";
 import { BLOCK_TYPE_NAMES, BLOCKS_DESCRIPTION, BLOCKS_OUTPUT_SCHEMA, BLOCKS_LIMITS, BLOCKS_TOOL, BLOCKS_URI, OVERVIEW_TOOL } from "./types.ts";
 import type { BlocksPayload, BlocksRefusal } from "./types.ts";
 
@@ -43,6 +44,7 @@ export function showBlocksTool(): BlocksToolDefinition {
       "Draw GenUI blocks (checklists, timelines, calendars, tiles, flows, steps, forms) in the chat as a card: the same blocks Hermes draws with show_blocks, in any MCP Apps host.",
       `Block types: ${BLOCK_TYPE_NAMES.join(", ")}. Containers (row, section, grid, columns, tabs) take children.`,
       "A block that doesn't fit is dropped with a note saying why, never drawn broken. Hosts that can't draw get the blocks as text.",
+      'A thread block shows one chat and the reply you propose, filled from log.db: {"type":"thread","person":{"name":"Ana"},"from":{"platform":"x","account":"<account>","with":"<handle>"},"draft":{"lines":["first message","second"],"score":"voice 0.81"}}.',
       'Example: {"title":"This week","blocks":[{"type":"kpis","items":[{"label":"Replies","value":12}]},{"type":"table","columns":["Who","When"],"rows":[["Ana","2h ago"]]}]}',
       guideLine("ui"),
       rulesLine(BLOCKS_TOOL),
@@ -94,7 +96,10 @@ export async function runShowBlocks(input: unknown, ui: boolean): Promise<CallTo
   if (!Array.isArray(given.blocks)) return refused("blocksInvalid", ["blocks: send a list of blocks, each with a type"]);
   if (given.blocks.length > BLOCKS_LIMITS.blocks) return refused("blocksTooLarge", [`blocks: at most ${BLOCKS_LIMITS.blocks}, got ${given.blocks.length}`]);
   if (JSON.stringify(given.blocks).length > BLOCKS_LIMITS.json) return refused("blocksTooLarge", [`blocks: at most ${BLOCKS_LIMITS.json} characters of JSON`]);
-  const { blocks, dropped } = (await loadBlocksServer()).readLogBlocks(given.blocks);
+  const filled = fillThreads(given.blocks);
+  const read = (await loadBlocksServer()).readLogBlocks(filled.blocks);
+  const blocks = read.blocks;
+  const dropped = [...filled.dropped, ...read.dropped];
   if (!blocks.length) return refused("blocksEmpty", ["no block could be drawn", ...dropped.map((d) => `${d.path}: ${d.why}`)]);
   return blocksResult({ title: line(given.title, BLOCKS_LIMITS.title), subtitle: line(given.subtitle, 200), blocks, dropped }, ui);
 }
