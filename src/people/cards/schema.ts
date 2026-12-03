@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { CARD_LIMITS as L, CARD_PLATFORMS, CARD_TONES, FACT_ICONS, FIELD_KINDS, NOTE_KINDS, PEOPLE_BLOCK, PERSON_BLOCK, REACH_OUT_BLOCK } from './types.ts'
+import { CARD_LIMITS as L, CARD_PLATFORMS, CARD_TONES, FACT_ICONS, FIELD_KINDS, NOTE_KINDS, PEOPLE_BLOCK, PERSON_BLOCK, REACH_OUT_BLOCK, THREAD_BLOCK } from './types.ts'
 
 const line = (max: number = L.line) => z.string().trim().min(1).max(max)
 const photo = z.string().trim().max(2000).refine((value) => /^https:\/\//.test(value) || /^data:image\/(png|jpeg|webp|svg\+xml);base64,/.test(value), 'photo must be https or a data image')
@@ -65,4 +65,18 @@ export const reachOutBlock = z.strictObject({
   type: z.literal(REACH_OUT_BLOCK),
   title: line(L.name).optional(),
   cards: z.array(z.strictObject({ name: line(L.name), photo: photo.optional(), says: line(L.text), meta: line().optional(), platform: platform.optional(), tag: status.optional(), action: action.optional() })).min(1).max(L.cards),
+})
+
+const threadMessage = z.strictObject({ mine: z.boolean().optional(), who: line(L.name).optional(), text: z.string().trim().max(L.quote), when: line(24).optional(), day: line(24).optional(), files: z.array(line(80)).max(6).optional() })
+  .refine((m) => m.text.length > 0 || (m.files?.length ?? 0) > 0, 'a message needs text or files')
+
+export const threadFrom = z.strictObject({ platform, account: line(L.name), with: line(L.name), limit: z.number().int().min(1).max(L.messages).optional() })
+
+export const threadBlock = z.strictObject({
+  type: z.literal(THREAD_BLOCK),
+  person,
+  from: threadFrom.optional(),
+  messages: z.array(threadMessage).min(1).max(L.messages),
+  draft: z.strictObject({ lines: z.array(line(L.text)).min(1).max(L.draftLines), label: line(40).optional(), score: line(40).optional(), pass: z.boolean().optional(), actions: z.array(action).max(3).optional() }).optional(),
+  note: line(L.text).optional(),
 })

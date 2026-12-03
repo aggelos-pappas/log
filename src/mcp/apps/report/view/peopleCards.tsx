@@ -1,9 +1,9 @@
-import { useContext, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { BlockActions } from "../../../../../vendor/hermesGenui/web/src/host/actions.ts";
 import { avatarColour } from "../../../../../vendor/hermesGenui/web/src/blocks/list/rowAvatar.ts";
 import { peopleCardsCss } from "../../../../people/cards/cardsCss.ts";
-import type { CardAction, CardNote, CardPerson, CardPlatform, CardStatus, PeopleBlock, PersonBlock, ReachOutBlock } from "../../../../people/cards/types.ts";
+import type { CardAction, CardNote, CardPerson, CardPlatform, CardStatus, PeopleBlock, PersonBlock, ReachOutBlock, ThreadBlock } from "../../../../people/cards/types.ts";
 
 const LINE = { fill: "none", stroke: "currentColor", strokeWidth: 1.75, strokeLinecap: "round", strokeLinejoin: "round" } as const;
 
@@ -280,5 +280,52 @@ export function ReachOut({ block }: { block: ReachOutBlock }) {
         ))}
       </div>
     </div>
+  );
+}
+
+export function Thread({ block }: { block: ThreadBlock }) {
+  const scroller = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (scroller.current) scroller.current.scrollTop = scroller.current.scrollHeight;
+  }, [block.messages.length]);
+  const showWho = new Set(block.messages.filter((m) => !m.mine && m.who).map((m) => m.who)).size > 1;
+  const draft = block.draft;
+  return (
+    <Shell cls="lkpThread">
+      <Head person={block.person} />
+      <div className="lkpMsgs" ref={scroller}>
+        {block.messages.map((m, i) => {
+          const prev = block.messages[i - 1];
+          const next = block.messages[i + 1];
+          const newDay = Boolean(m.day) && m.day !== prev?.day;
+          const joinsPrev = Boolean(prev) && !newDay && Boolean(prev?.mine) === Boolean(m.mine) && prev?.who === m.who;
+          const joinsNext = Boolean(next) && (!next?.day || next.day === m.day) && Boolean(next?.mine) === Boolean(m.mine) && next?.who === m.who;
+          return (
+            <div key={i}>
+              {newDay ? <div className="lkpDay"><span>{m.day}</span></div> : null}
+              <div className={`lkpMsg ${m.mine ? "mine" : ""} ${joinsPrev ? "cont" : ""}`}>
+                {showWho && !m.mine && m.who && !joinsPrev ? <div className="lkpWho">{m.who}</div> : null}
+                <div className="lkpBub">
+                  {m.text ? <span>{m.text}</span> : null}
+                  {m.files?.length ? <span className="lkpHc">{m.files.map((f) => <span key={f} className="lkpFile"><Icon name="file" size={12} />{f}</span>)}</span> : null}
+                </div>
+                {m.when && !joinsNext ? <time>{m.when}</time> : null}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {draft ? (
+        <div className="lkpDraft">
+          <div className="lkpDraftHead">
+            <small>{draft.label ?? "Proposed reply, not sent"}</small>
+            {draft.score ? <span className={`lkpTag ${draft.pass === false ? "quiet" : "talking"}`}>{draft.score}</span> : null}
+          </div>
+          <div className="lkpDraftMsgs">{draft.lines.map((l, i) => <div key={i} className="lkpMsg mine draft"><div className="lkpBub">{l}</div></div>)}</div>
+          {draft.actions?.length ? <div className="lkpDraftActs">{draft.actions.map((a) => <Act key={a.label} action={a} />)}</div> : null}
+        </div>
+      ) : null}
+      {block.note ? <div className="lkpGap">{block.note}</div> : null}
+    </Shell>
   );
 }

@@ -1,7 +1,8 @@
 export const PERSON_BLOCK = 'person'
 export const PEOPLE_BLOCK = 'people'
 export const REACH_OUT_BLOCK = 'reachOut'
-export const PEOPLE_CARD_BLOCKS = [PERSON_BLOCK, PEOPLE_BLOCK, REACH_OUT_BLOCK] as const
+export const THREAD_BLOCK = 'thread'
+export const PEOPLE_CARD_BLOCKS = [PERSON_BLOCK, PEOPLE_BLOCK, REACH_OUT_BLOCK, THREAD_BLOCK] as const
 
 export const CARD_PLATFORMS = ['x', 'discord', 'instagram', 'slack', 'reddit', 'linkedin', 'facebook', 'web'] as const
 export type CardPlatform = (typeof CARD_PLATFORMS)[number]
@@ -32,6 +33,9 @@ export const CARD_LIMITS = {
   items: 40,
   notes: 8,
   filters: 10,
+  messages: 60,
+  draftLines: 8,
+  threadRead: 20,
 } as const
 
 export interface CardStatus {
@@ -156,4 +160,37 @@ export interface ReachOutBlock {
   cards: ReachOutCard[]
 }
 
-export type PeopleCardBlock = PersonBlock | PeopleBlock | ReachOutBlock
+export interface ThreadMessage {
+  mine?: boolean
+  who?: string
+  text: string
+  when?: string
+  day?: string
+  files?: string[]
+}
+
+export interface ThreadFrom {
+  platform: CardPlatform
+  account: string
+  with: string
+  limit?: number
+}
+
+export interface ThreadDraft {
+  lines: string[]
+  label?: string
+  score?: string
+  pass?: boolean
+  actions?: CardAction[]
+}
+
+export interface ThreadBlock {
+  type: typeof THREAD_BLOCK
+  person: CardPerson
+  from?: ThreadFrom
+  messages: ThreadMessage[]
+  draft?: ThreadDraft
+  note?: string
+}
+
+export type PeopleCardBlock = PersonBlock | PeopleBlock | ReachOutBlock | ThreadBlock
