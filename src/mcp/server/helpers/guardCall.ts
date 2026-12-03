@@ -13,7 +13,6 @@ export function commandLine(command: Command, args: string[]): string[] {
 }
 
 const LIVE_REFUSAL = (name: string, place: string) => `${name} acts on ${place}. Only run it when the owner asked, and pass confirmLive: true (AGENTS.md rule 8).`;
-const BYPASS_REFUSAL = (name: string) => `${name} with bypass runs outside the account's local waking hours. Only when the owner asked for it, and pass confirmBypass: true (AGENTS.md rule 86). The proxy gate, self-check and launch budget still apply.`;
 
 const flagName = (arg: string) => (arg.startsWith("--") ? arg.slice(2).split("=")[0] : null);
 
@@ -33,8 +32,6 @@ function argsCall(name: string, entry: Pick<CommandTool, "command" | "live">, in
   if (!live && given.length) return refusal("inputInvalid", `${name} never acts on ${platformLabel(command)}: --${given[0]} is \`${name}${LIVE_SUFFIX}\`, only when the owner asked (rule 8)`);
   if (!live && args.some((arg) => arg === "--live" || arg.startsWith("--live="))) return refusal("liveNotConfirmed", LIVE_REFUSAL(`log ${name} --live`, platformLabel(command)));
   if (live && !given.length) return refusal("inputInvalid", `${name} is for live runs: pass ${liveFlags.map((f) => `--${f}`).join(" or ")} in args, or call \`${toolBaseName(command)}\``);
-  const bypass = args.some((arg) => arg === "--bypass" || arg.startsWith("--bypass="));
-  if (bypass && input?.confirmBypass !== true) return refusal("bypassNotConfirmed", BYPASS_REFUSAL(`log ${name} --bypass`));
   return { ok: true, argv: commandLine(command, withNoPrompt(command, args)) };
 }
 
@@ -62,7 +59,7 @@ export function guardCall(called: string, input: LogToolInput | undefined, comma
   const { command, form, live } = entry;
   if (live && input?.confirmLive !== true) return refusal("liveNotConfirmed", LIVE_REFUSAL(name, platformLabel(command)));
   if (!form) return argsCall(name, entry, input);
-  const { confirmLive: _, confirmBypass, ...fields } = input ?? {};
+  const { confirmLive: _, ...fields } = input ?? {};
   if ("args" in fields) return refusal("inputInvalid", `${name} takes named fields, not args: ${[...form.positionals, ...form.flags].map((s) => s.name).join(", ") || "none"}`);
   for (const forced of entry.forced) if (fields[forced] === true) delete fields[forced];
   const liveField = live ? undefined : command.input?.forms.flatMap((f) => f.flags).find((f) => f.live && f.name in fields && !form.flags.includes(f));
@@ -70,6 +67,5 @@ export function guardCall(called: string, input: LogToolInput | undefined, comma
   const built = argvOfInput(form, fields, { live });
   if (!built.ok) return refusal(built.code ?? "inputInvalid", `${name}: ${built.message}`);
   if (live && !entry.forced.length && !built.live) return refusal("inputInvalid", `${name} is for live runs: set ${form.flags.filter((f) => f.live).map((f) => f.name).join(" or ")}, or call \`${name.slice(0, -LIVE_SUFFIX.length)}\``);
-  if (built.bypass && confirmBypass !== true) return refusal("bypassNotConfirmed", BYPASS_REFUSAL(name));
   return { ok: true, argv: commandLine(command, withNoPrompt(command, [...built.argv, ...entry.forced.map((f) => `--${f}`)])) };
 }

@@ -22,7 +22,7 @@ import { BROWSER_WINDOWS, windowOf } from "../../browser/viewer/window.ts";
 import { ownerDrivenOf } from "../../browser/viewer/inputMode.ts";
 
 export const INSPECT_USAGE = [
-  "Usage: log inspect start --account <accountName> [--goal <text>] [--url <the platform's own page>] [--bypass] [--now] [--noIdleMouse] [--detach] [--window <w>] [--ownerDriven]   (one session per account; --detach runs it as its own process, returning once it is open)",
+  "Usage: log inspect start --account <accountName> [--goal <text>] [--url <the platform's own page>] [--now] [--noIdleMouse] [--detach] [--window <w>] [--ownerDriven]   (one session per account; --detach runs it as its own process, returning once it is open)",
   "       log inspect map [<runDir>] [--all]  (the recorded steps as states and transitions: flow.md, machine.json; default the latest run; --all collates every run)",
   "       log inspect do <goto <url>|snapshot|back|wait [s]|click <ref>|type <ref> <text>|press <key>|upload <ref> <file>|highlight <role> <name>|solve|signIn|code|pin|stop> [--live] [--goal <text>] [--timeout <s>] [--json] [--account <accountName>]   (--account picks the session when more than one is open; every step's internal API calls are read, and a step no known state names is read by SubQ against the goal, rule 73)",
   "       log inspect read <stepFolder> --account <accountName> [--goal <text>] [--json]   (read a recorded step again: its internal API calls, the page and the earlier steps, by SubQ when no known state names it)",
@@ -93,7 +93,6 @@ export const INSPECT_INPUT: CommandInput = {
       flags: [
         { name: "account", kind: "string", required: true, description: "The account to open" },
         { name: "url", kind: "string", description: "The first page (https://www.facebook.com/..., or the account's own platform; default: the platform's home)" },
-        { name: "bypass", kind: "boolean", bypass: true, description: "Outside the account's waking hours, only when the owner asked (rule 20)" },
         { name: "now", kind: "boolean", description: "Skip the 10-minute launch gap only (rule 30)" },
         { name: "noIdleMouse", kind: "boolean", description: "No idle mouse loop between steps" },
         { name: "detach", kind: "boolean", description: "Run as its own process and return once open: set it over MCP" },
@@ -205,7 +204,7 @@ export const inspectCommand: Command = {
   effect: "browser",
   input: INSPECT_INPUT,
   summary: "Drive the account's browser, gated and headed, a step at a time: each step's snapshot, screenshot, HAR and rea, recorded as it happens (rule 29)",
-  args: "start --account <name> [--url <u>] [--bypass] | do <action> [args] [--live]",
+  args: "start --account <name> [--url <u>] | do <action> [args] [--live]",
   async run(context, argv) {
     const parsed = parseArgs(argv, parserSpecOf(INSPECT_INPUT));
     if (!parsed.ok) return refuseInput("inspect", parsed.error, INSPECT_USAGE);
@@ -221,7 +220,7 @@ export const inspectCommand: Command = {
         if (existing) return { code: 1, stderr: `log inspect: a session is already open for ${existing.account} (${existing.runDir}). Stop it first: log inspect do stop --account ${existing.account}` };
         if (parsed.flags["detach"]) return startDetached(accountName, argv);
       }
-      const opened = await openAccount(context, "inspect", INSPECT_USAGE, parsed.flags["account"], "connect", Boolean(parsed.flags["bypass"]), true, Boolean(parsed.flags["now"]));
+      const opened = await openAccount(context, "inspect", INSPECT_USAGE, parsed.flags["account"], "connect", true, Boolean(parsed.flags["now"]));
       if (!("run" in opened)) return opened;
       const { account, run } = opened;
       const runDir = dirname(run.captureDir!);

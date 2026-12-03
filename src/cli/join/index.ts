@@ -7,7 +7,7 @@ import { draftComplete, draftFrom, ensureGroup, findGroup, groupJoinMachine, par
 import type { Group, GroupJoinOutput, GroupRef, GroupStepInput, GroupStepReply, JoinAnswer, JoinOptions } from "../../facebook/group/join/index.ts";
 import { describePlan, groupAnswerMachine, patchApplication } from "../../facebook/group/answer/index.ts";
 import type { AnswerStepInput, GroupAnswerOutput } from "../../facebook/group/answer/index.ts";
-import { homeOf, outsideActiveHours } from "../../platformKit/home/index.ts";
+import { homeOf } from "../../platformKit/home/index.ts";
 import { checkRunnable, findAccount, listFacebookAccounts } from "../../platformKit/socialAccount/index.ts";
 import { createInspector, formatTraceLine } from "../../observability/trace/index.ts";
 import { shouldPrompt } from "../launch/helpers/index.ts";
@@ -25,7 +25,6 @@ export const JOIN_USAGE = [
   "       log facebook join group --account <accountName> --group <g> --answer [--set <n>=<value>]... [--agree]   (Clack steps over the group's questions, or the same answers given here; saved to the account store, never sent)",
   "       log facebook join group --account <accountName> --group <g> --fill [--live [--submit]]   (the draft into the group's dialog, step by step)",
   "Retired (#339): Facebook group records were kept in Twenty, which log no longer uses.",
-  "Every step in the browser runs inside the account's local hours; --bypass skips that for one run, only when the owner asked (rule 86).",
   "The account's browser must be open (log inspect start --account <a>, or log facebook host start): a join is a step in it (rule 35).",
 ].join("\n");
 
@@ -282,9 +281,6 @@ export async function runJoin(context: CommandContext, argv: string[]): Promise<
     if (!parsed.show) {
       const home = homeOf(account);
       if (!home.ok) return refuse("join", home.code, home.detail);
-      const outside = parsed.bypass ? null : outsideActiveHours(account, home.home.timezone, context.now?.() ?? new Date());
-      if (outside) return refuse("join", "outsideActiveHours", outside);
-      if (parsed.bypass) context.err(`--bypass: the waking-hours gate is skipped for this run only (rule 20).`);
     }
     if (parsed.fill) return await fillGroup(context, account.id, account.accountName, ref.group, parsed.live, parsed.submit, parsed.json);
 
@@ -354,6 +350,6 @@ export const joinCommand: Command = {
   effect: "browser",
   input: JOIN_INPUT,
   summary: "Retired (#339): joining a Facebook group",
-  args: "group --account <a> --group <g> [--live] | --show | --answer [--set n=v]... [--agree] | --fill [--live [--submit]] [--bypass] [--json]",
+  args: "group --account <a> --group <g> [--live] | --show | --answer [--set n=v]... [--agree] | --fill [--live [--submit]] [--json]",
   run: runJoin,
 };

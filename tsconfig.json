@@ -23,6 +23,7 @@
   ],
   "exclude": [
     "src/mcp/apps/browserView/widget",
+    "src/mcp/apps/blocks/widget",
     "src/mcp/apps/report/view"
   ]
 }

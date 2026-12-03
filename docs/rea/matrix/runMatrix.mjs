@@ -29,7 +29,7 @@ const evidence = [
 const situation = `SITUATION
 log-cli publishes Facebook Marketplace listings through Playwright driving Camoufox.
 python/browser/visibleBrowser.py is the only launch: headed, humanize 1.5 (a float; a boolean hangs mouse.move), cursor shown.
-The proxy gate, one device per account, pinned locale, launch self-check and local hours run before Facebook loads.
+The proxy gate, one device per account, pinned locale, and launch self-check run before Facebook loads.
 REA (morluto/rea, rea-agents 6.7.0) is installed globally. Its page tools speak Chrome CDP. Camoufox is Firefox.
 The goal is to observe the create page's scripts and the requests the page itself makes, then check that evidence
 against the humanize launch and the 22 identity-leak vectors. REA must not post, must not attach a second debugger

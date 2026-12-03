@@ -112,7 +112,7 @@ export const MCP_FAQ: FaqItem[] = [
   },
   {
     q: 'Is it safe for my accounts?',
-    a: 'Each account paces itself, with its own daily limits, gaps between actions and waking hours. If a platform refuses something, the run stops instead of trying again.',
+    a: 'Each account paces itself, with its own daily limits and gaps between actions. If a platform refuses something, the run stops instead of trying again.',
   },
   {
     q: 'What does it cost?',

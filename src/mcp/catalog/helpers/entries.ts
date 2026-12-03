@@ -61,7 +61,6 @@ function entryOf(plain: CommandTool, live: CommandTool | undefined): CatalogEntr
     effect: plain.effect,
     inputs,
     liveInputs,
-    bypass: form ? form.flags.some((f) => f.bypass) : /--bypass\b/.test(command.usage),
     longRunning: isLongRunning(command),
     guide: guideOfCommand(command),
     terminalOnly: null,
@@ -84,7 +83,6 @@ function terminalEntries(commands: readonly Command[]): CatalogEntry[] {
         effect: command.effect,
         inputs: form ? inputsOfForm(form) : [],
         liveInputs: [],
-        bypass: false,
         longRunning: false,
         guide: guideOfCommand(command),
         terminalOnly: command.terminalOnly ?? null,
@@ -108,7 +106,7 @@ export function flowEntries(commands: readonly Command[], flows: readonly FlowDe
     const platform = flowPlatform(flow);
     const params = flow.params.map((p): CatalogInput => ({ name: p.name, type: "string", required: true, note: `${p.description}${p.kind === "file" ? " (a URL or a local path)" : ""}`, values: [], positional: false }));
     const own = (name: string) => form.flags.find((f) => f.name === name);
-    const optional = ["bypass", "now", "proxyMs"].flatMap((name) => (own(name) ? [inputOf(own(name)!, false)] : []));
+    const optional = ["now", "proxyMs"].flatMap((name) => (own(name) ? [inputOf(own(name)!, false)] : []));
     return {
       id: [...(platform ? [platform] : []), "flow", flow.name].join("."),
       tool: flowTool(flow),
@@ -121,7 +119,6 @@ export function flowEntries(commands: readonly Command[], flows: readonly FlowDe
       effect: "read",
       inputs: [{ name: "account", type: "string", required: true, note: "The account it runs on", values: [], positional: false }, ...params, ...optional],
       liveInputs: [],
-      bypass: true,
       longRunning: true,
       guide: FLOWS_GUIDE,
       terminalOnly: null,

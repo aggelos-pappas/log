@@ -44,6 +44,11 @@ Every local model is listed in `LOCAL_MODELS` ([`src/models/manifest/types.ts`](
 | `emotion` | [`SamLowe/roberta-base-go_emotions-onnx`](https://huggingface.co/SamLowe/roberta-base-go_emotions-onnx) @ `90ee0c1` | 128 MB | the top emotions of each new message someone sends you, a feature for [who and where](pipelineLabels.md) | the pipeline labeller in the inbox push ([`emotionWorker.ts`](../src/inbox/pipeline/helpers/emotionWorker.ts)) | [`pipeline.test.ts`](../src/inbox/pipeline/pipeline.test.ts) |
 | `vision` | [`onnx-community/LFM2.5-VL-450M-ONNX`](https://huggingface.co/onnx-community/LFM2.5-VL-450M-ONNX) @ `24e6300` | 368 MB | describes pictures, memes and video frames as text | the media describer, `log media describer` ([`model.ts`](../src/media/describer/helpers/model.ts)) | [`describer.test.ts`](../src/media/describer/describer.test.ts) |
 | `mouse` | `myuri` @ `5.0.0` | a pip package | plans human mouse paths, typing and scrolling | every browser log drives for you, in `LOG_PYTHON` ([`python/human`](../python/human)) | [`test_humanMouse.py`](../python/human/test_humanMouse.py) |
+| `facts` | [`fastino/gliner2.5-small-v1`](https://huggingface.co/fastino/gliner2.5-small-v1) @ `b5d42bf` | 304 MB | marks messages that carry a lasting fact, and is the profile describer's classifier | the fact screen ([`screen.py`](../python/facts/screen.py)) and the describer classifier ([`classify.py`](../python/describe/classify.py)), in `LOG_PYTHON` | [`screen.test.ts`](../src/people/facts/screen.test.ts) |
+| `describe` (optional) | [`ggml-org/Qwen3.5-0.8B-GGUF`](https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF) @ `1c0b529`, `Q4_0` | 563 MB | labels a bio when the classifier is unsure, temperature 0, grammar-locked to your labels ([profile describer](specs/personDescribe.md)) | llama-server, started by `log people describe` ([`llm.ts`](../src/people/describe/helpers/llm.ts)) | [`manifest.test.ts`](../src/models/manifest/manifest.test.ts) |
+| `llamaCpp` (optional) | [`ggml-org/llama.cpp`](https://github.com/ggml-org/llama.cpp/releases/tag/b12909) @ `b12909`, the CPU build for this platform | 13 to 25 MB | the runtime (`llama-server`) for the `describe` model | `log people describe` | [`manifest.test.ts`](../src/models/manifest/manifest.test.ts) |
+
+The two optional ones are fetched only by `log models --fetch`, never by `log update`; `llamaCpp` is a GitHub release archive per platform, checked by its sha256 and unpacked next to it.
 
 [`manifest.test.ts`](../src/models/manifest/manifest.test.ts) checks that each loader asks for the same model and revision the manifest pins, and that `MODEL_REVISION` in `python/judge/server.py` equals the judge's pin.
 
@@ -122,6 +127,7 @@ The judge model was not measured. So, at least:
 | `embed` in the warm context service | `LOG_CONTEXT_SERVICE=off`; `log search` still loads it when you run it | [`src/contextLayer/service/client.ts`](../src/contextLayer/service/client.ts) |
 | `vision` | no switch of its own; `LOG_INBOX_POLL=off` stops the session hook starting the describer, together with the inbox watchers | [`src/inbox/watch/client.ts`](../src/inbox/watch/client.ts) |
 | `mouse` | no switch; it loads only when log drives a browser | [`python/human`](../python/human) |
+| `describe` and `llamaCpp` | they run only during `log people describe`; `llm: false` in describer.yaml or `--noLlm` leaves them off | [`src/people/describe`](../src/people/describe) |
 
 ## How the search and voice indexes are built
 

@@ -1,4 +1,5 @@
 import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
@@ -41,6 +42,9 @@ const CASES: Case[] = [
   { name: "browserMissing", view: true, tool: "browserView", args: { account: ACCOUNT }, uri: "ui://log/browserView" },
   { name: "signIn", view: false, tool: "sessionsSignIn", args: { account: ACCOUNT }, uri: "ui://log/browserView" },
   { name: "reportRefused", view: true, refusal: true, tool: "report", args: { title: "Nothing", blocks: [{ type: "nothing" }] }, uri: "ui://log/report" },
+  { name: "blocks", view: true, tool: "showBlocks", args: { title: "Launch week", subtitle: "GenUI blocks in an MCP Apps host", blocks: [{ type: "kpis", items: [{ label: "Replies", value: 12 }, { label: "Calls booked", value: 3 }] }, { type: "checklist", title: "Before Friday", items: [{ text: "Record the demo" }, { text: "Post the thread" }] }, { type: "timeline", events: [{ time: "Mon", title: "Draft" }, { time: "Wed", title: "Record" }, { time: "Fri", title: "Ship" }] }, { type: "table", columns: ["Who", "Status"], rows: [["linus_k", "replied"], ["grace_ships", "waiting"]] }, { type: "callout", tone: "tip", text: "Reply to the two waiting before the demo." }] }, uri: "ui://log/blocks" },
+  { name: "overview", view: true, tool: "logOverview", args: {}, uri: "ui://log/blocks" },
+  { name: "blocksRefused", view: true, refusal: true, tool: "showBlocks", args: { blocks: [{ type: "nothing" }] }, uri: "ui://log/blocks" },
 ];
 
 const REFUSALS = /^[a-z][A-Za-z]+: /;
@@ -109,7 +113,7 @@ function troubleOf(drawn: Drawn & { fonts?: { family: string; status: string }[]
 
 async function main(): Promise<void> {
   mkdirSync(shots, { recursive: true });
-  const scratch = mkdtempSync(join(process.env.TMPDIR ?? ".", "logMcpApps"));
+  const scratch = mkdtempSync(join(tmpdir(), "logMcpApps"));
   const db = join(scratch, "log.db");
   const handle = openDatabase(db);
   seedMachineWorld(handle);
@@ -119,7 +123,7 @@ async function main(): Promise<void> {
   const client = await connect("mcpAppsCheck", UI, db);
   const listed = new Map((await client.listTools()).tools.map((tool) => [tool.name, tool]));
   const appToolNames = [...listed.values()].filter((tool) => (tool._meta as { ui?: unknown } | undefined)?.ui).map((tool) => tool.name);
-  for (const name of ["report", "relateMachine", "relateMap", "browserView", "sessionsSignIn", "browserViewStream", "browserViewFrame", "browserViewInput", "browserViewDone"]) if (!appToolNames.includes(name)) note(`${name} is not offered as an MCP App tool`);
+  for (const name of ["report", "relateMachine", "relateMap", "showBlocks", "logOverview", "browserView", "sessionsSignIn", "browserViewStream", "browserViewFrame", "browserViewInput", "browserViewDone"]) if (!appToolNames.includes(name)) note(`${name} is not offered as an MCP App tool`);
   for (const tool of listed.values()) {
     const ui = (tool._meta as { ui?: { resourceUri?: string; visibility?: string[] } } | undefined)?.ui;
     if (!ui?.resourceUri) continue;

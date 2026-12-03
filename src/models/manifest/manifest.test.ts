@@ -20,6 +20,9 @@ describe('the models manifest', () => {
         expect(model.files.length).toBeGreaterThan(0)
         expect(model.files.every((f) => Boolean(f.sha256 || f.gitSha1))).toBe(true)
         expect(model.bytes).toBe(model.files.reduce((sum, f) => sum + f.size, 0))
+      } else if (model.source === 'githubRelease') {
+        expect(model.revision).toMatch(/^b\d+$/)
+        expect(model.files.every((f) => Boolean(f.sha256 && f.target && f.path.includes(model.revision)))).toBe(true)
       } else expect(model.revision).toMatch(/^\d+\.\d+\.\d+$/)
     }
   })

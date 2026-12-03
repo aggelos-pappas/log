@@ -55,6 +55,7 @@ With no prompt hook, getGuide({ ask }) routes the owner's words to the one that 
 | `getGuide({ useCase: "network/relationshipMachine" })` | Relationship state machine |
 | `getGuide({ useCase: "network/whoToTalkTo" })` | Who to talk to next |
 | `getGuide({ useCase: "people/bots" })` | Bots |
+| `getGuide({ useCase: "people/describe" })` | Describing people from their bios |
 | `getGuide({ useCase: "people/facts" })` | Person facts |
 | `getGuide({ useCase: "reddit/contributorMaxxing" })` | Contributor maxxing: builders by what they share |
 | `getGuide({ useCase: "slack/dmReply" })` | Reading and answering a Slack DM |
@@ -183,7 +184,7 @@ From the current AGENTS.md (`log://agents`). Every other guide cites its rules b
 
 **Rule 30.** 2026-10-19 · Complete the authorized task. Do not repeatedly request confirmation already given. Distinguish implemented behavior, proposed contracts and unverified assumptions.
 
-**Rule 35.** 2026-10-19 · Browser work uses one account browser through its active day, with actions as tabs/steps; close only for a logged lifecycle reason. Preserve existing proxy-country, locale/timezone, device/profile, headed visibility, capture, active-hours and launch-budget gates. Keep checkpoint stops and account-specific constraints in the browser/flow guides. Do not create a fresh browser per action.
+**Rule 35.** 2026-12-02 · Browser work uses one account browser through its day, with actions as tabs/steps; close only for a logged lifecycle reason. Preserve existing proxy-country, locale/timezone, device/profile, headed visibility, capture and launch-budget gates. Keep checkpoint stops and account-specific constraints in the browser/flow guides. Do not create a fresh browser per action.
 
 **Rule 38.** 2026-10-19 · Do not introduce discussions of Meta/Facebook rules, terms, eligibility or account ownership unless The owner raises them.
 

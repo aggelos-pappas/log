@@ -16,6 +16,7 @@ When the owner asks for one of these, follow its page step by step.
 | `getGuide({ useCase: "log/secretStore" })` | Secret store status | "are my sessions encrypted", "show what is still plain" |
 | `getGuide({ useCase: "log/toolHealth" })` | Tool health | "tool health", "which guides went stale" |
 | `getGuide({ useCase: "log/updateLog" })` | Update log | "update log", "which version is this" |
+| `getGuide({ useCase: "people/describe" })` | Describing people from their bios | "who in my network runs a business", "describe my followers", "who follows me that I haven't messaged and runs an agency". |
 | `getGuide({ useCase: "twitter/dmInbox" })` | Reading the DM inbox: who is waiting on you | "who is waiting on me", "check my x dms", "go through my twitter inbox and tell me who needs a reply", "who am I waiting on in my dms". |
 | `getGuide({ useCase: "twitter/getTheAction" })` | Getting people to do the thing: retweet, like, try it | "get me all them people who liked it ... yo cool to see that you liked that, would you give that a wee retweet", "notifications: people who like, comment, reply", "go through all the people there who need a message", "get them to retweet the thing", "would you do me a favour and give it a wee retweet", "I need them to retweet it so I can get some inbound leads", "I don't know what they're even talking about, explain the context", "make them do the action I need", "get the full context of everything on the account at the time of sending the message". |
 
@@ -140,7 +141,7 @@ Why a HAR plus scripts, read offline: `docs/rea/matrix/` and
    host, warm-up, `facebookConnect`, `facebookScan`, `facebookStatus`, each
    `facebookWatch` check and `log facebook publish` (dry run unless `--live`,
    rule 8). There is no flag to skip it. Those runs follow the launch rules
-   as they are (rule 35): headed, proxy in country, self-check, waking hours.
+   as they are (rule 35): headed, proxy in country, self-check.
 3. **REA reads files, never the window.** No CDP, no attach. The rea
    commands that need a live target (`inspect-web-page`,
    `analyze-web-bundle`, `observe-web-*`, `export-web-scripts`) aren't
@@ -329,7 +330,7 @@ Each by its number and first line. The full text is in AGENTS.md (`log://agents`
 - **Rule 25.** Fix failed or unfamiliar behavior from its own recorded action/request/response timeline.
 - **Rule 26.** Stream progress while work runs, one meaningful line per stage, with the run log retained.
 - **Rule 30.** Complete the authorized task.
-- **Rule 35.** Browser work uses one account browser through its active day, with actions as tabs/steps; close only for a logged lifecycle reason.
+- **Rule 35.** Browser work uses one account browser through its day, with actions as tabs/steps; close only for a logged lifecycle reason.
 - **Rule 38.** Do not introduce discussions of Meta/Facebook rules, terms, eligibility or account ownership unless The owner raises them.
 - **Rule 39.** Use only the scope, options and intent The owner stated or implied.
 - **Rule 40.** Do not propose physical infrastructure unless The owner asks.

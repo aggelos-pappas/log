@@ -20,8 +20,6 @@ export const SOCIAL_ACCOUNT_FIELDS = {
   lastPostedAt: true,
   vendor: true,
   deviceProfile: true,
-  activeHoursStart: true,
-  activeHoursEnd: true,
   storageOrigins: true,
   profileName: true,
   profilePhoto: true,

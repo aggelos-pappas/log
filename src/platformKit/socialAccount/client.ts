@@ -34,8 +34,6 @@ export function toFacebookAccount(row: SocialAccountRow): FacebookAccount {
     lastPostedAt: row.lastPostedAt ?? null,
     vendor: row.vendor ?? null,
     deviceProfile: row.deviceProfile ?? null,
-    activeHoursStart: typeof row.activeHoursStart === 'number' ? row.activeHoursStart : null,
-    activeHoursEnd: typeof row.activeHoursEnd === 'number' ? row.activeHoursEnd : null,
     storageOrigins: row.storageOrigins ?? null,
     profileName: row.profileName?.trim() || null,
     profilePhoto: row.profilePhoto?.trim() || null,

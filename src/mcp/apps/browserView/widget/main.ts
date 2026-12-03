@@ -4,8 +4,10 @@ import type { McpUiHostContext } from "@modelcontextprotocol/ext-apps";
 import { drawBlob, jpegBlob, readCast } from "./cast.ts";
 import { broadcastLink, liveClaim } from "./liveClaim.ts";
 import type { LiveClaim } from "./liveClaim.ts";
-import { cardActions, ERROR_TITLES, frameModel, ICONS, MOVED_NOTE, MOVED_TITLE, mountBrowserFrame, pullFailure, SHOW_HERE, viewStatus } from "./view.ts";
+import { cardActions, ERROR_TITLES, RELAY_GIVE_UP, stillOpening, TRY_AGAIN, frameModel, ICONS, MOVED_NOTE, MOVED_TITLE, mountBrowserFrame, pullFailure, SHOW_HERE, viewStatus } from "./view.ts";
 import type { FramePhase } from "./view.ts";
+import { callsUnavailable, relayInput, relayOf, relayState, relayStreamUrl } from "./relayLink.ts";
+import type { RelayControl } from "./relayLink.ts";
 import { connectVoxl, voxlSupported } from "./voxl.ts";
 import type { VoxlConnection, VoxlStream } from "./voxl.ts";
 
@@ -51,6 +53,7 @@ const frame = mountBrowserFrame(root, {
     if (id === "full") void setMode(state.mode === "fullscreen" ? "inline" : "fullscreen");
     if (id === "pip") void setMode("pip");
     if (id === "here") showHere();
+    if (id === "retry") retryRelay();
   },
   onPoint: (fx, fy) => {
     if (!state.view?.canInteract) return;
@@ -75,8 +78,8 @@ const tool = (name: string) => frame.tools.querySelector(`[data-ref="${name}"]`)
 const canvas = frame.canvas;
 
 type Source = "cast" | "pull" | "voxl" | null;
-const state: { account: string | null; view: View | null; revision: string | null; live: boolean; hasControl: boolean; pending: boolean; queue: Input[]; stream: VoxlStream | null; voxl: VoxlConnection | null; finished: boolean; closed: boolean; autoMode: boolean; mode: string; streamAsked: boolean; seq: number; cast: AbortController | null; castTried: boolean; looping: boolean; torn: boolean; frames: number; source: Source; stateAt: number; error: string | null; castAt: number; moved: boolean; visible: boolean; claim: LiveClaim | null } = {
-  account: null, view: null, revision: null, live: false, hasControl: false, pending: false, queue: [], stream: null, voxl: null, finished: false, closed: false, autoMode: false, mode: "inline", streamAsked: false, seq: 0, cast: null, castTried: false, looping: false, torn: false, frames: 0, source: null, stateAt: 0, error: null, castAt: 0, moved: false, visible: true, claim: null,
+const state: { account: string | null; view: View | null; revision: string | null; live: boolean; hasControl: boolean; pending: boolean; queue: Input[]; stream: VoxlStream | null; voxl: VoxlConnection | null; finished: boolean; closed: boolean; autoMode: boolean; mode: string; streamAsked: boolean; seq: number; cast: AbortController | null; castTried: boolean; looping: boolean; torn: boolean; frames: number; source: Source; stateAt: number; error: string | null; castAt: number; moved: boolean; visible: boolean; claim: LiveClaim | null; relay: RelayControl | null; noCalls: boolean; reconnects: number; failure: string | null; stage: string } = {
+  account: null, view: null, revision: null, live: false, hasControl: false, pending: false, queue: [], stream: null, voxl: null, finished: false, closed: false, autoMode: false, mode: "inline", streamAsked: false, seq: 0, cast: null, castTried: false, looping: false, torn: false, frames: 0, source: null, stateAt: 0, error: null, castAt: 0, moved: false, visible: true, claim: null, relay: null, noCalls: false, reconnects: 0, failure: null, stage: "Waiting for Claude to hand this card log's answer",
 };
 const MOUNTED = `${Date.now()}${Math.random().toString(36).slice(2, 10)}`;
 const STATE_EVERY_MS = 1000;
@@ -97,7 +100,9 @@ function render(): void {
   const view = state.view;
   const moved = state.moved;
   const phase = moved ? null : (view?.phase ?? null);
-  const status = viewStatus(view, state.live, state.error);
+  const retry = state.relay && state.reconnects > 0 ? { attempt: state.reconnects, reason: state.failure ?? "no picture came back", origin: state.relay.origin } : null;
+  const status = viewStatus(view, state.live, state.error, retry);
+  const stuck = Boolean(retry) && status.failed && !state.error;
   const browser = view?.browser ? { ...view.browser, logo: LOGOS[view.browser.name] ?? null } : null;
   frame.paint(frameModel({
     platform: view?.platform ?? null,
@@ -109,8 +114,8 @@ function render(): void {
     connecting: moved ? false : status.connecting,
     failed: moved ? false : status.failed,
     label: moved ? MOVED_TITLE : status.label,
-    note: moved ? MOVED_NOTE : null,
-    coverActions: moved ? [{ id: "here", label: SHOW_HERE, icon: "screen", primary: true }] : [],
+    note: moved ? MOVED_NOTE : (status.note ?? (status.connecting ? state.stage : null)),
+    coverActions: moved ? [{ id: "here", label: SHOW_HERE, icon: "screen", primary: true }] : stuck ? [{ id: "retry", label: TRY_AGAIN, icon: "screen", primary: true }] : [],
     address: view?.address ?? null,
     generation: view?.generation ?? null,
     canNavigate: false,
@@ -129,8 +134,50 @@ function render(): void {
   tool("full").innerHTML = state.mode === "fullscreen" ? ICONS.shrink : ICONS.expand;
 }
 
+const CALL_TIMEOUT_MS = 10_000;
+const RELAY_TO_CALLS = 2;
+
+function setStage(text: string): void {
+  if (state.stage === text) return;
+  state.stage = text;
+  try {
+    render();
+  } catch {
+    root.dataset.stage = text;
+  }
+}
+
 async function call(name: string, args: Record<string, unknown>): Promise<ToolAnswer> {
-  return (await app.callServerTool({ name, arguments: args })) as ToolAnswer;
+  setStage(`Asking log through Claude (${name})`);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`Claude didn't pass this card's ${name} call to log within ${CALL_TIMEOUT_MS / 1000} s`)), CALL_TIMEOUT_MS);
+  });
+  try {
+    return withStructured((await Promise.race([app.callServerTool({ name, arguments: args }), late])) as ToolAnswer);
+  } catch (error) {
+    if (callsUnavailable(error) || (error instanceof Error && error.message.startsWith("Claude didn't pass"))) state.noCalls = true;
+    setStage(`Claude didn't pass the card's call to log: ${failureText(error)}`);
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function relayFor(view: View | null): RelayControl | null {
+  if (!state.relay) return null;
+  if (!view?.generation) return state.relay;
+  return state.relay.generation === view.generation ? state.relay : null;
+}
+
+function adoptRelayView(given: Partial<View> | null): void {
+  if (!given || typeof given.phase !== "string") return;
+  const base = state.view;
+  adopt({ ...(base ?? {}), ...given, location: base?.location ?? "local", streamKind: given.generation ? "cast" : "none", platform: base?.platform ?? null, browser: base?.browser ?? null } as View);
+}
+
+function relayRefused(error: string | null): void {
+  if (error === "browserAccessDenied") state.relay = null;
 }
 
 function errorOf(answer: ToolAnswer): string {
@@ -141,6 +188,8 @@ function errorOf(answer: ToolAnswer): string {
 async function drawFrame(blob: Blob, source: Source): Promise<void> {
   await drawBlob(canvas, blob);
   state.frames++;
+  state.reconnects = 0;
+  state.failure = null;
   state.source = source;
   state.error = null;
   root.dataset.frames = String(state.frames);
@@ -209,6 +258,10 @@ function startCast(url: string): void {
   })
     .catch((error: unknown) => {
       if (error instanceof Error && error.message === "browserStreamReplaced" && state.cast === control) moveAway();
+      else if (!control.signal.aborted) {
+        state.failure = failureText(error);
+        setStage(`The stream stopped: ${state.failure}`);
+      }
     })
     .finally(() => {
       if (state.cast !== control) return;
@@ -262,6 +315,14 @@ function claimFor(account: string): void {
 }
 
 async function refreshState(): Promise<void> {
+  const relay = relayFor(state.view);
+  if (relay && state.account) {
+    const answer = await relayState<View>(relay, state.account);
+    state.stateAt = Date.now();
+    if (answer.ok) adoptRelayView(answer.view);
+    else relayRefused(answer.error);
+    return;
+  }
   const answer = await call("browserViewDone", { account: state.account });
   state.stateAt = Date.now();
   adopt((answer.structuredContent?.view as View | undefined) ?? null);
@@ -312,6 +373,12 @@ async function step(): Promise<void> {
     await sleep(STATE_EVERY_MS);
     return;
   }
+  if (view.streamKind === "cast" && !state.castTried && typeof fetch === "function" && relayFor(view) && state.account) {
+    state.castTried = true;
+    setStage(`Opening the stream at ${relayFor(view)!.origin}`);
+    startCast(relayStreamUrl(relayFor(view)!, state.account));
+    return;
+  }
   if (view.streamKind === "cast" && !state.castTried && typeof fetch === "function") {
     state.castTried = true;
     const answer = await call("browserViewStream", { account: state.account, generation: view.generation });
@@ -328,19 +395,71 @@ async function step(): Promise<void> {
     await sleep(STATE_EVERY_MS);
     return;
   }
+  if (relayFor(view)) {
+    await backoff();
+    return;
+  }
   await pull(view);
+}
+
+function networkFailure(error: unknown): boolean {
+  return error instanceof TypeError || /Failed to fetch|NetworkError|network|aborted|ECONNRESET|socket/i.test(error instanceof Error ? error.message : String(error));
+}
+
+function failureText(error: unknown): string {
+  return error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+}
+
+function gaveUp(): boolean {
+  return Boolean(state.relay) && state.reconnects >= RELAY_GIVE_UP && !stillOpening(state.failure);
+}
+
+function retryRelay(): void {
+  state.reconnects = 0;
+  state.failure = null;
+  state.castTried = false;
+  render();
+  void loop();
+}
+
+async function backoff(): Promise<void> {
+  state.reconnects++;
+  state.castTried = false;
+  if (state.relay && !state.noCalls && state.reconnects >= RELAY_TO_CALLS && !stillOpening(state.failure)) {
+    const origin = state.relay.origin;
+    state.relay = null;
+    state.reconnects = 0;
+    stopCast();
+    setStage(`Can't reach ${origin} from this card (${state.failure ?? "no answer"}); showing the browser through log's own calls instead`);
+    return;
+  }
+  render();
+  if (gaveUp()) return;
+  await sleep(Math.min(10_000, 500 * 2 ** Math.min(state.reconnects, 5)));
 }
 
 async function loop(): Promise<void> {
   if (state.looping) return;
   state.looping = true;
   try {
-    while (running()) {
+    while (running() && !gaveUp()) {
       try {
         await step();
         render();
       } catch (error) {
         state.live = false;
+        if (state.relay && networkFailure(error)) {
+          state.error = null;
+          state.failure = failureText(error);
+          stopCast();
+          render();
+          await backoff();
+          continue;
+        }
+        if (state.noCalls && !state.relay) {
+          moveAway();
+          break;
+        }
         state.error = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
         try {
           render();
@@ -363,6 +482,20 @@ async function pump(): Promise<void> {
   state.pending = true;
   render();
   try {
+    const relay = relayFor(state.view);
+    if (relay) {
+      const sent = await relayInput<View>(relay, state.account, state.revision, event);
+      state.pending = false;
+      if (sent.ok) adoptRelayView(sent.view);
+      else {
+        state.queue = [];
+        relayRefused(sent.error);
+        toast(sent.error ?? "browserViewerUnavailable");
+      }
+      if (state.queue.length) window.setTimeout(() => void pump(), state.queue[0]?.type === "text" ? 120 : 0);
+      void loop();
+      return;
+    }
     const answer = await call("browserViewInput", { account: state.account, generation: state.view.generation, revision: state.revision, event });
     if (answer.isError) {
       state.queue = [];
@@ -422,7 +555,7 @@ async function closeBrowser(): Promise<void> {
       stopCast();
     }
   } catch {
-    toast("The browser did not close. Try again.");
+    toast(state.noCalls ? "This chat can't close the browser from the card. Ask Claude to close it." : "The browser did not close. Try again.");
   } finally {
     state.pending = false;
     render();
@@ -434,9 +567,15 @@ async function done(): Promise<void> {
   state.pending = true;
   render();
   try {
-    const answer = await call("browserViewDone", { account: state.account });
-    adopt((answer.structuredContent?.view as View | undefined) ?? null);
-    const finished = answer.structuredContent?.done === true;
+    let finished: boolean;
+    if (relayFor(state.view)) {
+      await refreshState();
+      finished = state.view?.phase !== "signInRequired" && state.view?.phase !== "needsAttention";
+    } else {
+      const answer = await call("browserViewDone", { account: state.account });
+      adopt((answer.structuredContent?.view as View | undefined) ?? null);
+      finished = answer.structuredContent?.done === true;
+    }
     const view = state.view;
     const text = finished
       ? `I finished in ${state.account}'s browser: the page no longer asks for sign-in${view?.address ? ` (now on ${view.address})` : ""}. Check it with browserView and carry on.`
@@ -485,6 +624,7 @@ if (typeof IntersectionObserver === "function") {
     state.visible = visible;
     if (!visible) {
       pause();
+      setStage("Paused while this card is scrolled out of view");
       return;
     }
     void loop();
@@ -502,16 +642,37 @@ document.addEventListener("visibilitychange", () => {
 
 app.ontoolinput = (params) => {
   const account = (params.arguments as { account?: unknown } | undefined)?.account;
+  setStage(typeof account === "string" ? `Claude asked log to show ${account}'s browser; waiting for log's answer` : "Claude started the call; waiting for log's answer");
   if (typeof account === "string") {
     state.account = account;
     claimFor(account);
   }
   render();
 };
+function withStructured(answer: ToolAnswer): ToolAnswer {
+  if (answer.structuredContent) return answer;
+  const text = (answer as { content?: { type?: string; text?: string }[] }).content?.find((item) => item.type === "text")?.text;
+  if (!text) return answer;
+  try {
+    const parsed = JSON.parse(text) as unknown;
+    return parsed && typeof parsed === "object" ? { ...answer, structuredContent: parsed as Record<string, unknown> } : answer;
+  } catch {
+    return answer;
+  }
+}
+
 app.ontoolresult = (result) => {
-  const answer = result as ToolAnswer;
+  const answer = withStructured(result as ToolAnswer);
   const given = (answer.structuredContent?.view ?? answer.structuredContent?.json) as View | undefined;
   const view = given && typeof given.phase === "string" ? given : null;
+  const relay = relayOf(answer.structuredContent?.relay);
+  if (relay) state.relay = relay;
+  setStage(relay ? `Got log's answer; next, the stream at ${relay.origin}` : view ? "Got log's answer, but it has no stream address; asking log through Claude instead" : "Got log's answer, but it has no browser in it");
+  const account = (answer.structuredContent?.json as { signIn?: { account?: unknown } } | undefined)?.signIn?.account;
+  if (!view && relay && typeof account === "string" && !state.account) {
+    state.account = account;
+    claimFor(account);
+  }
   if (view) {
     state.account = view.account;
     claimFor(view.account);

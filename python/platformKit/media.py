@@ -124,6 +124,22 @@ def not_opened(attachment: dict[str, Any]) -> dict[str, Any]:
     return {k: v for k, v in attachment.items() if k != "url"} | {"error": "not a type log opens, so it wasn't downloaded"}
 
 
+def media_size(path: str) -> tuple[int, int]:
+    import json
+    import shutil
+    import subprocess
+
+    probe = shutil.which("ffprobe")
+    if not probe:
+        return 0, 0
+    try:
+        answer = subprocess.run([probe, "-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height", "-of", "json", path], capture_output=True, text=True, timeout=20, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+        stream = (json.loads(answer.stdout or "{}").get("streams") or [{}])[0]
+        return int(stream.get("width") or 0), int(stream.get("height") or 0)
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return 0, 0
+
+
 def mp4_duration_ms(path: str) -> int | None:
     def boxes(f: Any, start: int, end: int):
         at = start

@@ -4,7 +4,7 @@ title: "Specs"
 
 # Specs
 
-What log-cli must do, in order by domain: 57 domains, 685 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
+What log-cli must do, in order by domain: 58 domains, 684 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
 
 ## [Command shape](./commandShape.md)
 
@@ -61,6 +61,7 @@ The log MCP server is how every agent works with log-cli: it carries the owner's
 - **REQ-MCP-20** report draws a report from log's block catalog in every host, inline where the host can and as markdown where it can't
 - **REQ-MCP-27** log's MCP App views draw in Hermes Desktop through one vendored host card (`::logapp`)
 - **REQ-MCP-29** The relationship state machine is a Hermes GenUI block, drawn with log's own machine
+- **REQ-MCP-31** People are GenUI blocks: one person, a list of people, and who to reach out to
 - **REQ-MCP-22** Guides are scoped by capability and platform, fit every host, and say "the owner"
 - **REQ-MCP-23** Every result carries its code, platform and capability
 - **REQ-MCP-24** Both servers serve revision 2026-07-28 statelessly beside the older revisions
@@ -286,11 +287,8 @@ Before an account's browser loads anything, it goes through one gate: a headed l
 
 ## [Launch budget](./launchBudget.md)
 
-Before a run opens an account's browser, `prepareRun` checks when it may open: only inside the account's local waking hours, at most 8 launches a local day and at least 10 minutes apart. `--bypass` skips the hours only, `--now` skips the gap only, and only the owner resets the count, with `log facebook account resetOpens`. Rules 18, 20, 24, 30 and 37.
+Before a run opens an account's browser, `prepareRun` checks when it may open: at most 8 launches a local day and at least 10 minutes apart. `--now` skips the gap only, and only the owner resets the count, with `log facebook account resetOpens`. Rules 24, 30 and 37.
 
-- **REQ-LAUNCH-01** No run outside the account's waking hours
-- **REQ-LAUNCH-02** The account's own hours replace the default
-- **REQ-LAUNCH-03** --bypass skips the waking hours and nothing else
 - **REQ-LAUNCH-04** At most 8 launches a local day
 - **REQ-LAUNCH-05** Launches are at least 10 minutes apart
 - **REQ-LAUNCH-06** A launch counts once it passed the self-check
@@ -331,7 +329,6 @@ Every account runs one lifecycle machine (`lifecycleMachine`, XState) that holds
 - **REQ-LIFE-03** The browser opens at most twice a local day
 - **REQ-LIFE-04** An action runs in the open browser
 - **REQ-LIFE-05** Every close is logged with its reason
-- **REQ-LIFE-06** The end of the active hours closes the browser until morning
 - **REQ-LIFE-07** Shutdown and a lost account close the browser
 - **REQ-LIFE-08** A restriction or a ban closes the browser
 - **REQ-LIFE-09** A crash is logged and the browser is opened again
@@ -574,6 +571,8 @@ X Chat is X's encrypted DM inbox, separate from the old DM API. log reads it onl
 - **REQ-XCHAT-11** twikit sends in X Chat the way X Chat's own app does
 - **REQ-XCHAT-12** A dm can go to an X Chat group
 - **REQ-XCHAT-13** Everyone in the inbox list is named
+- **REQ-XCHAT-14** A dm X refuses on the old route goes through X Chat, starting the chat when there is none
+- **REQ-XCHAT-15** A dm with a video or picture goes through X Chat as an attachment
 
 ## [X live](./xLive.md)
 
@@ -701,6 +700,11 @@ log keeps lasting facts about the people the owner talks to: their job, where th
 - **REQ-FACTS-04** Two tiers over new lines only
 - **REQ-FACTS-05** Promises the owner made are checked before a draft goes out
 - **REQ-FACTS-06** Projected into Relate's agent-memory model, recalled with evidence
+
+## [Profile describer](./personDescribe.md)
+
+log can label the people in your network from their bios: who runs a software product, who runs an agency, who is learning, or whatever kinds of people *you* are looking for. Different owners look for different people, so the labels are not in the code: they live in `describer.yaml` in the log home, written in plain words, and changing them takes effect on the next run. Everything runs on your own CPU with two small local models and nothing is sent anywhere. Every saved label carries the words from the bio that show it, copied word for word.
+
 
 ## [Local accounts](./localAccounts.md)
 

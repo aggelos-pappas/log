@@ -41,7 +41,7 @@ async function run(argv: string[], replies: InspectStepResult[] = [], store = ma
 
 describe("parseJoinArgs", () => {
   test("takes group, --account, --group, --live, --show", () => {
-    expect(parseJoinArgs(["group", "--account", "galwayOne", "--group", "123"])).toEqual({ ok: true, target: "group", account: "galwayOne", group: "123", live: false, show: false, answer: false, agree: false, fill: false, submit: false, bypass: false, json: false });
+    expect(parseJoinArgs(["group", "--account", "galwayOne", "--group", "123"])).toEqual({ ok: true, target: "group", account: "galwayOne", group: "123", live: false, show: false, answer: false, agree: false, fill: false, submit: false, json: false });
     expect(parseJoinArgs(["group", "--live"])).toMatchObject({ ok: true, live: true });
     expect(parseJoinArgs(["group", "--live", "--show"])).toMatchObject({ ok: false });
     expect(parseJoinArgs(["group", "--live", "--answer"])).toMatchObject({ ok: false });
@@ -178,29 +178,6 @@ describe("log facebook join group", () => {
     const { code, err } = await run(["facebook", "join", "group", "--account", "galwayOne", "--group", GROUP, "--answer"]);
     expect(code).toBe(1);
     expect(err).toContain("--live join");
-  });
-
-  test("outside the account's hours a step in the browser is refused, even with the browser open (rule 18); --bypass runs it (rule 20)", async () => {
-    openBrowser();
-    const store = marketplaceFixture();
-    const row = store.rows.socialAccounts.find((r) => r.id === "galwayOne")!;
-    Object.assign(row, { activeHoursStart: 8, activeHoursEnd: 22 });
-    const late = () => new Date("2026-10-20T22:30:00Z");
-    const refused = await runCli(["facebook", "join", "group", "--account", "galwayOne", "--group", GROUP], { accounts: store, now: late, sendInspect: async () => null, out: () => {}, err: () => {} });
-    expect(refused).toBe(1);
-    const err: string[] = [];
-    const sent: string[] = [];
-    const code = await runCli(["facebook", "join", "group", "--account", "galwayOne", "--group", GROUP, "--bypass"], {
-      accounts: store,
-      now: late,
-      sendInspect: async (_c, action) => (sent.push(action), recordedGroupPage() as InspectStepResult),
-      out: () => {},
-      err: (l) => err.push(l),
-    });
-    expect(code).toBe(0);
-    expect(sent).toEqual(["goto"]);
-    expect(err.join("\n")).toContain("--bypass: the waking-hours gate is skipped for this run only");
-    expect(await runCli(["facebook", "join", "group", "--account", "galwayOne", "--group", GROUP, "--show"], { accounts: store, now: late, out: () => {}, err: () => {} })).toBe(0);
   });
 
   test("an unknown account is refused", async () => {

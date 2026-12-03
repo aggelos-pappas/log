@@ -1,3 +1,4 @@
+import { BLOCKS_OUTPUT_SCHEMA, isBlocksTool } from "../apps/blocks/index.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { isAppTool } from "../apps/index.ts";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -60,18 +61,6 @@ describe("the log MCP server over Streamable HTTP (remote)", () => {
   });
 });
 
-describe("--bypass over MCP (rule 20)", () => {
-  test("refused without confirmBypass, before anything runs; runs with it", async () => {
-    const client = await clientOf(serve(null).url, null);
-    const args = ["group", "--account", "galwayOne", "--group", "123", "--show", "--bypass"];
-    const refused = await client.callTool({ name: "facebookJoin", arguments: { args } });
-    expect(refused.isError).toBe(true);
-    expect((refused.structuredContent as { stderr: string }).stderr).toContain("confirmBypass");
-    const ran = await client.callTool({ name: "facebookJoin", arguments: { args, confirmBypass: true } });
-    expect((ran.structuredContent as { exit: number }).exit).toBe(0);
-  });
-});
-
 describe("what a client needs from the server (MCP client best practices)", () => {
   test("every tool declares the same outputSchema, and listChanged is on", async () => {
     const server = createLogMcpServer({ accounts: marketplaceFixture() }, { logDir: null, watchFlows: false });
@@ -79,7 +68,8 @@ describe("what a client needs from the server (MCP client best practices)", () =
     const [a, b] = InMemoryTransport.createLinkedPair();
     await Promise.all([server.connect(b), client.connect(a)]);
     const { tools } = await client.listTools();
-    expect(tools.filter((t) => t.name !== "getGuide" && t.name !== "report" && !isAppTool(t.name)).every((t) => JSON.stringify(t.outputSchema) === JSON.stringify(TOOL_RESULT_SCHEMA))).toBe(true);
+    expect(tools.filter((t) => t.name !== "getGuide" && t.name !== "report" && !isAppTool(t.name) && !isBlocksTool(t.name)).every((t) => JSON.stringify(t.outputSchema) === JSON.stringify(TOOL_RESULT_SCHEMA))).toBe(true);
+    for (const name of ["showBlocks", "logOverview"]) expect(JSON.stringify(tools.find((t) => t.name === name)?.outputSchema)).toBe(JSON.stringify(BLOCKS_OUTPUT_SCHEMA));
     expect(JSON.stringify(tools.find((t) => t.name === "report")?.outputSchema)).toBe(JSON.stringify(reportOutputSchema()));
     expect(client.getServerCapabilities()?.tools?.listChanged).toBe(true);
     await client.close();

@@ -20,7 +20,7 @@ export const LISTING_USAGE = [
   "       log facebook listing create --account <accountName> --file <listing.json> [--json]",
   "       log facebook listing sweep [--apply] [--json]   (every listing whose account is blocked (checkpoint, restricted, banned, dead, deactivated, or a wrong password) is marked ACCOUNT_LOST, and a campaign's copy goes to another account; a dry run unless --apply)",
   "       log facebook listing lint --file <listing.json> [--json]   (the copy rules on the file's copy versions, and whether it would publish; nothing is saved)",
-  "       log facebook listing remove <agencyListingId|facebookListingId> [--live] [--bypass] [--now] [--json]   (delete it on Facebook through the recorded flow marketplaceListingDelete, then REMOVED; a dry run unless --live)",
+  "       log facebook listing remove <agencyListingId|facebookListingId> [--live] [--now] [--json]   (delete it on Facebook through the recorded flow marketplaceListingDelete, then REMOVED; a dry run unless --live)",
   "Retired (#339): Marketplace listings were kept in Twenty, which log no longer uses. listing lint still works: it saves nothing.",
   "The file: title, description, price, priceCurrency, category, condition (new|usedLikeNew|usedGood|usedFair), photos (paths or URLs), locationQuery ('City, State' with the state written out, 'Bethlehem, Pennsylvania', or 'City, Country': an abbreviation, zip or number is refused, rule 72), locationCity, locationCountry, locationPostalCode (kept, never typed), copyVersions ([{ id, title, description }], written by skills/listingCopy; the first is the ad's own title and description; each copy of the ad picks the one least like what is live in its city).",
 ].join("\n");
@@ -94,7 +94,6 @@ export const LISTING_INPUT: CommandInput = {
       positionals: [{ name: "listing", kind: "string", required: true, description: "The agencyListing id, or the Facebook listing id" }],
       flags: [
         { name: "live", kind: "boolean", live: true, description: "Delete it on Facebook, only when the owner asked (rule 8)" },
-        { name: "bypass", kind: "boolean", bypass: true, description: "Outside the account's waking hours, only when the owner asked (rule 20)" },
         { name: "now", kind: "boolean", description: "Skip the 10-minute launch gap only (rule 24)" },
         JSON_FLAG,
       ],

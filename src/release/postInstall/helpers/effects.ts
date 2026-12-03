@@ -140,7 +140,7 @@ export function livePostInstallDeps(log: (line: string) => void = () => {}): Pos
     migrations,
     relateGraph,
     skills,
-    models: () => fetchModels(LOCAL_MODELS, liveModelsDeps(log)),
+    models: () => fetchModels(LOCAL_MODELS.filter((m) => !m.optional), liveModelsDeps(log)),
     harnesses: (root) => refreshHarnesses(root),
     log,
   }

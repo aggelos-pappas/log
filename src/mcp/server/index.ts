@@ -35,12 +35,13 @@ import type { LogStream } from "./helpers/index.ts";
 import type { LogToolInput, ProgressLine, ResultIdentity, ToolResult } from "./types.ts";
 import { RESULT_SIZE_META } from "./types.ts";
 import { readConsoleEvents } from "../../observability/console/index.ts";
-import { viewerState } from "../../browser/viewer/index.ts";
+import { relayControl, viewerState } from "../../browser/viewer/index.ts";
 import { accountOfArgs, appTools, BROWSER_VIEW_TOOL, httpLocation, isAppTool, MCP_APP_MIME_TYPE, runAppTool, settleLocation, UI_EXTENSION_ID, uiCapable, withBrowserView } from "../apps/browserView/index.ts";
 import { browserViewLocation } from "../../cli/browser/index.ts";
 import { CARDS, cardResources, readCard, withCard } from "../apps/cards.ts";
+import { blocksTools, isBlocksTool, runBlocksTool } from "../apps/blocks/client.ts";
 import { hermesClient, MAP_TOOL, MACHINE_TOOL, REPORT_TOOL, reportTool, runMachine, runMap, runReport } from "../apps/report/index.ts";
-import { deferredElicitation, isSignInCall, localSignInSurface, SIGN_IN_INPUT_KEY, signInCall } from "../apps/signIn/index.ts";
+import { deferredElicitation, isSignInCall, localSignInSurface, SIGN_IN_INPUT_KEY, SIGN_IN_TOOL, signInCall } from "../apps/signIn/index.ts";
 import { answeredAction, argumentsDigest, dualEraTransport, hostAllowed, isModernHttp, statelessHttp, urlInputRequired } from "../stateless/index.ts";
 import type { StatelessHandlers } from "../stateless/index.ts";
 import { harnessOff } from "../../agentHooks/harness/off/client.ts";
@@ -289,6 +290,7 @@ export async function runToolCall(
   if (renamedTool(name)) return withRenamedNote(name, await again(currentToolName(name), input, appCaller, caller === "mcp" ? "alias" : caller));
   if (isAppTool(name)) return runAppTool(name, given, appCaller || caller === "mcp" || caller === "stateless");
   if (name === REPORT_TOOL) return runReport(given, appCaller, {}, { hermes: hermesClient(client) });
+  if (isBlocksTool(name)) return runBlocksTool(name, given, appCaller && !hermesClient(client));
   if (name === MACHINE_TOOL) {
     const entry = commandOfTool(name);
     return withEnvelope(await runMachine(given, appCaller, { hermes: hermesClient(client) }), entry ? identityOf(entry, []) : NO_IDENTITY, readBrowsers);
@@ -328,7 +330,7 @@ export async function runToolCall(
   if (flowCall) {
     const built = flowRunInput(flowCall.flow, fields as Record<string, unknown>, flowCall.live);
     if (!built.ok) return refused(built.message, "inputInvalid", readBrowsers, flowIdentity(flowCall.flow));
-    const ran = await again(flowCall.live ? FLOW_LIVE_TOOL : FLOW_RUN_TOOL, { ...built.input, confirmLive: fields.confirmLive, confirmBypass: fields.confirmBypass, ...(waitMs === undefined ? {} : { waitMs }) });
+    const ran = await again(flowCall.live ? FLOW_LIVE_TOOL : FLOW_RUN_TOOL, { ...built.input, confirmLive: fields.confirmLive, ...(waitMs === undefined ? {} : { waitMs }) });
     return ran.structuredContent ? { ...ran, structuredContent: { ...ran.structuredContent, ...flowIdentity(flowCall.flow) } } : ran;
   }
   const guard = gateCall(name, given === undefined ? undefined : fields, caller, { commands: COMMANDS, flows, accounts: gateDeps.accounts, play: gate, session: gateDeps.session, busy: gateDeps.busy });
@@ -341,7 +343,7 @@ export async function runToolCall(
   if (!entry || !guard.longRunning) {
     const ran = await runGuarded(name, guard.argv, context, onLine, progress, null, identity, signal);
     const answered = noted(withBrowsers(ran.base, ran.text, ran.base.exit !== 0, readBrowsers, ran.images));
-    return name === BROWSER_VIEW_TOOL ? withViewer(answered, input, hermesClient(client)) : answered;
+    return name === BROWSER_VIEW_TOOL ? withViewer(answered, input, hermesClient(client)) : name === SIGN_IN_TOOL ? withRelay(answered, input) : answered;
   }
   const account = guard.account;
   const job = startJob({ tool: name, argv: guard.argv, account, live: entry.live });
@@ -355,23 +357,38 @@ export async function runToolCall(
   let timer: ReturnType<typeof setTimeout> | undefined;
   const finished = await Promise.race([run, new Promise<null>((resolve) => (timer = setTimeout(() => resolve(null), wait)))]);
   clearTimeout(timer);
-  if (finished) return finished;
+  if (finished) return name === SIGN_IN_TOOL ? withRelay(finished, input) : finished;
   const running = `Still running as job ${job.id} (${name}). Follow it with jobStatus { jobId: "${job.id}", afterLine: ${progress.length} } (it waits for new lines), stop it at its next browser step with jobCancel { jobId: "${job.id}" }. Lines so far:\n${progress.map((p) => `${p.at.slice(11, 19)}  ${p.line}`).join("\n") || "(none yet)"}`;
   return withBrowsers({ exit: -1, ok: false, code: null, ...identity, stdout: "", stderr: "", log: [], progress: [...progress], job: { id: job.id, status: "running", afterLine: progress.length } }, running, false, readBrowsers);
 }
 
 export function withCallFooter(name: string, input: LogToolInput | undefined, result: CallToolResult, scope: PlayScope = processPlayScope()): CallToolResult {
-  if (name === GUIDE_TOOL || name === REPORT_TOOL || name === MACHINE_TOOL || name === MAP_TOOL) return result;
+  if (name === GUIDE_TOOL || name === REPORT_TOOL || name === MACHINE_TOOL || name === MAP_TOOL || isBlocksTool(name)) return result;
   const target = name === CALL_TOOL ? resolveCall(catalog(COMMANDS, savedFlows()), withoutHandle(input)) : null;
   const tool = target?.ok ? target.tool : currentToolName(name);
   return withPlayFooter(tool, capResult(tool, result, narrowingFlags(commandOfTool(tool)?.form?.flags ?? [])), activePlay(scope, handleOf(input)));
+}
+
+async function withRelay(result: CallToolResult, input: LogToolInput | undefined): Promise<CallToolResult> {
+  const account = accountOfArgs(input);
+  if (result.isError || !account || browserViewLocation() !== "local") return result;
+  try {
+    const relay = await relayControl(account);
+    if (!relay) return result;
+    const structured = (result.structuredContent ?? {}) as Record<string, unknown>;
+    return { ...result, structuredContent: { ...structured, relay: { origin: relay.origin, control: relay.control, generation: relay.generation, expiresIn: relay.expiresIn } } };
+  } catch {
+    return result;
+  }
 }
 
 async function withViewer(result: CallToolResult, input: LogToolInput | undefined, hermes: boolean = false): Promise<CallToolResult> {
   const account = accountOfArgs(input);
   if (result.isError || !account) return result;
   try {
-    return withBrowserView(result, await viewerState(account), undefined, hermes);
+    const view = await viewerState(account);
+    const relay = view.generation && browserViewLocation() === "local" ? await relayControl(account).catch(() => null) : null;
+    return withBrowserView(result, view, undefined, hermes, relay);
   } catch {
     return result;
   }
@@ -407,7 +424,8 @@ export function createLogMcpServer(context: Partial<CommandContext> = {}, option
     const capable = uiCapable(server.getClientCapabilities());
     const sized = listed.map((tool) => ({ ...tool, _meta: { ...RESULT_SIZE_META } as Record<string, unknown> }));
     const report = { ...reportTool(), _meta: { ...RESULT_SIZE_META } as Record<string, unknown> };
-    return { tools: [...sized.map((tool) => withCard(tool, capable)), withCard(report, capable), ...appTools().map((tool) => ({ ...tool, _meta: { ...tool._meta, ...RESULT_SIZE_META } }))] };
+    const genui = blocksTools().map((tool) => withCard({ ...tool, _meta: { ...RESULT_SIZE_META } as Record<string, unknown> }, capable));
+    return { tools: [...sized.map((tool) => withCard(tool, capable)), withCard(report, capable), ...genui, ...appTools().map((tool) => ({ ...tool, _meta: { ...tool._meta, ...RESULT_SIZE_META } }))] };
   });
   server.setRequestHandler(ListResourcesRequestSchema, async () => ({
     resources: [
@@ -467,7 +485,7 @@ export function statelessTools(): Record<string, unknown>[] {
   if (harnessOff()) return commands.map((tool) => ({ ...tool, _meta: { ...RESULT_SIZE_META } as Record<string, unknown> })) as unknown as Record<string, unknown>[];
   const listed = [guideTool(), ...catalogTools(), ...withUseCases(commands, listUseCases(commands.map((t) => t.name)))];
   const sized = listed.map((tool) => withCard({ ...tool, _meta: { ...RESULT_SIZE_META } as Record<string, unknown> }));
-  return [...sized, withCard({ ...reportTool(), _meta: { ...RESULT_SIZE_META } as Record<string, unknown> }), ...appTools().map((tool) => ({ ...tool, _meta: { ...tool._meta, ...RESULT_SIZE_META } }))] as unknown as Record<string, unknown>[];
+  return [...sized, withCard({ ...reportTool(), _meta: { ...RESULT_SIZE_META } as Record<string, unknown> }), ...blocksTools().map((tool) => withCard({ ...tool, _meta: { ...RESULT_SIZE_META } as Record<string, unknown> })), ...appTools().map((tool) => ({ ...tool, _meta: { ...tool._meta, ...RESULT_SIZE_META } }))] as unknown as Record<string, unknown>[];
 }
 
 export function statelessLogHandlers(context: Partial<CommandContext> = {}, options: StatelessLogOptions = {}): StatelessHandlers {

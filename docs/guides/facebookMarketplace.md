@@ -23,17 +23,17 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 | `facebookListings` | Retired: #339) | `log facebook listings [--status <STATUS>] [--account <accountName>] [--campaign <campaignId>] [--json]` |
 | `facebookListing` | Retired: #339) | `log facebook listing <agencyListingId> [--json]` |
 | `facebookListingCreate` | Retired: #339) | `log facebook listing create --account <accountName> --file <listing.json> [--json]` |
-| `facebookListingRemove` | Retired: #339) | `log facebook listing remove <agencyListingId\|facebookListingId> [--live] [--bypass] [--now] [--json]   (delete it on Facebook through the recorded flow marketplaceListingDelete, then REMOVED; a dry run unless --live)` |
-| `facebookListingRemoveLive` | Retired: #339), live on Facebook | `log facebook listing remove <agencyListingId\|facebookListingId> [--live] [--bypass] [--now] [--json]   (delete it on Facebook through the recorded flow marketplaceListingDelete, then REMOVED; a dry run unless --live)` |
+| `facebookListingRemove` | Retired: #339) | `log facebook listing remove <agencyListingId\|facebookListingId> [--live] [--now] [--json]   (delete it on Facebook through the recorded flow marketplaceListingDelete, then REMOVED; a dry run unless --live)` |
+| `facebookListingRemoveLive` | Retired: #339), live on Facebook | `log facebook listing remove <agencyListingId\|facebookListingId> [--live] [--now] [--json]   (delete it on Facebook through the recorded flow marketplaceListingDelete, then REMOVED; a dry run unless --live)` |
 | `facebookListingSweep` | Retired: #339) | `log facebook listing sweep [--apply] [--json]   (every listing whose account is blocked (checkpoint, restricted, banned, dead, deactivated, or a wrong password) is marked ACCOUNT_LOST, and a campaign's copy goes to another account; a dry run unless --apply)` |
 | `facebookListingSweepLive` | Retired: #339), live on Facebook | `log facebook listing sweep [--apply] [--json]   (every listing whose account is blocked (checkpoint, restricted, banned, dead, deactivated, or a wrong password) is marked ACCOUNT_LOST, and a campaign's copy goes to another account; a dry run unless --apply)` |
 | `facebookListingLint` | Check a listing.json against the copy rules and the create form… | `log facebook listing lint --file <listing.json> [--json]   (the copy rules on the file's copy versions, and whether it would publish; nothing is saved)` |
-| `facebookPublish` | Retired: #339) | `log facebook publish --listing <agencyListingId> [--live] [--json] [--formUrl <url>] [--bypass] [--now]` |
-| `facebookPublishLive` | Retired: #339), live on Facebook | `log facebook publish --listing <agencyListingId> [--live] [--json] [--formUrl <url>] [--bypass] [--now]` |
+| `facebookPublish` | Retired: #339) | `log facebook publish --listing <agencyListingId> [--live] [--json] [--formUrl <url>] [--now]` |
+| `facebookPublishLive` | Retired: #339), live on Facebook | `log facebook publish --listing <agencyListingId> [--live] [--json] [--formUrl <url>] [--now]` |
 | `facebookCampaignFill` | Retired: #339) | `log facebook campaign fill --campaign <agencyCampaignId> --from <agencyListingId> --accounts <n>` |
 | `facebookCampaignHeal` | Retired: #339) | `log facebook campaign heal --campaign <agencyCampaignId>` |
-| `facebookCampaignRun` | Retired: #339) | `log facebook campaign run  --campaign <agencyCampaignId> [--live] [--bypass]` |
-| `facebookCampaignRunLive` | Retired: #339), live on Facebook | `log facebook campaign run  --campaign <agencyCampaignId> [--live] [--bypass]` |
+| `facebookCampaignRun` | Retired: #339) | `log facebook campaign run  --campaign <agencyCampaignId> [--live]` |
+| `facebookCampaignRunLive` | Retired: #339), live on Facebook | `log facebook campaign run  --campaign <agencyCampaignId> [--live]` |
 | `facebookCampaignShow` | Retired: #339) | `log facebook campaign show --campaign <agencyCampaignId> [--json]` |
 | `facebookConversations` | Retired: #339) | `log facebook conversations [--account <name>] [--listing <agencyListingId>] [--json]` |
 | `facebookConversationShow` | Retired: #339) | `log facebook conversation show <id> [--json]` |
@@ -59,17 +59,11 @@ they are rebuilt on log.db. The account steps still work.
 
 ### Hard boundaries
 
-1. **Waking hours (rule 35).** Steps 3 to 6 open the browser, so they only run
-   between 08:00 and 22:00 in the account's home timezone. For Pennsylvania
-   that's 12:00-02:00 GMT (EDT, until 1 Nov) or 19:00-09:00 in Vietnam. Outside
-   that, every step returns `outsideActiveHours`. When the owner asks for a run
-   outside those hours, add `"--bypass"` to the args. It skips only
-   the hours; the proxy gate and self-check still run.
-2. **No browser without the proxy (rule 35).** Step 1 must pass first.
-3. **Someone watches the window (rule 35).** Camoufox is always visible. If
+1. **No browser without the proxy (rule 35).** Step 1 must pass first.
+2. **Someone watches the window (rule 35).** Camoufox is always visible. If
    the cookies don't hold, the owner signs in in that window during step 3.
-4. **`checkpointed` or `suspended`: stop.** Tell the owner and don't retry.
-5. **Dry run only.** `facebookPublish` without `--live` stops before the Publish
+3. **`checkpointed` or `suspended`: stop.** Tell the owner and don't retry.
+4. **Dry run only.** `facebookPublish` without `--live` stops before the Publish
    button. Live is its own tool, `facebookPublishLive`, with `confirmLive: true` and the owner's go (rule 8).
 
 ### The steps
@@ -685,7 +679,7 @@ Each by its number and first line. The full text is in AGENTS.md (`log://agents`
 - **Rule 8.** Platform actions require the user authorization their tool defines.
 - **Rule 19.** Every browser action records its raw HAR and timed step evidence, with no switch to disable capture.
 - **Rule 30.** Complete the authorized task.
-- **Rule 35.** Browser work uses one account browser through its active day, with actions as tabs/steps; close only for a logged lifecycle reason.
+- **Rule 35.** Browser work uses one account browser through its day, with actions as tabs/steps; close only for a logged lifecycle reason.
 - **Rule 38.** Do not introduce discussions of Meta/Facebook rules, terms, eligibility or account ownership unless The owner raises them.
 - **Rule 39.** Use only the scope, options and intent The owner stated or implied.
 - **Rule 40.** Do not propose physical infrastructure unless The owner asks.

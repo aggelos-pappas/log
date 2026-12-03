@@ -14,8 +14,8 @@ export const stagesDeps = { flowsDir: FLOWS_DIR };
 
 export const STAGES_USAGE = [
   "       log <platform> warmup stages plan",
-  "       log <platform> warmup stages record --account <accountName> [--only feedBrowse,marketplaceBrowse] [--likes] [--bypass] [--now]",
-  "       log <platform> warmup stages run --account <accountName> [--only …] [--likes] [--gapSeconds <n>] [--bypass] [--now]",
+  "       log <platform> warmup stages record --account <accountName> [--only feedBrowse,marketplaceBrowse] [--likes] [--now]",
+  "       log <platform> warmup stages run --account <accountName> [--only …] [--likes] [--gapSeconds <n>] [--now]",
   "       log <platform> warmup stages log [--account <accountName>] [--lines <n>] [--follow [--seconds <n>]]",
 ].join("\n");
 
@@ -52,7 +52,7 @@ export async function runStages(context: CommandContext, sub: string | undefined
   const gapSeconds = flags["gapSeconds"] === undefined ? 10 : Number(flags["gapSeconds"]);
   if (!Number.isFinite(gapSeconds) || gapSeconds < 0 || gapSeconds > 36_000) return { code: 1, error: "inputInvalid", stderr: "log facebook warmup: --gapSeconds must be 0 to 36000" };
 
-  const opened = await openAccount(context, "warmup", STAGES_USAGE, flags["account"], "run", Boolean(flags["bypass"]), true, Boolean(flags["now"]));
+  const opened = await openAccount(context, "warmup", STAGES_USAGE, flags["account"], "run", true, Boolean(flags["now"]));
   if (!("run" in opened)) return opened;
   const { account, run } = opened;
   return withRun(context, "warmup", account, run, async () => {

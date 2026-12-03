@@ -20,7 +20,6 @@ export interface ReadGroupArgs {
   commentPosts: number;
   live: boolean;
   show: boolean;
-  bypass: boolean;
   json: boolean;
 }
 
@@ -33,7 +32,6 @@ export interface ReadMembersArgs {
   secondsPerScroll: number;
   maxScrolls: number | null;
   owners: boolean;
-  bypass: boolean;
   json: boolean;
 }
 
@@ -50,7 +48,7 @@ export function parseReadArgs(argv: string[]): ParseReadArgsResult {
   const other = target === "group" ? MEMBERS_ONLY.find((f) => parsed.flags[f] !== undefined) : GROUP_ONLY.find((f) => parsed.flags[f] !== undefined);
   if (other) return { ok: false, error: `--${other} is for read ${target === "group" ? "members" : "group"}, not read ${target}` };
   const value = (name: string) => (typeof parsed.flags[name] === "string" ? (parsed.flags[name] as string) : null);
-  const base = { account: value("account"), group: value("group"), bypass: parsed.flags.bypass === true, json: parsed.flags.json === true };
+  const base = { account: value("account"), group: value("group"), json: parsed.flags.json === true };
   if (target === "members") {
     const wanted = numberOf(parsed, "count") ?? null;
     const secondsPerScroll = numberOf(parsed, "secondsPerScroll") ?? DEFAULT_SECONDS_PER_SCROLL;

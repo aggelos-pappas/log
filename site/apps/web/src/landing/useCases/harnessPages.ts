@@ -290,7 +290,7 @@ const CLAUDE_PLAYS: Play[] = [
     steps: [
       { title: 'Ask who went quiet', body: 'log finds everyone who opened your message and never answered.' },
       { title: 'One follow-up each', body: 'Each one written from that thread, not a template, and checked against how you write.' },
-      { title: 'Approve, then it runs', body: 'You approve the queue and log sends one at a time, minutes apart, inside your waking hours.' },
+      { title: 'Approve, then it runs', body: 'You approve the queue and log sends one at a time, minutes apart.' },
     ],
     how: {
       steps: [
@@ -710,7 +710,7 @@ const GROK_PLAYS: Play[] = [
     steps: [
       { title: 'Ask who went quiet', body: 'log finds everyone who opened your message and never answered.' },
       { title: 'One follow-up each', body: 'Written from each thread, not a template, and checked against how you write.' },
-      { title: 'Approve, then it runs', body: 'log sends one at a time, minutes apart, inside your waking hours.' },
+      { title: 'Approve, then it runs', body: 'log sends one at a time, minutes apart.' },
     ],
     how: {
       steps: [

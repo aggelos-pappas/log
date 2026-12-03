@@ -44,6 +44,8 @@ export interface ModelsDeps {
   remove(path: string): void
   pipVersion(name: string): string | null
   pipInstall(spec: string): StepAnswer
+  unpack?(archive: string, into: string): StepAnswer
+  findFile?(dir: string, name: string): string | null
   log(line: string): void
 }
 

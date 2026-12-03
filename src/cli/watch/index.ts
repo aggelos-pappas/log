@@ -4,20 +4,20 @@ import type { ScanResult, WorkerFailure } from "../../camofox/worker/index.ts";
 import { listListingsWhere, syncDashboard } from "../../facebook/marketplace/agencyListing/index.ts";
 import { DEFAULT_MONITOR_TIMING, monitorMachine } from "../../facebook/marketplace/monitor/index.ts";
 import type { CheckOutcome, MonitorOutput, WatchedListing } from "../../facebook/marketplace/monitor/index.ts";
-import { homeOf, outsideActiveHours } from "../../platformKit/home/index.ts";
+import { homeOf } from "../../platformKit/home/index.ts";
 import { recordAccountIssue } from "../../facebook/marketplace/replacement/index.ts";
 import { settleInBackground } from "../../rea/capture/index.ts";
 import { createInspector, formatTraceLine } from "../../observability/trace/index.ts";
 import { keepNewDevice, keepSession, openAccount } from "../live/index.ts";
 import { renderLoss } from "../live/helpers/index.ts";
-import { BYPASS_FLAG, FACEBOOK_ACCOUNT_FLAG } from "../live/index.ts";
+import { FACEBOOK_ACCOUNT_FLAG } from "../live/index.ts";
 import { JSON_FLAG, numberOf, parseArgs, parserSpecOf, refuseError, refuseInput } from "../runner/helpers/index.ts";
 import type { Command, CommandInput } from "../runner/types.ts";
 import { renderMonitorOutput, summarizeMonitor, toCheckOutcome } from "./helpers/index.ts";
 
 export * from "./helpers/index.ts";
 
-export const WATCH_USAGE = "Usage: log facebook watch --account <accountName> [--checks <n>] [--interval <minutes>] [--json] [--bypass]\nRetired (#339): Marketplace listings were kept in Twenty, which log no longer uses.";
+export const WATCH_USAGE = "Usage: log facebook watch --account <accountName> [--checks <n>] [--interval <minutes>] [--json]\nRetired (#339): Marketplace listings were kept in Twenty, which log no longer uses.";
 
 export const WATCH_INPUT: CommandInput = {
   forms: [
@@ -30,7 +30,6 @@ export const WATCH_INPUT: CommandInput = {
         { name: "checks", kind: "integer", min: 0, description: "How many checks to run, 0 for until stopped (default 1)" },
         { name: "interval", kind: "number", description: "Minutes between checks, above 0" },
         JSON_FLAG,
-        BYPASS_FLAG,
       ],
     },
   ],
@@ -51,18 +50,17 @@ export const watchCommand: Command = {
   effect: "browser",
   input: WATCH_INPUT,
   summary: "Retired (#339): the listing monitor",
-  args: "--account <name> [--checks <n>] [--interval <min>] [--json] [--bypass]",
+  args: "--account <name> [--checks <n>] [--interval <min>] [--json]",
   async run(context, argv) {
     const parsed = parseArgs(argv, parserSpecOf(WATCH_INPUT));
     if (!parsed.ok) return refuseInput("facebook watch", parsed.error, WATCH_USAGE);
-    const bypassHours = Boolean(parsed.flags["bypass"]);
     if (parsed.positionals.length > 0) return { code: 1, error: "inputInvalid", stderr: `log facebook watch: unexpected argument "${parsed.positionals[0]}"\n${WATCH_USAGE}` };
     const checks = numberOf(parsed, "checks") ?? 1;
     const interval = numberOf(parsed, "interval");
     if (!Number.isInteger(checks) || checks < 0) return { code: 1, error: "inputInvalid", stderr: `log facebook watch: --checks must be 0 (forever) or more` };
     if (interval !== undefined && !(interval > 0)) return { code: 1, error: "inputInvalid", stderr: `log facebook watch: --interval must be minutes above 0` };
 
-    const opened = await openAccount(context, "watch", WATCH_USAGE, parsed.flags["account"], "run", bypassHours);
+    const opened = await openAccount(context, "watch", WATCH_USAGE, parsed.flags["account"], "run");
     if (!("run" in opened)) return opened;
     const { account, run } = opened;
 
@@ -89,8 +87,7 @@ export const watchCommand: Command = {
       actors: {
         check: fromPromise<CheckOutcome, { accountId: string }>(async () => {
           const home = homeOf(account);
-          const outside = !home.ok ? home.detail : bypassHours ? null : outsideActiveHours(account, home.home.timezone, now());
-          if (outside) return toCheckOutcome({ ok: false, code: home.ok ? "outsideActiveHours" : home.code, detail: outside });
+          if (!home.ok) return toCheckOutcome({ ok: false, code: home.code, detail: home.detail });
           checkNumber += 1;
           const captureDir = run.captureDir ? join(run.captureDir, `check${checkNumber}`) : null;
           const result = await context.worker({

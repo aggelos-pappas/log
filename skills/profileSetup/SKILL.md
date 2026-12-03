@@ -21,7 +21,7 @@ of its warm-up. This does that for one account, both photos in one run (the owne
    the name page (`nameFound.txt`); the rename itself is built from an inspect
    recording first (rule 29). Bio and every other field stay read-only.
 4. **It is a launch** (rule 35): it counts against the 8 a day, 10 minutes
-   apart, and needs waking hours, the proxy gate and a saved
+   apart, and needs the proxy gate and a saved
    session (`log facebook connect` first).
 5. **Run it live** (rule 26): through Monitor, every machine state prints.
 

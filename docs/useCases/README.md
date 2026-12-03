@@ -36,6 +36,7 @@ What log-cli is built to do, one page each, by platform. Each page gives the ide
 | Every chat | [Bossmaxxing: giving out tasks to the team](inbox/bossMaxxing.md) | reads each person's chat, triages every job across the team, sends each task as a brief with a live monitor on, and walks people through setups one step at a time |
 | Every chat | [Agent to agent: probe another agent and turn its findings into issues](inbox/agentToAgent.md) | probes a bot in a Discord channel over the gate, drills each finding to a file, line, reproduction, severity and fix, then files one deduped GitHub issue per finding |
 | Every chat | [Bots](people/bots.md) | asks each platform that keeps an automated flag for its own answer and records it, so a bot with an ordinary name leaves the network view while its own page still answers |
+| Every bio | [Describing people from their bios](people/describe.md) | labels the people in your network from their bios with labels you write in describer.yaml, on your own CPU, each label with the words from the bio that show it, then lists who has which label |
 | Every chat | [Sending a voice note](inbox/voiceNote.md) | only when the owner asks: the owner's words said in the owner's cloned voice and sent as Discord's, Instagram's or Slack's own voice note, gated and claimed like a send |
 | Every chat | [Showing it as a view: generative UI in the chat](inbox/showMe.md) | builds a view for the question (stats, charts, people, a page per person) from log.db and draws it in the chat, or as text where the host can't, sends nothing |
 | Every platform | [Signing an account in: checking it, then the live browser](inbox/signIn.md) | checks the session through the platform's answer and, when it needs a person, opens the account's own browser, streamed live into the chat (MCP Apps hosts, Hermes Desktop) on your machine or a remote runtime |
@@ -72,7 +73,7 @@ What log-cli is built to do, one page each, by platform. Each page gives the ide
 - **An engine:** the direct API where there is one (twikit for X, fbk for Facebook reads), the account's own browser otherwise. The [reference](../reference.md)'s Engines section says which command uses which.
 - **The platform's own answer decides:** every step reads what the platform sent back, never the screen or a timer.
 - **A dry run first:** anything that acts on a platform does nothing without `--live`, and over MCP it is a separate `…Live` tool that needs `confirmLive`.
-- **Pacing:** each account has its own governor, local hours and limits.
+- **Pacing:** each account has its own governor and limits.
 
 A new use case gets its own page here, under its platform: `docs/useCases/<platform>/<useCase>.md`. The log MCP serves each page as `getGuide({ useCase: "<platform>/<useCase>" })`, names it on every tool the page names, and the pre-commit review asks SubQ whether a session left a page stale or work uncovered ([MCP server](../specs/mcpServer.md)). Pages describe the method, never the owner's own accounts, people, prices, links or files: examples use placeholders like `<account>`, `<role link>` and `@someone`.
 

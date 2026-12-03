@@ -308,6 +308,24 @@
     ],
     "action": "Run log models --fetch for the facts model and log update so gliner2 is installed in LOG_PYTHON, then run log people facts extract again."
   },
+  "describerUnavailable": {
+    "layer": "tool",
+    "meaning": "The profile describer could not run: the classifier (GLiNER2 in LOG_PYTHON) or llama-server with the describe model did not start or answer. Answers saved before it stopped are kept.",
+    "retryable": true,
+    "raisedIn": [
+      "cli/people"
+    ],
+    "action": "Run log models --fetch for the facts, describe and llamaCpp models, then run log people describe again; it carries on where it stopped. --noLlm runs the classifier alone."
+  },
+  "describerConfigInvalid": {
+    "layer": "tool",
+    "meaning": "describer.yaml in the log home is not a valid describer config (labels, extract, sureAbove, threads, llm, groups), so nothing was described.",
+    "retryable": false,
+    "raisedIn": [
+      "cli/people"
+    ],
+    "action": "Fix the line the refusal names in describer.yaml, or delete the file so log writes the starting labels again."
+  },
   "factDeciderUnavailable": {
     "layer": "tool",
     "meaning": "The fact decider (tier 2, the model named by LOG_FACTS_DECIDER) has no key or is not wired, so the marked messages stay queued and no fact was written.",
@@ -1107,18 +1125,6 @@
     "publish": "blocked",
     "monitor": "blocked",
     "action": "Run `log proxy check --account <id>`; if it keeps leaving the country, `log proxy assign` it a new session."
-  },
-  "outsideActiveHours": {
-    "layer": "account",
-    "meaning": "It is outside the account's local waking hours (08:00-22:00 in its home timezone unless activeHoursStart/End say otherwise). Nothing opened. The detail has the local time and when the window opens.",
-    "retryable": true,
-    "raisedIn": [
-      "browser/run",
-      "cli/watch"
-    ],
-    "publish": "blocked",
-    "monitor": "blocked",
-    "action": "Run it inside the window in the detail, or change activeHoursStart/activeHoursEnd on the socialAccount in the account store."
   },
   "xSessionHostDown": {
     "layer": "account",
@@ -3064,15 +3070,6 @@
       "mcp/server"
     ],
     "action": "Call it again with confirmLive: true only when the owner asked for this live run (rule 8)."
-  },
-  "bypassNotConfirmed": {
-    "layer": "tool",
-    "meaning": "bypass (a run outside the account's waking hours) was given without confirmBypass: true, so nothing ran.",
-    "retryable": false,
-    "raisedIn": [
-      "mcp/server"
-    ],
-    "action": "Pass confirmBypass: true only when the owner asked for a run outside the hours (rule 86)."
   },
   "approvalRequired": {
     "layer": "tool",

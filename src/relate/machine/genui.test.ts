@@ -50,7 +50,8 @@ describe('the stateMachine block in Hermes GenUI', () => {
   })
 
   test('registers as a GenUI block type that reads a good machine and drops a broken one with the reason', async () => {
-    expect(registerBlock(MACHINE_BLOCK, MACHINE_GENUI_ENTRY)).toBe(true)
+    registerBlock(MACHINE_BLOCK, MACHINE_GENUI_ENTRY)
+    expect(blockEntry(MACHINE_BLOCK) as unknown).toBe(MACHINE_GENUI_ENTRY)
     expect(registerBlock(MACHINE_BLOCK, MACHINE_GENUI_ENTRY)).toBe(false)
     expect(registerBlock('chart', MACHINE_GENUI_ENTRY)).toBe(false)
     expect(blockEntry(MACHINE_BLOCK)).toBeDefined()

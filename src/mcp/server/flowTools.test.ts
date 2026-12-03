@@ -10,10 +10,10 @@ describe("flows as MCP tools (rule 31)", () => {
   test("profileSetup is a dry tool facebookFlowProfileSetup and a live one facebookFlowProfileSetupLive, with its params by name", () => {
     const [dry, live] = toolsFromFlows([flow]);
     expect(dry.name).toBe("facebookFlowProfileSetup");
-    expect(Object.keys(dry.inputSchema.properties)).toEqual(["account", "profilePhoto", "coverPhoto", "firstName", "lastName", "bypass", "now", "proxyMs", "confirmBypass", "waitMs"]);
+    expect(Object.keys(dry.inputSchema.properties)).toEqual(["account", "profilePhoto", "coverPhoto", "firstName", "lastName", "now", "proxyMs", "waitMs"]);
     expect(dry.annotations).toMatchObject({ readOnlyHint: true, destructiveHint: false });
     expect(live.name).toBe("facebookFlowProfileSetupLive");
-    expect(Object.keys(live.inputSchema.properties)).toEqual(["account", "profilePhoto", "coverPhoto", "firstName", "lastName", "bypass", "now", "proxyMs", "confirmLive", "confirmBypass", "waitMs"]);
+    expect(Object.keys(live.inputSchema.properties)).toEqual(["account", "profilePhoto", "coverPhoto", "firstName", "lastName", "now", "proxyMs", "confirmLive", "waitMs"]);
     expect(live.inputSchema.required).toContain("confirmLive");
     expect(live.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: true, openWorldHint: true });
     expect(flowOfTool([flow], "facebookFlowProfileSetupLive")).toEqual({ flow, live: true });
@@ -47,15 +47,15 @@ describe("flow tools in the catalog (slice 12)", () => {
     const entries = catalog(COMMANDS, [flow]);
     const entry = entryById(entries, "facebook.flow.profileSetup");
     expect(entry).toMatchObject({ tool: "facebookFlowProfileSetup", liveTool: "facebookFlowProfileSetupLive", platform: "facebook" });
-    expect(entry!.inputs.map((i) => i.name)).toEqual(["account", "profilePhoto", "coverPhoto", "firstName", "lastName", "bypass", "now", "proxyMs"]);
+    expect(entry!.inputs.map((i) => i.name)).toEqual(["account", "profilePhoto", "coverPhoto", "firstName", "lastName", "now", "proxyMs"]);
     const input = { account: "a", profilePhoto: "p.jpg", coverPhoto: "c.jpg", firstName: "Fake", lastName: "Bird" };
     expect(resolveCall(entries, { id: "facebook.flow.profileSetup", inputs: input, live: true, confirmLive: true })).toMatchObject({ ok: true, tool: "facebookFlowProfileSetupLive" });
     expect(entryById(catalog(COMMANDS), "facebook.flow.profileSetup")).toBeNull();
   });
 
   test("a flow tool runs through flowRun with named fields, never args", () => {
-    const input = { account: "a", profilePhoto: "p.jpg", coverPhoto: "c.jpg", firstName: "Fake", lastName: "Bird", bypass: true };
-    expect(flowRunInput(flow, input, true)).toEqual({ ok: true, input: { name: "profileSetup", account: "a", set: { profilePhoto: "p.jpg", coverPhoto: "c.jpg", firstName: "Fake", lastName: "Bird" }, bypass: true } });
+    const input = { account: "a", profilePhoto: "p.jpg", coverPhoto: "c.jpg", firstName: "Fake", lastName: "Bird", now: true };
+    expect(flowRunInput(flow, input, true)).toEqual({ ok: true, input: { name: "profileSetup", account: "a", set: { profilePhoto: "p.jpg", coverPhoto: "c.jpg", firstName: "Fake", lastName: "Bird" }, now: true } });
     expect(flowRunInput(flow, { account: "a" })).toMatchObject({ ok: false });
   });
 });

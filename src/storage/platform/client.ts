@@ -2,7 +2,7 @@ import { Database } from 'bun:sqlite'
 import { timedSync } from '../../observability/timing/index'
 import { createHash } from 'node:crypto'
 import { gunzipSync, gzipSync } from 'node:zlib'
-import { chatIdOf, derivePersonFact, eventIdFrom, factsFollowLink, factsLeaveLink, extenderOf, groupByMembers, handleIdOf, isBareId, messageKeyOf, msOf, normalHandle, placedChat, platformMessageIdOf, profileFieldsOf, readConversations, serverKindsSql, writeConversation } from './helpers'
+import { chatIdOf, derivePersonDescription, derivePersonFact, eventIdFrom, factsFollowLink, factsLeaveLink, extenderOf, groupByMembers, handleIdOf, isBareId, messageKeyOf, msOf, normalHandle, placedChat, platformMessageIdOf, profileFieldsOf, readConversations, serverKindsSql, writeConversation } from './helpers'
 import type { ReadConversationsOptions, StoredConversation } from './helpers'
 import { moveRings, rebuildRingsIn, ringState, ringsFromEvent } from '../../relate/network/helpers/rings'
 import { DERIVED_TABLES, EXTENDER_VERSION, MESSAGE_TYPES, RAW_BLOB_KINDS, RING_MOVING_EVENTS } from './types'
@@ -235,6 +235,10 @@ function deriveInternal(handle: Database, event: EventInput): boolean | 'regroup
     derivePersonFact(handle, event)
     return true
   }
+  if (event.type === 'personDescribed') {
+    derivePersonDescription(handle, event)
+    return true
+  }
   if (event.type === 'messageEdited') {
     handle.prepare('UPDATE messages SET text = ? WHERE messageKey = ?').run(event.text, String(event.payload.messageKey ?? ''))
     return true
@@ -362,6 +366,7 @@ const FINGERPRINT_COLUMNS: Record<string, string> = {
   identityNotLinked: 'platformA, userIdA, platformB, userIdB, decidedBy',
   personFacts: 'factId, personId, platform, userId, slot, text, quote, sourceMessageKeys, validFrom, validTo, closedAt, supersededBy, confidence, extractedBy',
   identityProfiles: 'platform, userId, bio, avatarHash, followerCount, verified, extra, fetchedAt',
+  personDescriptions: 'platform, subject, userId, handle, role, extracted, evidence, source, score, describedBy, configHash, inputHash, describedAt',
 }
 
 export function derivedFingerprint(handle: Database): Record<string, { rows: number; hash: string }> {

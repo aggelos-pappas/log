@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { commandBrowser } from '../../browser/run/index'
 import { commandWordOfKey, isPlatform, PLATFORM_LABELS, PLATFORMS } from '../../cli/runner/helpers/platforms'
-import { homeOf, outsideActiveHours } from '../../platformKit/home/index'
+import { homeOf } from '../../platformKit/home/index'
 import { engineRoute, parseProxyUrl } from '../../platformKit/socialAccount/index'
 import type { FacebookAccount } from '../../platformKit/socialAccount/index'
 import { setStatusAndReplace } from '../../facebook/marketplace/replacement/index'
@@ -112,7 +112,7 @@ export function engineHead(route: DirectRoute): string {
   if (route.engine === 'browser') return `the account's existing Log inspect browser, with recorded navigation and scroll steps for ${route.when}`
   if (route.platform === 'twitter') return `the direct-API engine only (twikit, vendored in vendor/twikit, ${route.surface}.${route.method} for the ${route.when}; no browser; direct unless the account has a proxy, rule 80)`
   if (route.platform !== 'facebook') return `the direct-API engine only (${route.library}, vendored in vendor/${route.library}, ${route.surface}.${route.method} for the ${route.when}; no browser)`
-  return `the direct-API engine first (fbk ${route.surface}.${route.method}, no browser) for ${route.when}, when the account has a saved c_user + xs session, a proxy in its home country and is inside its hours (--bypass skips the hours)`
+  return `the direct-API engine first (fbk ${route.surface}.${route.method}, no browser) for ${route.when}, when the account has a saved c_user + xs session, a proxy in its home country`
 }
 
 export function platformEngineText(platform: string): string {
@@ -210,7 +210,7 @@ function python(): string {
   return process.env.LOG_PYTHON || 'python'
 }
 
-export function directGate(account: FacebookAccount, options: { bypass: boolean; now: Date }): DirectGate {
+export function directGate(account: FacebookAccount): DirectGate {
   if (account.platform !== 'FACEBOOK') return { ok: false, detail: 'not a FACEBOOK account' }
   if (account.status === 'deactivated') return { ok: false, detail: 'deactivated' }
   if (!accountHasSession(account)) return { ok: false, detail: 'no saved c_user + xs session' }
@@ -220,8 +220,6 @@ export function directGate(account: FacebookAccount, options: { bypass: boolean;
   }
   const home = homeOf(account)
   if (!home.ok) return { ok: false, detail: home.detail }
-  const outside = options.bypass ? null : outsideActiveHours(account, home.home.timezone, options.now)
-  if (outside) return { ok: false, detail: outside }
   return { ok: true }
 }
 

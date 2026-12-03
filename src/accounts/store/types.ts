@@ -39,11 +39,9 @@ export interface SocialAccount extends StoredRow {
   vendorUserAgent?: string
   linkedTo?: string
   dailyListingCap?: number
-  activeHoursEnd?: number
   profileSetAt?: string
   sessionState?: string
   sessionCheckedAt?: string
-  activeHoursStart?: number
   vendorListingUrl?: string
   homeCountry?: string
   proxyExitIp?: string

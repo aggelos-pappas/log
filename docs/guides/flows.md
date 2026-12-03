@@ -24,10 +24,10 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 | `flowDocs` | Write a flow's doc again | `log flow docs <name>` |
 | `flowList` | Every saved flow, with its tool | `log flow list` |
 | `flowShow` | A saved flow's steps and parameters, as JSON | `log flow show <name>` |
-| `flowRun` | Run a saved flow on an account | `log flow run <name> --account <accountName> [--set <param>=<value>]... [--live] [--bypass] [--now] [--json]` |
-| `flowRunLive` | Run a saved flow on an account, live on the platform | `log flow run <name> --account <accountName> [--set <param>=<value>]... [--live] [--bypass] [--now] [--json]` |
-| `warmup` | The warm-up, by platform and activity | `log <platform> warmup <activity> [--account <a>] [--live] [--likes] [--bypass] [--now]   (record: the account's browser opened primed with the activity, each step checked, the outline written)` |
-| `warmupLive` | The warm-up, by platform and activity, live on the platform | `log <platform> warmup <activity> [--account <a>] [--live] [--likes] [--bypass] [--now]   (record: the account's browser opened primed with the activity, each step checked, the outline written)` |
+| `flowRun` | Run a saved flow on an account | `log flow run <name> --account <accountName> [--set <param>=<value>]... [--live] [--now] [--json]` |
+| `flowRunLive` | Run a saved flow on an account, live on the platform | `log flow run <name> --account <accountName> [--set <param>=<value>]... [--live] [--now] [--json]` |
+| `warmup` | The warm-up, by platform and activity | `log <platform> warmup <activity> [--account <a>] [--live] [--likes] [--now]   (record: the account's browser opened primed with the activity, each step checked, the outline written)` |
+| `warmupLive` | The warm-up, by platform and activity, live on the platform | `log <platform> warmup <activity> [--account <a>] [--live] [--likes] [--now]   (record: the account's browser opened primed with the activity, each step checked, the outline written)` |
 
 ## The work, step by step: flow
 
@@ -67,7 +67,7 @@ The example is a Facebook flow, `profileSetup`:
 
 ```bash
 ## 1. record (skills/inspect)
-log inspect start --account <a> --url <url> --bypass --now
+log inspect start --account <a> --url <url> --now
 log inspect do click <ref> --live ...   # one step at a time
 log inspect do stop
 
@@ -78,7 +78,7 @@ log flow fromInspect ~/.logCli/runs/inspect/<run> --name profileSetup \
 ## 3. run it on another account (dry run first: lists the filled steps, opens nothing)
 log flow run profileSetup --account <a> --set firstName=<first> --set lastName=<last> \
   --set profilePhoto=<path|url> --set coverPhoto=<path|url>
-log flow run profileSetup --account <a> ... --live --bypass --now
+log flow run profileSetup --account <a> ... --live --now
 ```
 
 Over MCP the same run is the flow's own tool with `account` and the params
@@ -192,7 +192,7 @@ Each by its number and first line. The full text is in AGENTS.md (`log://agents`
 - **Rule 29.** Record a browser page with the existing inspect tool before implementing actions on it.
 - **Rule 30.** Complete the authorized task.
 - **Rule 31.** Turn a repeatable recorded browser procedure into its flow, deterministic machine, documentation and matching CLI/MCP surface.
-- **Rule 35.** Browser work uses one account browser through its active day, with actions as tabs/steps; close only for a logged lifecycle reason.
+- **Rule 35.** Browser work uses one account browser through its day, with actions as tabs/steps; close only for a logged lifecycle reason.
 - **Rule 38.** Do not introduce discussions of Meta/Facebook rules, terms, eligibility or account ownership unless The owner raises them.
 - **Rule 39.** Use only the scope, options and intent The owner stated or implied.
 - **Rule 40.** Do not propose physical infrastructure unless The owner asks.

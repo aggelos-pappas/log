@@ -121,6 +121,16 @@ describe("the browser view as an MCP App", () => {
     expect(text(withBrowserView({ content: [{ type: "text", text: "x" }] }, { ...view, generation: null }, "local", true))).not.toContain("::logbrowser");
   });
 
+  test("a local view carries the relay control for its own browser, so the card works when the host can't call tools", () => {
+    const view = { account: "fakeSeller", phase: "ready" as const, needsHuman: false, generation: "g", revision: "r", pageState: null, address: null, width: 800, height: 600, canInteract: true, stream: null };
+    const relay = { origin: "http://127.0.0.1:47613", account: "fakeSeller", control: "1999999999.sig", generation: "g", expiresIn: 600 };
+    const carried = (result: { structuredContent?: Record<string, unknown> }) => result.structuredContent?.relay;
+    expect(carried(withBrowserView({ content: [] }, view, "local", false, relay))).toEqual({ origin: relay.origin, control: relay.control, generation: "g", expiresIn: 600 });
+    expect(carried(withBrowserView({ content: [] }, view, "remote", false, relay))).toBeUndefined();
+    expect(carried(withBrowserView({ content: [] }, { ...view, generation: "other" }, "local", false, relay))).toBeUndefined();
+    expect(carried(withBrowserView({ content: [] }, view, "local", false, null))).toBeUndefined();
+  });
+
   test("app tools refuse a missing account before anything else", async () => {
     const result = await runAppTool("browserViewFrame", {}, true);
     expect((result.structuredContent as { error: string }).error).toBe("browserInputInvalid");

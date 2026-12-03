@@ -42,12 +42,6 @@ Every close goes through the browser close with a reason (`CloseReason`), and th
 
 Checked by: code and SubQ
 
-### REQ-LIFE-06: The end of the active hours closes the browser until morning
-
-When a check says the day is over, the browser closes for `endOfActiveHours`, the machine waits for the account's next active hours, starts a new day and opens it again. Rule 35.
-
-Checked by: code and SubQ
-
 ### REQ-LIFE-07: Shutdown and a lost account close the browser
 
 `SHUTDOWN` closes the browser for `shutdown` and stops the machine. `LOST` closes it for `accountLost` and ends in `lost`. Rule 35.

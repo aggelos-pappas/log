@@ -15,6 +15,16 @@ export const xChat = {
   specPath: 'docs/specs/xChat.md',
   codePaths: [QUEUE, DMS, CHAT, PERSON, SESSION, ENGINE, SYNC, TWIKIT, 'vendor/twikit/twikit/client/gql.py', 'src/twitter/post/send/client.ts', 'src/cli/twitter/helpers/send.ts', 'vendor/twikit/twikit/user.py'],
   anchors: {
+    'REQ-XCHAT-15': [
+      { kind: 'symbol', file: TWIKIT, name: 'send_xchat_media' },
+      { kind: 'symbol', file: ENGINE, name: 'xchat_media_shape' },
+      { kind: 'symbol', file: 'python/platformKit/media.py', name: 'media_size' },
+    ],
+    'REQ-XCHAT-14': [
+      { kind: 'symbol', file: ENGINE, name: 'xchat_direct_text' },
+      { kind: 'symbol', file: TWIKIT, name: 'start_xchat_conversation' },
+      { kind: 'symbol', file: 'vendor/twikit/twikit/client/gql.py', name: 'add_xchat_conversation_keys' },
+    ],
     'REQ-XCHAT-13': [
       { kind: 'symbol', file: ENGINE, name: 'name_people' },
     ],
@@ -73,6 +83,8 @@ export const xChat = {
     'REQ-XCHAT-08': noul('Does reactedOnly return true when the thread last message is not from the account and its lastText is a (reacted ...) marker, and does waitingOnYou return false for such a thread?'),
     'REQ-XCHAT-09': noul('Is openedByThem true only when the account sent last and the other person last_read_event_id in thread_of, or their read-marker event time in inboxSync, is at or past that last message, and does followUpDue return true for a thread where openedNoReply is true?'),
     'REQ-XCHAT-10': noul('With --waiting, does the dms command keep only the threads where waitingOnYou is true, list the followUpDue threads apart as follow-ups, and put them in followUps with --json?'),
+    'REQ-XCHAT-15': noul('In python/twitterApi/engine.py, does a dm with a file go through X Chat when the recipient is in XCHAT_DIRECT or the old route answers 349 with a pinPath, where xchat_direct_text sends the first file with client.send_xchat_media, its media type from xchat_media_shape (1 image, 2 gif, 3 video, 4 audio, 5 any other file) with width and height from media_size and duration_millis from mp4_duration_ms for a video or audio; and in vendor/twikit/twikit/client/client.py does send_xchat_media use one message id for upload_xchat_media and send_xchat_message and send the file as the message one media attachment with the text alongside?'),
+    'REQ-XCHAT-14': noul('In python/twitterApi/engine.py, when send_dm is refused with code 349 with a pinPath, or the recipient is already in XCHAT_DIRECT, does the dm go to xchat_direct_text, which unlocks with xchat_read_keys when client._xchat is None, derives the conversation id as the two user ids sorted and joined by a colon, takes the key from xchat_latest_key or else from start_xchat_conversation, and sends with send_xchat_message; does any other refusal still raise; in vendor/twikit/twikit/client/client.py does start_xchat_conversation refuse when either person has no registered X Chat public key, call prepare_conversation_key_change over both latest keys, post add_xchat_conversation_keys and raise without a conversation_key_change_sequence_id; and does the dm command in src/cli/twitter/helpers/send.ts pass chatPin for every dm when a PIN is saved, refusing xchatPinMissing only for a group?'),
     'REQ-XCHAT-13': noul('In python/twitterApi/engine.py, do synced_inbox and inbox both call name_people on the threads they return, does name_people give every person with a numeric id and no handle a handle from stored conversation handles, the legacy users or handle_of, and keep what it finds with remember_handles, and does handle_of leave a failed lookup uncached; and in vendor/twikit/twikit/user.py does User fall back to core.name and core.screen_name when legacy has none?'),
     'REQ-XCHAT-12': noul('Does planSend in src/twitter/post/send/client.ts accept a g-and-digits target only for the dm action and refuse other non-digit targets with userIdInvalid; does the dm command in src/cli/twitter/helpers/send.ts read messengerPin for a group target, refuse xchatPinMissing without it and pass chatPin; in python/twitterApi/engine.py does a dm with a group userId go to xchat_group_text, which unlocks with xchat_read_keys when client._xchat is None and calls client.send_xchat_message; and in vendor/twikit/twikit/client/client.py does send_xchat_voice use one message id for upload_xchat_media and send_xchat_message (which passes it to encrypt_message and refuses a payload under another id), and does upload_xchat_media post each part as application/octet-stream to the resume_upload_url Initialize answered when it is on ton.x.com, with the bearer, an auth_token and ct0 Cookie and the CSRF token, while initialize_xchat_media_upload in gql.py sends no content_type?'),
     'REQ-XCHAT-11': noul('In vendor/twikit/twikit/client/client.py, does xchat_latest_key open the newest key from extract_conversation_keys over the conversation key change events of get_xchat_conversation_data; does upload_xchat_media encrypt with encrypt_stream, call initialize_xchat_media_upload, POST each part to XCHAT_MEDIA_URL with concurrent=true, resumeId and partNumber counting from 0 and Content-Type application/octet-stream, raise when a part answers 400 or more, and call finalize_xchat_media_upload with the number of parts; does send_xchat_message call encrypt_message with the conversation key and version and send_xchat_message_create with payload.message_id, payload.encrypted_content and payload.encoded_event_signature, raising without an encoded_message_event; and does send_xchat_voice send one attachment with media_type XCHAT_MEDIA_AUDIO and duration_millis?'),
@@ -92,6 +104,8 @@ export const xChat = {
     'REQ-XCHAT-11': MET,
     'REQ-XCHAT-12': MET,
     'REQ-XCHAT-13': MET,
+    'REQ-XCHAT-14': MET,
+    'REQ-XCHAT-15': MET,
     unspecifiedBehavior: NOT_VIOLATED,
   },
 }

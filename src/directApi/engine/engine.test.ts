@@ -16,8 +16,6 @@ const account = {
   homeCountry: 'US',
   homeCity: 'Plymouth',
   proxyExitCountry: 'US',
-  activeHoursStart: null,
-  activeHoursEnd: null
 } as unknown as FacebookAccount
 
 describe('the engine is declared in code', () => {
@@ -36,11 +34,10 @@ describe('the engine is declared in code', () => {
 
 describe('the direct gate is not accountStatus', () => {
   test('a needsLogin account with a session and a proxy in its country passes; deactivated, no session or a foreign exit does not', () => {
-    const now = new Date('2026-10-25T16:00:00Z')
-    expect(directGate(account, { bypass: true, now })).toEqual({ ok: true })
-    expect(directGate({ ...account, status: 'deactivated' } as FacebookAccount, { bypass: true, now }).ok).toBe(false)
-    expect(directGate({ ...account, cookies: [] } as unknown as FacebookAccount, { bypass: true, now }).ok).toBe(false)
-    expect(directGate({ ...account, proxyExitCountry: 'VN' } as FacebookAccount, { bypass: true, now }).ok).toBe(false)
+    expect(directGate(account)).toEqual({ ok: true })
+    expect(directGate({ ...account, status: 'deactivated' } as FacebookAccount).ok).toBe(false)
+    expect(directGate({ ...account, cookies: [] } as unknown as FacebookAccount).ok).toBe(false)
+    expect(directGate({ ...account, proxyExitCountry: 'VN' } as FacebookAccount).ok).toBe(false)
   })
 
   test("Facebook's answer decides: checkpoint and a governor block stop, loggedOut hands over", () => {

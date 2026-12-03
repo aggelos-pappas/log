@@ -37,7 +37,7 @@ The example is a Facebook flow, `profileSetup`:
 
 ```bash
 # 1. record (skills/inspect)
-log inspect start --account <a> --url <url> --bypass --now
+log inspect start --account <a> --url <url> --now
 log inspect do click <ref> --live ...   # one step at a time
 log inspect do stop
 
@@ -48,7 +48,7 @@ log flow fromInspect ~/.logCli/runs/inspect/<run> --name profileSetup \
 # 3. run it on another account (dry run first: lists the filled steps, opens nothing)
 log flow run profileSetup --account <a> --set firstName=<first> --set lastName=<last> \
   --set profilePhoto=<path|url> --set coverPhoto=<path|url>
-log flow run profileSetup --account <a> ... --live --bypass --now
+log flow run profileSetup --account <a> ... --live --now
 ```
 
 Over MCP the same run is the flow's own tool with `account` and the params

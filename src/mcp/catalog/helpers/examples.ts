@@ -67,7 +67,7 @@ export function exampleArgs(entry: CatalogEntry): string[] {
     else break;
   }
   if (entry.command.platform === "byArgument" && words[0] === "platform") words.shift();
-  return [...prefix, ...words.filter((w) => w !== "--live" && w !== "--likes" && w !== "--bypass")];
+  return [...prefix, ...words.filter((w) => w !== "--live" && w !== "--likes")];
 }
 
 export function exampleInputs(entry: CatalogEntry): Record<string, unknown> {

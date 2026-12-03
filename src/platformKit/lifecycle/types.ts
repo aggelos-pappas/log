@@ -1,7 +1,7 @@
 import type { AccountIssue } from '../account/types'
 
 export type StepOutcome =
-  | { kind: 'ok'; detail?: string; endOfDay?: boolean }
+  | { kind: 'ok'; detail?: string }
   | { kind: 'issue'; issue: AccountIssue; detail?: string }
   | { kind: 'error'; code: string; detail?: string; retryable: boolean }
 
@@ -14,7 +14,7 @@ export const WARMUP_ACTIVITIES = [
 ] as const
 export type WarmupActivity = (typeof WARMUP_ACTIVITIES)[number]
 
-export type CloseReason = 'endOfActiveHours' | 'shutdown' | 'rateLimited' | 'restricted' | 'checkpoint' | 'accountLost' | 'crash'
+export type CloseReason = 'shutdown' | 'rateLimited' | 'restricted' | 'checkpoint' | 'accountLost' | 'crash'
 
 export interface BrowserLog {
   open: boolean
@@ -100,6 +100,5 @@ export interface LifecycleActorInputs {
   warmupActivity: { accountId: string; activity: WarmupActivity; live: boolean }
   watchCheck: { accountId: string }
   act: { accountId: string; action: HostAction }
-  waitForActiveHours: { accountId: string }
   saveState: { accountId: string; state: string; context: Pick<LifecycleContext, 'warmup' | 'browser' | 'issue'> }
 }

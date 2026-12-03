@@ -51,7 +51,7 @@ describe("OpenMagpie's facebook_group worker contract", () => {
 
   test("a checkpoint, a login wall or a video selfie is auth_required; the rest keep log-cli's code", () => {
     expect(["checkpointed", "loginWall", "videoSelfieRequired"].map(workerCodeOf)).toEqual(["auth_required", "auth_required", "auth_required"]);
-    expect(workerCodeOf("outsideActiveHours")).toBe("outsideActiveHours");
+    expect(workerCodeOf("launchBudgetSpent")).toBe("launchBudgetSpent");
   });
 
   test("about three posts a scroll, from 1 to 6", () => {

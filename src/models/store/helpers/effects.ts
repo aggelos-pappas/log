@@ -1,6 +1,6 @@
 import { spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { copyFileSync, createReadStream, existsSync, mkdirSync, renameSync, rmSync, statSync } from 'node:fs'
+import { copyFileSync, createReadStream, existsSync, mkdirSync, readdirSync, renameSync, rmSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { LOCAL_MODELS } from '../../manifest/index'
 import type { LocalModel } from '../../manifest/index'
@@ -36,8 +36,10 @@ async function downloadTo(url: string, dest: string): Promise<StepAnswer> {
   try {
     mkdirSync(dirname(dest), { recursive: true })
     const response = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(DOWNLOAD_MS) })
-    if (!response.ok) return { ok: false, detail: `HTTP ${response.status} for ${url}` }
-    await Bun.write(part, response)
+    if (!response.ok || !response.body) return { ok: false, detail: `HTTP ${response.status} for ${url}` }
+    const writer = Bun.file(part).writer()
+    for await (const chunk of response.body) writer.write(chunk)
+    await writer.end()
     renameSync(part, dest)
     return { ok: true }
   } catch (error) {
@@ -91,6 +93,31 @@ function pipInstallOf(spec: string): StepAnswer {
   return { ok: false, detail: (pip.stderr || uv.stderr || String(pip.error ?? uv.error ?? '')).trim().split('\n').slice(-2).join(' | ') }
 }
 
+function unpackArchive(archive: string, into: string): StepAnswer {
+  const tar = process.platform === 'win32' ? join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe') : 'tar'
+  const done = spawnSync(tar, ['-xf', archive, '-C', into], { encoding: 'utf8', windowsHide: true, timeout: 5 * 60 * 1000 })
+  return !done.error && done.status === 0 ? { ok: true } : { ok: false, detail: (done.stderr || String(done.error ?? '')).trim().split('\n').slice(-2).join(' | ') }
+}
+
+export function findRunner(dir: string, name: string, depth = 3): string | null {
+  const file = name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)
+  const wanted = new Set([file, `${file}.exe`])
+  let entries: { name: string; isFile(): boolean; isDirectory(): boolean }[]
+  try {
+    entries = readdirSync(dir, { withFileTypes: true })
+  } catch {
+    return null
+  }
+  for (const entry of entries) if (entry.isFile() && wanted.has(entry.name)) return join(dir, entry.name)
+  if (depth <= 0) return null
+  for (const entry of entries) {
+    if (!entry.isDirectory()) continue
+    const found = findRunner(join(dir, entry.name), name, depth - 1)
+    if (found) return found
+  }
+  return null
+}
+
 export function liveModelsDeps(log: (line: string) => void = () => {}): ModelsDeps {
   return {
     place: (model) => placeOf(model),
@@ -102,6 +129,8 @@ export function liveModelsDeps(log: (line: string) => void = () => {}): ModelsDe
     remove: (path) => rmSync(path, { force: true }),
     pipVersion: pipVersionOf,
     pipInstall: pipInstallOf,
+    unpack: unpackArchive,
+    findFile: (dir, name) => findRunner(dir, name),
     log,
   }
 }

@@ -1,4 +1,5 @@
 import type { Database } from 'bun:sqlite'
+import { createHash } from 'node:crypto'
 import { readBlobBytes } from '../../storage/platform/index.ts'
 import { avatarDataUri } from '../../inbox/profiles/index.ts'
 import type { Ask } from '../graph/types.ts'
@@ -333,5 +334,22 @@ export async function mapFrom(read: Ask, ask: MapAsk, throughSeq: number | null,
     path,
     ...(targetNode ? { target: targetNode.key } : {}),
   }
-  return { ok: true, block, text: mapText(block), throughSeq: throughSeq ?? 0 }
+  return { ok: true, block: withShortKeys(block), text: mapText(block), throughSeq: throughSeq ?? 0 }
+}
+
+export function mapKey(key: string): string {
+  return key.length <= MAP_LIMITS.id ? key : `k:${createHash('sha256').update(key).digest('base64url').slice(0, 16)}`
+}
+
+export function withShortKeys(block: NetworkMapBlock): NetworkMapBlock {
+  const room = (r: MapRoom): MapRoom => ({ ...r, key: mapKey(r.key) })
+  return {
+    ...block,
+    rings: block.rings.map((r) => ({ ...r, nodes: r.nodes.map(mapKey) })),
+    nodes: block.nodes.map((n) => ({ ...n, key: mapKey(n.key), rooms: n.rooms.map(room) })),
+    edges: block.edges.map((e) => ({ ...e, a: mapKey(e.a), b: mapKey(e.b) })),
+    rooms: block.rooms.map(room),
+    path: block.path.map((h) => ({ ...h, key: mapKey(h.key) })),
+    ...(block.target ? { target: mapKey(block.target) } : {}),
+  }
 }

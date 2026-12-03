@@ -13,6 +13,7 @@ export function appToolMeta(resourceUri: string, options: AppToolMetaOptions = {
   const appOnly = options.visibility !== undefined && !options.visibility.includes("model");
   return {
     ui: { resourceUri, ...(options.visibility ? { visibility: options.visibility } : {}) },
+    "ui/resourceUri": resourceUri,
     ...(appOnly ? {} : { "openai/outputTemplate": resourceUri }),
     "openai/widgetAccessible": true,
     ...(options.invoking ? { "openai/toolInvocation/invoking": options.invoking } : {}),

@@ -102,7 +102,6 @@ export function longRunLine(options: ToolOptions, minutes = "seconds to minutes"
 export const WAIT_MS = { type: "integer", description: "How long this call waits for the run, in ms (default 20000, at most 50000). A run still going then comes back as a job: follow it with jobStatus" };
 
 const CONFIRM_LIVE = (place: string) => ({ type: "boolean", description: `Set true only when the owner asked for this live run (it acts on ${place})` });
-const CONFIRM_BYPASS = { type: "boolean", description: "Set true only when the owner asked for a run outside the account's local waking hours (rule 20)" };
 
 function formUsage(command: Command, form: InputForm): string[] {
   const lines = command.usage.split("\n").map((line) => line.replace(/^\s*Usage:\s*/, "").trim()).filter(Boolean);
@@ -148,7 +147,6 @@ function liveLine(entry: CommandTool, form: InputForm): string {
 function typedTool(entry: CommandTool, form: InputForm, options: ToolOptions): LogTool {
   const { command } = entry;
   const { properties, required } = inputSchemaOf(form, { live: entry.live });
-  const bypass = form.flags.some((f) => f.bypass);
   const title = titleOf(form.summary, entry.live, platformLabel(command));
   return {
     name: entry.tool,
@@ -159,7 +157,7 @@ function typedTool(entry: CommandTool, form: InputForm, options: ToolOptions): L
       command.summary,
       ...(options.full ? formUsage(command, form) : formUsage(command, form).filter((line) => line.startsWith("log "))),
       ...(NOTES[entry.tool] ?? []),
-      `Fill the named fields; each value goes through whole.${bypass ? " `bypass` (outside the account's hours) needs confirmBypass: true, only when the owner asked." : ""}${!entry.live && entry.command.input?.forms.some((f) => f.words.join() === form.words.join() && f.flags.some((flag) => flag.live)) ? ` What acts on ${platformLabel(command)} is \`${entry.tool}${LIVE_SUFFIX}\`.` : ""}`,
+      `Fill the named fields; each value goes through whole.${!entry.live && entry.command.input?.forms.some((f) => f.words.join() === form.words.join() && f.flags.some((flag) => flag.live)) ? ` What acts on ${platformLabel(command)} is \`${entry.tool}${LIVE_SUFFIX}\`.` : ""}`,
       ...(isLongRunning(command) ? [longRunLine(options)] : []),
       ...guideLines(command),
       rulesLine(commandKey(command)),
@@ -167,7 +165,7 @@ function typedTool(entry: CommandTool, form: InputForm, options: ToolOptions): L
     annotations: annotationsOf(entry.effect, entry.live, title),
     inputSchema: {
       type: "object",
-      properties: { ...properties, ...(entry.live ? { confirmLive: CONFIRM_LIVE(platformLabel(command)) } : {}), ...(bypass ? { confirmBypass: CONFIRM_BYPASS } : {}), ...(isLongRunning(command) ? { waitMs: WAIT_MS } : {}), ...(actsAsOwner(entry) ? { playHandle: PLAY_HANDLE } : {}) },
+      properties: { ...properties, ...(entry.live ? { confirmLive: CONFIRM_LIVE(platformLabel(command)) } : {}), ...(isLongRunning(command) ? { waitMs: WAIT_MS } : {}), ...(actsAsOwner(entry) ? { playHandle: PLAY_HANDLE } : {}) },
       ...(required.length || entry.live ? { required: [...required, ...(entry.live ? ["confirmLive"] : [])] } : {}),
       additionalProperties: false,
     },
@@ -189,8 +187,8 @@ function argsTool(entry: CommandTool, options: ToolOptions): LogTool {
       ...(options.full ? [command.usage] : usageHeads(command.usage)),
       ...(NOTES[command.name] ?? []),
       entry.live
-        ? `Pass the arguments after the command name in \`args\`, with ${liveFlags}. \`--bypass\` (outside the account's hours) needs confirmBypass: true, only when the owner asked.`
-        : `Pass the arguments after the command name in \`args\`, e.g. ["--json"].${liveFlags ? ` It never takes ${liveFlags}: that is \`${entry.tool}${LIVE_SUFFIX}\`.` : ""} \`--bypass\` (outside the account's hours) needs confirmBypass: true, only when the owner asked.`,
+        ? `Pass the arguments after the command name in \`args\`, with ${liveFlags}.`
+        : `Pass the arguments after the command name in \`args\`, e.g. ["--json"].${liveFlags ? ` It never takes ${liveFlags}: that is \`${entry.tool}${LIVE_SUFFIX}\`.` : ""}`,
       ...(isLongRunning(command) ? [longRunLine(options)] : []),
       ...guideLines(command),
       rulesLine(commandKey(command)),
@@ -201,7 +199,6 @@ function argsTool(entry: CommandTool, options: ToolOptions): LogTool {
       properties: {
         args: { type: "array", items: { type: "string" }, description: command.platform === "byArgument" ? `Arguments for \`log <platform> ${command.name}\`, the platform first (e.g. ["facebook", "reel"])` : `Arguments for \`log ${commandWords(command)}\`` },
         ...(entry.live ? { confirmLive: CONFIRM_LIVE(platformLabel(command)) } : {}),
-        confirmBypass: CONFIRM_BYPASS,
         ...(isLongRunning(command) ? { waitMs: WAIT_MS } : {}),
         ...(actsAsOwner(entry) ? { playHandle: PLAY_HANDLE } : {}),
       },
