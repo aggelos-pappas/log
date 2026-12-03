@@ -19,6 +19,7 @@ const refuse = (why: string): never => {
 if (git("rev-parse", "--git-dir").status !== 0) process.exit(0);
 git("config", "--local", "--unset", "core.hooksPath");
 const env: NodeJS.ProcessEnv = { ...process.env };
+const args = ["install"];
 if (git("config", "--global", "core.hooksPath").stdout.trim()) {
   const commonDir = git("rev-parse", "--git-common-dir").stdout.trim();
   const ownHooks = resolve(commonDir, "hooks").replaceAll("\\", "/");
@@ -27,8 +28,9 @@ if (git("config", "--global", "core.hooksPath").stdout.trim()) {
   const effective = git("rev-parse", "--path-format=absolute", "--git-path", "hooks").stdout.trim();
   if (!effective || !samePath(effective, ownHooks)) refuse(`git still resolves hooks to ${effective || "nothing"}, not ${ownHooks} (a core.hooksPath in config.worktree or another scope wins). Remove that core.hooksPath and run it again.`);
   env["GIT_CONFIG_GLOBAL"] = "/dev/null";
+  args.push("--force");
 }
-const installed = spawnSync("lefthook", ["install"], { windowsHide: true, stdio: "inherit", env, shell: process.platform === "win32" });
+const installed = spawnSync("lefthook", args, { windowsHide: true, stdio: "inherit", env, shell: process.platform === "win32" });
 if (installed.status !== 0) {
   process.stderr.write("installHooks: lefthook install failed, so this checkout's git hooks aren't running. Run `bunx lefthook install` and fix what it says.\n");
   process.exit(installed.status ?? 1);
