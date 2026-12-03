@@ -436,7 +436,7 @@ Every command also takes `--proxyMs <ms>` (this run's proxy speed limit, rule 33
 | [`log tiktok post`](#log-tiktok-post) | Post one video on TikTok on the direct-API engine, with no browser; a dry run unless --live | `tiktok` first | `--account <accountName>` `--video <path>` `--caption <text>` `[--visibility <text>]` `[--approvedBy <who>]` `[--live]` `[--json]` | direct API only | none | `tiktokPost`, `tiktokPostLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 73, 94, 30, 38, 39, 40, 41 |
 | [`log tiktok delete`](#log-tiktok-delete) | Delete one of the account's own TikTok posts on the direct-API engine, with no browser; a dry run unless --live | `tiktok` first | `--account <accountName>` `--id <postId>` `[--approvedBy <who>]` `[--live]` `[--json]` | direct API only | none | `tiktokDelete`, `tiktokDeleteLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 73, 94, 30, 38, 39, 40, 41 |
 | [`log tiktok search`](#log-tiktok-search) | Search video links and card metadata in the open TikTok browser | `tiktok` first | `[--live]` `--account <name>` `--query <text or #hashtag>` `[--limit <integer>]` `[--pages <integer>]` `[--json]` | browser | none | terminal only: requires explicit browser input authorization in the terminal. | PreToolUse, PostToolUse · n/a | no | 8, 19, 26, 29, 35, 73, 94, 30, 38, 39, 40, 41 |
-| [`log tiktok scrape`](#log-tiktok-scrape) | Export video JSON from search or one link | `tiktok` first | `[--live]` `--account <name>` `[--query <text>]` `[--url <video>]` `[--limit <integer 1..100>]` `[--pages <integer 1..10>]` `[--output <file>]` `[--json]` | browser | none | `tiktokScrape`, `tiktokScrapeLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 19, 26, 29, 35, 73, 94, 30, 38, 39, 40, 41 |
+| [`log tiktok scrape`](#log-tiktok-scrape) | Export video JSON | `tiktok` first | `[--live]` `--account <name>` `[--query <text>]` `[--url <link>]` `[--mode <mode>]` `[--limit <integer>]` `[--pages <integer>]` `[--output <file>]` `[--resume]` `[--json]` | browser | none | `tiktokScrape`, `tiktokScrapeLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 19, 26, 29, 35, 73, 94, 30, 38, 39, 40, 41 |
 | [`log research`](#log-research) | Rank saved Reddit and TikTok evidence offline | any (none) | `--topic <text>` `--from <YYYY-MM-DD>` `--to <YYYY-MM-DD>` `--input <file.json,…>` | none | none | terminal only: reads saved JSON files from paths on the local filesystem. | PreToolUse, PostToolUse · n/a | no | 30, 38, 39, 40, 41 |
 
 ### Saved flows: MCP tools of their own (rule 31)
@@ -2766,11 +2766,11 @@ Uses the open account browser. Returns deduplicated video cards in source order 
 
 #### log tiktok scrape
 
-Export video JSON from search or one link MCP tools: `tiktokScrape`, `tiktokScrapeLive`, one per form, with named fields.
+Export video JSON MCP tools: `tiktokScrape`, `tiktokScrapeLive`, one per form, with named fields.
 
 ```text
-log tiktok scrape --account <name> (--query <text> --live | --url <video>)
-Options: --limit <1-100>, --pages <1-10>, --output <file>, --json. Exports video JSON and checkpoints progress.
+log tiktok scrape --account <name> (--query <text> --live | --url <link>) [--mode <mode>] [--limit <1-100>] [--pages <1-10>] [--output <file>] [--resume] [--json]
+Exports details from the open browser or a video link. Modes: broad, profiles, competitor.
 ```
 
 #### log research

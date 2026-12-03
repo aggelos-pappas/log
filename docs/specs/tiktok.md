@@ -10,9 +10,15 @@ TikTok account sessions and recorded browser video search. Rules 83, 117 and 123
 
 ### REQ-TIKTOK-07: Full video exports preserve the bundled upstream scraper schema
 
-`log tiktok scrape` accepts either a query or a canonical video/photo link. Query discovery uses the existing browser search command. Each discovered link is extracted sequentially by the shared governed TikTok engine using the bundled omkarcloud signer, single-request transport and `parsers.video` normalizer. The adapter sends the selected account’s cookies and configured proxy. No HTTP service or second checkout is required. Upstream retry and country/identity rotation paths are excluded. Detail records are returned unchanged inside one collection's `videos` array. Missing fields are not synthesized. Collection metadata records failures, pending links and bounded search coverage. An output file is atomically checkpointed after every attempted extraction. Refusals, rate limits, server errors and connection failures stop further engine calls. Platform blocks update the shared governor cooldown.
+`log tiktok scrape` accepts either a query or a canonical video/photo link. Query discovery uses the existing browser search command. Each discovered link is extracted sequentially by the shared governed TikTok engine using the bundled omkarcloud signer, single-request transport and `parsers.video` normalizer. The adapter sends the selected account’s cookies and configured proxy. Upstream video fields are preserved in the collection's `videos` array. Collection metadata records failures, pending links and bounded search coverage. An output file is atomically checkpointed after every attempted extraction. Refusals, rate limits, server errors and connection failures stop further engine calls. Platform blocks update the shared governor cooldown.
 
 Checked by: code, schema-preservation checks and live bundled extraction
+
+Broad mode exports top-level comments. Competitor mode also follows reply cursors and nests normalized replies under each parent. On the 1,001st distinct comment or reply for a video, extraction stops with `videoCommentLimitReached` and retains the first 1,000. A failed comment or reply request retains the video and collected comments and records the link as a failure with incomplete coverage.
+
+Profiles mode requires a query and records the four latest available videos under `recentVideos` on the first seed from each creator. A blank signed creator-posts response is retried once on the same session before the unsigned creator list request. A creator-specific refusal is recorded on the seed. An account refusal still stops extraction.
+
+An explicit `--resume` reads the existing `--output` file for the same account, mode and input and processes failed and pending links through the normal governor. It skips unavailable links and videos that reached the competitor limit. Search collects at most 100 videos and 10 batches. Broad and profiles pause before every group of 30 additional seeds.
 
 ### REQ-TIKTOK-05: Text and hashtag searches use the existing account browser
 
