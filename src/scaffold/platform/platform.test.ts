@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, symlinkSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -30,6 +30,18 @@ describe("the syntax-tree edits", () => {
     expect(() => addToArray(`const B = ["a"];\n`, "A", `"b"`)).toThrow(AstEditError);
   });
 });
+
+function junctionsAllowedHere(): boolean {
+  const probe = mkdtempSync(join(tmpdir(), "logJunctionProbe"));
+  try {
+    symlinkSync(REPO, join(probe, "probe"), "junction");
+    return true;
+  } catch {
+    return false;
+  } finally {
+    rmSync(probe, { recursive: true, force: true });
+  }
+}
 
 function copyOfRepo(): string {
   const root = mkdtempSync(join(tmpdir(), "newPlatform"));
@@ -63,7 +75,7 @@ describe("log new platform", () => {
     expect(read("src/storage/platform/helpers/extenders.ts")).toContain(`${PROBE}: makeExtender({ platform: '${PROBE}', chatKind: () => 'dm' })`);
   }, SCANS_REPO_MS);
 
-  test("a new platform gets its spec and anchors, and every anchor is proved by the syntax tree on what was written", async () => {
+  test.skipIf(!junctionsAllowedHere())("a new platform gets its spec and anchors, and every anchor is proved by the syntax tree on what was written", async () => {
     const root = copyOfRepo();
     cpSync(join(REPO, "src/specs/types.ts"), join(root, "src/specs/types.ts"));
     symlinkSync(join(REPO, "node_modules"), join(root, "node_modules"), "junction");

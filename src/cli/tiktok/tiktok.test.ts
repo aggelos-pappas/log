@@ -1,5 +1,6 @@
-import { describe, expect, test } from "bun:test";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { tiktokSearchCommand } from "./search";
+import { describe, expect, test, spyOn } from "bun:test";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { marketplaceFixture } from "../../accounts/store/index.ts";
@@ -28,6 +29,102 @@ async function run(argv: string[], engine?: PlatformEngineRun, store = fixture()
   const row = store.rows.socialAccounts!.find((r) => r.accountName === "tiktokOne")!;
   return { code, out: out.join("\n"), err: err.join("\n"), calls, row };
 }
+
+test("query scrape checkpoints links and stops its Camoufox session before extraction", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "tiktokHandoff"));
+  const output = join(folder, "videos.json");
+  const url = "https://www.tiktok.com/@creator/video/7676887069293153566";
+  const previous = process.env.LOG_INSPECT_CURRENT;
+  process.env.LOG_INSPECT_CURRENT = join(folder, "current.json");
+  const { writeCurrentInspect } = await import("../../browser/inspect/index.ts");
+  const search = spyOn(tiktokSearchCommand, "run").mockImplementation(async () => ({ code: 0, stdout: JSON.stringify({ videos: [{url}] }) }));
+  const events: string[] = [];
+  try {
+    writeCurrentInspect({ account: "tiktokOne", runDir: folder, commandsPath: "c", repliesPath: "r", startedAt: new Date().toISOString() });
+    const accounts = fixture();
+    Object.assign(accounts.rows.socialAccounts!.find(r => r.accountName === "tiktokOne")!, { browserDriver: "camoufox" });
+    const result = await runCli(["tiktok", "scrape", "--query", "campus", "--live", "--account", "tiktokOne", "--output", output], {
+      accounts, err: () => {}, out: () => {},
+      sendInspect: async (session, action) => {
+        expect(session.runDir).toBe(folder);
+        expect(JSON.parse(readFileSync(output, "utf8")).pending).toEqual([url]);
+        events.push(action);
+        return { ok: true, stopped: true };
+      },
+      directTiktok: (_account, spec) => {
+        events.push("extract");
+        return { answer: { ok: true, data: { id: spec.videoId } }, refreshed: null };
+      },
+    });
+    expect(result).toBe(0);
+    expect(events).toEqual(["stop", "extract"]);
+  } finally {
+    search.mockRestore();
+    if (previous === undefined) delete process.env.LOG_INSPECT_CURRENT;
+    else process.env.LOG_INSPECT_CURRENT = previous;
+  }
+});
+
+for (const mode of ["broad", "profiles", "competitor"]) {
+  test(`${mode} discovery applies its batch pacing`, async () => {
+    const videos = Array.from({ length: 61 }, (_, i) => ({ url: `https://www.tiktok.com/@creator/video/76768870692931535${String(i).padStart(2, "0")}` }));
+    const search = spyOn(tiktokSearchCommand, "run").mockImplementation(async () => ({ code: 0, stdout: JSON.stringify({ videos }) }));
+    const pauses: number[][] = [];
+    let attempts = 0;
+    try {
+      const code = await runCli(["tiktok", "scrape", "--account", "tiktokOne", "--mode", mode, "--query", "campus", "--live", "--limit", mode === "profiles" ? "20" : "61"], {
+        accounts: fixture(), err: () => {}, out: () => {},
+        sleep: async ms => { pauses.push([attempts, ms]); },
+        directTiktok: (_account, spec) => {
+          attempts++;
+          return { answer: { ok: true, data: { id: spec.videoId } }, refreshed: null };
+        },
+      });
+      expect(code).toBe(0);
+      expect(attempts).toBe(mode === "profiles" ? 20 : 61);
+      expect(pauses).toEqual(mode === "broad" ? [[30, 30_000], [60, 30_000]] : []);
+    } finally { search.mockRestore(); }
+  });
+}
+
+describe("TikTok discovery limits", () => {
+  for (const mode of ["broad", "profiles", "competitor"]) {
+    test(`${mode} forwards mode defaults to discovery`, async () => {
+      const search = spyOn(tiktokSearchCommand, "run").mockImplementation(async () => ({ code: 0, stdout: '{"videos":[]}' }));
+      try {
+        const result = await run(["tiktok", "scrape", "--account", "tiktokOne", "--query", "campus", "--live", "--mode", mode]);
+        expect(result.code).toBe(0);
+        expect(search.mock.calls[0][1]).toEqual(["--account", "tiktokOne", "--query", "campus", "--live", "--json", "--limit", "100", "--pages", mode === "profiles" ? "1" : "10"]);
+      } finally { search.mockRestore(); }
+    });
+  }
+});
+
+test("resume replaces a failed seed and processes pending links without searching", async () => {
+  const output = join(mkdtempSync(join(tmpdir(), "discoveryResume")), "profiles.json");
+  const ids = ["7676887069293153566", "7676887069293153567", "7676887069293153568"];
+  const links = ids.map(id => `https://www.tiktok.com/@creator/video/${id}`);
+  writeFileSync(output, JSON.stringify({ schemaVersion: "1.0", mode: "profiles", query: "campus", requestedUrl: null, extractedCount: 1, requestsUsed: 3, videos: [{ id: ids[0], author: { sec_uid: "known" }, recentVideos: [] }, { id: ids[1] }], failures: [{ link: links[1], status: null }], pending: [links[2]], search: { complete: true } }));
+  const seen: unknown[] = [];
+  const waits: number[] = [];
+  const resume = () => runCli(["tiktok", "scrape", "--account", "tiktokOne", "--mode", "profiles", "--query", "campus", "--resume", "--output", output], {
+    accounts: fixture(), sleep: async ms => { waits.push(ms); }, out: () => {}, err: () => {}, directTiktok: (_account, spec) => {
+      seen.push(spec.videoId);
+      if (seen.length === 1) return { refreshed: null, answer: { ok: false, code: "governorBlocked", detail: "cooldown active for 537s" } };
+      expect(spec.knownCreators).toContain("known");
+      return { refreshed: null, answer: { ok: true, data: { id: spec.videoId }, requestsUsed: 1 } };
+    },
+  });
+  expect(await resume()).toBe(1);
+  expect(seen).toEqual([ids[1]]);
+  expect(JSON.parse(readFileSync(output, "utf8")).pending).toContain(links[1]);
+  expect(await resume()).toBe(0);
+  expect(seen).toEqual([ids[1], ids[1], ids[2]]);
+  expect(waits).toEqual([]);
+  const result = JSON.parse(readFileSync(output, "utf8"));
+  expect(result.videos.map((v: {id: string}) => v.id)).toEqual(ids);
+  expect(result).toMatchObject({ extractedCount: 3, requestsUsed: 5, extractionComplete: true, pending: [], failures: [] });
+});
 
 describe("log tiktok session check", () => {
   test("loggedIn: the engine's answer goes to the account store", async () => {
@@ -93,6 +190,29 @@ describe("log tiktok stats", () => {
     const store = fixture();
     await runCli(["tiktok", "stats", "--account", "tiktokOne", "--limit", "2"], { accounts: store, out: () => {}, err: () => {}, directTiktok: (_a, spec) => (seen.push(spec), { answer, refreshed: null }) });
     expect(seen).toEqual([{ action: "stats", limit: 2 }]);
+  });
+});
+
+describe("log tiktok scrape", () => {
+  const id = "7676887069293153566";
+  const args = ["tiktok", "scrape", "--account", "tiktokOne", "--url", `https://www.tiktok.com/@creator/video/${id}`, "--json"];
+
+  test("exports comments and replies inside the video", async () => {
+    const data = { id, comments: [{ id: "100", text: "Question", replies: [{ id: "101", text: "Answer" }] }] };
+    const r = await run(args, { answer: { ok: true, data }, refreshed: null });
+    expect(r.code).toBe(0);
+    expect(r.calls).toEqual(["tiktokOne:details"]);
+    expect(JSON.parse(r.out)).toMatchObject({ videos: [data], extractedCount: 1, extractionComplete: true });
+  });
+
+  test("retains the video and partial comments after a comment request is throttled", async () => {
+    const data = { id, comments: [{ id: "100", text: "Question", replies: [] }] };
+    const r = await run(args, { answer: { ok: false, code: "tiktokBlocked", status: 429, data }, refreshed: null });
+    expect(r.code).toBe(1);
+    expect(r.calls).toEqual(["tiktokOne:details"]);
+    expect(JSON.parse(r.out)).toMatchObject({
+      videos: [data], extractedCount: 0, extractionComplete: false, failures: [{ status: 429 }],
+    });
   });
 });
 

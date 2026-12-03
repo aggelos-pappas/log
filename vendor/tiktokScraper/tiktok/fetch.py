@@ -26,6 +26,10 @@ class TikTokBlocked(TikTokUpstreamError, Blocked):
     """Silent empty body, 403 / 429 or a login wall — retryable on a new exit."""
 
 
+class EmptyCreatorPosts(TikTokBlocked):
+    pass
+
+
 class TikTokBadRequest(BadRequest):
     """Upstream rejected the params — never retried."""
 
@@ -84,6 +88,17 @@ def status_of(payload):
     return 0
 
 
+def _excerpt(text, limit=240):
+    flat = " ".join(str(text or "").split())
+    return flat[:limit] + ("…" if len(flat) > limit else "")
+
+
+def _blank_detail(path, resp, status, ms_token):
+    return (f"HTTP {status} on {path}: blank body (bytes={len(resp.content or b'')}, "
+            f"content-type={resp.headers.get('content-type', 'unspecified')}, "
+            f"tt_orcas_res={resp.headers.get('tt_orcas_res')}, msToken={'sent' if ms_token else 'none'})")
+
+
 def _api_once(client, path, params, *, signed, base, host, referer):
     query = _base_params(client, client.country.upper()) if base else {}
     query.update({key: str(value) for key, value in params.items() if value is not None})
@@ -106,8 +121,11 @@ def _api_once(client, path, params, *, signed, base, host, referer):
     if status >= 500:
         raise TikTokUpstreamError(f"HTTP {status} on {path}")
     if status == 400:
-        raise TikTokBadRequest(f"tiktok rejected {path}")
+        detail = f": {_excerpt(text)}" if path in ("/api/post/item_list/", "/api/creator/item_list/") else ""
+        raise TikTokBadRequest(f"tiktok rejected {path}{detail}")
     if not text.strip():
+        if path == "/api/post/item_list/" and status == 200:
+            raise EmptyCreatorPosts(f"Creator posts answered {_blank_detail(path, resp, status, ms_token)}")
         raise TikTokBlocked(f"{path} answered with an empty body")
     try:
         payload = fastjson.loads(text)
