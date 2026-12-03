@@ -14,6 +14,8 @@ When the owner asks for one of these, follow its page step by step.
 |---|---|---|
 | `getGuide({ useCase: "facebook/marketplaceListings" })` | From accounts to live Marketplace listings | "post a marketplace listing in <town>", "get listings up on facebook marketplace in every town", "set up the facebook accounts and publish the listings", "take the marketplace listing down". |
 | `getGuide({ useCase: "tiktok/post" })` | Posting a video on TikTok, and deleting it | "post this on tiktok", "put the video on tiktok", "post it to tiktok with this caption", "delete that tiktok", "take the tiktok down" |
+| `getGuide({ useCase: "youtube/delete" })` | Deleting a video on YouTube | "delete the youtube video", "take it down from youtube", "remove the test video from the channel" |
+| `getGuide({ useCase: "youtube/post" })` | Posting a video on YouTube | "post this on youtube", "upload the video to youtube", "put it on the channel", "publish it on youtube" |
 
 ## The tools in this guide
 
@@ -63,6 +65,10 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 | `facebookFlowWarmupMessagesVisitLive` | Warm-up messagesVisit, live on Facebook | `log flow run warmupMessagesVisit --account <a>  --live` |
 | `facebookFlowWarmupSellingVisit` | Warm-up sellingVisit | `log flow run warmupSellingVisit --account <a> ` |
 | `facebookFlowWarmupSellingVisitLive` | Warm-up sellingVisit, live on Facebook | `log flow run warmupSellingVisit --account <a>  --live` |
+| `youtubeFlowDelete` | Delete one of the account's own YouTube videos for good from its… | `log flow run youtubeDelete --account <a> --set videoId=…` |
+| `youtubeFlowDeleteLive` | Delete one of the account's own YouTube videos for…, live on YouTube | `log flow run youtubeDelete --account <a> --set videoId=… --live` |
+| `youtubeFlowPublish` | Publish one video from YouTube Studio's upload UI, in the account's… | `log flow run youtubePublish --account <a> --set channelId=… --set video=… --set title=… --set description=…` |
+| `youtubeFlowPublishLive` | Publish one video from YouTube Studio's upload UI, in…, live on YouTube | `log flow run youtubePublish --account <a> --set channelId=… --set video=… --set title=… --set description=… --live` |
 
 ## The work, step by step: facebookFlows
 

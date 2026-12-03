@@ -4,7 +4,7 @@ title: "Specs"
 
 # Specs
 
-What log-cli must do, in order by domain: 58 domains, 684 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
+What log-cli must do, in order by domain: 59 domains, 689 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
 
 ## [Command shape](./commandShape.md)
 
@@ -875,6 +875,7 @@ What `log new platform instagram` made, and what the platform's code must keep d
 - **REQ-INSTAGRAM-07** Sending goes through instagrapi, a dry run unless --live
 - **REQ-INSTAGRAM-08** New DMs are pushed by Instagram's realtime connection to the inbox hook
 - **REQ-INSTAGRAM-09** One continuous session per account, never a cold start per call
+- **REQ-INSTAGRAM-10** A video is posted as a Reel through instagrapi, a dry run unless --live
 - **REQ-INSTAGRAM-04** The platform is wired into the CLI and the direct-API routes
 
 ## [Marketplace copy versions](./marketplaceCopy.md)
@@ -979,3 +980,12 @@ TikTok account sessions and recorded browser video search. Rules 83, 117 and 123
 - **REQ-TIKTOK-02** The engine runs the account through the shared platform kit
 - **REQ-TIKTOK-03** TikTok's own answer is what gets recorded
 - **REQ-TIKTOK-04** The platform is wired into the CLI and the direct-API routes
+
+## [YouTube](./youtube.md)
+
+What `log new platform youtube` made, and what the platform's code must keep doing as it grows. Rules 83, 117 and 123.
+
+- **REQ-YOUTUBE-01** The account is found on its own platform's row and gated
+- **REQ-YOUTUBE-02** The engine runs the account through the shared platform kit
+- **REQ-YOUTUBE-03** YouTube's own answer is what gets recorded
+- **REQ-YOUTUBE-04** The platform is wired into the CLI and the direct-API routes

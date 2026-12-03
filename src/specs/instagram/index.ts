@@ -10,11 +10,12 @@ const INBOX = 'src/inbox/watch/client.ts'
 const HOOK = 'scripts/hooks/inbox.ts'
 const WATCHERS = 'src/platformKit/watcher/types.ts'
 const HOST = 'python/instagramApi/host.py'
+const REEL = 'python/instagramApi/reel.py'
 
 export const instagram = {
   description: 'Instagram: the account session, its engine, its own answer recorded, and its wiring',
   specPath: 'docs/specs/instagram.md',
-  codePaths: [SESSION, COMMAND, PLATFORMS, ROUTES, ENGINE, HOST, INBOX, HOOK],
+  codePaths: [SESSION, COMMAND, PLATFORMS, ROUTES, ENGINE, HOST, REEL, INBOX, HOOK],
   anchors: {
     'REQ-INSTAGRAM-01': [
       { kind: 'symbol', file: SESSION, name: 'INSTAGRAM_PLATFORM' },
@@ -62,6 +63,16 @@ export const instagram = {
       { kind: 'string', file: ENGINE, includes: 'LOG_INSTAGRAM_HOST' },
       { kind: 'string', file: ENGINE, includes: 'reused' },
     ],
+    'REQ-INSTAGRAM-10': [
+      { kind: 'symbol', file: COMMAND, name: 'instagramPostCommand' },
+      { kind: 'string', file: COMMAND, includes: 'aiLabelUnsupported' },
+      { kind: 'string', file: ENGINE, includes: 'reelRefused' },
+      { kind: 'string', file: ENGINE, includes: 'coverNotMade' },
+      { kind: 'string', file: REEL, includes: 'aiLabelUnsupported' },
+      { kind: 'string', file: REEL, includes: 'https://www.instagram.com/reel/' },
+      { kind: 'string', file: HOST, includes: 'post' },
+      { kind: 'string', file: ROUTES, includes: 'configure_to_clips' },
+    ],
     'REQ-INSTAGRAM-04': [
       { kind: 'string', file: PLATFORMS, includes: 'instagram' },
       { kind: 'string', file: ROUTES, includes: 'instagram' },
@@ -76,6 +87,7 @@ export const instagram = {
     'REQ-INSTAGRAM-07': noul("Does instagramSendCommand refuse --live without --approvedBy and refuse copy with aiArtifacts before any call, make a dry run that calls nothing without --live, and send with --live only through the engine's send action, which answers nothingToSend or photoMissing before calling Instagram and otherwise sends through instagrapi's direct_send_photo then direct_send one line at a time (one message unless asOne), stopping at the first refusal with what was sent reported?"),
     'REQ-INSTAGRAM-08': noul("Does instagramWatchCommand run the engine's watch through directInstagramLive, which connects instagrapi's realtime client, subscribes to the DM sync, pings while it waits and emits each new message as a live event, and with --inbox add only messages not from the account to the inbox; and does the inbox hook start the Instagram watch from WATCH_COMMANDS through superviseLocalWatchers for every signed-in Instagram account not cooling off, stop stale watchers, and give the agent a NEW INSTAGRAM MESSAGE block that answers through instagramDms, voice and instagramSendLive, never the browser?"),
     'REQ-INSTAGRAM-09': noul("Does every Instagram engine call go through host.py's call to the account's one host process (unless LOG_INSTAGRAM_HOST is inline), which takes host.lock so a second host can't start, keeps one signed-in instagrapi client that later calls reuse (answering reused) and one realtime connection that every watch shares as a listener, runs the calls other than watch one at a time, and when the host can't be reached answers instagramSessionHostDown without opening a session of its own?"),
+    'REQ-INSTAGRAM-10': noul("Does instagramPostCommand refuse --aiLabel with aiLabelUnsupported, refuse a missing or non-MP4/MOV video, a caption over 2200 characters, 30 hashtags or 20 @mentions, more than 20 tags, a tag that isn't a handle and a missing or non-JPEG cover before any call, refuse --live without --approvedBy, make a dry run that calls nothing without --live, and post with --live only through the engine's post action, which repeats those checks and posts through instagrapi's clip_upload with the tagged handles as usertags, answering the Reel's https://www.instagram.com/reel/<code>/ link or reelRefused with nothing retried?"),
     'REQ-INSTAGRAM-04': noul('Is instagram listed in PLATFORMS and PLATFORM_SITES, and does DIRECT_ROUTES have a instagramSession route for platform instagram?'),
     unspecifiedBehavior: noul('Does the Instagram code call Instagram outside the engine and its governor, or record anything but the answer Instagram gave, by a route the specification does not describe?'),
   },

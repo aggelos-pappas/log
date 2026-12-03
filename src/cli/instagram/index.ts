@@ -1,3 +1,6 @@
+import { existsSync, statSync } from "node:fs";
+import { resolve } from "node:path";
+import { isErrorCode } from "../../errors/catalog/index.ts";
 import { findInstagramAccount, recordInstagramSession, instagramGate } from "../../instagram/account/session/index.ts";
 import type { PlatformAccount, PlatformAnswer } from "../../platformKit/session/index.ts";
 import { JSON_FLAG, numberOf, parseArgs, parserSpecOf, refuse, refuseGated, refuseError, refuseInput } from "../runner/helpers/index.ts";
@@ -395,6 +398,98 @@ export const instagramWatchCommand: Command = {
       return { code, stdout: `log instagram watch: ${account.accountName}: ${seen.length} message(s) pushed in ${run.answer.watchedSeconds ?? seconds} s, nothing polled.` };
     } catch (error) {
       return refuseError("instagram watch", error);
+    }
+  },
+};
+
+const REEL_CAPTION_MAX = 2200;
+const REEL_HASHTAGS_MAX = 30;
+const REEL_TAGS_MAX = 20;
+const REEL_HASHTAG = /(?<![\w&#])#\w+/g;
+const REEL_MENTION = /(?<![\w.@])@[A-Za-z0-9_.]+/g;
+const REEL_HANDLE = /^[A-Za-z0-9_.]{1,30}$/;
+export const INSTAGRAM_AI_LABEL_UNSUPPORTED = "the vendored instagrapi has no per-post AI label: clip_upload and clip_configure send no AI-info field, and log has no recording of the one Instagram's app sends, so nothing is posted rather than posting it unlabelled";
+
+export const INSTAGRAM_POST_USAGE = [
+  'Usage: log instagram post --account <accountName> --video <path> --caption "<caption>" [--cover <image.jpg>] [--tag <handle> ...] [--aiLabel] [--approvedBy <who>] [--live] [--json]',
+  "Posts one video as an Instagram Reel on the direct-API engine (vendor/instagrapi clip_upload, no browser): upload_settings, the video to rupload_igvideo, the cover through photo_rupload, then media/configure_to_clips with the caption and the people tagged. Without --cover a frame one second in is cut as the cover.",
+  "A dry run unless --live, which needs --approvedBy (rule 8). Instagram's answer decides: the configured media's code is the Reel, https://www.instagram.com/reel/<code>/, and anything else stops the run with nothing retried (rule 94).",
+  "The caption takes at most 2200 characters, 30 hashtags and 20 @mentions; --tag takes at most 20 handles (repeat it, or separate with commas). --aiLabel is refused: the vendored instagrapi has no per-post AI label, so log will not post a Reel the owner wanted labelled without it.",
+].join("\n");
+
+const INSTAGRAM_POST_INPUT: CommandInput = {
+  forms: [
+    {
+      words: [],
+      summary: "Post one video as an Instagram Reel with no browser; a dry run unless --live",
+      positionals: [],
+      flags: [
+        { name: "account", kind: "string", required: true, description: "The INSTAGRAM socialAccount's accountName (its handle)" },
+        { name: "video", kind: "string", required: true, description: "The video file to post (MP4 or MOV)" },
+        { name: "caption", kind: "string", required: true, description: "The Reel's caption: at most 2200 characters, 30 hashtags and 20 @mentions" },
+        { name: "cover", kind: "string", description: "The cover image (JPEG); without it a frame one second in is used" },
+        { name: "tag", kind: "list", description: "Instagram handles to tag in the Reel, at most 20 (repeat --tag, or separate with commas)" },
+        { name: "aiLabel", kind: "boolean", description: "Ask for Instagram's AI label: refused, the vendored instagrapi cannot set it" },
+        { name: "approvedBy", kind: "string", approval: true, description: "Who approved it: needed with --live (rule 8)" },
+        { name: "live", kind: "boolean", live: true, description: "Post it on Instagram, only when the owner asked (rule 8); without it a dry run contacts nothing" },
+        JSON_FLAG,
+      ],
+    },
+  ],
+};
+
+export const instagramPostCommand: Command = {
+  usage: INSTAGRAM_POST_USAGE,
+  platform: "instagram",
+  name: "post",
+  effect: "write",
+  input: INSTAGRAM_POST_INPUT,
+  summary: "Post one video as an Instagram Reel on the direct-API engine, with no browser; a dry run unless --live",
+  args: '--account <a> --video <path> --caption "<caption>" [--cover <image.jpg>] [--tag <handle> ...] [--aiLabel] [--approvedBy <who>] [--live] [--json]',
+  async run(context, argv) {
+    const parsed = parseArgs(argv, parserSpecOf(INSTAGRAM_POST_INPUT));
+    if (!parsed.ok) return refuseInput("instagram post", parsed.error, INSTAGRAM_POST_USAGE);
+    if (parsed.positionals.length) return { code: 1, error: "inputInvalid", stderr: `log instagram post: takes no words, only flags\n${INSTAGRAM_POST_USAGE}` };
+    const ref = parsed.flags["account"];
+    const videoFlag = parsed.flags["video"];
+    const caption = parsed.flags["caption"];
+    if (typeof ref !== "string" || typeof videoFlag !== "string" || typeof caption !== "string") return { code: 1, error: "inputInvalid", stderr: `log instagram post: --account, --video and --caption are needed\n${INSTAGRAM_POST_USAGE}` };
+    if (parsed.flags["aiLabel"] === true) return refuse("instagram post", "aiLabelUnsupported", INSTAGRAM_AI_LABEL_UNSUPPORTED);
+    const tags = [...new Set(((parsed.values["tag"] as string[] | undefined) ?? []).map((t) => t.replace(/^@/, "")))];
+    const video = resolve(videoFlag);
+    if (!existsSync(video) || !statSync(video).isFile()) return refuse("instagram post", "videoMissing", `no such video file ${video}`);
+    if (!/\.(mp4|mov)$/i.test(video)) return refuse("instagram post", "videoTypeUnsupported", `${video} is not an MP4 or MOV`);
+    if (caption.length > REEL_CAPTION_MAX) return refuse("instagram post", "captionTooLong", `the caption is ${caption.length} characters; Instagram takes at most ${REEL_CAPTION_MAX}`);
+    const hashtags = caption.match(REEL_HASHTAG)?.length ?? 0;
+    if (hashtags > REEL_HASHTAGS_MAX) return refuse("instagram post", "hashtagsTooMany", `the caption has ${hashtags} hashtags; Instagram takes at most ${REEL_HASHTAGS_MAX}`);
+    const mentions = caption.match(REEL_MENTION)?.length ?? 0;
+    if (mentions > REEL_TAGS_MAX || tags.length > REEL_TAGS_MAX) return refuse("instagram post", "tagsTooMany", `${tags.length} people tagged and ${mentions} @mentions in the caption; Instagram takes at most ${REEL_TAGS_MAX} of each`);
+    const badTags = tags.filter((t) => !REEL_HANDLE.test(t));
+    if (badTags.length) return refuse("instagram post", "tagInvalid", `not Instagram handles: ${badTags.join(", ")}`);
+    const coverFlag = parsed.flags["cover"];
+    const cover = typeof coverFlag === "string" ? resolve(coverFlag) : null;
+    if (cover && (!existsSync(cover) || !statSync(cover).isFile())) return refuse("instagram post", "coverMissing", `no such cover image ${cover}`);
+    if (cover && !/\.(jpe?g)$/i.test(cover)) return refuse("instagram post", "coverTypeUnsupported", `${cover} is not a JPEG`);
+    const live = parsed.flags["live"] === true;
+    const approvedBy = typeof parsed.flags["approvedBy"] === "string" ? parsed.flags["approvedBy"].trim() : "";
+    if (live && !approvedBy) return refuse("instagram post", "notApproved", "--live needs --approvedBy <who> (rule 8)");
+    const sizeKb = Math.round(statSync(video).size / 1024);
+    try {
+      const account = await findInstagramAccount(context.accounts, ref);
+      const gate = instagramGate(account);
+      if (!gate.ok) return refuse("instagram post", gate.code === "accountDeactivated" ? "accountNotUsable" : gate.code, gate.detail);
+      if (!live && parsed.flags["json"]) return { code: 0, stdout: JSON.stringify({ engine: "directApi", platform: "instagram", account: account.accountName, ok: true, dryRun: true, video, sizeKb, caption, cover, tags, aiLabel: false }, null, 2) };
+      if (!live) return { code: 0, stdout: `log instagram post: dry run: ${account.accountName} would post ${video} (${sizeKb} KB) as a Reel with the caption "${caption}"${cover ? `, the cover ${cover}` : ", a cover cut one second in"}${tags.length ? `, tagging ${tags.map((t) => `@${t}`).join(", ")}` : ""}, and no AI label. Nothing was sent. --live --approvedBy <who> does it (rule 8).` };
+      if (!context.directInstagram) return { code: 1, error: "commandFailed", stderr: "log instagram post: the direct-API engine isn't wired in this context" };
+      context.err(`${account.accountName}: uploading ${sizeKb} KB and posting it as a Reel on the direct-API engine (instagrapi clip_upload), no browser (approved by ${approvedBy})`);
+      const run = context.directInstagram(account, { action: "post", live: true, approvedBy, video, caption, ...(cover ? { cover } : {}), tags });
+      for (const line of await recordInstagramSession(context.accounts, account, run, context.now?.() ?? new Date())) context.err(line);
+      const answer = run.answer;
+      if (!answer.ok) return { code: 1, error: isErrorCode(answer.code) ? answer.code : "reelRefused", stderr: `log instagram post: ${account.accountName}: ${answer.code}: ${answer.detail ?? ""}. Nothing is retried (rule 94).` };
+      if (parsed.flags["json"]) return { code: 0, stdout: JSON.stringify({ engine: "directApi", platform: "instagram", account: account.accountName, mediaCode: answer["mediaCode"], mediaId: answer["mediaId"], url: answer["url"], tags: answer["tags"] ?? tags, aiLabel: false }, null, 2) };
+      return { code: 0, stdout: `log instagram post: posted on ${account.accountName}: ${answer["url"]} (media ${answer["mediaId"]}), with no AI label` };
+    } catch (error) {
+      return refuseError("instagram post", error);
     }
   },
 };

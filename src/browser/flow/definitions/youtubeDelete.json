@@ -1,0 +1,68 @@
+{
+  "name": "youtubeDelete",
+  "platform": "youtube",
+  "summary": "Delete one of the account's own YouTube videos for good from its YouTube Studio edit page: Options, Delete, then in \"Permanently delete this video?\" Tab to the \"I understand\" checkbox and Space to tick it (the mouse can't land on it), then Delete forever. Reads the internal API: video/delete must answer success true (rule 73). Deletes on YouTube (--live); there is no undo.",
+  "effect": "delete",
+  "params": [
+    { "name": "videoId", "kind": "text", "description": "the video's id (the 11 characters after watch?v= or in its Studio link); log youtube delete fills it from --id" }
+  ],
+  "steps": [
+    {
+      "id": "s01_gotoEdit",
+      "action": "goto",
+      "url": "https://studio.youtube.com/video/{videoId}/edit",
+      "recorded": { "step": "22_gotoHttpsStudioYoutube", "ms": 7000, "reaEvidenceId": null, "requests": ["youtubeiV1CreatorGetCreatorVideos"] }
+    },
+    {
+      "id": "s02_dwell",
+      "action": "dwell",
+      "args": ["2-4"],
+      "recorded": { "step": "23_wait3s", "ms": 3000, "reaEvidenceId": null, "requests": [] }
+    },
+    {
+      "id": "s03_clickOptions",
+      "action": "click",
+      "role": "button",
+      "name": "Options",
+      "recorded": { "step": "24_clickroleButtonOptions", "ms": 3000, "reaEvidenceId": null, "requests": [] }
+    },
+    {
+      "id": "s04_clickDelete",
+      "action": "click",
+      "role": "menuitem",
+      "name": "Delete",
+      "recorded": { "step": "25_clickE493", "ms": 3000, "reaEvidenceId": null, "requests": [] }
+    },
+    {
+      "id": "s05_dwell",
+      "action": "dwell",
+      "args": ["2-3"],
+      "recorded": { "step": "26_wait3s", "ms": 3000, "reaEvidenceId": null, "requests": [] }
+    },
+    {
+      "id": "s06_pressTab",
+      "action": "press",
+      "args": ["Tab"],
+      "recorded": { "step": "27_pressTab", "ms": 1000, "reaEvidenceId": null, "requests": [] }
+    },
+    {
+      "id": "s07_pressSpace",
+      "action": "press",
+      "args": ["Space"],
+      "recorded": { "step": "28_pressSpace", "ms": 1000, "reaEvidenceId": null, "requests": [] }
+    },
+    {
+      "id": "s08_deleteForever",
+      "action": "click",
+      "role": "button",
+      "name": "Delete forever",
+      "within": "Permanently delete this video?",
+      "expect": "youtubeiV1VideoDelete",
+      "answers": [
+        { "call": "youtubeiV1VideoDelete", "says": [ { "answer": "success", "is": true } ] }
+      ],
+      "recorded": { "step": "41_clickroleButtonDeleteForever", "ms": 3000, "reaEvidenceId": null, "requests": ["youtubeiV1VideoDelete", "youtubeiV1CreatorCheckCreatorBulkDelete"] }
+    }
+  ],
+  "source": { "runDir": "~/.logCli/runs/inspect/20261203T205029_deepArchiveFilms", "account": "deepArchiveFilms", "builtAt": "2026-12-03T21:30:00.000Z" }
+}

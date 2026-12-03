@@ -22,6 +22,7 @@ from platformKit import timing
 IDLE_SECONDS = 1800
 START_WAIT_SECONDS = 30.0
 CALL_SECONDS = 180.0
+POST_SECONDS = 1800.0
 REQUEST_LIMIT = 16 * 1024 * 1024
 CODE_ROOTS = (ROOT / "instagramApi", ROOT / "platformKit", ROOT.parent / "vendor" / "instagrapi" / "instagrapi")
 
@@ -273,12 +274,12 @@ def call(spec: dict[str, Any]) -> dict[str, Any]:
     try:
         return round_trip(sock, info, spec, account)
     except (socket.timeout, TimeoutError):
-        return {"ok": False, "code": "instagramSessionHostTimedOut", "detail": f"the Instagram session for {account} (pid {info.get('pid')}) didn't answer {spec.get('action')} within {int(CALL_SECONDS)} s; nothing was retried, and a send may still finish there, so read the thread before sending again", "loginState": "unknown"}
+        return {"ok": False, "code": "instagramSessionHostTimedOut", "detail": f"the Instagram session for {account} (pid {info.get('pid')}) didn't answer {spec.get('action')} within {int(POST_SECONDS if spec.get('action') == 'post' else CALL_SECONDS)} s; nothing was retried, and a send may still finish there, so read the thread before sending again", "loginState": "unknown"}
 
 
 def round_trip(sock: socket.socket, info: dict[str, Any], spec: dict[str, Any], account: str) -> dict[str, Any]:
     with sock, timing.span("host.roundTrip"):
-        sock.settimeout(None if spec.get("action") == "watch" else CALL_SECONDS)
+        sock.settimeout(None if spec.get("action") == "watch" else POST_SECONDS if spec.get("action") == "post" else CALL_SECONDS)
         sent = {**spec, "trace": timing.child_trace(spec.get("trace"))}
         sock.sendall((json.dumps({"token": info["token"], "spec": sent}) + "\n").encode("utf-8"))
         for line in sock.makefile("r", encoding="utf-8"):

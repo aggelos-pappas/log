@@ -144,6 +144,7 @@ export const COMMAND_INDEX: CommandIndexEntry[] = [
   { name: "dms", platform: "instagram", module: "src/cli/instagram/index.ts", exportName: "instagramDmsCommand" },
   { name: "send", platform: "instagram", module: "src/cli/instagram/index.ts", exportName: "instagramSendCommand" },
   { name: "watch", platform: "instagram", module: "src/cli/instagram/index.ts", exportName: "instagramWatchCommand", longRunning: true },
+  { name: "post", platform: "instagram", module: "src/cli/instagram/index.ts", exportName: "instagramPostCommand" },
   { name: "react", platform: "instagram", module: "src/cli/react/index.ts", exportName: "instagramReactCommand" },
   { name: "voice", platform: "instagram", module: "src/cli/voiceNote/index.ts", exportName: "instagramVoiceCommand" },
   { name: "voice", platform: "twitter", module: "src/cli/voiceNote/index.ts", exportName: "twitterVoiceCommand" },
@@ -154,4 +155,8 @@ export const COMMAND_INDEX: CommandIndexEntry[] = [
   { name: "delete", platform: "tiktok", module: "src/cli/tiktok/index.ts", exportName: "tiktokDeleteCommand" },
   { name: "search", platform: "tiktok", module: "src/cli/tiktok/index.ts", exportName: "tiktokSearchCommand" },
   { name: "scrape", platform: "tiktok", module: "src/cli/tiktok/index.ts", exportName: "tiktokScrapeCommand" },
+  { name: "session", platform: "youtube", module: "src/cli/youtube/index.ts", exportName: "youtubeSessionCommand" },
+  { name: "post", platform: "youtube", module: "src/cli/youtube/index.ts", exportName: "youtubePostCommand" },
+  { name: "delete", platform: "youtube", module: "src/cli/youtube/index.ts", exportName: "youtubeDeleteCommand" },
+  { name: "cookies", platform: "youtube", module: "src/cli/youtube/index.ts", exportName: "youtubeCookiesCommand", terminalOnly: "reads a studio.youtube.com request copied as cURL off the clipboard after a Clack prompt and checks it with YouTube Studio before saving. Run `log youtube cookies save --account <accountName>` in a terminal." },
 ]

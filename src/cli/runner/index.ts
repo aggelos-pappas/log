@@ -68,11 +68,12 @@ import { redditPostCommand, redditReadCommand, redditReplyCommand, redditSession
 import { discordChannelsCommand, discordChatsCommand, discordDeleteCommand, discordFriendCommand, discordPostsCommand, discordReadCommand, discordSearchCommand, discordSendCommand, discordServersCommand, discordSessionCommand, discordWatchCommand } from "../discord/index.ts";
 import { linkedinConnectCommand, linkedinCookiesCommand, linkedinDeleteCommand, linkedinInboxCommand, linkedinPostsCommand, linkedinLikeCommand, linkedinMessageCommand, linkedinMessagesCommand, linkedinRepostCommand, linkedinPostCommand, linkedinSessionCommand, linkedinSuggestionsCommand } from "../linkedin/index.ts";
 import { slackChatsCommand, slackCookiesCommand, slackReadCommand, slackSendCommand, slackSessionCommand, slackWatchCommand, slackWorkspacesCommand } from "../slack/index.ts";
-import { instagramDmsCommand, instagramSendCommand, instagramSessionCommand, instagramWatchCommand } from "../instagram/index.ts";
+import { instagramDmsCommand, instagramPostCommand, instagramSendCommand, instagramSessionCommand, instagramWatchCommand } from "../instagram/index.ts";
 import { discordReactCommand, instagramReactCommand, slackReactCommand, twitterReactCommand } from "../react/index.ts";
 import { saidByCommand } from "../saidBy/index.ts";
 import { tiktokDeleteCommand, tiktokPostCommand, tiktokSessionCommand, tiktokStatsCommand } from "../tiktok/index.ts";
 import { tiktokSearchCommand, tiktokScrapeCommand } from "../tiktok/index.ts";
+import { youtubeCookiesCommand, youtubeDeleteCommand, youtubePostCommand, youtubeSessionCommand } from "../youtube/index.ts";
 
 export * from "./helpers/index.ts";
 export { ALIASES, createContext, defaultSendInspect, runFast, takeProxyMs } from "./client.ts";
@@ -215,6 +216,7 @@ export const COMMANDS: Command[] = [
   instagramDmsCommand,
   instagramSendCommand,
   instagramWatchCommand,
+  instagramPostCommand,
   instagramReactCommand,
   instagramVoiceCommand,
   twitterVoiceCommand,
@@ -225,6 +227,10 @@ export const COMMANDS: Command[] = [
   tiktokDeleteCommand,
   tiktokSearchCommand,
   tiktokScrapeCommand,
+  youtubeSessionCommand,
+  youtubePostCommand,
+  youtubeDeleteCommand,
+  youtubeCookiesCommand,
 ];
 
 export async function runCli(argv: string[], context?: Partial<CommandContext>): Promise<number> {
