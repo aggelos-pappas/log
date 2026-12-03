@@ -3743,6 +3743,28 @@ class Client:
         sent = await self.send_xchat_message(conversation_id, '', [attachment], key, message_id)
         return {**sent, 'media': uploaded, 'duration_ms': int(duration_ms), 'filename': filename}
 
+    async def send_xchat_media(self, conversation_id: str, data: bytes, filename: str, media_type: int, text: str = '', width: int = 0, height: int = 0, duration_ms: int | None = None, content_type: str = 'application/octet-stream', key: tuple[str, bytes] | None = None) -> dict:
+        """
+        Sends one file (an image, gif, video or other file) in an X Chat
+        conversation the way X's chat app does: the file is encrypted with the
+        conversation key, uploaded with :func:`upload_xchat_media` under the
+        message's own id, then sent as that message's one media attachment,
+        with ``text`` alongside it.
+
+        ``media_type`` is X Chat's ``MediaType``: 1 image, 2 gif, 3 video,
+        4 audio, 5 file.
+        """
+        from uuid import uuid4
+
+        key = key or await self.xchat_latest_key(conversation_id)
+        message_id = str(uuid4())
+        uploaded = await self.upload_xchat_media(conversation_id, data, content_type, key[1], message_id)
+        attachment = {'attachment_type': 'media', 'media_hash_key': uploaded['media_hash_key'], 'width': int(width or 0), 'height': int(height or 0), 'filesize_bytes': len(data), 'filename': filename, 'media_type': int(media_type)}
+        if duration_ms:
+            attachment['duration_millis'] = int(duration_ms)
+        sent = await self.send_xchat_message(conversation_id, text, [attachment], key, message_id)
+        return {**sent, 'media': uploaded, 'filename': filename, 'media_type': int(media_type)}
+
     async def get_xchat_media(self, conversation_id: str, media_hash_key: str, key_version: str) -> bytes:
         """
         Downloads one X Chat media attachment and opens it, the way X's chat
