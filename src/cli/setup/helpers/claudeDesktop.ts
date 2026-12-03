@@ -1,6 +1,6 @@
 import { copyFileSync, existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import type { SetupStep } from "./plan.ts";
 
 export const CLAUDE_DESKTOP_SERVER = "logView";
@@ -43,7 +43,10 @@ export const claudeDesktopDeps = {
     renameSync(pending, path);
   },
   backup: (path: string, now: Date): void => copyFileSync(path, `${path.replace(/\.json$/, "")}.backup-${now.toISOString().replace(/[:.]/g, "")}.json`),
-  logMcp: (): string | null => Bun.which("logMcp"),
+  server: (): { command: string; args: string[] } | null => {
+    const script = resolve(import.meta.dir, "..", "..", "..", "..", "bin", "logMcp.ts");
+    return existsSync(script) ? { command: process.execPath, args: [script] } : null;
+  },
 };
 
 export function claudeDesktopDirs(): string[] {
@@ -70,9 +73,9 @@ function sameEntry(given: unknown, entry: ClaudeDesktopEntry): boolean {
 }
 
 export function installClaudeDesktop(dryRun = false, now: Date = new Date()): ClaudeDesktopResult | null {
-  const command = claudeDesktopDeps.logMcp();
-  if (!command) return null;
-  const entry: ClaudeDesktopEntry = { command, args: [], env: {} };
+  const server = claudeDesktopDeps.server();
+  if (!server) return null;
+  const entry: ClaudeDesktopEntry = { ...server, env: {} };
   const paths: string[] = [];
   const changed: string[] = [];
   for (const dir of claudeDesktopDirs()) {
