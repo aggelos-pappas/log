@@ -23,8 +23,8 @@ flowchart TD
 | --- | --- | --- | --- |
 | 0 | Read the TikTok guide and select the saved account | `getGuide` { useCase: "tiktok/videoResearch" } | The account and query or canonical video URL are known |
 | 1 | Open the saved account browser for a query | `inspectStart` { account, url: "https://www.tiktok.com/", detach: true } | The session is open. If the call returns a job, follow it to completion before exporting |
-| 2 | Export full details or preview video cards | `tiktokScrapeLive` { account, query, output, confirmLive: true, json: true } or `tiktokScrape` { account, url, output, json: true }. Run search alone from the terminal with `log tiktok search --account <name> --query <text> --live --json` | Follow any job until it stops. The export records videos, failures, pending links, extractionComplete and coverage |
-| 3 | Report the evidence and limits | the reply to the owner | Give the output path, extracted count, failures and incomplete coverage. |
+| 2 | Export full details or preview video cards | `tiktokScrapeLive` { account, query, output, confirmLive: true, json: true } or `tiktokScrape` { account, url, output, json: true }. Run search alone from the terminal with `log tiktok search --account <name> --query <text> --live --json` | Follow any job until it stops. An export records videos, failures, pending links, extractionComplete and coverage; a standalone search returns its video cards in source order |
+| 3 | Report the evidence and limits | the reply to the owner | For an export, give the output path, extracted count, failures and incomplete coverage. For a standalone search, report the returned cards and the search limits; no export path or extraction result is expected |
 
 For a query export, Log discovers matching videos in the open browser. Use the saved account, literal query and requested output path. Use now: true only when the owner requests skipping the launch gap.
 

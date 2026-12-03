@@ -9,7 +9,7 @@ export const TIKTOK_SCRAPE_USAGE = 'Usage: log tiktok scrape --account <name> (-
 export const TIKTOK_SCRAPE_INPUT: CommandInput = { forms: [{ words: [], positionals: [], liveEffect: 'write', summary: 'Export TikTok video details', flags: [
   { name: 'live', kind: 'boolean', live: true, description: 'Authorize browser input' },
   { name: 'account', kind: 'string', required: true, description: 'Saved TikTok account' },
-  { name: 'query', kind: 'string', description: 'Text or hashtag' },
+  { name: 'query', kind: 'string', liveOnly: true, description: 'Text or hashtag' },
   { name: 'url', kind: 'string', description: 'TikTok video or photo URL' },
   { name: 'limit', kind: 'integer', min: 1, max: 100, description: 'Video limit (default 20)' },
   { name: 'pages', kind: 'integer', min: 1, max: 10, description: 'Search batches (default 1)' },

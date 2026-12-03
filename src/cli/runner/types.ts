@@ -69,6 +69,7 @@ export interface FlagSpec {
   values?: readonly string[];
   required?: boolean;
   live?: true;
+  liveOnly?: true;
   bypass?: true;
   global?: true;
   min?: number;

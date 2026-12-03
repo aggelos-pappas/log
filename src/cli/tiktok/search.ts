@@ -58,14 +58,14 @@ export const tiktokSearchCommand: Command = {
         }
         const url = matchingSearchLocation(step.folder, query)
         if (!url) return refuseInput('tiktok search', 'TikTok did not open results for the submitted query')
-        if (action[0] === 'submitSearch' && url.pathname !== '/search/video') {
+        if (url.pathname !== '/search/video') {
+          if (action[0] !== 'submitSearch') return refuseInput('tiktok search', 'TikTok did not open video results')
           const tab = found.snapshot.match(/- (?:tab|link|button) "Videos"[^\n]*?\[ref=([^\]]+)\]/i)
           if (!tab) return refuseInput('tiktok search', 'TikTok Videos tab was unavailable')
           action = ['click', tab[1]]
           selectingVideos = true
           continue
         }
-        if (selectingVideos && url.pathname !== '/search/video' && !/- tab "Videos"[^\n]*\[selected\]/i.test(found.snapshot)) return refuseInput('tiktok search', 'TikTok did not open video results')
         batches++
         context.err(`${account.accountName}: TikTok search ${JSON.stringify(query)}, browser batch ${batches}/${pages}`)
         action = ['scroll', '3', '600']

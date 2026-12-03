@@ -46,10 +46,11 @@ function formTools(command: Command, form: InputForm): CommandTool[] {
   const tool = formToolName(command, form);
   const effect = form.effect ?? command.effect;
   const liveFlags = form.flags.filter((f) => f.live);
-  const plain: InputForm = { ...form, flags: form.flags.filter((f) => !f.live) };
+  const plain: InputForm = { ...form, flags: form.flags.filter((f) => !f.live && !f.liveOnly) };
+  const liveForm: InputForm = { ...form, flags: form.flags.filter((f) => !f.live) };
   const tools: CommandTool[] = [{ tool, command, form: plain, live: false, forced: [], effect }];
   const liveEffect = form.liveEffect ?? effect;
-  if (liveFlags.length === 1) tools.push({ tool: `${tool}${LIVE_SUFFIX}`, command, form: plain, live: true, forced: [liveFlags[0].name], effect: liveEffect });
+  if (liveFlags.length === 1) tools.push({ tool: `${tool}${LIVE_SUFFIX}`, command, form: liveForm, live: true, forced: [liveFlags[0].name], effect: liveEffect });
   if (liveFlags.length > 1) tools.push({ tool: `${tool}${LIVE_SUFFIX}`, command, form, live: true, forced: [], effect: liveEffect });
   return tools;
 }

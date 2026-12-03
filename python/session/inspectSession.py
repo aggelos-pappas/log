@@ -285,6 +285,8 @@ FEED_POSTS_JS = """() => {
   return out;
 }"""
 
+SEARCH_EDITABLE = "input:not([readonly]):not(:disabled), textarea:not([readonly]):not(:disabled), [contenteditable]:not([contenteditable=false])"
+
 class Inspector:
     def __init__(self, config: dict[str, Any]) -> None:
         self.config = config
@@ -433,22 +435,17 @@ class Inspector:
 
     async def activateSearchField(self, field: Any):
         page = self.page
-        search = page.get_by_role("searchbox", name="Search", exact=True).or_(
-            page.get_by_role("textbox", name="Search", exact=True)
-        ).or_(page.get_by_role("combobox", name="Search", exact=True))
-        editable = search.and_(page.locator(
-            "input:not([readonly]):not(:disabled), textarea:not([readonly]):not(:disabled), "
-            "[contenteditable]:not([contenteditable=false])"
-        ))
-        if await field.and_(editable).count() and await field.is_editable(timeout=5000):
-            await field.focus(timeout=5000)
+        editable = page.locator(SEARCH_EDITABLE)
+        target = field.and_(editable)
+        if await target.count() and await target.is_editable(timeout=5000):
+            await target.focus(timeout=5000)
         else:
             await self.mouse.click(field)
-        active = editable.and_(page.locator(":focus"))
-        await active.wait_for(state="visible", timeout=5000)
-        if not await active.is_editable(timeout=5000):
+            target = page.locator(":focus").and_(editable)
+        await target.wait_for(state="visible", timeout=5000)
+        if not await target.is_editable(timeout=5000):
             raise RuntimeError("Focused search field is not editable")
-        return active
+        return target
 
     async def solve_text_captcha(self) -> None:
         image = await self.first_visible('img[src*="captcha"], [id*="captcha"] img, [class*="captcha"] img')
