@@ -62,7 +62,7 @@ export function mediaByPath(paths: readonly string[]): Map<string, MediaRow> {
 }
 
 export function mediaLine(row: MediaRow): string {
-  const view = row.preview ? ` (picture: media view ${row.id})` : ''
+  const view = row.preview || fileImageOf(row) ? ` (picture: media view ${row.id})` : ''
   if (row.status === 'described' && row.description) return capped(`[${row.kind} ${row.name}: ${row.description}]`) + view
   if (row.kind === 'audio') {
     const heard = transcriptOfHash(row.sha256)
@@ -170,10 +170,18 @@ export async function describeRow(row: MediaRow, describer: Describer | Understa
   return labelled
 }
 
-export function mediaView(id: number): { row: MediaRow; line: string; image: { data: string; mimeType: string } | null } | null {
-  const row = (db().prepare('SELECT * FROM media WHERE id = ?').get(id) as MediaRow | null) ?? null
+const IMAGE_MIME: Readonly<Record<string, string>> = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.gif': 'image/gif', '.bmp': 'image/bmp' }
+
+export function fileImageOf(row: MediaRow): { data: string; mimeType: string } | null {
+  const mimeType = row.path ? IMAGE_MIME[extname(row.path).toLowerCase()] : undefined
+  if (!row.path || !mimeType || !existsSync(row.path)) return null
+  return { data: readFileSync(row.path).toString('base64'), mimeType }
+}
+
+export function mediaView(key: number | string): { row: MediaRow; line: string; image: { data: string; mimeType: string } | null } | null {
+  const row = typeof key === 'number' ? ((db().prepare('SELECT * FROM media WHERE id = ?').get(key) as MediaRow | null) ?? null) : (mediaByPath([key]).get(key) ?? null)
   if (!row) return null
-  return { row, line: mediaLine(row), image: row.preview ? { data: Buffer.from(row.preview).toString('base64'), mimeType: row.previewMime ?? 'image/jpeg' } : null }
+  return { row, line: mediaLine(row), image: row.preview ? { data: Buffer.from(row.preview).toString('base64'), mimeType: row.previewMime ?? 'image/jpeg' } : fileImageOf(row) }
 }
 
 export async function runDescriber(options: { load: () => Promise<Describer | Describer[]>; transcriber?: Transcriber | null; tools?: Tools; embed?: (texts: string[]) => Promise<ArrayLike<number>[]>; embedModel?: { model: string; dimensions: number }; log?: (line: string) => void; sleep?: (ms: number) => Promise<void>; stopped?: () => boolean; memoryMb?: () => number; ceilingMb?: number }): Promise<{ ok: true; described: number } | { ok: false; reason: string }> {
@@ -222,7 +230,7 @@ export async function runDescriber(options: { load: () => Promise<Describer | De
   }
 }
 
-export function enqueueAttachments(message: { platform: string; account: string; conversationId: string; at: string; text: string }, attachments: readonly { name?: string; type?: string; path?: string | null }[] | undefined, now: Date = new Date()): MediaRow[] {
+export function enqueueAttachments(message: { platform: string; account: string; conversationId: string; at: string; text: string; id?: string | null }, attachments: readonly { name?: string; type?: string; path?: string | null }[] | undefined, now: Date = new Date()): MediaRow[] {
   const eventId = eventIdOf(message)
   return (attachments ?? []).filter((a) => a.name).map((a) => enqueueMedia({ eventId, platform: message.platform, account: message.account, conversationId: message.conversationId, name: String(a.name), type: a.type ?? '', path: a.path ?? null }, now)).filter((r): r is MediaRow => !!r)
 }

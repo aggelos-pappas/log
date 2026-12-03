@@ -23,7 +23,7 @@ export const MEDIA_INPUT: CommandInput = {
     { words: ["describer"], summary: "Run the one media describer on this machine: the vision model loaded once, describing the queue one item at a time", positionals: [], flags: [JSON_FLAG] },
     { words: ["describe"], summary: "Queue one local image or video for the describer and wait for its description", positionals: [{ name: "path", kind: "string", required: true, description: "The image or video file" }], flags: [{ name: "wait", kind: "number", min: 0, description: "How long to wait for the description, in seconds, default 120" }, JSON_FLAG] },
     { words: ["status"], summary: "The media queue: how many wait, are described, not described yet or failed, and whether the describer runs", positionals: [], flags: [JSON_FLAG] },
-    { words: ["view"], summary: "One media item: what it is as text, and its kept preview picture (returned as an image over MCP)", positionals: [{ name: "id", kind: "string", required: true, description: "The media id, from a line's (picture: media view <id>)" }], flags: [JSON_FLAG] },
+    { words: ["view"], summary: "One media item: what it is as text, and its kept preview picture (returned as an image over MCP)", positionals: [{ name: "id", kind: "string", required: true, description: "The media id, from a line's (picture: media view <id>), or the saved file's path" }], flags: [JSON_FLAG] },
   ],
 };
 
@@ -62,8 +62,8 @@ export const mediaCommand: Command = {
         return { code: 0, stdout: `log media status: ${Object.entries(queue).map(([k, n]) => `${n} ${k}`).join(", ") || "nothing queued yet"}; describer ${owner && owner.status !== "stopped" ? `pid ${owner.pid}, last beat ${owner.heartbeat}` : "not running"}` };
       }
       if (sub === "view") {
-        const id = Number(parsed.positionals[0]);
-        const found = Number.isInteger(id) ? mediaView(id) : null;
+        const given = String(parsed.positionals[0] ?? "");
+        const found = /^\d+$/.test(given) ? mediaView(Number(given)) : given ? mediaView(resolve(given)) : null;
         if (!found) return refuse("media view", "mediaInvalid", `no media item ${String(parsed.positionals[0])}`);
         if (found.image) context.image?.(found.image.data, found.image.mimeType);
         const about = { id: found.row.id, platform: found.row.platform, account: found.row.account, kind: found.row.kind, name: found.row.name, status: found.row.status, line: found.line, durationMs: found.row.durationMs ?? null, width: found.row.width ?? null, height: found.row.height ?? null, scenes: found.row.scenes ? JSON.parse(found.row.scenes) : null, transcript: found.row.transcript ?? null, preview: found.image ? { mimeType: found.image.mimeType, bytes: found.row.preview!.length } : null };
