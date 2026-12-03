@@ -144,6 +144,8 @@ For platform work, read the relevant skill/use-case and current domain spec. Pla
 
 178. 2026-11-13 · Real people's names, handles, DMs and money never go in tracked files: this repo is public. Anecdotes are anonymised, or marked `<!-- private -->` … `<!-- /private -->` so the site and skill sync drop them (the source stays public, so a private block still holds no real names), and `check:privacy` must pass on every commit and push.
 
+179. 2026-12-04 · Draw what an answer is about with log's GenUI, unasked: a person as a `person` card, people as `people` or `reachOut`, a history as a `timeline`, figures as `kpis` or a `table` (`showBlocks`, `report`), after reading their chats on every platform.
+
 ## Checks
 
 Use targeted document/source checks appropriate to the task. Do not add or run application tests unless asked. When committing or pushing, follow the existing hooks and commit-log procedure; do not disable them. SubQ is excluded from automatic gates under rule 170.

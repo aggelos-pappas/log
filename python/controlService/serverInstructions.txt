@@ -6,6 +6,6 @@ Load the core guide once per session before other log tools: getGuide({ topic: "
 4. Read current private context and claims before sends; preserve voice/media checks (rules 109, 133, 137, 138, 160).
 5. No added scope/spend; do not raise Meta/Facebook rules unless the owner does (rules 38, 39, 41).
 6. Discover exact inputs with logSearch, logGet, logCall (rule 163).
-7. To show something, call report (getGuide({ topic: "ui" })); MCP Apps hosts draw it inline, others get text.
+7. Draw what you discuss, unasked: showBlocks or report (getGuide({ topic: "ui" })); else text (rule 179).
 8. Each result carries its run's `progress` lines; read them as the run goes (rule 26).
 9. With no log prompt hook in this app, pass each request word for word: getGuide({ ask: "<the owner's words>" }) routes it, and loads that use case as the play only on a clear match; otherwise it lists the close ones and loads nothing.

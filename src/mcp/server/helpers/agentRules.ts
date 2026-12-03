@@ -1,4 +1,4 @@
-export const RULES_REVIEWED_THROUGH = 178;
+export const RULES_REVIEWED_THROUGH = 179;
 
 export const AGENTS_URI = "log://agents";
 
@@ -26,7 +26,7 @@ const SHARED_INSTRUCTIONS = [
   "4. Read current private context and claims before sends; preserve voice/media checks (rules 109, 133, 137, 138, 160).",
   "5. No added scope/spend; do not raise Meta/Facebook rules unless the owner does (rules 38, 39, 41).",
   "6. Discover exact inputs with logSearch, logGet, logCall (rule 163).",
-  "7. To show something, call report (getGuide({ topic: \"ui\" })); MCP Apps hosts draw it inline, others get text.",
+  "7. Draw what you discuss, unasked: showBlocks or report (getGuide({ topic: \"ui\" })); else text (rule 179).",
 ];
 
 const STREAM_LINE: Readonly<Record<InstructionsHost, string>> = {
