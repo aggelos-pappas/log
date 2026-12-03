@@ -1689,16 +1689,17 @@ async def send(client: Any, spec: dict[str, Any]) -> dict[str, Any]:
         return await xchat_group_text(client, spec)
     if action == "dm":
         media = list(spec.get("media") or [])
+        if str(spec["userId"]) in XCHAT_DIRECT:
+            typed_seconds = await typed("dm", spec["text"])
+            return await xchat_direct_text(client, spec, typed_seconds)
         dm_media_id = await upload_dm_media(client, str(media[0])) if media else None
         typed_seconds = await typed("dm", spec["text"])
-        if not dm_media_id and str(spec["userId"]) in XCHAT_DIRECT:
-            return await xchat_direct_text(client, spec, typed_seconds)
         try:
             message = await client.send_dm(str(spec["userId"]), spec["text"], media_id=dm_media_id)
         except Exception as refused:
-            if dm_media_id or not spec.get("pinPath") or not re.search(r'"code"\s*:\s*349|cannot send messages to this user', str(refused), re.I):
+            if not spec.get("pinPath") or not re.search(r'"code"\s*:\s*349|cannot send messages to this user', str(refused), re.I):
                 raise
-            print(f"dm {spec['userId']}: X refused the old DM route (code 349), so it goes through X Chat, as X's own app sends it", file=sys.stderr, flush=True)
+            print(f"dm {spec['userId']}: X refused the old DM route (code 349), so it goes through X Chat{' with its file' if media else ''}, as X's own app sends it", file=sys.stderr, flush=True)
             return await xchat_direct_text(client, spec, typed_seconds)
         message_id = str(getattr(message, "id", "") or "") or None
         if not message_id:
@@ -1872,9 +1873,25 @@ async def xchat_direct_text(client: Any, spec: dict[str, Any], typed_seconds: fl
         conversation_id, version, raw = await client.start_xchat_conversation(user_id)
         key = (version, raw)
         started = True
-    sent = await client.send_xchat_message(conversation_id, str(spec["text"]), key=key)
+    media = [str(m) for m in spec.get("media") or []]
+    if media:
+        shape = xchat_media_shape(media[0])
+        sent = await client.send_xchat_media(conversation_id, Path(media[0]).read_bytes(), Path(media[0]).name, shape["mediaType"], text=str(spec["text"]), width=shape["width"], height=shape["height"], duration_ms=shape["durationMs"], key=key)
+    else:
+        sent = await client.send_xchat_message(conversation_id, str(spec["text"]), key=key)
     XCHAT_DIRECT.add(user_id)
-    return {"ok": True, "event": "sent", "mode": "xchat", "messageId": sent["message_id"], "conversationId": conversation_id, "userId": user_id, "keyVersion": sent["key_version"], "startedChat": started, "typedSeconds": round(typed_seconds, 1)}
+    sent_media = {"mediaHashKey": sent["media"]["media_hash_key"], "mediaType": sent["media_type"], "parts": sent["media"]["parts"]} if media else {}
+    return {"ok": True, "event": "sent", "mode": "xchat", "messageId": sent["message_id"], "conversationId": conversation_id, "userId": user_id, "keyVersion": sent["key_version"], "startedChat": started, "typedSeconds": round(typed_seconds, 1), **sent_media}
+
+
+XCHAT_MEDIA_TYPES = {".jpg": 1, ".jpeg": 1, ".png": 1, ".webp": 1, ".gif": 2, ".mp4": 3, ".mov": 3, ".m4a": 4, ".mp3": 4}
+
+
+def xchat_media_shape(path: str) -> dict[str, Any]:
+    media_type = XCHAT_MEDIA_TYPES.get(Path(path).suffix.lower(), 5)
+    width, height = media_kit.media_size(path)
+    duration = media_kit.mp4_duration_ms(path) if media_type in (3, 4) else None
+    return {"mediaType": media_type, "width": width, "height": height, "durationMs": duration}
 
 
 async def xchat_group_text(client: Any, spec: dict[str, Any]) -> dict[str, Any]:
