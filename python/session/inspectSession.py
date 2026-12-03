@@ -373,7 +373,9 @@ class Inspector:
         except Exception:
             pass
         har = folder / "network.har"
-        har.write_text(json.dumps({"log": {"version": "1.2", "creator": {"name": "log-cli inspect", "version": "1"}, "pages": [], "entries": entries}}), encoding="utf8")
+        location = self.page.url
+        location_evidence = {"_location": location} if location.startswith("https://www.tiktok.com/search") else {}
+        har.write_text(json.dumps({"log": {"version": "1.2", "creator": {"name": "log-cli inspect", "version": "1"}, "pages": [], "entries": entries, **location_evidence}}), encoding="utf8")
         try:
             snapshot = redact_fields(await self.page.locator("body").aria_snapshot(mode="ai"))
         except Exception as exc:
@@ -386,7 +388,7 @@ class Inspector:
         for leg in mouse["legs"]:
             kinds[leg["kind"]] = kinds.get(leg["kind"], 0) + 1
         log(f"  mouse: {', '.join(f'{n} {k}' for k, n in kinds.items()) or 'no legs'}; {mouse['idleMoves']} idle drift move(s)")
-        url = self.page.url.split("?", 1)[0]
+        url = location.split("?", 1)[0]
         try:
             title = await self.page.title()
         except Exception:
@@ -428,6 +430,25 @@ class Inspector:
             if await found.nth(i).is_visible():
                 return found.nth(i)
         return None
+
+    async def activateSearchField(self, field: Any):
+        page = self.page
+        search = page.get_by_role("searchbox", name="Search", exact=True).or_(
+            page.get_by_role("textbox", name="Search", exact=True)
+        ).or_(page.get_by_role("combobox", name="Search", exact=True))
+        editable = search.and_(page.locator(
+            "input:not([readonly]):not(:disabled), textarea:not([readonly]):not(:disabled), "
+            "[contenteditable]:not([contenteditable=false])"
+        ))
+        if await field.and_(editable).count() and await field.is_editable(timeout=5000):
+            await field.focus(timeout=5000)
+        else:
+            await self.mouse.click(field)
+        active = editable.and_(page.locator(":focus"))
+        await active.wait_for(state="visible", timeout=5000)
+        if not await active.is_editable(timeout=5000):
+            raise RuntimeError("Focused search field is not editable")
+        return active
 
     async def solve_text_captcha(self) -> None:
         image = await self.first_visible('img[src*="captcha"], [id*="captcha"] img, [class*="captcha"] img')
@@ -838,6 +859,33 @@ class Inspector:
                     raise RuntimeError("the element has no box on screen")
                 await self.mouse.circle(box)
             return await self.step("highlight", f'{args[0]} "{args[1]}"', highlight)
+        if action == "submitSearch" and len(args) >= 2:
+            query = " ".join(args[1:])
+            field = page.locator(f"aria-ref={args[0]}")
+
+            async def submit_search() -> None:
+                active = await self.activateSearchField(field)
+                value = "(el) => el.value ?? el.textContent"
+                for attempt in range(2):
+                    if attempt:
+                        await active.press("ControlOrMeta+a")
+                    await myuriInput.type_text(page, query, log=log)
+                    if await active.evaluate(value, timeout=5000) == query:
+                        break
+                else:
+                    raise RuntimeError("Search field did not retain the complete query")
+
+                if await active.get_attribute("aria-activedescendant"):
+                    await active.press("Escape")
+                submission = await active.evaluate(
+                    "(el) => ({value: el.value ?? el.textContent, activeSuggestion: el.getAttribute('aria-activedescendant')})",
+                    timeout=5000,
+                )
+                if submission["value"] != query or submission["activeSuggestion"]:
+                    raise RuntimeError("Search field lost the exact query or has an active suggestion")
+                await page.keyboard.press("Enter")
+
+            return await self.step("submitSearch", args[0], submit_search)
         if action == "type" and len(args) >= 2:
             text = " ".join(args[1:])
             async def type_into() -> None:

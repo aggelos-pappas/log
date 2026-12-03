@@ -33,5 +33,20 @@ export function readSearchStep(folder: string) {
     return (host === 'tiktok.com' || host.endsWith('.tiktok.com')) && entry.response.status === 429
   })
   const checkpoint = /(?:heading|paragraph|button).*?(?:verify to continue|verify you are human|security verification|complete the puzzle)/i.test(snapshot)
-  return { videos: videosOfSnapshot(snapshot), blocked, checkpoint, empty: /No results found|Couldn't find any results/i.test(snapshot) }
+  return { snapshot, videos: videosOfSnapshot(snapshot), blocked, checkpoint, empty: /No results found|Couldn't find any results/i.test(snapshot) }
+}
+
+export function matchingSearchLocation(folder: string, query: string): URL | null {
+  const { log: { _location: url } } = JSON.parse(readFileSync(join(folder, 'network.har'), 'utf8'))
+  if (typeof url !== 'string') return null
+  const location = new URL(url)
+  const queries = location.searchParams.getAll('q')
+  if (location.origin !== 'https://www.tiktok.com' || !/^\/search(?:\/|$)/.test(location.pathname) || queries.length !== 1 || queries[0] !== query) return null
+  return location
+}
+
+export function searchControl(snapshot: string) {
+  const field = snapshot.match(/- (?:searchbox|(?:textbox|combobox) "[^"\n]*search[^"\n]*")[^\n]*?\[ref=([^\]]+)\]/i)
+  const opener = snapshot.match(/- (?:button|link) "Search(?: TikTok)?"[^\n]*?\[ref=([^\]]+)\]/i)
+  return { field: field?.[1], opener: opener?.[1] }
 }

@@ -25,8 +25,8 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 | `tiktokPostLive` | Post one video on TikTok with no browser, live on TikTok | `log tiktok post --account <accountName> --video <path> --caption "<caption>" [--visibility everyone\|friends\|onlyMe] [--approvedBy <who>] [--live] [--json]` |
 | `tiktokDelete` | Delete one of the account's own TikTok posts with no browser | `log tiktok delete --account <accountName> --id <postId> [--approvedBy <who>] [--live] [--json]` |
 | `tiktokDeleteLive` | Delete one of the account's own TikTok posts with no…, live on TikTok | `log tiktok delete --account <accountName> --id <postId> [--approvedBy <who>] [--live] [--json]` |
-| `tiktokSearch` | Search TikTok videos in the open account browser | `log tiktok search --account <name> --query <text or #hashtag> [--limit <1-100>] [--pages <1-10>] [--json]` |
-| `tiktokScrape` | Export full TikTok video details from a query, hashtag or video link | `log tiktok scrape --account <name> (--query <text or #hashtag> \| --url <video link>) [--limit <1-100>] [--pages <1-10>] [--output <file.json>] [--json]` |
+| `tiktokScrape` | Export TikTok video details | `log tiktok scrape --account <name> (--query <text> --live \| --url <video>)` |
+| `tiktokScrapeLive` | Export TikTok video details, live on TikTok | `log tiktok scrape --account <name> (--query <text> --live \| --url <video>)` |
 
 ## The rules these tools fall under
 

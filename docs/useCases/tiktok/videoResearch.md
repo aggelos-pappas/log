@@ -10,24 +10,23 @@ How the owner asks for it: "export videos with this hashtag", "search TikTok for
 ```mermaid
 flowchart TD
   s0["0. Read the TikTok guide and select the saved account<br/><i>getGuide</i>"]
-  s1["1. Open the saved account browser when querying<br/><i>inspectStart</i>"]
-  s2["2. Preview matching video cards when useful<br/><i>tiktokSearch</i>"]
-  s3["3. Export full details<br/><i>tiktokScrape</i>"]
-  s4["4. Report the evidence and limits<br/><i>the reply to the owner</i>"]
+  s1["1. Open the saved account browser for a query<br/><i>inspectStart</i>"]
+  s2["2. Export full details or preview video cards<br/><i>tiktokScrapeLive, tiktokScrape, log</i>"]
+  s3["3. Report the evidence and limits<br/><i>the reply to the owner</i>"]
   s0 --> s1
   s1 --> s2
   s2 --> s3
-  s3 --> s4
 ```
 <!-- /stepsDiagram -->
 
 | # | Step | Tool | Done when |
 | --- | --- | --- | --- |
-| 0 | Read the TikTok guide and select the saved account | `getGuide` { topic: "tiktok" } | The account and query or canonical video URL are known |
-| 1 | Open the saved account browser when querying | `inspectStart` { account, url: "https://www.tiktok.com/", detach: true } | The existing session is open; any login or checkpoint is resolved by the owner |
-| 2 | Preview matching video cards when useful | `tiktokSearch` { account, query, limit, pages, json: true } | The bounded result includes links, source order and the stopping reason |
-| 3 | Export full details | `tiktokScrape` { account, query, limit, pages, output, json: true }, or { account, url, output, json: true } | The file contains videos, failures, pending links, extractionComplete and coverage metadata |
-| 4 | Report the evidence and limits | the reply to the owner | The file path, extracted count, failures and incomplete coverage are stated |
+| 0 | Read the TikTok guide and select the saved account | `getGuide` { useCase: "tiktok/videoResearch" } | The account and query or canonical video URL are known |
+| 1 | Open the saved account browser for a query | `inspectStart` { account, url: "https://www.tiktok.com/", detach: true } | The session is open. If the call returns a job, follow it to completion before exporting |
+| 2 | Export full details or preview video cards | `tiktokScrapeLive` { account, query, output, confirmLive: true, json: true } or `tiktokScrape` { account, url, output, json: true }. Run search alone from the terminal with `log tiktok search --account <name> --query <text> --live --json` | Follow any job until it stops. The export records videos, failures, pending links, extractionComplete and coverage |
+| 3 | Report the evidence and limits | the reply to the owner | Give the output path, extracted count, failures and incomplete coverage. |
+
+For a query export, Log discovers matching videos in the open browser. Use the saved account, literal query and requested output path. Use now: true only when the owner requests skipping the launch gap.
 
 Use the open account browser. A single canonical URL needs only the internal engine. Search accepts a literal leading hash; it does not guarantee every returned video carries that exact hashtag. Check the extracted hashtags when exact membership matters. Limit is 1–100 videos and pages is 1–10 browser batches. Detail objects preserve the upstream extractor format, including string IDs, nested media and nulls.
 
