@@ -116,6 +116,21 @@ def attachments_of(embeds: Any) -> list[dict[str, Any]]:
     return [{k: e.get(k) for k in ("name", "type", "url", "duration", "size") if e.get(k) is not None} for e in embeds or [] if isinstance(e, dict) and e.get("name") and e.get("url")]
 
 
+def forwarded_of(d: dict[str, Any]) -> dict[str, Any]:
+    snapshot = ((d.get("message_snapshots") or [{}])[0] or {}).get("message") or {}
+    if not snapshot or d.get("content") or d.get("attachments"):
+        return d
+    return {**d, "content": f"[Forwarded]: {snapshot.get('content') or ''}".strip(), "attachments": snapshot.get("attachments") or [], "embeds": snapshot.get("embeds") or d.get("embeds") or []}
+
+
+def sticker_text(d: dict[str, Any]) -> str:
+    return " ".join(f"(sticker: {s['name']})" for s in (d.get("sticker_items") or d.get("stickers") or []) if isinstance(s, dict) and s.get("name"))
+
+
+def with_stickers(text: str, d: dict[str, Any]) -> str:
+    return " ".join(part for part in (text, sticker_text(d)) if part)
+
+
 def raw_attachments_of(d: dict[str, Any]) -> list[dict[str, Any]]:
     return [{k: v for k, v in raw_fields(a) if v is not None} for a in d.get("attachments") or [] if isinstance(a, dict) and a.get("filename") and a.get("url")]
 
@@ -415,7 +430,7 @@ def history_of(client: Any, channel_id: str, limit: int, pause: float) -> tuple[
 
 def exported_message(m: dict[str, Any], me: str) -> dict[str, Any]:
     attachments = attachments_of(m.get("embeds"))
-    out = {"id": m["id"], "at": m["timestamp"], "from": m.get("global_name") or m["username"], "fromMe": str(m["user_id"]) == me, "text": text_of(m["content"], attachments)}
+    out = {"id": m["id"], "at": m["timestamp"], "from": m.get("global_name") or m["username"], "fromMe": str(m["user_id"]) == me, "text": with_stickers(text_of(m["content"], attachments), m)}
     if attachments:
         out["attachments"] = [{k: v for k, v in a.items() if k != "url"} for a in attachments]
     return out
@@ -482,7 +497,7 @@ def read_of(token: str, channel: str, limit: int, after: str | None, spec: dict[
 def read_message(client: Any, spec: dict[str, Any], channel: str, m: dict[str, Any], me: str) -> dict[str, Any]:
     attachments = attachments_of(m.get("embeds"))
     flags = m.get("flags")
-    out = {"id": m["id"], "at": m["timestamp"], "from": m.get("global_name") or m["username"], "fromId": str(m["user_id"]), "bot": bool(m.get("bot")), "fromMe": str(m["user_id"]) == me, "replyTo": (m.get("referenced_message") or {}).get("id"), "text": text_of(m["content"], attachments, flags), "embeds": plain_embeds(m.get("embeds")), "attachments": attachments}
+    out = {"id": m["id"], "at": m["timestamp"], "from": m.get("global_name") or m["username"], "fromId": str(m["user_id"]), "bot": bool(m.get("bot")), "fromMe": str(m["user_id"]) == me, "replyTo": (m.get("referenced_message") or {}).get("id"), "text": with_stickers(text_of(m["content"], attachments, flags), m), "embeds": plain_embeds(m.get("embeds")), "attachments": attachments}
     if spec.get("saveAudio") is not False and any(is_audio(a, flags) for a in attachments):
         out["audio"] = saved_audio(client, spec, channel, str(m["id"]), attachments, flags)
     if spec.get("saveImages") is not False and any(media.is_visual(a) for a in attachments):
@@ -551,7 +566,7 @@ def watch_of(token: str, seconds: float, spec: dict[str, Any]) -> dict[str, Any]
             continue
         if event.get("op") != "MESSAGE_CREATE":
             continue
-        d = event.get("d") or {}
+        d = forwarded_of(event.get("d") or {})
         count += 1
         attachments = raw_attachments_of(d)
         audio: list[dict[str, Any]] = []
@@ -563,7 +578,7 @@ def watch_of(token: str, seconds: float, spec: dict[str, Any]) -> dict[str, Any]
         if to_me and str(d.get("user_id")) != me and any(media.is_visual(a) for a in attachments):
             rest = rest or open_client(token)[0]
             attachments = with_visuals(rest, spec, str(d.get("channel_id")), str(d.get("id")), attachments) if rest else [{**a, "error": "no REST session to fetch it"} if media.is_visual(a) else a for a in attachments]
-        live({"kind": "message", "channelId": d.get("channel_id"), "guildId": d.get("guild_id"), "id": d.get("id"), "at": d.get("timestamp"), "from": d.get("global_name") or d.get("username"), "fromId": str(d.get("user_id")), "fromMe": str(d.get("user_id")) == me, "bot": bool(d.get("bot")), "replyTo": (d.get("referenced_message") or {}).get("id"), "mentionsMe": any(str(u.get("id")) == me for u in (d.get("mentions") or []) if isinstance(u, dict)), "repliesToMe": str((d.get("referenced_message") or {}).get("user_id")) == me, "text": text_of(d.get("content"), attachments, d.get("flags")), **({"attachments": attachments} if attachments else {}), **({"audio": audio} if audio else {})})
+        live({"kind": "message", "channelId": d.get("channel_id"), "guildId": d.get("guild_id"), "id": d.get("id"), "at": d.get("timestamp"), "from": d.get("global_name") or d.get("username"), "fromId": str(d.get("user_id")), "fromMe": str(d.get("user_id")) == me, "bot": bool(d.get("bot")), "replyTo": (d.get("referenced_message") or {}).get("id"), "mentionsMe": any(str(u.get("id")) == me for u in (d.get("mentions") or []) if isinstance(u, dict)), "repliesToMe": str((d.get("referenced_message") or {}).get("user_id")) == me, "text": with_stickers(text_of(d.get("content"), attachments, d.get("flags")), d), **({"attachments": attachments} if attachments else {}), **({"audio": audio} if audio else {})})
     return {"ok": True, "loginState": "loggedIn", "messages": count, "seconds": round(time.time() - started)}
 
 
