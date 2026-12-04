@@ -1,0 +1,37 @@
+[
+  {
+    "id": "view/person",
+    "title": "One person, drawn as a person card",
+    "block": "person",
+    "asks": "\"show me one person who could do a bit of business with me right now\", \"tell me about him\", \"who is this guy\", \"what's going on with her\", \"did I message him on x\", \"what did he say to me\", \"where are we at with him\", \"what do I know about her\"",
+    "reads": ["peopleShow { who }", "every chat it names: twitterDms { with }, discordRead { channel }, slackRead { channel }, instagramDms { with }"]
+  },
+  {
+    "id": "view/people",
+    "title": "Several people, drawn as a list of people",
+    "block": "people",
+    "asks": "\"who could I work with\", \"who are the builders I know\", \"which of my contacts make videos\", \"who have I been talking to lately\", \"show me everyone I know who runs an agency\", \"who in my network is hiring\"",
+    "reads": ["people", "search { query }", "peopleShow { who } for each one shown"]
+  },
+  {
+    "id": "view/reachOut",
+    "title": "The people waiting on the owner, drawn as a reach-out list",
+    "block": "reachOut",
+    "asks": "\"who have I left hanging\", \"who haven't I got back to\", \"who is still waiting on a reply from me\", \"who did I leave on read\", \"who have I ghosted\"",
+    "reads": ["inboxWaiting", "the chat of each one shown: twitterDms { with }, discordRead { channel }, slackRead { channel }, instagramDms { with }"]
+  },
+  {
+    "id": "view/timeline",
+    "title": "A conversation over time, drawn as a timeline",
+    "block": "timeline",
+    "asks": "\"how has it gone with him over the last month\", \"show me the history with her\", \"when did we last talk\", \"how did that conversation go\", \"what happened between me and him\"",
+    "reads": ["peopleShow { who }", "every chat it names, read in full: twitterDms { with }, discordRead { channel }, slackRead { channel }, instagramDms { with }"]
+  },
+  {
+    "id": "view/numbers",
+    "title": "Counts and figures, drawn as tiles or a table",
+    "block": "kpis or table",
+    "asks": "\"how many people messaged me this week\", \"how many dms did I send today\", \"how many replies have I had\", \"what are my numbers this week\", \"how many new people did I talk to\"",
+    "reads": ["reportData", "inboxActions"]
+  }
+]

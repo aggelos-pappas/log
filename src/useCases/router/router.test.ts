@@ -5,7 +5,7 @@ import { hookAnswer } from '../../contextLayer/hook/index'
 import { askAnswer } from '../../mcp/server/helpers/guideAnswer.ts'
 import { clearActivePlay, playScope } from '../../mcp/server/helpers/activePlay.ts'
 import { listUseCases } from '../../mcp/server/helpers/guides.ts'
-import { askOf, buildMeaningIndex, playToolsOf, contentWords, folderOf, fuseSkills, fuseTools, isPlatformFolder, loadToolFacts, meaningWithin, openMeaningIndex, outcomeOf, phrasesOf, platformsOf, playMatchText, rankTools, route, routerCatalog, routerIndexState, routerSection, shippedSkills, toolMatchText } from './client'
+import { askOf, buildMeaningIndex, isView, viewRoutes, playToolsOf, contentWords, folderOf, fuseSkills, fuseTools, isPlatformFolder, loadToolFacts, meaningWithin, openMeaningIndex, outcomeOf, phrasesOf, platformsOf, playMatchText, rankTools, route, routerCatalog, routerIndexState, routerSection, shippedSkills, toolMatchText } from './client'
 import { asksToWrite, callOf, catalogHash, fillOf, meaningRanks, playSkipOf, reciprocalRankFusion, skillOf, stepRowsOf, writesToAccount } from './helpers'
 import { GOLDEN_FILE, ROUTER_INDEX_NAME, ROUTER_MEANING_FILE, TOOL_GOLDEN_FILE, TOOL_TEXT_BUDGET } from './types'
 import type { CatalogKind, GoldenPrompt, RouterGolden, RouterMeaning, RouterMeaningFixture, ToolFusion, ToolGolden } from './types'
@@ -34,7 +34,7 @@ describe('one router for the ask path and the prompt hook', () => {
     for (const folder of folders) if (isPlatformFolder(`${folder}/x`)) expect(named.has(folder)).toBe(true)
     expect(named.has('linkedin')).toBe(true)
     expect(golden.filter((g) => !platformsOf(contentWords(g.prompt)).length).length).toBeGreaterThan(20)
-    for (const g of golden) if (!['menu', 'none'].includes(g.expect)) expect(useCases.some((u) => u.id === g.expect)).toBe(true)
+    for (const g of golden) if (!['menu', 'none'].includes(g.expect)) expect(useCases.some((u) => u.id === g.expect) || viewRoutes().some((v) => v.id === g.expect)).toBe(true)
   })
 
   test('every golden prompt routes to its expected play, menu or none, the same on both entry points', async () => {
@@ -47,7 +47,7 @@ describe('one router for the ask path and the prompt hook', () => {
       if (asked.routed !== g.expect || hookOutcome !== g.expect) wrong.push(`${g.prompt}: expected ${g.expect}, ask ${asked.routed}, hook ${hookOutcome}`)
       if (g.menu && !(hooked.menu ?? []).includes(g.menu)) wrong.push(`${g.prompt}: the menu lacks ${g.menu}`)
       const loaded = asked.play?.id ?? null
-      if (loaded !== (['menu', 'none'].includes(g.expect) ? null : g.expect)) wrong.push(`${g.prompt}: ask loaded ${loaded}`)
+      if (loaded !== (['menu', 'none'].includes(g.expect) || isView(g.expect) ? null : g.expect)) wrong.push(`${g.prompt}: ask loaded ${loaded}`)
     }
     expect(wrong).toEqual([])
   }, 60_000)
