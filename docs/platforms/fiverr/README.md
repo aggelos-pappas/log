@@ -18,6 +18,40 @@ Made by `log new platform fiverr`. Fiverr is a platform of its own: every comman
 2. Fill in `ping` there: call Fiverr with the account's cookies and answer `loginState` from Fiverr's own answer.
 3. Add each family as an action in the engine, a command in `src/cli/fiverr` and its rules in `COMMAND_RULES`, with a `…Live` flag for anything that acts on Fiverr.
 
+## Requests Fiverr answers
+
+One doc per request, built by `log capture docs --platform fiverr` from the Fiverr inspect runs:
+
+- [apiUserTutorialsProgress](background/apiUserTutorialsProgress.md)
+- [attachmentsPolicy](background/attachmentsPolicy.md)
+- [billingInfo](background/billingInfo.md)
+- [collections](background/collections.md)
+- [domainExpertSourcingFeaturePrice](background/domainExpertSourcingFeaturePrice.md)
+- [inboxCountersUnread](background/inboxCountersUnread.md)
+- [indexTimeZone](background/indexTimeZone.md)
+- [manageGigsCategoriesAttachments](background/manageGigsCategoriesAttachments.md)
+- [manageGigsCategoriesWorkProcess](background/manageGigsCategoriesWorkProcess.md)
+- [manageGigsCategoriesWorkflow](background/manageGigsCategoriesWorkflow.md)
+- [manageGigsCategorySuggestion](background/manageGigsCategorySuggestion.md)
+- [manageGigsGigAttributes](background/manageGigsGigAttributes.md)
+- [manageGigsGigPricing](background/manageGigsGigPricing.md)
+- [notificationItemsUnreadCount](background/notificationItemsUnreadCount.md)
+- [phoneVerificationSecurityQuestionInfo](background/phoneVerificationSecurityQuestionInfo.md)
+- [phoneVerificationVerifiedPhone](background/phoneVerificationVerifiedPhone.md)
+- [realtimeWebsocket](background/realtimeWebsocket.md)
+- [recommendationsPersonalizedContent](background/recommendationsPersonalizedContent.md)
+- [recommendationsPersonalizedContentSectionRncCarousels](background/recommendationsPersonalizedContentSectionRncCarousels.md)
+- [rt3](background/rt3.md)
+- [searchInitialState](background/searchInitialState.md)
+- [sellerDashboardPageApiSellervacationdataBelaruspayoutbannerdataProfilestrengthdataResourcesdata](background/sellerDashboardPageApiSellervacationdataBelaruspayoutbannerdataProfilestrengthdataResourcesdata.md)
+- [usersManageGigs](background/usersManageGigs.md)
+- [usersManageGigsCreatePendingAttachment](background/usersManageGigsCreatePendingAttachment.md)
+- [usersManageGigsGigExamples](background/usersManageGigsGigExamples.md)
+- [usersManageGigsLinkPendingAttachments](background/usersManageGigsLinkPendingAttachments.md)
+- [usersManageGigsPhotos](background/usersManageGigsPhotos.md)
+- [usersTaxForm](background/usersTaxForm.md)
+- [verificationsTraderDetailsStatus](background/verificationsTraderDetailsStatus.md)
+
 ## Related
 
 - Up: [All use cases](../../useCases/README.md)
