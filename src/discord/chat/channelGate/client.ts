@@ -46,7 +46,13 @@ export function channelHabitsOf(text: string, messages: readonly ChannelMessage[
   const askedAt = target?.at ? String(target.at) : null
   const asked = askedAt ? Date.parse(askedAt) : NaN
   const ageHours = Number.isFinite(asked) ? Math.max(0, (now.getTime() - asked) / 3600000) : null
-  const after = target ? said.filter((m) => !m.fromMe && m.fromId !== target.fromId && String(m.at ?? '') > String(target.at ?? '')) : []
+  const theirIds = new Set(target ? said.filter((m) => m.fromId === target.fromId).map((m) => String(m.id ?? '')).filter(Boolean) : [])
+  const toSomeoneElse = (m: ChannelMessage): boolean => {
+    if (m.replyTo) return !theirIds.has(String(m.replyTo))
+    const tagged = [...String(m.text ?? '').matchAll(/<@!?(\d{15,22})>/g)].map((t) => t[1])
+    return tagged.length > 0 && !tagged.includes(String(target?.fromId ?? ''))
+  }
+  const after = target ? said.filter((m) => !m.fromMe && m.fromId !== target.fromId && String(m.at ?? '') > String(target.at ?? '') && !toSomeoneElse(m)) : []
   const mine = wordsOf(body)
   const theirs = after.flatMap((m) => wordsOf(String(m.text ?? '')))
   const shared = mine.filter((w) => theirs.some((o) => sameWord(w, o)))
