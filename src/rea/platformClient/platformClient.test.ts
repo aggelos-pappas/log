@@ -15,6 +15,8 @@ describe('reading a platform client', () => {
   test('a request is named by its GraphQL operation, else by its path without ids, subreddits or hashes', () => {
     expect(stablePath('/svc/shreddit/more-comments/r/AskReddit/t3_1x8sr8s')).toBe('/svc/shreddit/more-comments')
     expect(stablePath('/svc/shreddit/partial/XpstDl/crosspost-dialog')).toBe('/svc/shreddit/partial/crosspost-dialog')
+    expect(stablePath('/users/someseller/manage_gigs/make-a-launch-video-for-your-product/photos')).toBe('/users/manage_gigs/photos')
+    expect(stablePath('/api/v9/users/@me/affinities/users')).toBe('/api/users/@me/affinities/users')
     expect(stablePath('/flagship-web/in/someone-plain/')).toBe('/flagship-web/in')
     expect(stablePath('/svc/shreddit/partial/kvBblQ/mod-content-actions')).toBe('/svc/shreddit/partial/mod-content-actions')
     expect(requestNameOf('www.reddit.com', '/svc/shreddit/notifications-inbox-content/20/route', null)).toBe('svcShredditNotificationsInboxContentRoute')

@@ -4,6 +4,10 @@ const PARAM_AFTER = new Set(['r', 'u', 'user'])
 
 const KEPT_THEN_PARAM = new Set(['in'])
 
+const KEPT_THEN_NAME = new Set(['users'])
+
+const isSlug = (part: string): boolean => (part.match(/-/g) ?? []).length >= 3
+
 const NAMED_AFTER = new Set(['communityHoverCard', 'subredditPostingEligibilityModal'])
 
 export function camelOf(text: string): string {
@@ -19,9 +23,10 @@ export function stablePath(path: string): string {
       i++
       continue
     }
-    if (/\d/.test(part) || /^[A-Z]/.test(part) || (/^[A-Za-z]{6}$/.test(part) && /[a-z]/.test(part) && /[A-Z]/.test(part))) continue
+    if (/\d/.test(part) || /^[A-Z]/.test(part) || isSlug(part) || (/^[A-Za-z]{6}$/.test(part) && /[a-z]/.test(part) && /[A-Z]/.test(part))) continue
     kept.push(part)
     if (NAMED_AFTER.has(camelOf(part)) || KEPT_THEN_PARAM.has(part)) i++
+    else if (KEPT_THEN_NAME.has(part) && parts[i + 1] && !/^(@|me$)/.test(parts[i + 1])) i++
   }
   return `/${kept.join('/')}`
 }

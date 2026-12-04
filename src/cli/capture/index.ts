@@ -13,7 +13,7 @@ import type { Command, CommandInput, CommandResult } from "../runner/types.ts";
 export const CAPTURE_USAGE = [
   "Usage: log capture har <path> [--out <dir>] [--noRea] [--json]",
   "       log capture settle <runCaptureDir>  (what each run starts in the background: rea reads its capture, split per step)",
-  "       log capture docs [--noRea]  (every run's requests → docs/platforms/<platform>/, one doc per request, rea reading each one's slice: by the platform's modules where it has a module map, otherwise by the call sites its bundles hold for each request)",
+  "       log capture docs [--platform <name>] [--noRea]  (every run's requests → docs/platforms/<platform>/, one doc per request, rea reading its slice: by the platform's modules where it has a module map, else by each request's call sites in its bundles)",
   "The HAR is the one Playwright writes from the account browser that ran, on any platform and any browser driver. It is copied raw, and rea reads it. No browser opens.",
 ].join("\n");
 
@@ -44,7 +44,7 @@ export const CAPTURE_INPUT: CommandInput = {
       effect: "write",
       summary: "Every platform's client docs from its runs: one doc per request in docs/platforms/<platform>/, rea reading its code",
       positionals: [],
-      flags: [NO_REA],
+      flags: [{ name: "platform", kind: "string", description: "Only this platform" }, NO_REA],
     },
   ],
 };
@@ -55,20 +55,38 @@ export async function runCapture(argv: string[], runner?: ReaRunner, log: (line:
   const parsed = parseArgs(argv, parserSpecOf(CAPTURE_INPUT));
   if (!parsed.ok) return refuseInput("capture", parsed.error, CAPTURE_USAGE);
   const [form, target] = parsed.positionals;
-  const reaRunner = parsed.flags.noRea ? null : (runner ?? defaultReaRunner);
+  let reaRunner = parsed.flags.noRea ? null : (runner ?? defaultReaRunner);
   if (form === "docs") {
+    const browserPlatforms = PLATFORMS.filter((p) => PLATFORM_SITES[p].browser);
+    const only = typeof parsed.flags.platform === "string" ? parsed.flags.platform : null;
+    if (only && !browserPlatforms.some((p) => p === only)) return { code: 1, error: "inputInvalid", stderr: `log capture docs: no browser platform called ${only}. Platforms: ${browserPlatforms.join(", ")}` };
+    if (reaRunner) {
+      const check = await reaRunner(["--version"], process.cwd());
+      if (check.code !== 0) {
+        log(`rea can't run, so the docs are built without its reading: ${(check.stderr || check.stdout).trim().split("\n")[0].slice(0, 200)}`);
+        reaRunner = null;
+      }
+    }
     const root = capturesRoot();
     const notes: string[] = [];
+    const failed: string[] = [];
     const startedAt = Date.now();
-    for (const platform of PLATFORMS.filter((p) => PLATFORM_SITES[p].browser)) {
-      if (platform === "facebook") notes.push(await buildClientMap({ capturesRoot: root, outDir: join(root, "rea", "facebookClient"), docsDir: platformClientDocs(platform), runner: reaRunner, log }));
-      else {
-        log(`${platform}: its runs' calls, their code in its bundles, rea reading each`);
-        notes.push(await buildPlatformClientMap({ platform, capturesRoot: root, outDir: join(root, "rea", `${platform}Client`), docsDir: platformClientDocs(platform), runner: reaRunner, log }));
+    for (const platform of browserPlatforms.filter((p) => !only || p === only)) {
+      try {
+        if (platform === "facebook") notes.push(await buildClientMap({ capturesRoot: root, outDir: join(root, "rea", "facebookClient"), docsDir: platformClientDocs(platform), runner: reaRunner, log }));
+        else {
+          log(`${platform}: its runs' calls, their code in its bundles, rea reading each`);
+          notes.push(await buildPlatformClientMap({ platform, capturesRoot: root, outDir: join(root, "rea", `${platform}Client`), docsDir: platformClientDocs(platform), runner: reaRunner, log }));
+        }
+        recordDocsBuilt(platform, startedAt);
+      } catch (error) {
+        const reason = error instanceof Error ? error.message : String(error);
+        failed.push(platform);
+        notes.push(`${platform} client map: stopped (${reason})`);
+        log(`${platform}: stopped (${reason}); the other platforms go on`);
       }
-      recordDocsBuilt(platform, startedAt);
     }
-    return { code: 0, stdout: notes.join("\n") };
+    return failed.length && failed.length === notes.length ? { code: 1, error: "crashed", stdout: notes.join("\n") } : { code: 0, stdout: notes.join("\n") };
   }
   if (form === "settle" && typeof target === "string") {
     const dir = resolve(target);
