@@ -12,7 +12,7 @@ import { labelOf, matchChat, normalizedName, withSavedNames } from "../../discor
 const withChannels = (account: string) => (chats: DiscordChat[], said: string) => matchChat(withSavedNames(chats, savedChatNames("discord", account)), said);
 import { closestNamed } from "../../inbox/nameHints/index.ts";
 import { embeddableXLinks } from "../../discord/chat/embed/index.ts";
-import { CHANNEL_GATE_READ, channelGateOf } from "../../discord/chat/channelGate/index.ts";
+import { CHANNEL_GATE_READ, CHANNEL_MAX_LINES, channelGateOf, channelHabitsOf } from "../../discord/chat/channelGate/index.ts";
 import type { ChannelMessage } from "../../discord/chat/channelGate/index.ts";
 import { addPending, incomingSince, interruptedLines, watchLogMark } from "../../inbox/watch/index.ts";
 import { ownOrAttach } from "../../inbox/relay/index.ts";
@@ -809,6 +809,10 @@ export const discordSendCommand: Command = {
             const live = direct(account, { action: "read", channel: target, limit: CHANNEL_GATE_READ, saveAudio: false, saveImages: false } as never).answer as { ok: boolean; code?: string; detail?: string; messages?: ChannelMessage[] };
             if (!live.ok) return { ok: false, code: (live.code ?? "platformError") as never, detail: `reading ${shown} from Discord before gating: ${live.detail ?? ""}` };
             const read = channelGateOf(text, live.messages ?? [], shown, replyTo);
+            const habits = channelHabitsOf(text, live.messages ?? [], replyTo);
+            if (habits.tooLong) return { ok: false, code: "channelAnswerTooLong", detail: `${habits.lines} lines for ${shown}: an answer in a server channel is at most ${CHANNEL_MAX_LINES} lines, since only the first goes out as the reply and other people's messages land between the rest. Say it in ${CHANNEL_MAX_LINES} lines or fewer.` };
+            if (habits.repeats.length) return { ok: false, code: "channelAnswerRepeats", detail: `${Math.round(habits.repeatShare * 100)}% of this answer was already said to them in ${shown} after they asked:\n${habits.repeats.map((r) => `  ${r.from}: ${r.text}`).join("\n")}\nAdd what nobody said yet, or leave it.` };
+            if (habits.late && habits.ageHours !== null) context.err(`${account.accountName}: their message is ${Math.round(habits.ageHours)} h old, so this is a late answer: it should read like one`);
             context.err(`${account.accountName}: gated against ${shown} read live from Discord just now (${(live.messages ?? []).length} message(s)), ${read.tagged ? `answering ${read.to}` : "no tagged person found in it, so against the room"}`);
             const voiced = await gateDeps.gate(context, { platform: "discord", account: account.accountName, to: read.to, text: read.text, conversationId: target, said: read.said, held: read.held, lastId: read.lastId, room: roomFromRead(shown, kind, live), ...(parsed.flags["followUp"] === true ? { followUp: true } : {}) });
             if (!voiced.ok) return { ok: false, code: "voiceGateFailed", detail: voiced.refused };

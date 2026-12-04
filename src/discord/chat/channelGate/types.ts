@@ -28,3 +28,16 @@ export interface ChannelGate {
 
 export const CHANNEL_GATE_READ = 30
 export const CHANNEL_SAID_LINES = 12
+export const CHANNEL_MAX_LINES = 2
+export const CHANNEL_REPEAT_SHARE = 0.6
+export const CHANNEL_LATE_HOURS = 6
+
+export interface ChannelHabits {
+  lines: number
+  tooLong: boolean
+  repeats: { from: string; text: string }[]
+  repeatShare: number
+  askedAt: string | null
+  ageHours: number | null
+  late: boolean
+}

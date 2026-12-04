@@ -4,7 +4,7 @@ title: "Specs"
 
 # Specs
 
-What log-cli must do, in order by domain: 60 domains, 695 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
+What log-cli must do, in order by domain: 60 domains, 696 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
 
 ## [Command shape](./commandShape.md)
 
@@ -516,6 +516,7 @@ Every message log sends as the owner passes the voice gate first (`log voice`, M
 - **REQ-VOICE-35** The chat is found however its id is written, and a first message is only one with nothing between them
 - **REQ-VOICE-36** His own sent words are never an AI tell
 - **REQ-VOICE-37** A server channel send is gated against the channel as it is now
+- **REQ-VOICE-38** A server channel answer is short, new and knows its age
 
 ## [AI tells and watermark](./aiTells.md)
 
