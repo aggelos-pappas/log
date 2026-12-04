@@ -465,7 +465,7 @@ export async function rankedContext(platform: string, account: string, who: { co
   return (picked.includes(latest) || top < 2 ? picked : [...picked.slice(0, top - 1), latest]).sort((a, b) => a.at.localeCompare(b.at));
 }
 
-export type GateDraft = { to: string; text: string; said: string; guide: string; evidence?: VoiceEvidence; ranked?: RankedMoment[]; spoken?: boolean; room?: Room; card?: ConversationCard | null; publicReply?: boolean; leaveOut?: { id?: string; reply: string }; skipEverywhere?: boolean; hisHere?: readonly string[] };
+export type GateDraft = { to: string; text: string; said: string; guide: string; evidence?: VoiceEvidence; ranked?: RankedMoment[]; spoken?: boolean; room?: Room; card?: ConversationCard | null; publicReply?: boolean; leaveOut?: { id?: string; reply: string }; skipEverywhere?: boolean; hisHere?: readonly string[]; ownerWroteHere?: number };
 
 export async function gateReading(context: CommandContext, draft: GateDraft): Promise<GateReading> {
   const [reading] = await gateReadings(context, draft, [draft.text]);
@@ -536,7 +536,7 @@ export async function gateReadings(context: CommandContext, draft: Omit<GateDraf
   const facts = draft.card ? voiceDeps.facts(draft.card) : [];
   const promises = openPromises(facts);
   const repeats = await Promise.all(texts.map((text) => repeatedPromise(text, promises, (batch) => voiceDeps.embedder().embed(batch))));
-  const shared = { to, text: texts[0] ?? "", ...(draft.card?.fromOwner ? { ownerWroteHere: draft.card.fromOwner } : {}), ...(draft.card?.messages ? { messagesHere: draft.card.messages } : {}), ...cardFacts(draft.card, facts), ...(said ? { context: said } : {}), ...(evidence ? { evidence } : {}), ...(everywhere ? { everywhere } : {}), ...(ranked.length ? { conversation: ranked } : {}), ...(draft.spoken ? { spoken: true, howOwnerTalks: voiceDeps.howOwnerTalks() } : {}), ...(draft.publicReply ? { publicReply: true } : {}), ...(draft.room ? { room: draft.room } : {}) };
+  const shared = { to, text: texts[0] ?? "", ...((draft.card?.fromOwner ?? draft.ownerWroteHere) ? { ownerWroteHere: draft.card?.fromOwner ?? draft.ownerWroteHere } : {}), ...(draft.card?.messages ? { messagesHere: draft.card.messages } : {}), ...cardFacts(draft.card, facts), ...(said ? { context: said } : {}), ...(evidence ? { evidence } : {}), ...(everywhere ? { everywhere } : {}), ...(ranked.length ? { conversation: ranked } : {}), ...(draft.spoken ? { spoken: true, howOwnerTalks: voiceDeps.howOwnerTalks() } : {}), ...(draft.publicReply ? { publicReply: true } : {}), ...(draft.room ? { room: draft.room } : {}) };
   const options = texts.map((text, i) => ({ text, ...(locals[i].phrases ? { phrasesNewToOwner: locals[i].phrases!.newPhrasing } : {}), ...(locals[i].scrambler.ran ? { scrambler: { suspicious: locals[i].scrambler.suspicious, kinds: [...new Set(locals[i].scrambler.hits.map((h) => h.kind))] } } : {}) }));
   const readings = await readVoices(shared, options, guide, voiceDeps.decisions());
   const threshold = currentThreshold();
@@ -672,7 +672,7 @@ async function gateSendNow(context: CommandContext, send: GateSend): Promise<{ o
   const card = send.held ? null : timedSync("voice.card", () => cardOrNull(send.platform, send.account, who));
   const ranked = send.held ? [] : await timed("voice.rankedContext", () => rankedContext(send.platform, send.account, who, [said, send.text].filter((t) => t.trim()).join("\n"))).catch(() => []);
   const evidence = send.held ? undefined : await timed("voice.evidence", () => chatEvidence(context, said, { platform: send.platform, conversationId: send.conversationId, userId: send.userId, handle }, send.text));
-  const reading = await timed("voice.reading", () => gateReading(context, { to: handle || send.to, text: send.text, said, guide, ranked, card, hisHere: send.held ? [] : held.filter((m) => m.fromMe).map((m) => m.text), ...(evidence ? { evidence } : {}), ...(send.spoken ? { spoken: true } : {}), ...(send.publicReply ? { publicReply: true } : {}), ...(send.held ? {} : { room }) }));
+  const reading = await timed("voice.reading", () => gateReading(context, { to: handle || send.to, text: send.text, said, guide, ranked, card, hisHere: held.filter((m) => m.fromMe).map((m) => m.text), ...(send.held ? { ownerWroteHere: held.filter((m) => m.fromMe).length } : {}), ...(evidence ? { evidence } : {}), ...(send.spoken ? { spoken: true } : {}), ...(send.publicReply ? { publicReply: true } : {}), ...(send.held ? {} : { room }) }));
   recordVerdict(send.text, lastId, { pass: reading.pass, score: reading.score?.score ?? 0, threshold: reading.score?.threshold ?? 0, voice: reading.voice });
   if (reading.pass) {
     recordPass(send.text, send.to, reading.voice);

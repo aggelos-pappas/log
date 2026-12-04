@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import type { DecisionRequest } from '../../../subq/decisions/index'
-import { alreadyTalkedIn, neverSaysIn, nothingWaiting, readVoice } from './index'
+import { alreadyTalkedIn, neverSaysIn, nothingWaiting, readVoice, VOICE_READS } from './index'
 
 const answering = (voice: number, inContext = 0.95, friendLike = 0.95, openerOnly = 0.95) => {
   const asked: DecisionRequest[] = []
@@ -41,7 +41,7 @@ describe('the voice gate', () => {
     expect(repeats.pass).toBe(false)
     const typed = await readVoice({ to: 'bea', text: said, context: 'x' }, 'GUIDE', decideWith(0.1))
     expect(typed.buildsOn).toBe(null)
-    expect((asked[2].questions as Record<string, unknown>).buildsOn).toBeUndefined()
+    expect((asked[2 * VOICE_READS].questions as Record<string, unknown>).buildsOn).toBeUndefined()
   })
 
   test('a first message that goes in with an ask fails, however good the opener', async () => {
@@ -136,7 +136,7 @@ describe('the voice gate', () => {
       expect(state.howOwnerWrites).toBe('GUIDE')
       expect(state.ownersRealRepliesEverywhere).toEqual(everywhere.replies)
     }
-    expect((asked[1].state as Record<string, unknown>).ownersRealRepliesHere).toEqual(chat.replies)
+    expect((asked[VOICE_READS].state as Record<string, unknown>).ownersRealRepliesHere).toEqual(chat.replies)
   })
 })
 
