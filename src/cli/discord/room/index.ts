@@ -30,7 +30,8 @@ const VOICE_KINDS = new Set(["voice", "stage"]);
 
 interface ChannelRow { id: string; name: string; kind: string }
 interface Heard { at: string; from: string; seconds: number; file: string }
-interface RoomState { state?: string; at?: string; detail?: string; server?: string; room?: string; since?: string; people?: { id: string; name: string }[]; heardCount?: number; heard?: Heard[] }
+interface Wire { encryption?: string | null; daveVersion?: number; daveGroupReady?: boolean; packets?: number; lastPacketAt?: string | null; speakersMapped?: number; speakersWithKey?: number; speakersDecoded?: number; framesDecoded?: number; warnings?: string[] }
+interface RoomState { wire?: Wire; state?: string; at?: string; detail?: string; server?: string; room?: string; since?: string; people?: { id: string; name: string }[]; heardCount?: number; heard?: Heard[] }
 interface RoomAnswer { ok: boolean; code?: string; detail?: string; room?: RoomState }
 
 function roomNamed(channels: readonly ChannelRow[], said: string): { ok: true; channel: ChannelRow } | { ok: false; code: "chatNotFound" | "chatAmbiguous"; detail: string } {
@@ -47,6 +48,11 @@ export function roomLines(account: string, room: RoomState): string[] {
   const where = room.room ? `"${room.server ?? ""} ${room.room}"`.replace('" ', '"') : "no room";
   const lines = [`log discord room: ${account} is ${room.state ?? "idle"}${room.state && room.state !== "idle" ? ` in ${where}` : ""}${room.since && room.state === "listening" ? ` since ${room.since}` : ""}${room.detail ? `: ${room.detail}` : ""}`];
   if (room.state === "listening") lines.push(`  in the room: ${(room.people ?? []).map((p) => p.name).join(", ") || "nobody seen yet"}`);
+  if (room.wire) {
+    const w = room.wire;
+    lines.push(`  on the wire: ${w.packets ?? 0} packet(s) from Discord${w.lastPacketAt ? `, the last at ${w.lastPacketAt}` : ""}; ${w.speakersMapped ?? 0} speaker(s) named by Discord, ${w.speakersWithKey ?? 0} with a key, ${w.speakersDecoded ?? 0} decoded, ${w.framesDecoded ?? 0} frame(s) of sound; encryption ${w.encryption ?? "unknown"}, DAVE version ${w.daveVersion ?? 0}${w.daveVersion ? (w.daveGroupReady ? ", group ready" : ", group not ready") : ""}`);
+    for (const line of w.warnings ?? []) lines.push(`    ${line}`);
+  }
   if (room.heardCount) lines.push(`  heard ${room.heardCount} stretch(es) of speech; the latest:`);
   for (const h of (room.heard ?? []).slice(-10)) lines.push(`    ${h.at} ${h.from}, ${h.seconds} s: ${h.file}`);
   return lines;
