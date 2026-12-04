@@ -194,6 +194,7 @@ class Room:
         self.people: dict[str, str] = {}
         self.heard: list[dict[str, Any]] = []
         self.calls: dict[str, dict[str, Any]] = {}
+        self.in_call: dict[str, str] = {}
         self.count = 0
         self.lock = threading.Lock()
         self.last_ask = ""
@@ -205,7 +206,7 @@ class Room:
     def save(self) -> None:
         self.beat_at = time.time()
         wire = self.voice.wire() if self.voice and hasattr(self.voice, "wire") else None
-        body = {**self.state, "beatAt": self.beat_at, **({"wire": wire} if wire else {}), "people": [{"id": i, "name": n} for i, n in self.people.items()], "heardCount": self.count, "heard": self.heard[-KEPT_HEARD:], "calls": [{"chatId": chat, **call} for chat, call in self.calls.items()]}
+        body = {**self.state, "beatAt": self.beat_at, **({"wire": wire} if wire else {}), "people": [{"id": i, "name": n} for i, n in self.people.items()], "heardCount": self.count, "heard": self.heard[-KEPT_HEARD:], "calls": [{"chatId": chat, **call, "people": self.call_people(chat)} for chat, call in self.calls.items()]}
         engineStore.save(STATE_STORE, state_path(self.home, self.account), body)
 
     def moved(self, state: str, detail: str = "", **more: Any) -> None:
@@ -228,6 +229,8 @@ class Room:
         if str(event.get("op") or "").startswith("CALL_"):
             self.on_call(str(event.get("op")), d)
             return
+        if event.get("op") == "VOICE_STATE_UPDATE" and not d.get("guild_id") and d.get("user_id"):
+            self.on_call_person(str(d.get("user_id")), str(d.get("channel_id") or ""))
         if self.state.get("state") != "joining":
             return
         if event.get("op") == "VOICE_STATE_UPDATE" and str(d.get("user_id")) == str(self.socket.get_my_id()) and d.get("channel_id"):
@@ -244,17 +247,32 @@ class Room:
         before = self.calls.get(chat)
         if op == "CALL_DELETE":
             self.calls.pop(chat, None)
+            self.in_call = {user: at for user, at in self.in_call.items() if at != chat}
             if before:
                 self.live({"kind": "voiceCall", "at": stamp(), "state": "ended", "chatId": chat})
             if self.state.get("kind") == "call" and self.state.get("channelId") == chat and self.state.get("state") in ("joining", "connecting", "listening"):
                 self.leave("the call ended")
         else:
-            people = [str(v.get("user_id")) for v in d.get("voice_states") or [] if isinstance(v, dict) and v.get("user_id")]
-            now = {"ringing": me in [str(r) for r in d.get("ringing") or []], "people": people if "voice_states" in d else (before or {}).get("people", []), "since": (before or {}).get("since") or stamp()}
+            for v in d.get("voice_states") or []:
+                if isinstance(v, dict) and v.get("user_id"):
+                    self.in_call[str(v.get("user_id"))] = chat
+            now = {"ringing": me in [str(r) for r in d.get("ringing") or []], "since": (before or {}).get("since") or stamp()}
             self.calls[chat] = now
             if not before or before.get("ringing") != now["ringing"]:
-                self.live({"kind": "voiceCall", "at": stamp(), "state": "ringing" if now["ringing"] else "running", "chatId": chat, "people": len(now["people"])})
+                self.live({"kind": "voiceCall", "at": stamp(), "state": "ringing" if now["ringing"] else "running", "chatId": chat, "people": len(self.call_people(chat))})
         self.dirty = True
+
+    def call_people(self, chat: str) -> list[str]:
+        return [user for user, at in self.in_call.items() if at == chat]
+
+    def on_call_person(self, user: str, chat: str) -> None:
+        before = self.in_call.get(user)
+        if chat:
+            self.in_call[user] = chat
+        else:
+            self.in_call.pop(user, None)
+        if before != (chat or None) and (chat in self.calls or before in self.calls):
+            self.dirty = True
 
     def join(self, ask: dict[str, Any]) -> None:
         if self.voice:
