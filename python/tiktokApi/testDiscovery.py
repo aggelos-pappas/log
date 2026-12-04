@@ -37,6 +37,16 @@ class DiscoveryModes(unittest.TestCase):
         self.assertTrue(answer["ok"])
         self.assertEqual(answer["requestsUsed"], 72)
 
+    def testCommentRequestBudgetsStopAdvancingCursors(self):
+        for mode, budget in (("broad", 100), ("competitor", 1100)):
+            with self.subTest(mode=mode):
+                pages = [{"comments": [{"cid": "same"}], "has_more": 1, "cursor": i}
+                         for i in range(1, budget + 1)]
+                answer = self.extract(mode, pages)
+                self.assertEqual(answer["code"], "videoCommentRequestLimitReached")
+                self.assertEqual(answer["requestsUsed"], budget + 1)
+                self.assertEqual(len(answer["data"]["comments"]), 1)
+
     def testBlankCreatorPage(self):
         for body, headers in [(b"", {}), (b"  ", {"content-type": "text/plain"}), (b"", {"content-type": "application/json", "tt_orcas_res": "1"})]:
             client = MagicMock()

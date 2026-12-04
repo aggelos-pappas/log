@@ -1,6 +1,6 @@
 import { expect, test } from 'bun:test'
 import { searchUrl, videosOfSnapshot } from './client'
-import { readSearchStep, searchControl } from './client'
+import { readSearchStep, matchingSearchLocation } from './client'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -39,8 +39,14 @@ test('search captures report TikTok throttling and visible verification checkpoi
     expect(readSearchStep(folder)).toMatchObject({ blocked: true, checkpoint: true, videos: [] })
   } finally { rmSync(folder, { recursive: true, force: true }) }
 })
-test('search controls resolve from the current browser snapshot', () => {
-  expect(searchControl('- button "Search" [ref=e4]')).toEqual({ opener: 'e4', field: undefined })
-  expect(searchControl('- textbox "Comment" [ref=e3]\n- combobox "Search" [active] [ref=e9]').field).toBe('e9')
-  expect(searchControl('- searchbox [ref=e7]').field).toBe('e7')
+test('search validates the recorded query and origin', () => {
+  const folder = mkdtempSync(join(tmpdir(), 'tiktokSearch'))
+  try {
+    const record = (location: string) => writeFileSync(join(folder, 'network.har'), JSON.stringify({ log: { _location: location } }))
+    record(searchUrl('campus'))
+    expect(matchingSearchLocation(folder, 'campus')?.pathname).toBe('/search/video')
+    expect(matchingSearchLocation(folder, 'housing')).toBeNull()
+    record('https://www.tiktok.com/search/video?q=campus&q=housing')
+    expect(matchingSearchLocation(folder, 'campus')).toBeNull()
+  } finally { rmSync(folder, { recursive: true, force: true }) }
 })

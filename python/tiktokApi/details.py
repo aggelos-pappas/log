@@ -87,6 +87,10 @@ class VideoCommentLimitReached(Exception):
     pass
 
 
+class VideoCommentRequestLimitReached(Exception):
+    pass
+
+
 def collectComments(client, videoId, output, commentId=None, collected=None):
     path = "/api/comment/list/"
     params = {"aid": 1988, "count": 50, "aweme_id": videoId}
@@ -98,6 +102,9 @@ def collectComments(client, videoId, output, commentId=None, collected=None):
     seenCursors = {cursor}
     seenIds = set()
     while True:
+        if client.commentRequestsRemaining == 0:
+            raise VideoCommentRequestLimitReached()
+        client.commentRequestsRemaining -= 1
         payload = requestPage(client, path, {**params, "cursor": cursor}, False)
         status = fetch.status_of(payload)
         if status:
@@ -179,6 +186,7 @@ def extractVideo(spec, cookies, mode, counter):
                         data["creatorPostsStatus"] = "creatorPostsRefused"
                         data["creatorPostsDetail"] = str(refusal)
             elif mode in ("broad", "competitor"):
+                client.commentRequestsRemaining = 1100 if mode == "competitor" else 100
                 data["comments"] = []
                 collected = set() if mode == "competitor" else None
                 collectComments(client, videoId, data["comments"], collected=collected)
@@ -187,6 +195,8 @@ def extractVideo(spec, cookies, mode, counter):
                         comment["replies"] = []
                         collectComments(client, videoId, comment["replies"], comment["id"], collected)
             return {"ok": True, "data": data}
+    except VideoCommentRequestLimitReached:
+        return {"ok": False, "code": "videoCommentRequestLimitReached", "detail": "Video exceeded the comment request budget", "data": data}
     except VideoCommentLimitReached:
         return {"ok": False, "code": "videoCommentLimitReached", "detail": "Video exceeded 1000 unique comments including replies", "data": data}
     except ImportError:

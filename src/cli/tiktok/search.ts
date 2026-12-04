@@ -1,7 +1,7 @@
 import { inspectCommand } from '../inspect/index'
 import { readCurrentInspect } from '../../browser/inspect/index'
 import { findTiktokAccount, tiktokGate } from '../../tiktok/account/session/index'
-import { matchingSearchLocation, readSearchStep, searchControl, searchUrl } from '../../tiktok/search/index'
+import { matchingSearchLocation, readSearchStep, searchUrl } from '../../tiktok/search/index'
 import { JSON_FLAG, numberOf, parseArgs, parserSpecOf, refuseInput, refuseGated, refuseError } from '../runner/helpers/index'
 import type { Command, CommandInput } from '../runner/types'
 
@@ -26,19 +26,28 @@ export const tiktokSearchCommand: Command = {
     const limit = numberOf(parsed, 'limit') ?? 20
     const pages = numberOf(parsed, 'pages') ?? 1
     if (!query || query === '#' || parsed.positionals.length || !Number.isSafeInteger(limit) || limit < 1 || limit > 100 || !Number.isSafeInteger(pages) || pages < 1 || pages > 10) return refuseInput('tiktok search', 'Invalid query, URL or collection bounds', TIKTOK_SEARCH_USAGE)
-    if (!parsed.flags.live) return refuseInput('tiktok search', 'Typing a query requires --live')
+    if (!parsed.flags.live) return refuseInput('tiktok search', 'Opening search results requires --live')
     try {
       const account = await findTiktokAccount(context.accounts, String(parsed.flags.account))
       const gate = tiktokGate(account)
       if (!gate.ok) return refuseGated('tiktok search', gate, 'accountNotUsable')
-      if (!readCurrentInspect(undefined, account.accountName)) return refuseInput('tiktok search', `Open this account first: log inspect start --account ${account.accountName} --url https://www.tiktok.com/ --detach`)
+      const session = readCurrentInspect(undefined, account.accountName)
+      if (!session) return refuseInput('tiktok search', `Open this account first: log inspect start --account ${account.accountName} --url https://www.tiktok.com/ --detach`)
       const videos = new Map<string, ReturnType<typeof readSearchStep>['videos'][number]>()
       let stopped = 'pageLimit'
       let batches = 0
-      let action = ['goto', 'https://www.tiktok.com/']
-      let selectingVideos = false
+      const searchContext: typeof context = {
+        ...context,
+        sendInspect(current, action, args, timeout) {
+          if (current.account !== session.account || current.runDir !== session.runDir ||
+            current.commandsPath !== session.commandsPath || current.repliesPath !== session.repliesPath ||
+            current.startedAt !== session.startedAt) throw Error('TikTok inspect session changed during search')
+          return context.sendInspect(current, action, args, timeout)
+        },
+      }
+      let action = ['goto', searchUrl(query)]
       while (batches < pages) {
-        const result = await inspectCommand.run(context, ['do', ...action, '--live', '--account', account.accountName, '--timeout', '180', '--json'])
+        const result = await inspectCommand.run(searchContext, ['do', ...action, '--live', '--account', account.accountName, '--timeout', '180', '--json'])
         if (result.code !== 0) {
           if (!videos.size) return result
           stopped = 'browserError'
@@ -49,23 +58,8 @@ export const tiktokSearchCommand: Command = {
         const found = readSearchStep(step.folder)
         if (found.blocked || found.checkpoint) { stopped = found.blocked ? 'rateLimited' : 'checkpoint'; break }
         if (new URL(step.url).pathname.startsWith('/login')) { stopped = 'loggedOut'; break }
-        if (action[0] === 'goto' || (action[0] === 'click' && !selectingVideos)) {
-          const { field, opener } = searchControl(found.snapshot)
-          if (field) action = ['submitSearch', field, query]
-          else if (opener && action[0] === 'goto') action = ['click', opener]
-          else return refuseInput('tiktok search', 'TikTok search field was unavailable')
-          continue
-        }
         const url = matchingSearchLocation(step.folder, query)
-        if (!url) return refuseInput('tiktok search', 'TikTok did not open results for the submitted query')
-        if (action[0] === 'submitSearch' && url.pathname !== '/search/video') {
-          const tab = found.snapshot.match(/- (?:tab|link|button) "Videos"[^\n]*?\[ref=([^\]]+)\]/i)
-          if (!tab) return refuseInput('tiktok search', 'TikTok Videos tab was unavailable')
-          action = ['click', tab[1]]
-          selectingVideos = true
-          continue
-        }
-        if (selectingVideos && url.pathname !== '/search/video' && !/- tab "Videos"[^\n]*\[selected\]/i.test(found.snapshot)) return refuseInput('tiktok search', 'TikTok did not open video results')
+        if (url?.pathname !== '/search/video') return refuseInput('tiktok search', 'TikTok did not open video results for the requested query')
         batches++
         context.err(`${account.accountName}: TikTok search ${JSON.stringify(query)}, browser batch ${batches}/${pages}`)
         action = ['scroll', '3', '600']

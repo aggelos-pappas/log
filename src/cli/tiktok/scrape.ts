@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { fetchDetails, videoId, saveExport } from '../../tiktok/details/index'
+import { fetchDetails, lockExport, videoId, saveExport } from '../../tiktok/details/index'
 import { runScrape } from '../../tiktok/details/machine'
 import { tiktokSearchCommand } from './search'
 import { findTiktokAccount, tiktokGate } from '../../tiktok/account/session/index'
@@ -29,22 +29,25 @@ export const tiktokScrapeCommand: Command = {
     const query = String(parsed.flags.query ?? '').trim()
     const link = String(parsed.flags.url ?? '').trim()
     const output = parsed.flags.output ? String(parsed.flags.output) : null
-    const mode = String(parsed.flags.mode ?? (link ? 'detail' : 'broad'))
+    const requestedMode = String(parsed.flags.mode ?? 'detail')
     if (parsed.flags.resume && !output) return refuseInput('tiktok scrape', '--resume requires --output')
-    if (parsed.flags.mode !== undefined && !['broad', 'profiles', 'competitor'].includes(mode)) return refuseInput('tiktok scrape', 'Choose broad, profiles or competitor')
-    if (mode === 'profiles' && !query) return refuseInput('tiktok scrape', 'Profile discovery requires a keyword query')
+    if (parsed.flags.mode !== undefined && !['broad', 'profiles', 'competitor'].includes(requestedMode)) return refuseInput('tiktok scrape', 'Choose broad, profiles or competitor')
+    if (requestedMode === 'profiles' && !query) return refuseInput('tiktok scrape', 'Profile discovery requires a keyword query')
     const limit = numberOf(parsed, 'limit') ?? 100
-    const pages = numberOf(parsed, 'pages') ?? (mode === 'profiles' ? 1 : 10)
+    const pages = numberOf(parsed, 'pages') ?? (requestedMode === 'profiles' ? 1 : 10)
     if (limit > 100 || pages > 10) return refuseInput('tiktok scrape', 'Requested count exceeds the discovery limits', TIKTOK_SCRAPE_USAGE)
     if (Boolean(query) === Boolean(link) || parsed.positionals.length || parsed.flags.output === '' || !Number.isSafeInteger(limit) || limit < 1 || !Number.isSafeInteger(pages) || pages < 1) return refuseInput('tiktok scrape', 'Invalid query, URL or collection bounds', TIKTOK_SCRAPE_USAGE)
     if (query && !parsed.flags.resume && !parsed.flags.live) return refuseInput('tiktok scrape', 'Query discovery requires --live')
+    let unlock: (() => void) | undefined
     try {
       if (link) videoId(link)
       const account = await findTiktokAccount(context.accounts, String(parsed.flags.account))
       const gate = tiktokGate(account)
       if (!gate.ok) return refuseGated('tiktok scrape', gate, 'accountNotUsable')
       if (!context.directTiktok) return refuseInput('tiktok scrape', 'The TikTok detail engine is not wired in this context')
+      if (output) unlock = lockExport(output)
       const saved = parsed.flags.resume ? JSON.parse(readFileSync(output!, 'utf8')) : null
+      const mode = saved?.mode === 'broad' && query && parsed.flags.mode === undefined ? 'broad' : requestedMode
       const newCollection = (links: string[], search: { complete?: boolean } | null) => ({
         timings: { endpoints: {} as Record<string, { requests: number; ms: number }>, extractionMsThisRun: 0, engineMsThisRun: 0, checkpointMsThisRun: 0 },
         account: account.accountName, mode, requestsUsed: 0, schemaVersion: '1.0', query: query || null, queryType: query ? (query.startsWith('#') ? 'hashtag' : 'text') : 'video',
@@ -59,11 +62,20 @@ export const tiktokScrapeCommand: Command = {
           let search: any = null
           let links = link ? [link] : []
           if (parsed.flags.resume) {
-            if (saved?.discoveredCount > 100) return { refusal: refuseInput('tiktok scrape', 'This saved discovery exceeds the current limit; use a new output file for a bounded run') }
             if (!saved || saved.schemaVersion !== '1.0' || saved.mode !== mode || saved.query !== (query || null) || saved.requestedUrl !== (link || null) || saved.account !== account.accountName || !Array.isArray(saved.pending) || !Array.isArray(saved.failures) || !Array.isArray(saved.videos)) throw Error('Checkpoint does not match this account, mode or input')
-            const capped = new Set(saved.failures.filter((f: { error: string }) => f.error?.startsWith('videoCommentLimitReached:')).map((f: { link: string }) => f.link))
-            links = [...new Set<string>([...saved.failures.filter((f: {status: number | null}) => f.status !== 404).map((f: {link: string}) => f.link), ...saved.pending])].filter(url => !capped.has(url))
-            links.forEach(videoId)
+            const count = saved.discoveredCount
+            const bound = link ? 1 : 100
+            if (!Number.isSafeInteger(count) || count < 0 || count > bound) throw Error('Invalid checkpoint discovery count')
+            const failed = saved.failures as { link: string; error?: string; status: number | null }[]
+            const checkpointIds = new Set<string>([...failed.map(f => videoId(f.link)), ...saved.pending.map(videoId), ...saved.videos.map((video: { id: string }) => String(video.id))])
+            if (checkpointIds.size > count || (link && [...checkpointIds].some(id => id !== videoId(link)))) throw Error('Checkpoint videos exceed the original discovery scope')
+            const skipped = new Set(failed.filter(f => f.status === 404 || /^videoComment(?:Request)?LimitReached:/.test(f.error ?? '')).map(f => videoId(f.link)))
+            const queued = new Map<string, string>()
+            for (const url of [...failed.map(f => f.link), ...saved.pending] as string[]) {
+              const id = videoId(url)
+              if (!skipped.has(id) && !queued.has(id)) queued.set(id, url)
+            }
+            links = [...queued.values()]
             search = saved.search
           } else if (query) {
             const args = ['--account', account.accountName, '--query', query, '--live', '--json']
@@ -121,7 +133,7 @@ export const tiktokScrapeCommand: Command = {
               else await new Promise(resolve => setTimeout(resolve, 30_000))
             }
             context.err(`${account.accountName}: extracting video ${index + 1}/${links.length} in ${mode} mode`)
-            collection.failures = collection.failures.filter(f => f.link !== url)
+            collection.failures = collection.failures.filter(f => videoId(f.link) !== videoId(url))
             try {
               const result = fetchDetails(url, (id) => {
                 const began = performance.now()
@@ -149,7 +161,7 @@ export const tiktokScrapeCommand: Command = {
               else {
                 collection.failures.push({ link: url, error: result.error, status: result.status })
                 if (result.stop) {
-                  collection.stopped = result.code === 'governorBlocked' || result.code === 'tiktokBlocked' || result.code === 'videoCommentLimitReached'
+                  collection.stopped = result.code === 'governorBlocked' || result.code === 'tiktokBlocked' || result.code === 'videoCommentLimitReached' || result.code === 'videoCommentRequestLimitReached'
                     ? result.code : 'engineRefusalOrFailure'
                   context.err(`TikTok extraction stopped: ${result.error}`)
                 }
@@ -170,5 +182,6 @@ export const tiktokScrapeCommand: Command = {
         },
       })
     } catch (error) { return refuseError('tiktok scrape', error) }
+    finally { unlock?.() }
   },
 }

@@ -1,6 +1,6 @@
 import { tiktokSearchCommand } from "./search";
 import { describe, expect, test, spyOn } from "bun:test";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { marketplaceFixture } from "../../accounts/store/index.ts";
@@ -56,7 +56,7 @@ test("refused query scrape checkpoints links for resume and leaves Camoufox open
       },
     };
     expect(await runCli([...args, "--live"], context)).toBe(1);
-    expect(JSON.parse(readFileSync(output, "utf8"))).toMatchObject({ account: "tiktokOne", stopped: "discoveryRefused", pending: [url] });
+    expect(JSON.parse(readFileSync(output, "utf8"))).toMatchObject({ account: "tiktokOne", mode: "detail", stopped: "discoveryRefused", pending: [url] });
     expect(events).toEqual([]);
     expect(await runCli([...args, "--resume"], context)).toBe(0);
     expect(events).toEqual(["extract"]);
@@ -106,7 +106,7 @@ test("resume replaces a failed seed and processes pending links without searchin
   const output = join(mkdtempSync(join(tmpdir(), "discoveryResume")), "profiles.json");
   const ids = ["7676887069293153566", "7676887069293153567", "7676887069293153568"];
   const links = ids.map(id => `https://www.tiktok.com/@creator/video/${id}`);
-  writeFileSync(output, JSON.stringify({ schemaVersion: "1.0", account: "tiktokOne", mode: "profiles", query: "campus", requestedUrl: null, extractedCount: 1, requestsUsed: 3, videos: [{ id: ids[0], author: { sec_uid: "known" }, recentVideos: [] }, { id: ids[1] }], failures: [{ link: links[1], status: null }], pending: [links[2]], search: { complete: true } }));
+  writeFileSync(output, JSON.stringify({ schemaVersion: "1.0", account: "tiktokOne", mode: "profiles", query: "campus", requestedUrl: null, discoveredCount: 3, extractedCount: 1, requestsUsed: 3, videos: [{ id: ids[0], author: { sec_uid: "known" }, recentVideos: [] }, { id: ids[1] }], failures: [{ link: links[1], status: null }], pending: [links[2]], search: { complete: true } }));
   const seen: unknown[] = [];
   const waits: number[] = [];
   const resume = () => runCli(["tiktok", "scrape", "--account", "tiktokOne", "--mode", "profiles", "--query", "campus", "--resume", "--output", output], {
@@ -126,6 +126,31 @@ test("resume replaces a failed seed and processes pending links without searchin
   const result = JSON.parse(readFileSync(output, "utf8"));
   expect(result.videos.map((v: {id: string}) => v.id)).toEqual(ids);
   expect(result).toMatchObject({ extractedCount: 3, requestsUsed: 5, extractionComplete: true, pending: [], failures: [] });
+});
+
+test("resume refuses excess or unrelated video IDs before extraction", async () => {
+  const output = join(mkdtempSync(join(tmpdir(), "discoveryScope")), "videos.json");
+  const url = "https://www.tiktok.com/@creator/video/7676887069293153566";
+  const other = "https://www.tiktok.com/@creator/video/7676887069293153567";
+  for (const [input, query, requestedUrl, pending] of [
+    ["--query", "campus", null, [url, other]],
+    ["--url", null, url, [other]],
+  ] as const) {
+    writeFileSync(output, JSON.stringify({ schemaVersion: "1.0", account: "tiktokOne", mode: "detail", query, requestedUrl, discoveredCount: 1, videos: [], failures: [], pending }));
+    const result = await run(["tiktok", "scrape", "--account", "tiktokOne", input, query ?? url, "--resume", "--output", output]);
+    expect(result.code).toBe(2);
+    expect(result.err).toContain("original discovery scope");
+    expect(result.calls).toEqual([]);
+  }
+});
+
+test("scrape refuses an output already locked by another run", async () => {
+  const output = join(mkdtempSync(join(tmpdir(), "discoveryLock")), "videos.json");
+  mkdirSync(output + ".lock");
+  const result = await run(["tiktok", "scrape", "--account", "tiktokOne", "--url", "https://www.tiktok.com/@creator/video/7676887069293153566", "--output", output]);
+  expect(result.code).toBe(2);
+  expect(result.err).toContain("Another scrape owns this output lock");
+  expect(result.calls).toEqual([]);
 });
 
 describe("log tiktok session check", () => {

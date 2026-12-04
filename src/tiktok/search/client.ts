@@ -44,9 +44,3 @@ export function matchingSearchLocation(folder: string, query: string): URL | nul
   if (location.origin !== 'https://www.tiktok.com' || !/^\/search(?:\/|$)/.test(location.pathname) || queries.length !== 1 || queries[0] !== query) return null
   return location
 }
-
-export function searchControl(snapshot: string) {
-  const field = snapshot.match(/- (?:searchbox|(?:textbox|combobox) "[^"\n]*search[^"\n]*")[^\n]*?\[ref=([^\]]+)\]/i)
-  const opener = snapshot.match(/- (?:button|link) "Search(?: TikTok)?"[^\n]*?\[ref=([^\]]+)\]/i)
-  return { field: field?.[1], opener: opener?.[1] }
-}

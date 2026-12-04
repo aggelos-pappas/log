@@ -1,5 +1,5 @@
-import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { mkdirSync, realpathSync, renameSync, rmSync, rmdirSync, writeFileSync } from 'node:fs'
+import { basename, dirname, join, resolve } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import type { PlatformAnswer } from '../../platformKit/session/index'
 
@@ -31,4 +31,16 @@ export function saveExport(path: string, data: unknown): void {
     writeFileSync(temporary, JSON.stringify(data, null, 2) + '\n', { mode: 0o600 })
     renameSync(temporary, target)
   } finally { rmSync(temporary, { force: true }) }
+}
+
+export function lockExport(path: string): () => void {
+  const target = resolve(path)
+  mkdirSync(dirname(target), { recursive: true })
+  const lock = join(realpathSync(dirname(target)), basename(target) + '.lock')
+  try { mkdirSync(lock) }
+  catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'EEXIST') throw Error('Another scrape owns this output lock: ' + lock)
+    throw error
+  }
+  return () => rmdirSync(lock)
 }
