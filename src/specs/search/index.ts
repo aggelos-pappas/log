@@ -5,6 +5,8 @@ import { MET, NOT_VIOLATED } from '../types'
 const client = 'src/search/conversations/client.ts'
 const types = 'src/search/conversations/types.ts'
 const fuse = 'src/search/conversations/helpers/fuse.ts'
+const chunkStore = 'src/search/conversations/helpers/chunkStore.ts'
+const migrations = 'src/storage/schema/helpers/migrations.ts'
 const embed = 'src/search/conversations/helpers/embed.ts'
 const worker = 'src/search/conversations/helpers/embedWorker.ts'
 const cli = 'src/cli/search/index.ts'
@@ -15,8 +17,8 @@ const anchors: RequirementAnchors = {
   'REQ-SEARCH-01': [
     { kind: 'symbol', file: client, name: 'search' },
     { kind: 'symbol', file: fuse, name: 'reciprocalRankFusion' },
-    { kind: 'string', file: client, includes: 'bm25s' },
-    { kind: 'string', file: client, includes: 'verso-db' },
+    { kind: 'symbol', file: chunkStore, name: 'keywordMatches' },
+    { kind: 'symbol', file: chunkStore, name: 'meaningMatches' },
   ],
   'REQ-SEARCH-02': [
     { kind: 'value', file: types, name: 'RRF_K', equals: 60 },
@@ -46,14 +48,17 @@ const anchors: RequirementAnchors = {
     { kind: 'string', file: client, includes: 'conversations' },
   ],
   'REQ-SEARCH-06': [
-    { kind: 'symbol', file: client, name: 'searchRoot' },
+    { kind: 'symbol', file: client, name: 'conversationsDbPath' },
     { kind: 'symbol', file: client, name: 'buildIndex' },
     { kind: 'symbol', file: client, name: 'openIndex' },
-    { kind: 'string', file: client, includes: 'chunks.json' },
+    { kind: 'symbol', file: client, name: 'retireIndexFiles' },
+    { kind: 'symbol', file: chunkStore, name: 'putChunks' },
+    { kind: 'string', file: migrations, includes: 'searchChunksText' },
   ],
   'REQ-SEARCH-07': [
     { kind: 'symbol', file: client, name: 'updateIndex' },
-    { kind: 'string', file: client, includes: 'model.json' },
+    { kind: 'symbol', file: client, name: 'syncChunks' },
+    { kind: 'symbol', file: chunkStore, name: 'dropChunks' },
     { kind: 'string', file: cli, includes: 'rebuild' },
   ],
   'REQ-SEARCH-08': [
@@ -88,6 +93,7 @@ export const search = {
     client,
     types,
     fuse,
+    chunkStore,
     embed,
     worker,
     cli,
@@ -98,8 +104,8 @@ export const search = {
     'REQ-SEARCH-02': noul('Does reciprocalRankFusion add 1 / (k + index + 1) for each list a chunk is in, with k defaulting to RRF_K, and sort by that sum, highest first?'),
     'REQ-SEARCH-03': noul('Does search drop the chunks that fail the platform, account, with (case-insensitive, with or without @) and after filters from both lists before fusing them, and read each list four times deeper when any filter is set?'),
     'REQ-SEARCH-05': noul('Does log search index read each X account with one export read of its inbox, passing the saved X Chat PIN when there is one, read each Discord account with one export read, and save the conversations with saveConversations, one file each, under conversationsRoot, which an environment variable can move?'),
-    'REQ-SEARCH-06': noul('Do buildIndex and updateIndex write the chunks, the bm25 index and the vectors under searchRoot, which an environment variable can move, and does openIndex load them from that same folder?'),
-    'REQ-SEARCH-07': noul('Does updateIndex embed only the chunks whose text differs from what was saved, call collection.delete with the ids no longer present, and rebuild the whole index when nothing was saved yet, when the model or dimensions changed, or when the rebuild flag is given?'),
+    'REQ-SEARCH-06': noul('Do buildIndex and updateIndex write each chunk as one searchChunks row in log.db holding its text, its labels and its vector, one transaction per embedded batch, with the keyword table kept in step by triggers, does openIndex read those rows from that same database, and does a sync into the workspace log.db remove the old index folder?'),
+    'REQ-SEARCH-07': noul('Does updateIndex embed only the chunks that are new or whose text, model or vector size differs from the row saved, delete the rows whose ids are no longer present, and embed everything again when the rebuild flag is given?'),
     'REQ-SEARCH-08': noul('Does log search bench time the queries once cold and then over the warm rounds, print p50, p95 and p99 for each, and print the average time a query of the linear scan beside them?'),
     'REQ-SEARCH-09': noul('By default (--fusion bayes), does log search combine the keyword and meaning lists with bayesFusion (min-max normalized scores, mass 0.7 × score relevant and 0.6 × (1 − score) irrelevant, a missed chunk as weak evidence against, Dempster combination that scores 0 at conflict 0.999, pignistic score) and report likelihood, prior and conflict per hit, with --fusion rrf keeping reciprocal rank fusion?'),
     'REQ-SEARCH-10': noul('With bayes fusion and a query naming people the Relate graph knows, does a third retriever score every chat by 1 − e^(−0.5 × links) (3 per room they spoke or are a member in, 1 per shared group of a DM), unnormalized, trusted at 0.5, with no opinion on unlinked chats, and abstain when no one is named or there is no graph?'),

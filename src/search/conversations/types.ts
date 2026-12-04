@@ -104,7 +104,3 @@ export const SEARCH_DEPTH = 50
 export const EMBED_MODEL = 'Xenova/all-MiniLM-L6-v2'
 export const EMBED_DIMENSIONS = 384
 export const EMBEDDER_UNAVAILABLE = 'embedderUnavailable'
-export const INDEX_DAMAGED = 'searchIndexDamaged'
-export const INDEX_BUSY = 'searchIndexBusy'
-export const INDEX_LOCK_WAIT_MS = 120_000
-export const INDEX_LOCK_STALE_MS = 30 * 60_000

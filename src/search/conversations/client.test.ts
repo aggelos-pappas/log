@@ -1,5 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { Database } from 'bun:sqlite'
+import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { benchmark, buildIndex, chunksOf, hashEmbedder, loadConversations, openIndex, percentiles, reciprocalRankFusion, saveConversations, search, updateIndex, withSiblingNames } from './index'
@@ -7,7 +8,12 @@ import type { Conversation } from './index'
 import { FRESH_DB_MS } from '../../../scripts/tests/timeouts.ts'
 
 const dir = mkdtempSync(join(tmpdir(), 'convSearch'))
-afterAll(() => rmSync(dir, { recursive: true, force: true }))
+afterAll(() => {
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+  } catch {
+  }
+})
 
 const convo = (id: string, who: string, lines: [boolean, string][]): Conversation => ({
   platform: 'twitter',
@@ -50,9 +56,9 @@ describe('conversation search', () => {
 
   test('hybrid search finds by keyword and filters by person', async () => {
     const embedder = hashEmbedder()
-    const built = await buildIndex(corpus, embedder, join(dir, 'index'))
+    const built = await buildIndex(corpus, embedder, join(dir, 'index.db'))
     expect(built.chunks).toBe(3)
-    const index = await openIndex(embedder, join(dir, 'index'))
+    const index = await openIndex(embedder, join(dir, 'index.db'))
     try {
       const hits = await search(index, 'referral fee telnyx', { limit: 3 })
       expect(hits[0].chunk.conversationId).toBe('a')
@@ -69,7 +75,7 @@ describe('conversation search', () => {
 
 describe('updating the index with only what changed', () => {
   test('a new message embeds only its chunk, the same read again embeds nothing, and a search finds it', async () => {
-    const at = join(dir, 'incremental')
+    const at = join(dir, 'incremental.db')
     const embedder = hashEmbedder()
     const first = await updateIndex(corpus, embedder, at)
     expect(first.rebuilt).toBe(true)
@@ -98,5 +104,47 @@ describe('an X chat copy saved without a name takes the name of its other copy',
     const named = withSiblingNames(copies)
     expect(named[0].with).toEqual(['Handle_N1_L'])
     expect(named[2].with).toEqual([])
+  })
+})
+
+describe('the index lives in log.db, a chunk and its vector in one row', () => {
+  test('each row holds the chunk text and its vector, and no index folder is written', async () => {
+    const at = join(dir, 'rows.db')
+    const embedder = hashEmbedder()
+    await updateIndex(corpus, embedder, at)
+    const handle = new Database(at)
+    const rows = handle.prepare('SELECT id, text, model, length(vector) AS bytes FROM searchChunks ORDER BY id').all() as { id: string; text: string; model: string; bytes: number }[]
+    handle.close()
+    expect(rows.map((r) => r.id)).toEqual(['twitter:xAccount:a:0', 'twitter:xAccount:b:0', 'twitter:xAccount:c:0'])
+    expect(rows.every((r) => r.text.length > 0 && r.model === 'hash' && r.bytes === embedder.dimensions * 4)).toBe(true)
+    expect(readdirSync(dir).filter((name) => name.startsWith('rows') && !name.startsWith('rows.db'))).toEqual([])
+  })
+
+  test('a run that stops halfway leaves a smaller working index, and the next run embeds only the rest', async () => {
+    const at = join(dir, 'halfway.db')
+    let calls = 0
+    const inner = hashEmbedder()
+    const failing = { ...inner, embed: async (texts: string[]) => {
+      calls++
+      if (calls === 2) throw new Error('stopped')
+      return inner.embed(texts)
+    } }
+    await expect(updateIndex(corpus, failing, at, 1)).rejects.toThrow('stopped')
+    const partial = await openIndex(inner, at)
+    expect(partial.chunks.length).toBe(1)
+    expect((await search(partial, 'referral fee telnyx'))[0].chunk.conversationId).toBe('a')
+    const resumed = await updateIndex(corpus, inner, at, 1)
+    expect(resumed).toMatchObject({ embedded: 2, removed: 0, rebuilt: false })
+    expect((await openIndex(inner, at)).chunks.length).toBe(3)
+  })
+
+  test('a chat that is gone loses its rows, and its words stop matching', async () => {
+    const at = join(dir, 'gone.db')
+    const embedder = hashEmbedder()
+    await updateIndex(corpus, embedder, at)
+    const smaller = await updateIndex(corpus.slice(0, 2), embedder, at)
+    expect(smaller).toMatchObject({ embedded: 0, removed: 1 })
+    const hits = await search(await openIndex(embedder, at), 'enrichment treg pool')
+    expect(hits.every((h) => h.keywordRank === null && h.chunk.conversationId !== 'c')).toBe(true)
   })
 })
