@@ -1,4 +1,4 @@
-import { outcomeOf, route, useCaseVocabulary } from "../../../useCases/router/index.ts";
+import { outcomeOf, route, useCaseVocabulary, viewText } from "../../../useCases/router/index.ts";
 import { playSkipOf } from "../../../useCases/router/helpers/index.ts";
 import type { RouteDecision } from "../../../useCases/router/index.ts";
 import { activePlay, clearActivePlay, handleOf, processPlayScope, setActivePlay } from "./activePlay.ts";
@@ -30,8 +30,12 @@ export function askDecision(ask: string): RouteDecision {
 export function askAnswer(ask: string, scope: PlayScope = processPlayScope(), handle: unknown = null): GuideAnswer {
   const useCases = listUseCases();
   const skip = playSkipOf(ask, useCaseVocabulary(useCases));
-  const decision = skip ? { ...route(ask, { useCases }), play: null, menu: [] } : route(ask, { useCases });
+  const decision = skip ? { ...route(ask, { useCases }), play: null, view: null, menu: [] } : route(ask, { useCases });
   const routed = outcomeOf(decision);
+  if (decision.view) {
+    const current = activePlay(scope, handle);
+    return { routed, play: current, text: `${viewText(decision.view)}\n${current ? `The play already loaded, ${current.id}, stays as it was.` : "No play is active."}` };
+  }
   if (decision.play) {
     const top = decision.play;
     const answer = useCaseAnswer(top.id, scope, handle, "ask");

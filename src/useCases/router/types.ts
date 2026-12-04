@@ -38,6 +38,10 @@ export const THRESHOLDS_FILE = 'thresholds.json'
 
 export const GOLDEN_FILE = 'golden.json'
 
+export const VIEWS_FILE = 'views.json'
+
+export const VIEW_PREFIX = 'view/'
+
 export const NOT_A_PROMPT: readonly RegExp[] = [/<task-notification>/i, /^\s*</, /^\[SYSTEM NOTIFICATION/i, /This session is being continued from a previous conversation/i]
 
 export const STOP_WORDS: ReadonlySet<string> = new Set([
@@ -78,6 +82,11 @@ export interface RoutableUseCase {
   asks: string
 }
 
+export interface ViewRoute extends RoutableUseCase {
+  block: string
+  reads: string[]
+}
+
 export interface PlayMatch {
   id: string
   title: string
@@ -110,11 +119,12 @@ export interface RouteContext {
   vocabulary?: ReadonlySet<string> | null
 }
 
-export type RouteOutcome = 'play' | 'menu' | 'none'
+export type RouteOutcome = 'play' | 'view' | 'menu' | 'none'
 
 export interface RouteDecision {
   outcome: RouteOutcome
   play: PlayMatch | null
+  view?: ViewRoute | null
   matches: PlayMatch[]
   ranked: PlayMatch[]
   menu: PlayMatch[]

@@ -3,8 +3,8 @@ import { join } from 'node:path'
 import { aiIndexOf, saveAiIndex, storedEmbedder, vectorsFor } from '../../inbox/store/index'
 import { askTermsOf, buildToolIndex, catalogHash, catalogOf, clearsToolBar, correctTypos, denseScores, fuseToolsOver, meaningRanks, playToolsFirst, rankToolsOver, reciprocalRankFusion, shortSummary, skillsIn, stepRowsOf, toolDocsOf, toolsText, windowsOf } from './helpers'
 import type { ChatNameOf, ToolIndex } from './helpers'
-import { ASK_HEAD_WORDS, ASK_TAIL_WORDS, EMBED_BATCH, FUSED_TOOLS_SHOWN, TOOLS_SHOWN, PLAY_MEANING_FLOOR, ROUTER_BUDGET_MS, ROUTER_INDEX_NAME, ROUTER_VECTOR_KIND, SKILL_MEANING_FLOOR, SKILL_SUMMARY_CHARS, SKILL_WORD_FLOOR, SKILLS_SHOWN, TOOL_MEANING_SPREAD, TOOL_TEXT_BUDGET, AMBIGUITY_BAND, DEFAULT_MENU_FLOOR, DEFAULT_THRESHOLD, DENSE_WEIGHT, MATCHES_SHOWN, MIN_PHRASE_WORDS, NOT_A_PROMPT, PLATFORM_BONUS, PLATFORM_FOLDERS, PLATFORM_WORDS, SHORT_PROMPT_WORDS, STOP_WORDS, TOOL_INDEX_FILE, TOOL_SYNONYMS, WORD_AMBIGUITY_BAND, WORD_MENU_FLOOR, WORD_THRESHOLD } from './types'
-import type { ToolFusion, CatalogItem, CatalogKind, EmbedTexts, FusedTools, MeaningAnswer, MeaningIndex, RouterMeaning, RouterSection, SkillFacts, PlayMatch, RoutableUseCase, RouteContext, RouteDecision, RouteIndex, Thresholds, ToolFacts, ToolMatch, Utterance } from './types'
+import { ASK_HEAD_WORDS, ASK_TAIL_WORDS, EMBED_BATCH, FUSED_TOOLS_SHOWN, TOOLS_SHOWN, PLAY_MEANING_FLOOR, ROUTER_BUDGET_MS, ROUTER_INDEX_NAME, ROUTER_VECTOR_KIND, SKILL_MEANING_FLOOR, SKILL_SUMMARY_CHARS, SKILL_WORD_FLOOR, SKILLS_SHOWN, TOOL_MEANING_SPREAD, TOOL_TEXT_BUDGET, AMBIGUITY_BAND, DEFAULT_MENU_FLOOR, DEFAULT_THRESHOLD, DENSE_WEIGHT, MATCHES_SHOWN, MIN_PHRASE_WORDS, NOT_A_PROMPT, PLATFORM_BONUS, PLATFORM_FOLDERS, PLATFORM_WORDS, SHORT_PROMPT_WORDS, STOP_WORDS, TOOL_INDEX_FILE, TOOL_SYNONYMS, VIEW_PREFIX, VIEWS_FILE, WORD_AMBIGUITY_BAND, WORD_MENU_FLOOR, WORD_THRESHOLD } from './types'
+import type { ToolFusion, CatalogItem, CatalogKind, EmbedTexts, FusedTools, MeaningAnswer, MeaningIndex, RouterMeaning, RouterSection, SkillFacts, PlayMatch, RoutableUseCase, RouteContext, RouteDecision, RouteIndex, Thresholds, ToolFacts, ToolMatch, Utterance, ViewRoute } from './types'
 
 const PLACEHOLDER = /<[^<>]*>/g
 
@@ -62,6 +62,39 @@ export function isPrompt(text: string): boolean {
   return !NOT_A_PROMPT.some((pattern) => pattern.test(text))
 }
 
+export const VIEWS_PATH = join(import.meta.dir, 'fixtures', VIEWS_FILE)
+
+let loadedViews: ViewRoute[] | null = null
+
+export function viewRoutes(path: string = VIEWS_PATH): ViewRoute[] {
+  if (path === VIEWS_PATH && loadedViews) return loadedViews
+  const views = existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as ViewRoute[]) : []
+  if (path === VIEWS_PATH) loadedViews = views
+  return views
+}
+
+export const isView = (id: string): boolean => id.startsWith(VIEW_PREFIX)
+
+const withViewsOf = new WeakMap<readonly RoutableUseCase[], RoutableUseCase[]>()
+
+export function withViews(useCases: readonly RoutableUseCase[], views: readonly ViewRoute[] = viewRoutes()): RoutableUseCase[] {
+  const kept = views === loadedViews ? withViewsOf.get(useCases) : undefined
+  if (kept) return kept
+  const known = new Set(useCases.map((u) => u.id))
+  const all = [...useCases, ...views.filter((v) => !known.has(v.id))]
+  if (views === loadedViews) withViewsOf.set(useCases, all)
+  return all
+}
+
+export function viewText(view: ViewRoute): string {
+  return [
+    `>>> VIEW: this is a question, so it gets a view, not a play (${view.id}: ${view.title}). No play is loaded, and nothing is sent.`,
+    `  1. Read first, so the view misses nothing on any platform: ${view.reads.join('; then ')}.`,
+    `  2. Draw it with showBlocks, block "${view.block}", filled from what was read.`,
+    '  3. Under it, a sentence or two on what it means, not the figures again.',
+  ].join('\n')
+}
+
 export function utterancesOf(useCases: readonly RoutableUseCase[], extra: readonly Utterance[] = []): Utterance[] {
   const known = new Set(useCases.map((u) => u.id))
   return [...useCases.flatMap((u) => phrasesOf(u).map((text) => ({ route: u.id, text }))), ...extra.filter((u) => known.has(u.route))]
@@ -90,7 +123,8 @@ export function useCaseVocabulary(useCases: readonly RoutableUseCase[]): Set<str
   return built
 }
 
-export async function buildRouteIndex(useCases: readonly RoutableUseCase[], embed: EmbedTexts, model: string, extra: readonly Utterance[] = [], vocabularyText = ''): Promise<RouteIndex> {
+export async function buildRouteIndex(plays: readonly RoutableUseCase[], embed: EmbedTexts, model: string, extra: readonly Utterance[] = [], vocabularyText = ''): Promise<RouteIndex> {
+  const useCases = withViews(plays)
   const utterances = utterancesOf(useCases, extra)
   const vectors = await embed(utterances.map((u) => u.text.toLowerCase()))
   const vocabulary = vocabularyOf([...utterances.map((u) => u.text), vocabularyText])
@@ -120,18 +154,19 @@ const emptyDecision = (started: number, skipped?: RouteDecision['skipped']): Rou
 export function route(prompt: string, context: RouteContext): RouteDecision {
   const started = performance.now()
   if (!isPrompt(prompt)) return emptyDecision(started, 'notAPrompt')
-  const vocabulary = context.vocabulary === undefined ? useCaseVocabulary(context.useCases) : context.vocabulary
+  const routables = withViews(context.useCases)
+  const vocabulary = context.vocabulary === undefined ? useCaseVocabulary(routables) : context.vocabulary
   const fixed = vocabulary ? correctTypos(prompt.replace(/https?:\/\/\S+/g, ' '), vocabulary) : { text: prompt, corrected: [] }
   const corrected = performance.now()
   const words = new Set(contentWords(fixed.text))
   if (!words.size) return { ...emptyDecision(started, 'trivial'), corrected: fixed.corrected }
   const platforms = platformsOf(words)
   const named = new Set(platforms)
-  const sparse = sparseScores(fixed.text, utterancesOf(context.useCases, context.extra ?? []))
+  const sparse = sparseScores(fixed.text, utterancesOf(routables, context.extra ?? []))
   const dense = context.dense
   const thresholds: Thresholds = context.thresholds ?? {}
   const scored: Scored[] = []
-  for (const useCase of context.useCases) {
+  for (const useCase of routables) {
     const folder = folderOf(useCase.id)
     if (named.size && PLATFORM_FOLDERS.has(folder) && !named.has(folder)) continue
     const s = sparse.get(useCase.id)
@@ -152,11 +187,16 @@ export function route(prompt: string, context: RouteContext): RouteDecision {
   const clear = Boolean(top) && !top.guess && top.base >= threshold(top.id) && (!second || top.score - second.score >= band - TIE_EPSILON)
   const done = performance.now()
   const ms = { correct: corrected - started, embed: 0, score: done - corrected, total: done - started }
+  const lead = top ? scored.find((s) => isView(s.id) && !s.guess && top.score - s.score <= TIE_EPSILON) : undefined
+  if (lead && lead.score >= menuFloor && (lead === top || lead.base >= threshold(lead.id))) {
+    const view = viewRoutes().find((v) => v.id === lead.id) ?? null
+    if (view) return { outcome: 'view', play: null, view, matches: [], ranked, menu: [], platforms, corrected: fixed.corrected, ms }
+  }
   if (clear) {
     const play = ranked[0]
     return { outcome: 'play', play, matches: [play], ranked, menu: [], platforms, corrected: fixed.corrected, ms }
   }
-  const menu = ranked.filter((m) => m.score >= menuFloor)
+  const menu = ranked.filter((m) => m.score >= menuFloor && !isView(m.id))
   return { outcome: menu.length ? 'menu' : 'none', play: null, matches: [], ranked, menu, platforms, corrected: fixed.corrected, ms }
 }
 
@@ -189,8 +229,9 @@ export async function routePrompt(prompt: string, index: RouteIndex, embed: Embe
   return { ...decision, corrected: fixed.corrected, ms: { correct: corrected - started, embed: embedded - corrected, score: done - embedded, total: done - started } }
 }
 
-export function outcomeOf(decision: Pick<RouteDecision, 'play' | 'menu' | 'skipped'>): string {
+export function outcomeOf(decision: Pick<RouteDecision, 'play' | 'menu' | 'skipped'> & { view?: ViewRoute | null }): string {
   if (decision.play) return decision.play.id
+  if (decision.view) return decision.view.id
   return decision.menu.length ? 'menu' : 'none'
 }
 

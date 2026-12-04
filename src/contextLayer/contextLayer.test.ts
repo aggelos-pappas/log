@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { hookAnswer, hookOutput } from './hook/index'
+import { hookAnswer, hookOutput, ROUTER_OFF_TEXT } from './hook/index'
 import { playReminder, sessionPlayOf } from './session/index'
 import { serviceHookCommand, sharedEmbed } from './service/index'
 import { correctTypos, editDistance, windowsOf } from '../useCases/router/helpers/index'
@@ -61,7 +61,7 @@ describe('the play comes back after compaction', () => {
     expect(text).toContain('getGuide({ useCase: "twitter/replyGuyFunnel" })')
   })
 
-  test('the hook answers a prompt from the router and falls back to the word router when the service is down', async () => {
+  test('the hook answers a prompt from the router and falls back to the word router when the service is down, saying so out loud', async () => {
     const route = async () => ({ play: { id: 'inbox/voiceNote', title: 'Sending a voice note', score: 0.8, phrase: 'send a vn' } })
     const hit = await hookAnswer({ hook_event_name: 'UserPromptSubmit', prompt: 'send a vn to the group' }, route)
     expect(hit.outcome).toBe('inbox/voiceNote')
@@ -75,7 +75,9 @@ describe('the play comes back after compaction', () => {
     expect(JSON.parse(hookOutput(down)).hookSpecificOutput.additionalContext).toContain('twitter/notifications')
     const nothing = await hookAnswer({ hook_event_name: 'UserPromptSubmit', prompt: 'refactor the parser' }, async () => null, useCases)
     expect(nothing.outcome).toBe('wordsOnly none')
-    expect(hookOutput(nothing)).toBe('')
+    expect(JSON.parse(hookOutput(nothing)).hookSpecificOutput.additionalContext).toBe(ROUTER_OFF_TEXT)
+    expect(JSON.parse(hookOutput(down)).hookSpecificOutput.additionalContext.startsWith(ROUTER_OFF_TEXT)).toBe(true)
+    expect(JSON.parse(hookOutput(hit)).hookSpecificOutput.additionalContext).not.toContain(ROUTER_OFF_TEXT)
   }, LOADS_EVERY_TOOL_MS)
 
   test('a person the prompt names is resolved next to the play, even when no play matches', async () => {
