@@ -1,6 +1,6 @@
 ---
 name: log-facebook-marketplace-listings
-description: "From accounts to live Marketplace listings. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "From accounts to live Marketplace listings. A log play (docs/useCases/facebook/marketplaceListings.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "From accounts to live Marketplace listings"
 ---

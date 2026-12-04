@@ -1,6 +1,6 @@
 ---
 name: log-inbox-boss-maxxing
-description: "Bossmaxxing: giving out tasks to the team. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Bossmaxxing: giving out tasks to the team. A log play (docs/useCases/inbox/bossMaxxing.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Bossmaxxing: giving out tasks to the team"
 ---

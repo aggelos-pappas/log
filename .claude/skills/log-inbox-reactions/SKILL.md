@@ -1,6 +1,6 @@
 ---
 name: log-inbox-reactions
-description: "Reacting to a message. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Reacting to a message. A log play (docs/useCases/inbox/reactions.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Reacting to a message"
 ---

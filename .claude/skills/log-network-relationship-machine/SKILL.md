@@ -1,6 +1,6 @@
 ---
 name: log-network-relationship-machine
-description: "Relationship state machine. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Relationship state machine. A log play (docs/useCases/network/relationshipMachine.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Relationship state machine"
 ---

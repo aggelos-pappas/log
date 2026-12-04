@@ -1,6 +1,6 @@
 ---
 name: log-twitter-engager-dms
-description: "DMing the people who liked or reposted your post. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "DMing the people who liked or reposted your post. A log play (docs/useCases/twitter/engagerDms.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "DMing the people who liked or reposted your post"
 ---

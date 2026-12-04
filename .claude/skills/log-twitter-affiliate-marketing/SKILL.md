@@ -1,6 +1,6 @@
 ---
 name: log-twitter-affiliate-marketing
-description: "Affiliate marketing through your DMs. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Affiliate marketing through your DMs. A log play (docs/useCases/twitter/affiliateMarketing.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Affiliate marketing through your DMs"
 ---

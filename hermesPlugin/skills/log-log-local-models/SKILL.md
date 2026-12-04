@@ -1,6 +1,6 @@
 ---
 name: log-log-local-models
-description: "Local models. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Local models. A log play (docs/useCases/log/localModels.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Local models"
 ---

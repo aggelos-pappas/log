@@ -1,6 +1,6 @@
 ---
 name: log-twitter-network-maxing
-description: "Network maxing: grow the network, the niche map. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Network maxing: grow the network, the niche map. A log play (docs/useCases/twitter/networkMaxing.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Network maxing: grow the network, the niche map"
 ---

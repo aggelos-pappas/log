@@ -1,6 +1,6 @@
 ---
 name: log-discord-server-search
-description: "Finding a conversation in a Discord server. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Finding a conversation in a Discord server. A log play (docs/useCases/discord/serverSearch.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Finding a conversation in a Discord server"
 ---

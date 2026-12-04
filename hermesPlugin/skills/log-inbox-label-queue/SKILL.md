@@ -1,6 +1,6 @@
 ---
 name: log-inbox-label-queue
-description: "Teaching log who your people are. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Teaching log who your people are. A log play (docs/useCases/inbox/labelQueue.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Teaching log who your people are"
 ---

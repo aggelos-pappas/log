@@ -1,6 +1,6 @@
 ---
 name: log-linkedin-network
-description: "Growing a LinkedIn network, and reading and answering its inbox. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Growing a LinkedIn network, and reading and answering its inbox. A log play (docs/useCases/linkedin/network.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Growing a LinkedIn network, and reading and answering its inbox"
 ---

@@ -1,6 +1,6 @@
 ---
 name: log-inbox-ignore-server
-description: "Ignoring a server or a chat. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Ignoring a server or a chat. A log play (docs/useCases/inbox/ignoreServer.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Ignoring a server or a chat"
 ---

@@ -1,6 +1,6 @@
 ---
 name: log-twitter-engagement-replies
-description: "Answering the people who engaged with your posts. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Answering the people who engaged with your posts. A log play (docs/useCases/twitter/engagementReplies.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Answering the people who engaged with your posts"
 ---

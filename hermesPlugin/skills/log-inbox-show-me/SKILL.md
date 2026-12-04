@@ -1,6 +1,6 @@
 ---
 name: log-inbox-show-me
-description: "Showing it as a view: generative UI in the chat. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Showing it as a view: generative UI in the chat. A log play (docs/useCases/inbox/showMe.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Showing it as a view: generative UI in the chat"
 ---

@@ -1,6 +1,6 @@
 ---
 name: log-inbox-sign-in
-description: "Signing an account in: checking it, then the live browser. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Signing an account in: checking it, then the live browser. A log play (docs/useCases/inbox/signIn.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Signing an account in: checking it, then the live browser"
 ---

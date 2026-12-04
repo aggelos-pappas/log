@@ -1,6 +1,6 @@
 ---
 name: log-discord-meme-reply
-description: "Replying with a meme in a Discord chat. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Replying with a meme in a Discord chat. A log play (docs/useCases/discord/memeReply.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Replying with a meme in a Discord chat"
 ---

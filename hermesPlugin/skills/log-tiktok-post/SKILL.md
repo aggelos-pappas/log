@@ -1,6 +1,6 @@
 ---
 name: log-tiktok-post
-description: "Posting a video on TikTok, and deleting it. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Posting a video on TikTok, and deleting it. A log play (docs/useCases/tiktok/post.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Posting a video on TikTok, and deleting it"
 ---

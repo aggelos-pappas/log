@@ -1,6 +1,6 @@
 ---
 name: log-twitter-reply-guy-funnel
-description: "Reply guy, then the DM, then the ask. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Reply guy, then the DM, then the ask. A log play (docs/useCases/twitter/replyGuyFunnel.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Reply guy, then the DM, then the ask"
 ---

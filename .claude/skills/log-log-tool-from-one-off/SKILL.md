@@ -1,6 +1,6 @@
 ---
 name: log-log-tool-from-one-off
-description: "Turning a hand-rolled one-off into a log tool. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Turning a hand-rolled one-off into a log tool. A log play (docs/useCases/log/toolFromOneOff.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Turning a hand-rolled one-off into a log tool"
 ---

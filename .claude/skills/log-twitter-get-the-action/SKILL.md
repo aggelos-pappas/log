@@ -1,6 +1,6 @@
 ---
 name: log-twitter-get-the-action
-description: "Getting people to do the thing: retweet, like, try it. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Getting people to do the thing: retweet, like, try it. A log play (docs/useCases/twitter/getTheAction.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Getting people to do the thing: retweet, like, try it"
 ---

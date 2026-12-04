@@ -1,6 +1,6 @@
 ---
 name: log-inbox-voice-note
-description: "Sending a voice note. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Sending a voice note. A log play (docs/useCases/inbox/voiceNote.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Sending a voice note"
 ---

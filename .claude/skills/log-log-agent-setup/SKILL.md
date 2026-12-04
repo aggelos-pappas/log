@@ -1,6 +1,6 @@
 ---
 name: log-log-agent-setup
-description: "Set up log in one pass. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Set up log in one pass. A log play (docs/useCases/log/agentSetup.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Set up log in one pass"
 ---

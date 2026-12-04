@@ -311,7 +311,7 @@ export const mcpServer = {
       { kind: 'symbol', file: 'src/useCases/router/client.ts', name: 'viewRoutes' },
       { kind: 'symbol', file: 'src/useCases/router/client.ts', name: 'viewText' },
       { kind: 'uses', file: 'src/contextLayer/hook/client.ts', name: 'ROUTER_OFF_TEXT' },
-      { kind: 'string', file: 'scripts/docs/syncSiteSkills.mjs', includes: "A log play, picked by log's router" },
+      { kind: 'string', file: 'scripts/docs/syncSiteSkills.mjs', includes: "picked by log's router" },
       { kind: 'value', file: 'src/useCases/router/types.ts', name: 'WORD_THRESHOLD', equals: 0.6 },
       { kind: 'value', file: 'src/useCases/router/types.ts', name: 'WORD_AMBIGUITY_BAND', equals: 0.1 },
       { kind: 'uses', file: 'src/mcp/server/helpers/guideAnswer.ts', name: 'route' },

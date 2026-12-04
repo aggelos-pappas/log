@@ -1,6 +1,6 @@
 ---
 name: log-twitter-niche-map-region
-description: "A new region of the niche map, then outbound to it. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "A new region of the niche map, then outbound to it. A log play (docs/useCases/twitter/nicheMapRegion.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "A new region of the niche map, then outbound to it"
 ---

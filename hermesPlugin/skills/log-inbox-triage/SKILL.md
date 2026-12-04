@@ -1,6 +1,6 @@
 ---
 name: log-inbox-triage
-description: "Triage: scoping someone's job and handing it to whoever does it. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Triage: scoping someone's job and handing it to whoever does it. A log play (docs/useCases/inbox/triage.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Triage: scoping someone's job and handing it to whoever does it"
 ---

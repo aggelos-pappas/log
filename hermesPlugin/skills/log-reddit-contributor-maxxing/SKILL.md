@@ -1,6 +1,6 @@
 ---
 name: log-reddit-contributor-maxxing
-description: "Contributor maxxing: builders by what they share. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Contributor maxxing: builders by what they share. A log play (docs/useCases/reddit/contributorMaxxing.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Contributor maxxing: builders by what they share"
 ---

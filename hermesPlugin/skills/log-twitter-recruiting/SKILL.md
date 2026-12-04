@@ -1,6 +1,6 @@
 ---
 name: log-twitter-recruiting
-description: "Recruiting on X with a reply queue. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Recruiting on X with a reply queue. A log play (docs/useCases/twitter/recruiting.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Recruiting on X with a reply queue"
 ---

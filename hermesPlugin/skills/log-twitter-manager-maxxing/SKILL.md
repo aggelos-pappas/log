@@ -1,6 +1,6 @@
 ---
 name: log-twitter-manager-maxxing
-description: "Manager maxxing: the managers of the biggest Kick streamers. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Manager maxxing: the managers of the biggest Kick streamers. A log play (docs/useCases/twitter/managerMaxxing.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Manager maxxing: the managers of the biggest Kick streamers"
 ---

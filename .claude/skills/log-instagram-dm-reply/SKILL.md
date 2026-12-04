@@ -1,6 +1,6 @@
 ---
 name: log-instagram-dm-reply
-description: "Reading and answering an Instagram DM. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Reading and answering an Instagram DM. A log play (docs/useCases/instagram/dmReply.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Reading and answering an Instagram DM"
 ---

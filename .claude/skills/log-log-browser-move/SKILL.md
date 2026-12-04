@@ -1,6 +1,6 @@
 ---
 name: log-log-browser-move
-description: "Moving accounts to another browser. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Moving accounts to another browser. A log play (docs/useCases/log/browserMove.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Moving accounts to another browser"
 ---

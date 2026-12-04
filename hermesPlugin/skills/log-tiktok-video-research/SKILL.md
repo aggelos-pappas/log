@@ -1,6 +1,6 @@
 ---
 name: log-tiktok-video-research
-description: "Researching public TikTok videos. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Researching public TikTok videos. A log play (docs/useCases/tiktok/videoResearch.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Researching public TikTok videos"
 ---

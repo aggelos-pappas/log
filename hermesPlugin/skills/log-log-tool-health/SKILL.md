@@ -1,6 +1,6 @@
 ---
 name: log-log-tool-health
-description: "Tool health. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Tool health. A log play (docs/useCases/log/toolHealth.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Tool health"
 ---

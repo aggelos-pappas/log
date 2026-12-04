@@ -1,6 +1,6 @@
 ---
 name: log-instagram-post
-description: "Posting a video as an Instagram Reel. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Posting a video as an Instagram Reel. A log play (docs/useCases/instagram/post.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Posting a video as an Instagram Reel"
 ---

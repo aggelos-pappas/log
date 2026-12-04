@@ -1,6 +1,6 @@
 ---
 name: log-slack-dm-reply
-description: "Reading and answering a Slack DM. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Reading and answering a Slack DM. A log play (docs/useCases/slack/dmReply.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Reading and answering a Slack DM"
 ---

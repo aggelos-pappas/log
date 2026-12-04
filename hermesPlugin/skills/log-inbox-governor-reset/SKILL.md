@@ -1,6 +1,6 @@
 ---
 name: log-inbox-governor-reset
-description: "Resetting an account's governor count. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Resetting an account's governor count. A log play (docs/useCases/inbox/governorReset.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Resetting an account's governor count"
 ---

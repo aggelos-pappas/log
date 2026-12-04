@@ -1,6 +1,6 @@
 ---
 name: log-log-secret-store
-description: "Secret store status. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Secret store status. A log play (docs/useCases/log/secretStore.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Secret store status"
 ---

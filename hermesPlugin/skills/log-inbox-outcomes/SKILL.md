@@ -1,6 +1,6 @@
 ---
 name: log-inbox-outcomes
-description: "Do people answer what log sends?. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Do people answer what log sends?. A log play (docs/useCases/inbox/outcomes.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Do people answer what log sends?"
 ---

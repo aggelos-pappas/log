@@ -1,6 +1,6 @@
 ---
 name: log-discord-server-reply
-description: "Replying in a Discord server channel. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Replying in a Discord server channel. A log play (docs/useCases/discord/serverReply.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Replying in a Discord server channel"
 ---

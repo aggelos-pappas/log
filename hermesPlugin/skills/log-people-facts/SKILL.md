@@ -1,6 +1,6 @@
 ---
 name: log-people-facts
-description: "Person facts. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Person facts. A log play (docs/useCases/people/facts.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Person facts"
 ---

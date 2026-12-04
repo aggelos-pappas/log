@@ -1,6 +1,6 @@
 ---
 name: log-inbox-warm-people
-description: "Working the warm people in your dms. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Working the warm people in your dms. A log play (docs/useCases/inbox/warmPeople.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Working the warm people in your dms"
 ---

@@ -1,6 +1,6 @@
 ---
 name: log-web-competitor-traffic
-description: "Competitor traffic: finding how to rank on your competitors' names. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Competitor traffic: finding how to rank on your competitors' names. A log play (docs/useCases/web/competitorTraffic.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Competitor traffic: finding how to rank on your competitors' names"
 ---

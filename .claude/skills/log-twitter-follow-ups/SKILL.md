@@ -1,6 +1,6 @@
 ---
 name: log-twitter-follow-ups
-description: "Following up in your own voice. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Following up in your own voice. A log play (docs/useCases/twitter/followUps.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Following up in your own voice"
 ---

@@ -1,6 +1,6 @@
 ---
 name: log-inbox-rea-looksmaxxing
-description: "/rea-looksmaxxing: moneymaxx like a creator. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "/rea-looksmaxxing: moneymaxx like a creator. A log play (docs/useCases/inbox/reaLooksmaxxing.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "/rea-looksmaxxing: moneymaxx like a creator"
 ---

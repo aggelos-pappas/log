@@ -1,6 +1,6 @@
 ---
 name: log-twitter-who-needs-you
-description: "Finding who needs something from you, or who matters. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Finding who needs something from you, or who matters. A log play (docs/useCases/twitter/whoNeedsYou.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Finding who needs something from you, or who matters"
 ---

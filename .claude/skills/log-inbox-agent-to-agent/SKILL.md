@@ -1,6 +1,6 @@
 ---
 name: log-inbox-agent-to-agent
-description: "Agent to agent: probe another agent and turn its findings into issues. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Agent to agent: probe another agent and turn its findings into issues. A log play (docs/useCases/inbox/agentToAgent.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Agent to agent: probe another agent and turn its findings into issues"
 ---

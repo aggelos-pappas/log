@@ -80,7 +80,7 @@ function playSkillOf(platform, page, text) {
     ...(REFERRAL_LINK.test(text) ? [`> ${REFERRAL_NOTE}`, ""] : []),
   ].join("\n");
   const skill = `---\nname: ${name}\ndescription: ${yamlValue(description)}\nwhen_to_use: ${yamlValue(whenToUse)}\nmetadata:\n  summary: ${yamlValue(title)}\n---\n\n${body}`;
-  const shortDescription = `${title}. A log play, picked by log's router: getGuide({ ask }) loads it.`;
+  const shortDescription = `${title}. A log play (docs/useCases/${id}.md), picked by log's router: getGuide({ ask }) loads it.`;
   const shortBody = [`# ${title}`, "", `This is the log play \`${id}\`. The router picks plays: pass the owner's words to the log MCP tool \`getGuide({ ask })\`, or load this one by name with \`getGuide({ useCase: "${id}" })\`. The full page comes back from that call and becomes the session's play (rules 157, 158).`, ""].join("\n");
   const repoSkill = `---\nname: ${name}\ndescription: ${yamlValue(shortDescription)}\nmetadata:\n  summary: ${yamlValue(title)}\n---\n\n${shortBody}`;
   return { name, description, summary: title, skill, repoSkill };

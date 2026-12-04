@@ -1,6 +1,6 @@
 ---
 name: log-discord-forum-posts
-description: "Going through a Discord forum for posts worth answering. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Going through a Discord forum for posts worth answering. A log play (docs/useCases/discord/forumPosts.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Going through a Discord forum for posts worth answering"
 ---

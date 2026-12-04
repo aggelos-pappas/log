@@ -1,6 +1,6 @@
 ---
 name: log-facebook-groups
-description: "Listening to local Facebook groups. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Listening to local Facebook groups. A log play (docs/useCases/facebook/groups.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Listening to local Facebook groups"
 ---

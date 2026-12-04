@@ -1,6 +1,6 @@
 ---
 name: log-log-update-log
-description: "Update log. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Update log. A log play (docs/useCases/log/updateLog.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Update log"
 ---

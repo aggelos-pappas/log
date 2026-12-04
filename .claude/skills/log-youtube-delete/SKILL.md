@@ -1,6 +1,6 @@
 ---
 name: log-youtube-delete
-description: "Deleting a video on YouTube. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Deleting a video on YouTube. A log play (docs/useCases/youtube/delete.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Deleting a video on YouTube"
 ---

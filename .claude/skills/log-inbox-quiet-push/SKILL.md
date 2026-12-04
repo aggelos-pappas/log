@@ -1,6 +1,6 @@
 ---
 name: log-inbox-quiet-push
-description: "Quieting the live push. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Quieting the live push. A log play (docs/useCases/inbox/quietPush.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Quieting the live push"
 ---

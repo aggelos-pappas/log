@@ -1,6 +1,6 @@
 ---
 name: log-inbox-scope-ajob
-description: "Scoping a job out of someone in a DM. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Scoping a job out of someone in a DM. A log play (docs/useCases/inbox/scopeAJob.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Scoping a job out of someone in a DM"
 ---

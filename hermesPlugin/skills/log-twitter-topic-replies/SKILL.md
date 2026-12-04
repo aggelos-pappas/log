@@ -1,6 +1,6 @@
 ---
 name: log-twitter-topic-replies
-description: "Replying to everyone posting about one topic. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Replying to everyone posting about one topic. A log play (docs/useCases/twitter/topicReplies.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Replying to everyone posting about one topic"
 ---

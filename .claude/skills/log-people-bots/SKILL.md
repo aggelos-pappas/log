@@ -1,6 +1,6 @@
 ---
 name: log-people-bots
-description: "Bots. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Bots. A log play (docs/useCases/people/bots.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Bots"
 ---

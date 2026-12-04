@@ -1,6 +1,6 @@
 ---
 name: log-discord-group-chat-read
-description: "Reading a Discord group chat. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Reading a Discord group chat. A log play (docs/useCases/discord/groupChatRead.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Reading a Discord group chat"
 ---

@@ -1,6 +1,6 @@
 ---
 name: log-inbox-said-by
-description: "Someone's messages on every platform, found by name, newest first. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Someone's messages on every platform, found by name, newest first. A log play (docs/useCases/inbox/saidBy.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Someone's messages on every platform, found by name, newest first"
 ---

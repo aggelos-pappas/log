@@ -1,6 +1,6 @@
 ---
 name: log-youtube-post
-description: "Posting a video on YouTube. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Posting a video on YouTube. A log play (docs/useCases/youtube/post.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Posting a video on YouTube"
 ---

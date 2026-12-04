@@ -1,6 +1,6 @@
 ---
 name: log-twitter-notifications
-description: "Seeing who engaged with your posts. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Seeing who engaged with your posts. A log play (docs/useCases/twitter/notifications.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Seeing who engaged with your posts"
 ---

@@ -1,6 +1,6 @@
 ---
 name: log-linkedin-posts
-description: "Posting on LinkedIn, liking or reposting, and taking a post down. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Posting on LinkedIn, liking or reposting, and taking a post down. A log play (docs/useCases/linkedin/posts.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Posting on LinkedIn, liking or reposting, and taking a post down"
 ---

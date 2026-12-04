@@ -1,6 +1,6 @@
 ---
 name: log-discord-channel-reply
-description: "Answering someone in a Discord DM or group DM. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Answering someone in a Discord DM or group DM. A log play (docs/useCases/discord/channelReply.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Answering someone in a Discord DM or group DM"
 ---

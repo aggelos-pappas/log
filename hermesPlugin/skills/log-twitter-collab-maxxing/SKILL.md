@@ -1,6 +1,6 @@
 ---
 name: log-twitter-collab-maxxing
-description: "Collab maxxing: turn open conversations into collabs. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Collab maxxing: turn open conversations into collabs. A log play (docs/useCases/twitter/collabMaxxing.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Collab maxxing: turn open conversations into collabs"
 ---

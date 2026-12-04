@@ -1,6 +1,6 @@
 ---
 name: log-network-who-to-talk-to
-description: "Who to talk to next. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Who to talk to next. A log play (docs/useCases/network/whoToTalkTo.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Who to talk to next"
 ---

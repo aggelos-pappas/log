@@ -1,6 +1,6 @@
 ---
 name: log-people-describe
-description: "Describing people from their bios. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Describing people from their bios. A log play (docs/useCases/people/describe.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Describing people from their bios"
 ---

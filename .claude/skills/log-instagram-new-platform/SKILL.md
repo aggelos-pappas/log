@@ -1,6 +1,6 @@
 ---
 name: log-instagram-new-platform
-description: "Bringing a new platform up, then vendoring its client. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Bringing a new platform up, then vendoring its client. A log play (docs/useCases/instagram/newPlatform.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Bringing a new platform up, then vendoring its client"
 ---

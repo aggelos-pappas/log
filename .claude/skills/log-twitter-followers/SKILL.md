@@ -1,6 +1,6 @@
 ---
 name: log-twitter-followers
-description: "Checking who really follows you. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "Checking who really follows you. A log play (docs/useCases/twitter/followers.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "Checking who really follows you"
 ---

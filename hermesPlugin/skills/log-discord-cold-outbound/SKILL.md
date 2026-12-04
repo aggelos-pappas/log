@@ -1,6 +1,6 @@
 ---
 name: log-discord-cold-outbound
-description: "First DMs from a Discord channel. A log play, picked by log's router: getGuide({ ask }) loads it."
+description: "First DMs from a Discord channel. A log play (docs/useCases/discord/coldOutbound.md), picked by log's router: getGuide({ ask }) loads it."
 metadata:
   summary: "First DMs from a Discord channel"
 ---
