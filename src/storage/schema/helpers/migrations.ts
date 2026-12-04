@@ -165,6 +165,15 @@ export const PERSON_DESCRIPTION_TABLES: readonly string[] = [
   'CREATE INDEX IF NOT EXISTS personDescriptionsByUser ON personDescriptions (platform, userId)',
 ]
 
+export const SEARCH_CHUNK_TABLES: readonly string[] = [
+  'CREATE TABLE IF NOT EXISTS searchChunks (rowId INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, platform TEXT NOT NULL, account TEXT NOT NULL, conversationId TEXT NOT NULL, withWho TEXT NOT NULL, place TEXT, at TEXT, messageIds TEXT NOT NULL, text TEXT NOT NULL, model TEXT NOT NULL, vector BLOB NOT NULL)',
+  'CREATE INDEX IF NOT EXISTS searchChunksByChat ON searchChunks (platform, account, conversationId)',
+  "CREATE VIRTUAL TABLE IF NOT EXISTS searchChunksText USING fts5(text, content='searchChunks', content_rowid='rowId', tokenize='porter unicode61')",
+  'CREATE TRIGGER IF NOT EXISTS searchChunksAdded AFTER INSERT ON searchChunks BEGIN INSERT INTO searchChunksText (rowid, text) VALUES (new.rowId, new.text); END',
+  "CREATE TRIGGER IF NOT EXISTS searchChunksRemoved AFTER DELETE ON searchChunks BEGIN INSERT INTO searchChunksText (searchChunksText, rowid, text) VALUES ('delete', old.rowId, old.text); END",
+  "CREATE TRIGGER IF NOT EXISTS searchChunksChanged AFTER UPDATE OF text ON searchChunks BEGIN INSERT INTO searchChunksText (searchChunksText, rowid, text) VALUES ('delete', old.rowId, old.text); INSERT INTO searchChunksText (rowid, text) VALUES (new.rowId, new.text); END",
+]
+
 export const HATED_PEOPLE_TABLES: readonly string[] = [
   'CREATE TABLE IF NOT EXISTS hatedPeople (platform TEXT NOT NULL, userId TEXT NOT NULL, personId TEXT, reason TEXT, addedBy TEXT NOT NULL, addedAt TEXT NOT NULL, eventId TEXT NOT NULL, PRIMARY KEY (platform, userId)) WITHOUT ROWID',
   'CREATE INDEX IF NOT EXISTS hatedPeopleByPerson ON hatedPeople (personId)',
@@ -481,6 +490,14 @@ export const MIGRATIONS: readonly Migration[] = [
   },
   {
     version: 35,
+    name: 'searchChunks',
+    creates: ['searchChunks', 'searchChunksByChat', 'searchChunksText', 'searchChunksAdded', 'searchChunksRemoved', 'searchChunksChanged'],
+    apply(handle) {
+      for (const statement of SEARCH_CHUNK_TABLES) handle.exec(statement)
+    },
+  },
+  {
+    version: 36,
     name: 'hatedPeople',
     creates: ['hatedPeople', 'hatedPeopleByPerson'],
     apply(handle) {

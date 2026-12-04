@@ -618,14 +618,14 @@ A new platform is made whole with one command, `log new platform <name>` (MCP `n
 
 ## [Conversation search](./search.md)
 
-Finding context in conversations is a search, never reading every thread. `log search "<query>"` (MCP `search`) runs keyword and meaning search together over every conversation log has read, fused into one ranking, with filters for platform, account, person and day. `log search index` reads the conversations and keeps the indexes on disk; `log search bench` times it. Rule 89 (with rule 88 for X Chat, decrypted with the saved PIN).
+Finding context in conversations is a search, never reading every thread. `log search "<query>"` (MCP `search`) runs keyword and meaning search together over every conversation log has read, fused into one ranking, with filters for platform, account, person and day. `log search index` reads the conversations and keeps the index in log.db, one row per chunk; `log search bench` times it. Rule 89 (with rule 88 for X Chat, decrypted with the saved PIN).
 
 - **REQ-SEARCH-01** Keyword and meaning search run together and are fused
 - **REQ-SEARCH-02** Reciprocal rank fusion scores each hit by its ranks
 - **REQ-SEARCH-03** The filters keep only matching chunks
 - **REQ-SEARCH-04** The embeddings are local all-MiniLM-L6-v2
 - **REQ-SEARCH-05** The index reads every conversation through the platform's engine
-- **REQ-SEARCH-06** The indexes survive restarts
+- **REQ-SEARCH-06** The index is rows in log.db
 - **REQ-SEARCH-07** An update embeds only what changed
 - **REQ-SEARCH-08** The bench prints p50, p95 and p99, cold and warm, beside a linear scan
 - **REQ-SEARCH-09** Search fuses keyword, meaning and relationship as evidence

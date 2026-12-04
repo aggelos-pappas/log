@@ -17,7 +17,7 @@ import type { PassOptions, PassStage, PassTick } from '../types'
 import { backlogOf, cursorOf, headOf, saveCursor, sliceOf } from './queue'
 import { screenChat, markChatOffset } from './facts'
 import { correctionBook } from './corrections'
-import { SearchStage } from './search'
+import { SearchStage, searchPathOf } from './search'
 import { VoiceStage } from './voice'
 import { signedInAccounts } from './accounts'
 import { percentile } from '../../people/facts/helpers/extract'
@@ -106,7 +106,7 @@ export function indexStream(handle: Database, options: IndexStreamOptions = {}):
           const chatStart = clock()
           const stages = { embedded: 0, voiced: 0, screened: 0, decided: 0 }
           if (stageOn('search')) {
-            search ??= new SearchStage(embedder ??= makeEmbedder())
+            search ??= new SearchStage(embedder ??= makeEmbedder(), searchPathOf(handle))
             stages.embedded = (await search.add(conversations)).embedded
           }
           if (stageOn('voice')) {
