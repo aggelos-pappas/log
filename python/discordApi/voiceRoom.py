@@ -6,30 +6,24 @@ import os
 import re
 import threading
 import time
-import wave
 from pathlib import Path
 from typing import Any
 
-import numpy as np
-
 from logDb import engineStore
+from platformKit import voiceRoom as shared
+from platformKit.voiceRoom import KEPT_HEARD, stamp
 
-GAP_SECONDS = 0.8
-LONGEST_SECONDS = 30.0
-SHORTEST_SECONDS = 0.4
-FRAME_SECONDS = 0.02
-SAVED_RATE = 16000
 JOIN_ANSWER_SECONDS = 15.0
 READY_SECONDS = 20.0
-KEPT_HEARD = 40
 KEPT_LINES = 20
 BEAT_SECONDS = 5.0
 ASK_READ_SECONDS = 1.0
-WATCH_GONE_SECONDS = 20.0
-ASK_ANSWER_SECONDS = 50.0
-SETTLED = ("listening", "refused", "left")
 ASK_FILE = "voiceRoomAsk.json"
 STATE_FILE = "voiceRoom.json"
+STATE_STORE = "discordVoiceRoom"
+ASK_STORE = "discordVoiceRoomAsk"
+KEPT_KEYS = ("askId", "kind", "serverId", "channelId", "server", "room", "since")
+NO_ROOM = {"op": 4, "d": {"guild_id": None, "channel_id": None, "self_mute": True, "self_deaf": False, "self_video": False, "flags": 2}}
 
 
 def account_dir(home: Path, account: str) -> Path:
@@ -42,10 +36,6 @@ def ask_path(home: Path, account: str) -> Path:
 
 def state_path(home: Path, account: str) -> Path:
     return account_dir(home, account) / STATE_FILE
-
-
-def stamp(at: float | None = None) -> str:
-    return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(at if at is not None else time.time()))
 
 
 def bundled_opus() -> str | None:
@@ -109,21 +99,6 @@ class KeptLines(logging.Handler):
             self.lines = self.lines[-KEPT_LINES:]
 
 
-def saved_speech(frames: list[Any], path: Path) -> float:
-    sound = np.concatenate(frames, axis=0)
-    mono = sound.mean(axis=1) if sound.ndim == 2 else sound
-    step = 48000 // SAVED_RATE
-    mono = mono[: len(mono) - len(mono) % step].reshape(-1, step).mean(axis=1)
-    samples = (np.clip(mono, -1.0, 1.0) * 32767).astype("<i2")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with wave.open(str(path), "wb") as out:
-        out.setnchannels(1)
-        out.setsampwidth(2)
-        out.setframerate(SAVED_RATE)
-        out.writeframes(samples.tobytes())
-    return round(len(samples) / SAVED_RATE, 2)
-
-
 def listeners() -> tuple[Any, Any]:
     from endcord import opus, voice
 
@@ -146,22 +121,15 @@ def listeners() -> tuple[Any, Any]:
             threading.Thread(target=self.collect, daemon=True).start()
 
         def collect(self) -> None:
-            held: dict[int, dict[str, Any]] = {}
+            cutter = shared.SpeechCutter()
             while self.run:
                 now = time.time()
                 with self.audio_queue_out_lock:
                     for ssrc, waiting in self.audio_queue_out.items():
-                        if not waiting:
-                            continue
-                        part = held.setdefault(ssrc, {"frames": [], "startedAt": now, "lastAt": now})
-                        part["frames"].extend(waiting)
-                        self.frames += len(waiting)
+                        self.frames += cutter.feed(ssrc, list(waiting), now)
                         waiting.clear()
-                        part["lastAt"] = now
-                for ssrc in [s for s, part in held.items() if now - part["lastAt"] > GAP_SECONDS or len(part["frames"]) * FRAME_SECONDS >= LONGEST_SECONDS]:
-                    part = held.pop(ssrc)
-                    if len(part["frames"]) * FRAME_SECONDS >= SHORTEST_SECONDS:
-                        self.gateway.on_heard(self.ssrc_to_userid.get(ssrc), part["frames"], part["startedAt"])
+                for ssrc, frames, started in cutter.finished(now):
+                    self.gateway.on_heard(self.ssrc_to_userid.get(ssrc), frames, started)
                 time.sleep(0.1)
 
     class ListenGateway(voice.Gateway):
@@ -225,6 +193,7 @@ class Room:
         self.voice: Any = None
         self.people: dict[str, str] = {}
         self.heard: list[dict[str, Any]] = []
+        self.calls: dict[str, dict[str, Any]] = {}
         self.count = 0
         self.lock = threading.Lock()
         self.last_ask = ""
@@ -236,11 +205,11 @@ class Room:
     def save(self) -> None:
         self.beat_at = time.time()
         wire = self.voice.wire() if self.voice and hasattr(self.voice, "wire") else None
-        body = {**self.state, "beatAt": self.beat_at, **({"wire": wire} if wire else {}), "people": [{"id": i, "name": n} for i, n in self.people.items()], "heardCount": self.count, "heard": self.heard[-KEPT_HEARD:]}
-        engineStore.save("discordVoiceRoom", state_path(self.home, self.account), body)
+        body = {**self.state, "beatAt": self.beat_at, **({"wire": wire} if wire else {}), "people": [{"id": i, "name": n} for i, n in self.people.items()], "heardCount": self.count, "heard": self.heard[-KEPT_HEARD:], "calls": [{"chatId": chat, **call} for chat, call in self.calls.items()]}
+        engineStore.save(STATE_STORE, state_path(self.home, self.account), body)
 
     def moved(self, state: str, detail: str = "", **more: Any) -> None:
-        self.state = {**{k: v for k, v in self.state.items() if k in ("askId", "serverId", "channelId", "server", "room", "since")}, "state": state, "at": stamp(), **({"detail": detail} if detail else {}), **more}
+        self.state = {**{k: v for k, v in self.state.items() if k in KEPT_KEYS}, "state": state, "at": stamp(), **({"detail": detail} if detail else {}), **more}
         self.save()
         self.live({"kind": "voiceRoom", "at": self.state["at"], "state": state, "room": self.state.get("room"), "server": self.state.get("server"), "detail": detail})
 
@@ -248,7 +217,7 @@ class Room:
         if time.time() - self.asked_read_at < ASK_READ_SECONDS:
             return None
         self.asked_read_at = time.time()
-        ask = engineStore.load("discordVoiceRoomAsk", ask_path(self.home, self.account))
+        ask = engineStore.load(ASK_STORE, ask_path(self.home, self.account))
         if not ask or ask.get("id") == self.last_ask:
             return None
         self.last_ask = str(ask.get("id"))
@@ -256,6 +225,9 @@ class Room:
 
     def on_event(self, event: dict[str, Any]) -> None:
         d = event.get("d") or {}
+        if str(event.get("op") or "").startswith("CALL_"):
+            self.on_call(str(event.get("op")), d)
+            return
         if self.state.get("state") != "joining":
             return
         if event.get("op") == "VOICE_STATE_UPDATE" and str(d.get("user_id")) == str(self.socket.get_my_id()) and d.get("channel_id"):
@@ -264,20 +236,45 @@ class Room:
             self.answer["token"] = d.get("token")
             self.answer["endpoint"] = d.get("endpoint")
 
+    def on_call(self, op: str, d: dict[str, Any]) -> None:
+        chat = str(d.get("channel_id") or "")
+        if not chat:
+            return
+        me = str(self.socket.get_my_id())
+        before = self.calls.get(chat)
+        if op == "CALL_DELETE":
+            self.calls.pop(chat, None)
+            if before:
+                self.live({"kind": "voiceCall", "at": stamp(), "state": "ended", "chatId": chat})
+            if self.state.get("kind") == "call" and self.state.get("channelId") == chat and self.state.get("state") in ("joining", "connecting", "listening"):
+                self.leave("the call ended")
+        else:
+            people = [str(v.get("user_id")) for v in d.get("voice_states") or [] if isinstance(v, dict) and v.get("user_id")]
+            now = {"ringing": me in [str(r) for r in d.get("ringing") or []], "people": people if "voice_states" in d else (before or {}).get("people", []), "since": (before or {}).get("since") or stamp()}
+            self.calls[chat] = now
+            if not before or before.get("ringing") != now["ringing"]:
+                self.live({"kind": "voiceCall", "at": stamp(), "state": "ringing" if now["ringing"] else "running", "chatId": chat, "people": len(now["people"])})
+        self.dirty = True
+
     def join(self, ask: dict[str, Any]) -> None:
         if self.voice:
             self.leave("left to join another room")
+        if ask.get("kind") == "call" and str(ask.get("channelId")) not in self.calls:
+            self.state = {"askId": ask.get("id"), "kind": "call", "serverId": str(ask.get("channelId")), "channelId": str(ask.get("channelId")), "server": None, "room": ask.get("room")}
+            self.moved("refused", "no call is running in that chat that this watch has seen; log joins a call someone else started and never starts or rings one")
+            return
         self.answer = {}
         self.people = {}
         self.heard = []
         self.count = 0
         self.asked_at = time.time()
-        self.state = {"askId": ask.get("id"), "serverId": str(ask.get("serverId")), "channelId": str(ask.get("channelId")), "server": ask.get("server"), "room": ask.get("room")}
-        self.socket.send({"op": 4, "d": {"guild_id": str(ask.get("serverId")), "channel_id": str(ask.get("channelId")), "self_mute": True, "self_deaf": False, "self_video": False, "flags": 2}})
+        call = ask.get("kind") == "call"
+        self.state = {"askId": ask.get("id"), "kind": "call" if call else "room", "serverId": str(ask.get("channelId") if call else ask.get("serverId")), "channelId": str(ask.get("channelId")), "server": None if call else ask.get("server"), "room": ask.get("room")}
+        self.socket.send({"op": 4, "d": {"guild_id": None if call else str(ask.get("serverId")), "channel_id": str(ask.get("channelId")), "self_mute": True, "self_deaf": False, "self_video": False, "flags": 2}})
         self.moved("joining", "asked Discord for the room (microphone off)")
 
     def leave(self, detail: str = "left") -> None:
-        self.socket.send({"op": 4, "d": {"guild_id": None, "channel_id": None, "self_mute": True, "self_deaf": False, "self_video": False, "flags": 2}})
+        self.socket.send(NO_ROOM)
         voice, self.voice = self.voice, None
         if voice:
             threading.Thread(target=voice.disconnect, daemon=True).start()
@@ -285,11 +282,10 @@ class Room:
 
     def kept(self, user_id: Any, frames: list[Any], started: float) -> None:
         who = str(user_id) if user_id else "unknown"
-        path = account_dir(self.home, self.account) / "voiceRoom" / str(self.state.get("channelId")) / f"{time.strftime('%Y%m%dT%H%M%S', time.gmtime(started))}_{who}.wav"
-        seconds = saved_speech(frames, path)
+        path = shared.clip_path(account_dir(self.home, self.account), str(self.state.get("channelId")), who, started)
+        seconds = shared.saved_speech(frames, path)
         with self.lock:
-            name = self.named(who)
-            row = {"at": stamp(started), "fromId": who, "from": name, "seconds": seconds, "file": str(path)}
+            row = shared.heard_row(who, self.named(who), seconds, path, started)
             self.heard.append(row)
             self.heard = self.heard[-KEPT_HEARD:]
             self.count += 1
@@ -308,7 +304,7 @@ class Room:
             self.voice = make(data, str(self.socket.get_my_id()), self.user_agent, self.kept)
         except Exception as error:
             self.voice = None
-            self.socket.send({"op": 4, "d": {"guild_id": None, "channel_id": None, "self_mute": True, "self_deaf": False, "self_video": False, "flags": 2}})
+            self.socket.send(NO_ROOM)
             self.moved("refused", f"the voice connection didn't open: {str(error)[:200]}")
             return
         self.asked_at = time.time()
@@ -317,7 +313,7 @@ class Room:
     def tick(self) -> None:
         ask = self.asked()
         if ask and ask.get("id") != self.state.get("askId"):
-            if ask.get("action") == "join" and str(ask.get("serverId") or "").isdigit() and str(ask.get("channelId") or "").isdigit():
+            if ask.get("action") == "join" and (ask.get("kind") == "call" or str(ask.get("serverId") or "").isdigit()) and str(ask.get("channelId") or "").isdigit():
                 self.join(ask)
             elif ask.get("action") == "leave" and self.state.get("state") in ("joining", "connecting", "listening"):
                 self.state["askId"] = ask.get("id")
@@ -330,7 +326,7 @@ class Room:
             if all(self.answer.get(k) for k in ("session_id", "token", "endpoint")):
                 self.connect()
             elif time.time() - self.asked_at > JOIN_ANSWER_SECONDS:
-                self.socket.send({"op": 4, "d": {"guild_id": None, "channel_id": None, "self_mute": True, "self_deaf": False, "self_video": False, "flags": 2}})
+                self.socket.send(NO_ROOM)
                 self.moved("refused", f"Discord sent no voice server for the room within {int(JOIN_ANSWER_SECONDS)} s")
         elif state == "connecting" and self.voice:
             if self.voice.get_state() == 2:
@@ -368,40 +364,12 @@ class Room:
 
 
 def room_state(home: Path, account: str) -> dict[str, Any] | None:
-    return engineStore.load("discordVoiceRoom", state_path(home, account))
-
-
-def watch_gone(state: dict[str, Any] | None) -> dict[str, Any] | None:
-    if state and time.time() - float(state.get("beatAt") or 0) <= WATCH_GONE_SECONDS:
-        return None
-    return {"ok": False, "code": "platformError", "detail": "the account's live Discord watch isn't running, and a voice room is joined on that one connection: start the watch (watchersStart) and ask again", "loginState": "unknown"}
-
-
-def shown_state(state: dict[str, Any]) -> dict[str, Any]:
-    return {k: state.get(k) for k in ("state", "at", "detail", "server", "room", "serverId", "channelId", "since", "people", "heardCount", "heard", "wire")}
+    return shared.room_state(STATE_STORE, state_path(home, account))
 
 
 def status_of(home: Path, account: str) -> dict[str, Any]:
-    state = room_state(home, account)
-    gone = watch_gone(state)
-    if gone:
-        return gone
-    return {"ok": True, "loginState": "loggedIn", "room": shown_state(state or {})}
+    return shared.status_of(STATE_STORE, state_path(home, account), "Discord")
 
 
 def asked_of(home: Path, account: str, ask: dict[str, Any], sleep: Any = time.sleep) -> dict[str, Any]:
-    gone = watch_gone(room_state(home, account))
-    if gone:
-        return gone
-    ask = {**ask, "id": f"{int(time.time() * 1000)}"}
-    engineStore.save("discordVoiceRoomAsk", ask_path(home, account), ask)
-    started = time.time()
-    while time.time() - started < ASK_ANSWER_SECONDS:
-        sleep(0.5)
-        state = room_state(home, account) or {}
-        if state.get("askId") == ask["id"] and state.get("state") in SETTLED:
-            wanted = "listening" if ask.get("action") == "join" else "left"
-            if state.get("state") == wanted:
-                return {"ok": True, "event": "joined" if wanted == "listening" else "left", "loginState": "loggedIn", "room": shown_state(state)}
-            return {"ok": False, "code": "platformError", "detail": str(state.get("detail") or f"the room is {state.get('state')}"), "loginState": "loggedIn", "room": shown_state(state)}
-    return {"ok": False, "code": "platformError", "detail": f"the watch didn't settle the room within {int(ASK_ANSWER_SECONDS)} s", "loginState": "unknown"}
+    return shared.asked_of(STATE_STORE, state_path(home, account), ASK_STORE, ask_path(home, account), "Discord", ask, sleep)

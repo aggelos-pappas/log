@@ -56,7 +56,7 @@ export const KNOWN_TYPES: Record<string, readonly string[]> = {
   instagram: ['message', 'ownMessage', 'watching'],
 }
 
-export const INTERNAL_TYPES: readonly string[] = ['relayJoined']
+export const INTERNAL_TYPES: readonly string[] = ['relayJoined', 'voiceRoom', 'voiceHeard', 'voiceSaid', 'voiceCall']
 
 export type GapStatus = 'open' | 'catchingUp' | 'closed' | 'refused'
 

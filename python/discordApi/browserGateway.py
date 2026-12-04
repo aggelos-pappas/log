@@ -166,7 +166,7 @@ class BrowserGateway:
             self.ready.set()
         elif kind == "MESSAGE_CREATE":
             self.events.put({"op": "MESSAGE_CREATE", "d": flat_message(d)})
-        elif kind in ("VOICE_STATE_UPDATE", "VOICE_SERVER_UPDATE"):
+        elif kind in ("VOICE_STATE_UPDATE", "VOICE_SERVER_UPDATE", "CALL_CREATE", "CALL_UPDATE", "CALL_DELETE"):
             self.events.put({"op": kind, "d": d})
         elif kind == "TYPING_START":
             self.events.put({"op": "TYPING_START", "d": {"channel_id": d.get("channel_id"), "user_id": d.get("user_id"), "guild_id": d.get("guild_id"), "timestamp": d.get("timestamp")}})

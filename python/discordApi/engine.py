@@ -574,7 +574,7 @@ def watched(token: str, seconds: float, spec: dict[str, Any], socket: Any, room:
             if socket.dead():
                 return {"ok": False, "code": "sessionDead", "detail": "Discord's gateway closed with 4004 (authentication failed)", "loginState": "loggedOut", "messages": count}
             break
-        if event.get("op") in ("VOICE_STATE_UPDATE", "VOICE_SERVER_UPDATE"):
+        if event.get("op") in ("VOICE_STATE_UPDATE", "VOICE_SERVER_UPDATE", "CALL_CREATE", "CALL_UPDATE", "CALL_DELETE"):
             room.on_event(event)
             continue
         if event.get("op") == "TYPING_START":
@@ -1091,8 +1091,10 @@ def room_of(token: str, spec: dict[str, Any]) -> dict[str, Any]:
     do = str(spec.get("do") or "")
     if do == "leave":
         return voiceRoom.asked_of(log_home(), account, {"action": "leave"})
+    if do == "join" and spec.get("kind") == "call" and str(spec.get("channel") or "").isdigit():
+        return voiceRoom.asked_of(log_home(), account, {"action": "join", "kind": "call", "channelId": str(spec["channel"]), "room": spec.get("roomName")})
     if do != "join" or not str(spec.get("server") or "").isdigit() or not str(spec.get("channel") or "").isdigit():
-        return {"ok": False, "code": "sendInvalid", "detail": "room needs do join with a server id and a voice channel id, or do leave", "loginState": "unknown"}
+        return {"ok": False, "code": "sendInvalid", "detail": "room needs do join with a server id and a voice channel id, do join with kind call and a chat id, or do leave", "loginState": "unknown"}
     return voiceRoom.asked_of(log_home(), account, {"action": "join", "serverId": str(spec["server"]), "channelId": str(spec["channel"]), "server": spec.get("serverName"), "room": spec.get("roomName")})
 
 

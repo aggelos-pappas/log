@@ -32,6 +32,10 @@ Say: **"go on docs/useCases/discord/voiceRoom.md for <account>, <server>, <room>
 | 5 | Leave when the owner says, or when he has what he wanted | `discordRoomLeaveLive` { account, approvedBy: "<owner>", confirmLive: true } | the answer says left |
 | 6 | Tell the owner who was there and who spoke, by name | the reply to the owner | the owner knows what the room is like |
 
+## A call in a DM or group chat
+
+The same tools join a call that is running in a DM or a group chat: `discordRoomJoinLive` { account, chat: "<the chat by name>", approvedBy: "<owner>", confirmLive: true }. A call is joined only when someone else started it and the watch saw it start. log never starts a call and never rings anyone, and it leaves when the call ends. `discordRoomStatus` lists the calls running now. A stage is joined like a voice channel, by its name.
+
 ## What to keep in mind
 
 - **Only the room the owner named.** Joining is a live action people in the room can see: the account shows up in the voice channel. Join only when he asked for that room.

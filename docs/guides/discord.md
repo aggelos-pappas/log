@@ -42,8 +42,8 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 | `discordAwayLook` | Read the listed rooms once | `log discord away look --account <accountName> [--json]` |
 | `discordAwayAdd` | List a server channel, or a whole server, as a room away may answer in | `log discord away add --account <accountName> --server <name> [--channel <name>] --by <who> [--json]` |
 | `discordAwayRemove` | Take a room off the away list | `log discord away remove --account <accountName> --server <name> [--channel <name>] --by <who> [--json]` |
-| `discordRoomJoin` | Sit in a server's voice channel with the microphone off and save what… | `log discord room join --account <accountName> --server <name> --room <name> [--approvedBy <who>] [--live] [--json]` |
-| `discordRoomJoinLive` | Sit in a server's voice channel with the microphone…, live on Discord | `log discord room join --account <accountName> --server <name> --room <name> [--approvedBy <who>] [--live] [--json]` |
+| `discordRoomJoin` | Sit in a server's voice channel, or in a call running in a DM or… | `log discord room join --account <accountName> --server <name> --room <name> [--approvedBy <who>] [--live] [--json]` |
+| `discordRoomJoinLive` | Sit in a server's voice channel, or in a call running…, live on Discord | `log discord room join --account <accountName> --server <name> --room <name> [--approvedBy <who>] [--live] [--json]` |
 | `discordRoomLeave` | Leave the voice channel the account is in | `log discord room leave --account <accountName> [--approvedBy <who>] [--live] [--json]` |
 | `discordRoomLeaveLive` | Leave the voice channel the account is in, live on Discord | `log discord room leave --account <accountName> [--approvedBy <who>] [--live] [--json]` |
 | `discordRoomStatus` | Show the voice channel the account is in, who is there and what was… | `log discord room status --account <accountName> [--json]` |
