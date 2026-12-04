@@ -781,3 +781,16 @@ html, body { margin: 0; background: var(--sb-bg); color: var(--sb-text); font-fa
 .sb-modal { max-width: 100%; background: var(--sb-surface); border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 12px; box-shadow: var(--sb-shadow); }
 .sb-modal h2 { margin: 0; font-size: 16px; }
 .sb-modal > footer { display: flex; justify-content: flex-end; gap: 8px; }
+
+html, body { overflow-x: hidden; }
+.sb-card, .sb-card-body { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .sb-page { padding: 12px 12px 16px; gap: 12px; }
+  .sb-page-head { flex-wrap: wrap; align-items: flex-start; }
+  .sb-table, .sb-table tbody { display: block; width: auto !important; }
+  .sb-table thead { display: none; }
+  .sb-table tr { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 10px 14px; border-bottom: 1px solid var(--sb-line); }
+  .sb-table tr:last-child { border-bottom: 0; }
+  .sb-table td, .sb-card-body.flush .sb-table td:first-child, .sb-card-body.flush .sb-table td:last-child { display: block; width: auto !important; min-width: 0; max-width: 100%; padding: 0; border: 0; text-align: left !important; }
+  .sb-table td > div { flex-direction: row !important; flex-wrap: wrap; align-items: center; gap: 6px !important; }
+}
