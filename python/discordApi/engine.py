@@ -21,13 +21,13 @@ for p in (str(ROOT), str(VENDOR / "endcord")):
 from platformKit import engine as kit
 from platformKit import media
 from platformKit import reactions
-from discordApi import browserGateway, browserIdentity, browserRest
+from discordApi import browserGateway, browserIdentity, browserRest, voiceRoom
 from logHome import log_home
 from identity import accountRoute
 
 PLATFORM = "discord"
 LIBRARY = "vendor/endcord"
-WRITES: tuple[str, ...] = ("send", "delete", "react", "voice", "openDm", "friend")
+WRITES: tuple[str, ...] = ("send", "delete", "react", "voice", "openDm", "friend", "room")
 SEARCH_PAGE = 25
 
 
@@ -544,9 +544,24 @@ def watch_of(token: str, seconds: float, spec: dict[str, Any]) -> dict[str, Any]
     me = str(socket.get_my_id())
     save_servers_from(socket, spec)
     live({"kind": "open", "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "detail": "wss://gateway.discord.gg open, every message pushed as it lands"})
+    room = voiceRoom.Room(socket, log_home(), str(spec.get("account") or "account"), str(((identity or {}).get("headers") or {}).get("user-agent") or ""), live, lambda user: room_name_of(token, user))
+    try:
+        return watched(token, seconds, spec, socket, room, me, started)
+    finally:
+        room.close()
+
+
+def room_name_of(token: str, user: str) -> str:
+    found = member_of(token, {"user": user})
+    row = (found.get("members") or [{}])[0] if found.get("ok") else {}
+    return str(row.get("globalName") or row.get("username") or "")
+
+
+def watched(token: str, seconds: float, spec: dict[str, Any], socket: Any, room: Any, me: str, started: float) -> dict[str, Any]:
     count = 0
     rest = None
     while not seconds or time.time() - started < seconds:
+        room.tick()
         event = socket.get_messages()
         if event is None:
             if socket.get_state() == 0:
@@ -559,6 +574,9 @@ def watch_of(token: str, seconds: float, spec: dict[str, Any]) -> dict[str, Any]
             if socket.dead():
                 return {"ok": False, "code": "sessionDead", "detail": "Discord's gateway closed with 4004 (authentication failed)", "loginState": "loggedOut", "messages": count}
             break
+        if event.get("op") in ("VOICE_STATE_UPDATE", "VOICE_SERVER_UPDATE"):
+            room.on_event(event)
+            continue
         if event.get("op") == "TYPING_START":
             t = event.get("d") or {}
             if str(t.get("user_id")) != me and not t.get("guild_id") and t.get("channel_id"):
@@ -1068,7 +1086,21 @@ posts = with_token(lambda token, spec: posts_of(token, spec) if str(spec.get("ch
 search = with_token(lambda token, spec: search_of(token, spec) if str(spec.get("server") or "").isdigit() else {"ok": False, "code": "sendInvalid", "detail": "search needs a server id"})
 
 
-ACTIONS = {name: with_identity(action) for name, action in {"ping": ping, "chats": chats, "export": export, "read": read, "send": send, "delete": delete, "react": react, "openDm": open_dm, "friend": friend, "voice": voice, "watch": watch, "voiceNotes": voice_notes, "servers": servers, "members": members, "member": member, "channels": channels, "posts": posts, "search": search}.items()}
+def room_of(token: str, spec: dict[str, Any]) -> dict[str, Any]:
+    account = str(spec.get("account") or "account")
+    do = str(spec.get("do") or "")
+    if do == "leave":
+        return voiceRoom.asked_of(log_home(), account, {"action": "leave"})
+    if do != "join" or not str(spec.get("server") or "").isdigit() or not str(spec.get("channel") or "").isdigit():
+        return {"ok": False, "code": "sendInvalid", "detail": "room needs do join with a server id and a voice channel id, or do leave", "loginState": "unknown"}
+    return voiceRoom.asked_of(log_home(), account, {"action": "join", "serverId": str(spec["server"]), "channelId": str(spec["channel"]), "server": spec.get("serverName"), "room": spec.get("roomName")})
+
+
+room = with_token(room_of)
+room_status = with_token(lambda token, spec: voiceRoom.status_of(log_home(), str(spec.get("account") or "account")))
+
+
+ACTIONS = {name: with_identity(action) for name, action in {"room": room, "roomStatus": room_status, "ping": ping, "chats": chats, "export": export, "read": read, "send": send, "delete": delete, "react": react, "openDm": open_dm, "friend": friend, "voice": voice, "watch": watch, "voiceNotes": voice_notes, "servers": servers, "members": members, "member": member, "channels": channels, "posts": posts, "search": search}.items()}
 
 
 if __name__ == "__main__":

@@ -167,6 +167,7 @@ const SOURCE_COMMAND_RULES: Readonly<Record<string, number[]>> = {
   discordServers: [13, 63, 64, 73, 83, 94],
   discordChannels: [13, 63, 64, 73, 83, 94],
   discordAway: [13, 63, 64, 73, 83, 94],
+  discordRoom: [8, 13, 63, 64, 73, 83, 94, 105],
   discordPosts: [13, 63, 64, 73, 83, 94],
   discordSearch: [13, 63, 64, 73, 83, 94],
   discordRead: [13, 63, 64, 73, 83, 94, 126],
