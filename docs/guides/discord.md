@@ -38,6 +38,7 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 | `discordAwayOn` | Turn away on, so the listed rooms may be answered | `log discord away on --account <accountName> --by <who> [--json]` |
 | `discordAwayOff` | Turn away off | `log discord away off --account <accountName> --by <who> [--json]` |
 | `discordAwayStatus` | Show whether away is on and the rooms listed | `log discord away status --account <accountName> [--json]` |
+| `discordAwayLook` | Read the listed rooms once | `log discord away look --account <accountName> [--json]` |
 | `discordAwayAdd` | List a server channel, or a whole server, as a room away may answer in | `log discord away add --account <accountName> --server <name> [--channel <name>] --by <who> [--json]` |
 | `discordAwayRemove` | Take a room off the away list | `log discord away remove --account <accountName> --server <name> [--channel <name>] --by <who> [--json]` |
 | `discordPosts` | A forum's posts | `log discord posts --account <accountName> --channel "<server> #<forum>" [--limit <n>] [--archived <true\|false>] [--json]` |

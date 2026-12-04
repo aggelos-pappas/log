@@ -1,6 +1,7 @@
-import { addAwayRoom, awayLines, awayOf, awayRoomName, removeAwayRoom, setAway } from "../../../discord/chat/away/index.ts";
-import type { AwayRoomTarget } from "../../../discord/chat/away/index.ts";
+import { AWAY_LOOK_READ, AWAY_SERVER_CHANNELS, addAwayRoom, awayLines, awayLookOf, awayOf, awayRoomName, removeAwayRoom, setAway } from "../../../discord/chat/away/index.ts";
+import type { AwayLook, AwayRoomTarget } from "../../../discord/chat/away/index.ts";
 import { findDiscordAccount } from "../../../discord/account/session/index.ts";
+import type { ChannelMessage } from "../../../discord/chat/channelGate/index.ts";
 import { normalizedName } from "../../../discord/chat/match/index.ts";
 import { JSON_FLAG, parseArgs, parserSpecOf, refuse, refuseError, refuseInput } from "../../runner/helpers/index.ts";
 import type { Command, CommandInput, CommandResult, FlagSpec } from "../../runner/types.ts";
@@ -11,8 +12,9 @@ export const DISCORD_AWAY_USAGE = [
   "       log discord away off --account <accountName> --by <who> [--json]",
   "       log discord away status --account <accountName> [--json]",
   "       log discord away add --account <accountName> --server <name> [--channel <name>] --by <who> [--json]",
+  "       log discord away look --account <accountName> [--json]",
   "       log discord away remove --account <accountName> --server <name> [--channel <name>] --by <who> [--json]",
-  "away is the owner's switch for answering in server channels while he is not there, and the list of rooms it may answer in. on and off set the switch. add lists one channel of a server, or the whole server when no channel is named; remove takes it off the list. status shows the switch and the rooms by name. Nothing is sent by any of these: add reads the server's channels once on the direct-API engine (no browser) to find the room, the rest read and write only log's own record.",
+  "away is the owner's switch for answering in server channels while he is not there, and the list of rooms it may answer in. on and off set the switch. add lists one channel of a server, or the whole server when no channel is named; remove takes it off the list. status shows the switch and the rooms by name. look reads each listed room once and shows who answered the owner there and which questions are still open, with how old each is and what others already said to them; a whole server is read as its most recently active text channels. Nothing is sent by any of these: add reads the server's channels once on the direct-API engine (no browser) to find the room, the rest read and write only log's own record.",
 ].join("\n");
 
 const ACCOUNT: FlagSpec = { name: "account", kind: "string", required: true, description: "The DISCORD socialAccount's accountName (its handle)" };
@@ -25,16 +27,18 @@ export const DISCORD_AWAY_INPUT: CommandInput = {
     { words: ["on"], effect: "write", summary: "Turn away on, so the listed rooms may be answered", positionals: [], flags: [ACCOUNT, BY, JSON_FLAG] },
     { words: ["off"], effect: "write", summary: "Turn away off", positionals: [], flags: [ACCOUNT, BY, JSON_FLAG] },
     { words: ["status"], effect: "read", summary: "Show whether away is on and the rooms listed", positionals: [], flags: [ACCOUNT, JSON_FLAG] },
+    { words: ["look"], effect: "read", summary: "Read the listed rooms once: who answered the owner, and which questions are still open", positionals: [], flags: [ACCOUNT, JSON_FLAG] },
     { words: ["add"], effect: "write", summary: "List a server channel, or a whole server, as a room away may answer in", positionals: [], flags: [ACCOUNT, SERVER, CHANNEL, BY, JSON_FLAG] },
     { words: ["remove"], effect: "write", summary: "Take a room off the away list", positionals: [], flags: [ACCOUNT, SERVER, CHANNEL, BY, JSON_FLAG] },
   ],
 };
 
-const SUBS = ["on", "off", "status", "add", "remove"] as const;
+const SUBS = ["on", "off", "status", "look", "add", "remove"] as const;
 type Sub = (typeof SUBS)[number];
 const ANSWERABLE = new Set(["text", "announcement"]);
 
-interface ChannelRow { id: string; name: string; kind: string }
+interface ChannelRow { id: string; name: string; kind: string; lastMessageAt?: string | null }
+interface RoomLook extends AwayLook { room: string; channelId: string }
 
 function shown(account: string, json: boolean): CommandResult {
   const state = awayOf(account);
@@ -59,15 +63,46 @@ export const discordAwayCommand: Command = {
   effect: "write",
   input: DISCORD_AWAY_INPUT,
   summary: "Set the away switch and the server rooms it may answer in, sending nothing",
-  args: "on|off|status|add|remove --account <a> [--server <name>] [--channel <name>] [--by <who>] [--json]",
+  args: "on|off|status|look|add|remove --account <a> [--server <name>] [--channel <name>] [--by <who>] [--json]",
   async run(context, argv): Promise<CommandResult> {
     const parsed = parseArgs(argv, parserSpecOf(DISCORD_AWAY_INPUT));
     if (!parsed.ok) return refuseInput("discord away", parsed.error, DISCORD_AWAY_USAGE);
     const sub = parsed.positionals[0] as Sub | undefined;
-    if (!sub || !SUBS.includes(sub)) return refuseInput("discord away", `expected on, off, status, add or remove, got ${sub ?? "nothing"}`, DISCORD_AWAY_USAGE);
+    if (!sub || !SUBS.includes(sub)) return refuseInput("discord away", `expected on, off, status, look, add or remove, got ${sub ?? "nothing"}`, DISCORD_AWAY_USAGE);
     const json = parsed.flags["json"] === true;
     try {
       if (sub === "status") return shown((await findDiscordAccount(context.accounts, String(parsed.flags["account"]))).accountName, json);
+      if (sub === "look") {
+        const start = await serverCommandStart(context, String(parsed.flags["account"]), "discord away");
+        if ("refused" in start) return start.refused;
+        const name = start.account.accountName;
+        const state = awayOf(name);
+        if (!state.rooms.length) return shown(name, json);
+        const looks: RoomLook[] = [];
+        for (const room of state.rooms) {
+          const channels: { id: string; name: string }[] = [];
+          if (room.channelId) channels.push({ id: room.channelId, name: room.channel ?? room.channelId });
+          else {
+            const listed = start.direct(start.account, { action: "channels", server: room.serverId });
+            if (!listed.answer.ok) return { code: 1, stdout: `log discord away: ${name}: reading ${room.server}'s channels: ${listed.answer.code}: ${listed.answer.detail ?? ""}. Stopped here; nothing is retried.` };
+            const active = ((listed.answer.channels as ChannelRow[] | undefined) ?? []).filter((c) => ANSWERABLE.has(c.kind) && c.lastMessageAt).sort((a, b) => String(b.lastMessageAt).localeCompare(String(a.lastMessageAt)));
+            channels.push(...active.slice(0, AWAY_SERVER_CHANNELS));
+          }
+          for (const channel of channels) {
+            const read = start.direct(start.account, { action: "read", channel: channel.id, limit: AWAY_LOOK_READ, saveAudio: false, saveImages: false } as never).answer as { ok: boolean; code?: string; detail?: string; messages?: ChannelMessage[] };
+            if (!read.ok) return { code: 1, stdout: `log discord away: ${name}: reading ${room.server} #${channel.name}: ${read.code}: ${read.detail ?? ""}. Stopped here; nothing is retried.` };
+            looks.push({ room: `${room.server} #${channel.name}`, channelId: channel.id, ...awayLookOf(read.messages ?? []) });
+          }
+        }
+        if (json) return { code: 0, stdout: JSON.stringify({ platform: "discord", account: name, away: state.on !== null, rooms: looks }, null, 2) };
+        const lines = [`log discord away: ${name} is ${state.on ? "away" : "not away"}; looked in ${looks.length} room(s)`];
+        for (const one of looks) {
+          lines.push(`  "${one.room}": ${one.toYou.length} answered the owner, ${one.openings.length} open question(s)`);
+          for (const m of one.toYou) lines.push(`    to the owner, ${m.ageMinutes} min ago, ${m.from} · ${m.id}: ${m.text.replace(/\s+/g, " ").slice(0, 200)}`);
+          for (const m of one.openings) lines.push(`    open, ${m.ageMinutes} min ago, ${m.from}${m.talkedBefore ? " (talked before)" : ""} · ${m.id}: ${m.text.replace(/\s+/g, " ").slice(0, 200)}${m.answers.length ? ` · ${m.answers.length} answer(s) from ${[...new Set(m.answers.map((a) => a.from))].join(", ")}` : " · nobody answered"}`);
+        }
+        return { code: 0, stdout: lines.join("\n") };
+      }
       const by = parsed.flags["by"];
       if (typeof by !== "string" || !by.trim()) return refuseInput("discord away", `--by <who> is needed for ${sub}`, DISCORD_AWAY_USAGE);
       if (sub === "on" || sub === "off") {

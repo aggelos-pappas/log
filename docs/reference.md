@@ -265,7 +265,7 @@ flowchart LR
   agent["Agent (Claude Code, Codex)"]
   owner["the owner, in a terminal"]
   shell["Bash / PowerShell / Monitor"]
-  mcp["MCP server log: 342 command tools + saved flows"]
+  mcp["MCP server log: 343 command tools + saved flows"]
   bin["bin/log.ts"]
   runCli["runCli: 153 commands (COMMANDS)"]
   live[("~/.logCli/mcp/day.log: the live log")]
@@ -426,7 +426,7 @@ Every command also takes `--proxyMs <ms>` (this run's proxy speed limit, rule 33
 | [`log discord chats`](#log-discord-chats) | The account's chats with their ids, on the direct-API engine; sends nothing | `discord` first | `--account <accountName>` `[--kind <kinds,…>]` `[--name <text>]` `[--json]` | direct API only | none | `discordChats` | PreToolUse, PostToolUse · PreToolUse, PostToolUse | no | 73, 94, 30, 38, 39, 40, 41 |
 | [`log discord servers`](#log-discord-servers) | List the Discord servers the account is in, on the direct-API engine, sending nothing | `discord` first | `--account <accountName>` `[--json]` | direct API only | none | `discordServers` | PreToolUse, PostToolUse · PreToolUse, PostToolUse | no | 73, 94, 30, 38, 39, 40, 41 |
 | [`log discord channels`](#log-discord-channels) | List one Discord server's channels by category and kind (text, forum, media, voice), on the direct-API engine, sending nothing | `discord` first | `--account <accountName>` `--server <name>` `[--json]` | direct API only | none | `discordChannels` | PreToolUse, PostToolUse · PreToolUse, PostToolUse | no | 73, 94, 30, 38, 39, 40, 41 |
-| [`log discord away`](#log-discord-away) | Set the away switch and the server rooms it may answer in, sending nothing | `discord` first | `--account <accountName>` `--by <who>` `[--json]` `--server <name>` `[--channel <name>]` | direct API only | none | `discordAwayOn`, `discordAwayOff`, `discordAwayStatus`, `discordAwayAdd`, `discordAwayRemove` | PreToolUse, PostToolUse · PreToolUse, PostToolUse | no | 73, 94, 30, 38, 39, 40, 41 |
+| [`log discord away`](#log-discord-away) | Set the away switch and the server rooms it may answer in, sending nothing | `discord` first | `--account <accountName>` `--by <who>` `[--json]` `--server <name>` `[--channel <name>]` | direct API only | none | `discordAwayOn`, `discordAwayOff`, `discordAwayStatus`, `discordAwayLook`, `discordAwayAdd`, `discordAwayRemove` | PreToolUse, PostToolUse · PreToolUse, PostToolUse | no | 73, 94, 30, 38, 39, 40, 41 |
 | [`log discord posts`](#log-discord-posts) | List the posts in a Discord forum (or a channel's threads) with each one's opening message, on the direct-API engine, sending nothing | `discord` first | `--account <accountName>` `--channel <text>` `[--limit <integer 1..200>]` `[--archived <true|false>]` `[--json]` | direct API only | none | `discordPosts` | PreToolUse, PostToolUse · PreToolUse, PostToolUse | no | 73, 94, 30, 38, 39, 40, 41 |
 | [`log discord search`](#log-discord-search) | Search a whole Discord server (channels, forum posts and threads) with Discord's own search, on the direct-API engine, sending nothing | `discord` first | `--account <accountName>` `--server <name>` `--query <text>` `[--channel <text>]` `[--from <name>]` `[--limit <integer 1..200>]` `[--json]` | direct API only | none | `discordSearch` | PreToolUse, PostToolUse · PreToolUse, PostToolUse | no | 73, 94, 30, 38, 39, 40, 41 |
 | [`log discord read`](#log-discord-read) | Read a Discord chat or channel's latest messages, on the direct-API engine, sending nothing | `discord` first | `--account <accountName>` `--channel <id|name>` `[--limit <integer 1..1000>]` `[--after <id>]` `[--noMedia]` `[--json]` | direct API only | the account's | `discordRead` | PreToolUse, PostToolUse · PreToolUse, PostToolUse | yes: watch it | 73, 94, 138, 30, 38, 39, 40, 41 |
@@ -2409,15 +2409,16 @@ Lists one server's channels by category, each with its kind (text, announcement,
 
 #### log discord away
 
-Set the away switch and the server rooms it may answer in, sending nothing MCP tools: `discordAwayOn`, `discordAwayOff`, `discordAwayStatus`, `discordAwayAdd`, `discordAwayRemove`, one per form, with named fields.
+Set the away switch and the server rooms it may answer in, sending nothing MCP tools: `discordAwayOn`, `discordAwayOff`, `discordAwayStatus`, `discordAwayLook`, `discordAwayAdd`, `discordAwayRemove`, one per form, with named fields.
 
 ```text
 log discord away on --account <accountName> --by <who> [--json]
 log discord away off --account <accountName> --by <who> [--json]
 log discord away status --account <accountName> [--json]
 log discord away add --account <accountName> --server <name> [--channel <name>] --by <who> [--json]
+log discord away look --account <accountName> [--json]
 log discord away remove --account <accountName> --server <name> [--channel <name>] --by <who> [--json]
-away is the owner's switch for answering in server channels while he is not there, and the list of rooms it may answer in. on and off set the switch. add lists one channel of a server, or the whole server when no channel is named; remove takes it off the list. status shows the switch and the rooms by name. Nothing is sent by any of these: add reads the server's channels once on the direct-API engine (no browser) to find the room, the rest read and write only log's own record.
+away is the owner's switch for answering in server channels while he is not there, and the list of rooms it may answer in. on and off set the switch. add lists one channel of a server, or the whole server when no channel is named; remove takes it off the list. status shows the switch and the rooms by name. look reads each listed room once and shows who answered the owner there and which questions are still open, with how old each is and what others already said to them; a whole server is read as its most recently active text channels. Nothing is sent by any of these: add reads the server's channels once on the direct-API engine (no browser) to find the room, the rest read and write only log's own record.
 ```
 
 #### log discord posts
