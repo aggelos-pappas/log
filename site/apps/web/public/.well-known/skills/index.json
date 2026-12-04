@@ -78,7 +78,7 @@
     },
     {
       "name": "log-discord-voice-room",
-      "description": "Sitting in a Discord voice channel and hearing what is said. A log play (docs/useCases/discord/voiceRoom.md): The owner names a server's voice channel. log joins it with the microphone off, stays there, and saves each stretch of speech as its own audio file with who spoke. Nothing is said, played or typed. It is for hearing what a room talks about before the owner speaks there himself.",
+      "description": "Sitting in a Discord voice channel and hearing what is said. A log play (docs/useCases/discord/voiceRoom.md): The owner names a server's voice channel. log joins it with the microphone off, stays there, and saves each stretch of speech as its own audio file with who spoke. Nothing is said, played or typed. It is for getting to know a room before the owner speaks there himself.",
       "files": [
         "SKILL.md"
       ],

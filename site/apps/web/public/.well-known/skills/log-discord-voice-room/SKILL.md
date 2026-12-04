@@ -1,7 +1,7 @@
 ---
 name: log-discord-voice-room
-description: "Sitting in a Discord voice channel and hearing what is said. A log play (docs/useCases/discord/voiceRoom.md): The owner names a server's voice channel. log joins it with the microphone off, stays there, and saves each stretch of speech as its own audio file with who spoke. Nothing is said, played or typed. It is for hearing what a room talks about before the owner speaks there himself."
-when_to_use: "Use when the owner asks for this, in words like: \"join the voice chat in that server\", \"sit in their voice room and tell me what they talk about\", \"are people speaking in there?\", \"leave the voice chat\""
+description: "Sitting in a Discord voice channel and hearing what is said. A log play (docs/useCases/discord/voiceRoom.md): The owner names a server's voice channel. log joins it with the microphone off, stays there, and saves each stretch of speech as its own audio file with who spoke. Nothing is said, played or typed. It is for getting to know a room before the owner speaks there himself."
+when_to_use: "Use when the owner asks for this, in words like: \"join the voice chat in that server\", \"sit in their voice room and listen\", \"are people speaking in there?\", \"leave the voice chat\""
 metadata:
   summary: "Sitting in a Discord voice channel and hearing what is said"
 ---
@@ -12,9 +12,9 @@ This is the log play `discord/voiceRoom`. Before anything else, call the log MCP
 
 Draft every message from that person's own thread and the owner's real replies (`voice` with no text, `search`), never from memory, and never send two that read alike (`sameAsSent`).
 
-The owner names a server's voice channel. log joins it with the microphone off, stays there, and saves each stretch of speech as its own audio file with who spoke. Nothing is said, played or typed. It is for hearing what a room talks about before the owner speaks there himself.
+The owner names a server's voice channel. log joins it with the microphone off, stays there, and saves each stretch of speech as its own audio file with who spoke. Nothing is said, played or typed. It is for getting to know a room before the owner speaks there himself.
 
-How the owner asks for it: "join the voice chat in that server", "sit in their voice room and tell me what they talk about", "are people speaking in there?", "leave the voice chat"
+How the owner asks for it: "join the voice chat in that server", "sit in their voice room and listen", "are people speaking in there?", "leave the voice chat"
 
 ## Run it from a fresh context
 
