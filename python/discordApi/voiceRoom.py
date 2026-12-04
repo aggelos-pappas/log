@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import glob
+import logging
 import os
 import re
 import threading
@@ -21,6 +22,7 @@ SAVED_RATE = 16000
 JOIN_ANSWER_SECONDS = 15.0
 READY_SECONDS = 20.0
 KEPT_HEARD = 40
+KEPT_LINES = 20
 BEAT_SECONDS = 5.0
 ASK_READ_SECONDS = 1.0
 WATCH_GONE_SECONDS = 20.0
@@ -74,6 +76,39 @@ def with_opus(opus: Any) -> None:
     opus.logOpusReady = True
 
 
+class CountedSocket:
+    def __init__(self, inner: Any) -> None:
+        self.inner = inner
+        self.packets = 0
+        self.bytes = 0
+        self.last_at = 0.0
+
+    def recv(self, size: int) -> bytes:
+        data = self.inner.recv(size)
+        self.packets += 1
+        self.bytes += len(data)
+        self.last_at = time.time()
+        return data
+
+    def __getattr__(self, name: str) -> Any:
+        return getattr(self.inner, name)
+
+
+class KeptLines(logging.Handler):
+    def __init__(self) -> None:
+        super().__init__(logging.WARNING)
+        self.lines: list[str] = []
+        self.counts: dict[str, int] = {}
+
+    def emit(self, record: logging.LogRecord) -> None:
+        text = record.getMessage()[:200]
+        kind = text[:40]
+        self.counts[kind] = self.counts.get(kind, 0) + 1
+        if self.counts[kind] <= 3:
+            self.lines.append(f"{stamp(record.created)} {record.levelname.lower()}: {text}")
+            self.lines = self.lines[-KEPT_LINES:]
+
+
 def saved_speech(frames: list[Any], path: Path) -> float:
     sound = np.concatenate(frames, axis=0)
     mono = sound.mean(axis=1) if sound.ndim == 2 else sound
@@ -104,6 +139,8 @@ def listeners() -> tuple[Any, Any]:
             self.recording = False
             self.rtt_ms = 0.0
             self.udp.settimeout(None)
+            self.udp = CountedSocket(self.udp)
+            self.frames = 0
             threading.Thread(target=self.receiver_loop, daemon=True).start()
             threading.Thread(target=self.rtcp_sender_report_loop, daemon=True).start()
             threading.Thread(target=self.collect, daemon=True).start()
@@ -118,6 +155,7 @@ def listeners() -> tuple[Any, Any]:
                             continue
                         part = held.setdefault(ssrc, {"frames": [], "startedAt": now, "lastAt": now})
                         part["frames"].extend(waiting)
+                        self.frames += len(waiting)
                         waiting.clear()
                         part["lastAt"] = now
                 for ssrc in [s for s, part in held.items() if now - part["lastAt"] > GAP_SECONDS or len(part["frames"]) * FRAME_SECONDS >= LONGEST_SECONDS]:
@@ -130,6 +168,9 @@ def listeners() -> tuple[Any, Any]:
         def __init__(self, data: dict[str, Any], my_id: str, user_agent: str, on_heard: Any) -> None:
             self.on_heard = on_heard
             self.refused: str | None = None
+            self.kept_lines = KeptLines()
+            logging.getLogger(voice.__name__).addHandler(self.kept_lines)
+            self.speaking_seen = 0
             super().__init__(data, my_id, -1, 100, user_agent, denoise=False)
 
         def start_call_handler(self) -> None:
@@ -142,6 +183,29 @@ def listeners() -> tuple[Any, Any]:
 
         def send_speaking(self, speaking: bool = True) -> None:
             super().send_speaking(False)
+
+        def wire(self) -> dict[str, Any]:
+            handler = self.call_handler
+            udp = getattr(handler, "udp", None) if handler else None
+            try:
+                grouped = bool(self.dave_session.has_established_group())
+            except Exception:
+                grouped = False
+            return {
+                "voiceState": self.get_state(),
+                "encryption": getattr(self, "selected_mode", None),
+                "daveVersion": self.dave_protocol_version,
+                "daveGroupReady": grouped,
+                "packets": getattr(udp, "packets", 0),
+                "packetBytes": getattr(udp, "bytes", 0),
+                "lastPacketAt": stamp(udp.last_at) if getattr(udp, "last_at", 0) else None,
+                "speakersMapped": len(handler.ssrc_to_userid) if handler else 0,
+                "speakersWithKey": len(handler.ssrc_to_decryptor) if handler else 0,
+                "speakersDecoded": len(handler.ssrc_to_opus_decoder) if handler else 0,
+                "framesDecoded": getattr(handler, "frames", 0) if handler else 0,
+                "peopleKnown": len(self.known_user_ids),
+                "warnings": list(self.kept_lines.lines),
+            }
 
     return ListenGateway, ListenHandler
 
@@ -171,7 +235,8 @@ class Room:
 
     def save(self) -> None:
         self.beat_at = time.time()
-        body = {**self.state, "beatAt": self.beat_at, "people": [{"id": i, "name": n} for i, n in self.people.items()], "heardCount": self.count, "heard": self.heard[-KEPT_HEARD:]}
+        wire = self.voice.wire() if self.voice and hasattr(self.voice, "wire") else None
+        body = {**self.state, "beatAt": self.beat_at, **({"wire": wire} if wire else {}), "people": [{"id": i, "name": n} for i, n in self.people.items()], "heardCount": self.count, "heard": self.heard[-KEPT_HEARD:]}
         engineStore.save("discordVoiceRoom", state_path(self.home, self.account), body)
 
     def moved(self, state: str, detail: str = "", **more: Any) -> None:
@@ -313,7 +378,7 @@ def watch_gone(state: dict[str, Any] | None) -> dict[str, Any] | None:
 
 
 def shown_state(state: dict[str, Any]) -> dict[str, Any]:
-    return {k: state.get(k) for k in ("state", "at", "detail", "server", "room", "serverId", "channelId", "since", "people", "heardCount", "heard")}
+    return {k: state.get(k) for k in ("state", "at", "detail", "server", "room", "serverId", "channelId", "since", "people", "heardCount", "heard", "wire")}
 
 
 def status_of(home: Path, account: str) -> dict[str, Any]:
