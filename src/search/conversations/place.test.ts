@@ -6,7 +6,12 @@ import { buildIndex, chunkPlace, chunksOf, hashEmbedder, openIndex, placeFromBox
 import type { Conversation, Place } from './index'
 
 const dir = mkdtempSync(join(tmpdir(), 'placeSearch'))
-afterAll(() => rmSync(dir, { recursive: true, force: true }))
+afterAll(() => {
+  try {
+    rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 })
+  } catch {
+  }
+})
 
 const chat = (id: string, platform: string, box: string, people: string[], text: string, place?: Place): Conversation => ({
   platform,
@@ -69,8 +74,8 @@ describe('where a message was said', () => {
       chat('s', 'discord', 'channel', ['linus'], 'the booking page broke after the move for everyone', { kind: 'channel', serverId: '42', server: 'Builders', channel: 'general' }),
     ]
     const embedder = hashEmbedder()
-    await buildIndex(corpus, embedder, dir)
-    const index = await openIndex(embedder, dir)
+    await buildIndex(corpus, embedder, join(dir, 'index.db'))
+    const index = await openIndex(embedder, join(dir, 'index.db'))
     const dms = await search(index, 'booking page broke', { kind: 'dm' })
     const inServer = await search(index, 'booking page broke', { server: 'Builders' })
     const all = await search(index, 'booking page broke')

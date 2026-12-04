@@ -82,8 +82,6 @@ const ALLOWED: Record<string, { writes: number; kind: Kind }> = {
   'src/rea/platformClient/client.ts': { writes: 5, kind: 'capture' },
   'src/scaffold/platform/client.ts': { writes: 2, kind: 'repo' },
   'src/scaffold/platform/helpers/templates.ts': { writes: 2, kind: 'repo' },
-  'src/search/conversations/client.ts': { writes: 4, kind: 'index' },
-  'src/indexPass/helpers/search.ts': { writes: 2, kind: 'index' },
   'src/indexPass/helpers/voice.ts': { writes: 3, kind: 'index' },
   'src/indexPass/helpers/train.ts': { writes: 4, kind: 'index' },
   'src/specs/anchors/client.ts': { writes: 1, kind: 'repo' },

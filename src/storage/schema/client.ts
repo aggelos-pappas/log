@@ -47,7 +47,7 @@ export function migrate(handle: Database, now: Date = new Date()): AppliedMigrat
 }
 
 export function missingObjectsOf(handle: Database, names: readonly string[]): string[] {
-  const present = new Set((handle.prepare("SELECT name FROM sqlite_master WHERE type IN ('table', 'index')").all() as { name: string }[]).map((r) => r.name))
+  const present = new Set((handle.prepare("SELECT name FROM sqlite_master WHERE type IN ('table', 'index', 'trigger')").all() as { name: string }[]).map((r) => r.name))
   return names.filter((name) => !present.has(name))
 }
 

@@ -14,7 +14,7 @@ export const SEARCH_USAGE = [
   "Usage: log search \"<query>\" [--limit <n>] [--fusion <rrf|bayes>] [--platform <p>] [--account <a>] [--with <handle>] [--after <YYYY-MM-DD>] [--kind <k>] [--server <s>] [--channel <c>] [--full] [--json]",
   "       log search index [--platform <twitter|discord>] [--account <a>] [--saved] [--rebuild]   (embeds only new or changed chunks, --rebuild all; --saved indexes what log.db holds, else reads every DM and group through the platform's engine first)",
   "       log search bench [--rounds <n>]   (times realistic queries on the built index, cold and warm, and prints p50, p95 and p99 beside a plain linear scan)",
-  "Hybrid search across every conversation: BM25 keyword ranking (bm25s) and meaning ranking (verso-db HNSW over local all-MiniLM-L6-v2 embeddings) run in parallel and are fused with reciprocal rank fusion. Each hit names where it was said (DM, group or channel), when, and its matching lines.",
+  "Hybrid search across every conversation: BM25 keyword ranking (SQLite FTS5) and meaning ranking (cosine over local all-MiniLM-L6-v2 embeddings), both read from the chunk rows in log.db, run in parallel and are fused with reciprocal rank fusion. Each hit names where it was said (DM, group or channel), when, and its matching lines.",
 ].join("\n");
 
 const FILTERS = [
@@ -191,7 +191,13 @@ export const searchCommand: Command = {
         context.err(`search: ${rebuild ? "embedding and indexing" : "updating the index with what changed in"} ${all.length} conversations with ${embedder.model}`);
         const started = performance.now();
         const { embedConversations } = await import("../../indexPass/index.ts");
-        const built = rebuild ? { ...(await buildIndex(all, embedder)), rebuilt: true, embedded: 0, removed: 0 } : { ...(await embedConversations(all, embedder)), rebuilt: false };
+        let last = 0;
+        const told = (done: number, total: number): void => {
+          if (done - last < 1000 && done < total) return;
+          last = done;
+          context.err(`search: ${done} of ${total} chunks embedded and saved to log.db`);
+        };
+        const built = rebuild ? { ...(await buildIndex(all, embedder, undefined, 64, told)), rebuilt: true, embedded: 0, removed: 0 } : { ...(await embedConversations(all, embedder, undefined, told)), rebuilt: false };
         const changed = rebuild ? "" : `, ${built.embedded} chunks embedded, ${built.removed} removed`;
         const done = `search: ${built.rebuilt ? "indexed" : "index holds"} ${built.chunks} chunks from ${all.length} conversations${changed} in ${((performance.now() - started) / 1000).toFixed(1)} s`;
         return { code: 0, stdout: json ? JSON.stringify({ accounts: lines, ...built }, null, 2) : [...lines, done].join("\n") };
