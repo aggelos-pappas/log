@@ -166,6 +166,8 @@ export const voiceGate = {
       { kind: 'value', file: 'src/discord/chat/channelGate/types.ts', name: 'CHANNEL_GATE_READ', equals: 30 },
       { kind: 'uses', file: 'src/cli/discord/index.ts', name: 'channelGateOf' },
       { kind: 'symbol', file: COMMAND, name: 'rewriteSteps' },
+      { kind: 'value', file: 'src/twitter/copy/voice/types.ts', name: 'VOICE_READS', equals: 3 },
+      { kind: 'symbol', file: 'src/twitter/copy/voice/client.ts', name: 'medianAnswers' },
     ],
     'REQ-VOICE-33': [
       { kind: 'symbol', file: 'src/voice/converge/client.ts', name: 'convergenceOf' },
