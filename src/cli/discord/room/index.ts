@@ -2,12 +2,13 @@ import { normalizedName } from "../../../discord/chat/match/index.ts";
 import { JSON_FLAG, parseArgs, parserSpecOf, refuse, refuseError, refuseInput } from "../../runner/helpers/index.ts";
 import type { Command, CommandInput, CommandResult, FlagSpec } from "../../runner/types.ts";
 import { serverByName, serverCommandStart } from "../index.ts";
+import { saidIn } from "./helpers.ts";
 
 export const DISCORD_ROOM_USAGE = [
   "Usage: log discord room join --account <accountName> --server <name> --room <name> [--approvedBy <who>] [--live] [--json]",
   "       log discord room leave --account <accountName> [--approvedBy <who>] [--live] [--json]",
   "       log discord room status --account <accountName> [--json]",
-  "room is a server's voice channel. join sits in it with the microphone off and saves each stretch of speech as its own audio file, named by who spoke; nothing is said or played, and nothing is transcribed (log transcribe file <path> does that for one file, when the owner asks). leave walks out. status shows the room, who is in it and what was heard. join and leave are a dry run unless --live, which needs --approvedBy (rule 8). The room is joined on the account's one live Discord connection, the one log discord watch holds, so the watch has to be running; join finds the server and its voice channel by name on the direct-API engine (no browser). Any refusal stops it and nothing is retried (rule 94).",
+  "room is a server's voice channel. join sits in it with the microphone off and saves each stretch of speech as its own audio file, named by who spoke; nothing is said or played. Each stretch is turned into text by AssemblyAI as it lands, by the watch that holds the room, and kept with the file. leave walks out. status shows the room, who is in it and what each person said. join and leave are a dry run unless --live, which needs --approvedBy (rule 8). The room is joined on the account's one live Discord connection, the one log discord watch holds, so the watch has to be running; join finds the server and its voice channel by name on the direct-API engine (no browser). Any refusal stops it and nothing is retried (rule 94).",
 ].join("\n");
 
 const ACCOUNT: FlagSpec = { name: "account", kind: "string", required: true, description: "The DISCORD socialAccount's accountName (its handle)" };
@@ -29,7 +30,7 @@ type Sub = (typeof SUBS)[number];
 const VOICE_KINDS = new Set(["voice", "stage"]);
 
 interface ChannelRow { id: string; name: string; kind: string }
-interface Heard { at: string; from: string; seconds: number; file: string }
+interface Heard { at: string; from: string; seconds: number; file: string; said?: string | null }
 interface Wire { encryption?: string | null; daveVersion?: number; daveGroupReady?: boolean; packets?: number; lastPacketAt?: string | null; speakersMapped?: number; speakersWithKey?: number; speakersDecoded?: number; framesDecoded?: number; warnings?: string[] }
 interface RoomState { wire?: Wire; state?: string; at?: string; detail?: string; server?: string; room?: string; since?: string; people?: { id: string; name: string }[]; heardCount?: number; heard?: Heard[] }
 interface RoomAnswer { ok: boolean; code?: string; detail?: string; room?: RoomState }
@@ -54,11 +55,12 @@ export function roomLines(account: string, room: RoomState): string[] {
     for (const line of w.warnings ?? []) lines.push(`    ${line}`);
   }
   if (room.heardCount) lines.push(`  heard ${room.heardCount} stretch(es) of speech; the latest:`);
-  for (const h of (room.heard ?? []).slice(-10)) lines.push(`    ${h.at} ${h.from}, ${h.seconds} s: ${h.file}`);
+  for (const h of (room.heard ?? []).slice(-10)) lines.push(`    ${h.at} ${h.from}, ${h.seconds} s: ${h.said ? `"${h.said}"` : h.said === "" ? "(no words)" : `not text yet, ${h.file}`}`);
   return lines;
 }
 
-function answered(account: string, answer: RoomAnswer, json: boolean): CommandResult {
+function answered(account: string, given: RoomAnswer, json: boolean): CommandResult {
+  const answer: RoomAnswer = given.room?.heard ? { ...given, room: { ...given.room, heard: given.room.heard.map((h) => ({ ...h, said: saidIn(h.file) })) } } : given;
   const code = answer.ok ? 0 : 1;
   if (json) return { code, stdout: JSON.stringify({ engine: "directApi", platform: "discord", account, ...answer }, null, 2) };
   if (!answer.ok) return { code, stdout: `log discord room: ${account}: ${answer.code}: ${answer.detail ?? ""}. Nothing is retried (rule 94).` };

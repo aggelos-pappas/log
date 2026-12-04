@@ -30,6 +30,7 @@ import type { ReadSource } from "../../inbox/dbRead/index.ts";
 import type { MessageAttachment } from "../../inbox/catchUp/index.ts";
 import type { InboxMessage } from "../../inbox/watch/index.ts";
 import { withVoiceNotes } from "../transcribe/index.ts";
+import { sayHeard } from "./room/helpers.ts";
 import type { AudioOf } from "../transcribe/index.ts";
 import { profileFor, readProfiles, splitPlan } from "../../voice/pairs/index.ts";
 import type { VoiceProfile } from "../../voice/pairs/index.ts";
@@ -359,6 +360,8 @@ export const DISCORD_WATCH_INPUT: CommandInput = {
 };
 
 export function watchLine(event: Record<string, unknown>): string {
+  if (event.kind === "voiceSaid") return `${event.at ?? ""} voice room "${event.server ?? ""} ${event.room ?? ""}" · ${event.from ?? "unknown"}, ${event.seconds ?? 0} s: ${event.ok ? String(event.text ?? "") || "(no words)" : `not turned into text: ${event.detail ?? ""}`}`;
+  if (event.kind === "voiceHeard") return `${event.at ?? ""} voice room "${event.server ?? ""} ${event.room ?? ""}" · ${event.from ?? "unknown"} spoke for ${event.seconds ?? 0} s`;
   if (event.kind !== "message") return `${event.at ?? ""} ${String(event.kind)}: ${event.detail ?? ""}`;
   const text = String(event.text ?? "").replace(/\s+/g, " ").slice(0, 400);
   return `${event.at ?? ""} ${event.guildId ? `channel ${event.channelId}` : `chat ${event.channelId}`} · ${event.from}${event.bot ? " [bot]" : ""}${event.fromMe ? " (me)" : ""}${event.replyTo ? ` replying to ${event.replyTo}` : ""} · ${event.id}: ${text}`;
@@ -454,6 +457,10 @@ export const discordWatchCommand: Command = {
             }
             if (event.kind === "message" && !event.fromMe && event.channelId && event.fromId) clearTyping({ platform: "discord", account: account.accountName, conversationId: String(event.channelId) }, String(event.fromId));
             emit(event);
+            if (event.kind === "voiceHeard") void sayHeard(event, (said) => {
+              emit(said);
+              context.err(parsed.flags["json"] ? JSON.stringify(said) : watchLine(said));
+            });
             if (event.kind === "message" && !event.guildId && event.channelId && event.id) {
               recordPosition("discord", account.accountName, String(event.id), String(event.channelId));
               if (event.fromMe) storeRead("discord", account.accountName, String(event.channelId), "dm", { id: String(event.id), at: String(event.at ?? ""), from: "me", fromMe: true, text: String(event.text ?? "") }, context.now?.() ?? new Date(), "live");
