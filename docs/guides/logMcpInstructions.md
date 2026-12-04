@@ -16,6 +16,7 @@ With no prompt hook, getGuide({ ask }) routes the owner's words to the one that 
 
 | Use case | What it is |
 |---|---|
+| `getGuide({ useCase: "discord/awayRooms" })` | Setting the away switch and its rooms on Discord |
 | `getGuide({ useCase: "discord/channelReply" })` | Answering someone in a Discord DM or group DM |
 | `getGuide({ useCase: "discord/coldOutbound" })` | First DMs from a Discord channel |
 | `getGuide({ useCase: "discord/forumPosts" })` | Going through a Discord forum for posts worth answering |

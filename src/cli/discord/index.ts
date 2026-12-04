@@ -891,8 +891,8 @@ export const discordSendCommand: Command = {
   },
 };
 
-type DirectDiscord = NonNullable<Parameters<Command["run"]>[0]["directDiscord"]>;
-type DiscordAccount = Awaited<ReturnType<typeof findDiscordAccount>>;
+export type DirectDiscord = NonNullable<Parameters<Command["run"]>[0]["directDiscord"]>;
+export type DiscordAccount = Awaited<ReturnType<typeof findDiscordAccount>>;
 interface ServerRow { id: string; name: string | null; owner: boolean }
 interface KeptChannel extends DiscordChat { server?: string | null; serverId?: string }
 
@@ -914,7 +914,7 @@ export function forgetServerLists(): void {
   serverLists.clear();
 }
 
-function serverByName(direct: DirectDiscord, account: DiscordAccount, said: string, now: number = Date.now()) {
+export function serverByName(direct: DirectDiscord, account: DiscordAccount, said: string, now: number = Date.now()) {
   const kept = serverLists.get(account.accountName);
   if (kept && now - kept.at < SERVER_LIST_TTL_MS) {
     const found = matchServer(kept.servers, said);
@@ -934,7 +934,7 @@ function channelByName(direct: DirectDiscord, account: DiscordAccount, said: str
   });
 }
 
-async function serverCommandStart(context: Parameters<Command["run"]>[0], accountName: string, label: string): Promise<{ refused: CommandResult } | { account: DiscordAccount; direct: DirectDiscord }> {
+export async function serverCommandStart(context: Parameters<Command["run"]>[0], accountName: string, label: string): Promise<{ refused: CommandResult } | { account: DiscordAccount; direct: DirectDiscord }> {
   const account = await findDiscordAccount(context.accounts, accountName);
   const gate = discordGate(account);
   if (!gate.ok) return { refused: refuse(label, gate.code === "accountDeactivated" ? "accountNotUsable" : gate.code, gate.detail) };
@@ -1239,3 +1239,4 @@ function stopped(prompts: SecretPrompts) {
   prompts.cancel("Nothing saved.");
   return refuseInput("discord secrets", "cancelled, nothing saved");
 }
+export { discordAwayCommand, DISCORD_AWAY_INPUT, DISCORD_AWAY_USAGE } from "./away/index.ts";

@@ -120,6 +120,7 @@ flowchart TB
     c_discordChats["chats"]
     c_discordServers["servers"]
     c_discordChannels["channels"]
+    c_discordAway["away"]
     c_discordPosts["posts"]
     c_discordSearch["search"]
     c_discordRead["read"]
@@ -406,6 +407,8 @@ flowchart TB
   mcp --> c_discordServers
   cli --> c_discordChannels
   mcp --> c_discordChannels
+  cli --> c_discordAway
+  mcp --> c_discordAway
   cli --> c_discordPosts
   mcp --> c_discordPosts
   cli --> c_discordSearch
