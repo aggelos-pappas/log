@@ -1,6 +1,7 @@
 import { chunksOf, heldChunksOf, onePerPerson } from '../../search/conversations/helpers/index'
 import type { Conversation, Embedder } from '../../search/conversations/types'
 import { conversationsDbPath, indexedChunks, syncChunks } from '../../search/conversations/client'
+import type { Database } from 'bun:sqlite'
 import { useDatabase } from '../../storage/schema'
 
 export interface SearchStageReport {
@@ -58,6 +59,10 @@ export async function embedConversations(conversations: readonly Conversation[],
   const stage = new SearchStage(embedder, path, 64, told)
   await stage.add(conversations)
   return stage.flush()
+}
+
+export function searchPathOf(handle: Database): string {
+  return handle.filename && handle.filename !== ':memory:' ? handle.filename : conversationsDbPath()
 }
 
 export function chunkCountOf(path = conversationsDbPath()): number {
