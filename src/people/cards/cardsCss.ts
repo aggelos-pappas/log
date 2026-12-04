@@ -133,9 +133,9 @@ button.lkpRow:hover{background:var(--sunk)}
 .lkpReach{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
 .lkpCard{background:var(--bg);border:1px solid var(--line);border-radius:var(--rCard);padding:16px;display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px}
 .lkpCardBody{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0}
-.lkpCardBody p{margin:4px 0 0}
+.lkpCardBody p{margin:4px 0 0;max-width:100%;overflow-wrap:anywhere}
 .lkpCardBody p b{font-weight:500}
-.lkpCardMeta{display:flex;align-items:flex-start;gap:6px;font-size:12.5px;color:var(--muted)}
+.lkpCardMeta{display:flex;align-items:flex-start;gap:6px;font-size:12.5px;color:var(--muted);max-width:100%;min-width:0;overflow-wrap:anywhere}
 .lkpCardMeta svg{margin-top:2px}
 .lkpCardBody .lkpBtn{margin-top:auto}
 .lkpCardBody .lkpGrow{flex:1;min-height:8px}

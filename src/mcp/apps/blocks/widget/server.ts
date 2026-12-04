@@ -8,8 +8,12 @@ const ENTRY = fileURLToPath(new URL("./main.tsx", import.meta.url));
 
 const FRAME = [
   "html,body{margin:0;background:transparent}",
+  "html{overflow:auto}body{overflow:visible}",
+  "*{scrollbar-width:none;-ms-overflow-style:none}",
+  "*::-webkit-scrollbar{display:none;width:0;height:0;background:transparent}",
   "body{padding:4px 2px}",
-  ".logBlocks.logview{margin:0;border-radius:0;overflow:visible;max-width:none;background:transparent}",
+  "html body .hb-table-scroll,html body .hb-dash{max-height:none;height:auto;overflow-y:visible}",
+  ".logBlocks.logview{margin:0;border-radius:0;overflow:visible;max-width:100%;overflow-wrap:anywhere;background:transparent}",
   ".logBlocksHead{margin:2px 2px 10px;font-family:'Geist',ui-sans-serif,system-ui,sans-serif}",
   ".logBlocksTitle{font-size:16px;font-weight:600;color:#0f1115}",
   ".logBlocksSub{font-size:12.5px;color:#6b7280;margin-top:2px}",
