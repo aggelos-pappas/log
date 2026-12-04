@@ -31,6 +31,7 @@ from browser.harRecorder import MAX_BODY, STATIC, TEXT_TYPES, Recorder
 
 IDLE_SECONDS = 30 * 60
 QUIET_MS = 1500
+NO_WORK_GRACE_MS = 400
 SETTLE_MAX_MS = 15_000
 REA_MAX_BYTES = 33_554_432
 def log(message: str) -> None:
@@ -354,13 +355,16 @@ class Inspector:
         count, quiet_since = self.recorder.work(), time.monotonic()
         limit_ms = max(settle_max_ms, expect_ms) if expect and not error else (settle_max_ms if quiet_ms else 0)
         expect_seen = False
+        worked = self.recorder.busy()
         while (time.monotonic() - settle_start) * 1000 < limit_ms:
-            await asyncio.sleep(0.25)
+            await asyncio.sleep(0.1)
             if expect and not expect_seen:
                 expect_seen = expect in request_names(self.recorder.entries)
             now_count = self.recorder.work()
             if now_count != count:
-                count, quiet_since = now_count, time.monotonic()
+                count, quiet_since, worked = now_count, time.monotonic(), True
+            elif not worked and not expect and (time.monotonic() - quiet_since) * 1000 >= NO_WORK_GRACE_MS:
+                break
             elif (time.monotonic() - quiet_since) * 1000 >= quiet_ms and (not expect or expect_seen or error):
                 break
         entries = await self.recorder.take()
