@@ -50,6 +50,7 @@ export const GUIDE_TOPICS: Readonly<Record<string, GuideTopic>> = {
   ui: { about: "Generative UI in the chat: the report tool, where you write a small React view against log's kit and log draws it with data from log.db, or send just data for a starter view; text everywhere else", commands: ["any:report"], skills: ["report"], serverTools: ["report"] },
   tiktok: { about: "TikTok search, full video exports, account sessions and TikTok Studio commands", commands: ["tiktok:session", "tiktok:search", "tiktok:scrape", "tiktok:stats", "tiktok:post", "tiktok:delete"], skills: [] },
   youtube: { about: "A YouTube account's session, its cookies, and posting or deleting a video through YouTube Studio", commands: ["youtube:session", "youtube:post", "youtube:delete", "youtube:cookies"], skills: [] },
+  fiverr: { about: "A Fiverr account's session", commands: ["fiverr:session"], skills: [] },
 };
 
 export const guideKey = (command: Pick<Command, "platform" | "name">): string => `${command.platform}:${command.name}`;

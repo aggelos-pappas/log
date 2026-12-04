@@ -103,7 +103,8 @@ export const DIRECT_ROUTES: Readonly<Record<string, DirectRoute>> = {
   youtubeSession: { platform: 'youtube', library: 'youtubeApi (curl_cffi, YouTube Studio calls)', only: true, surface: 'account', method: 'ping', when: 'session check (studio.youtube.com/ config, then creator/get_creator_channels signed with SAPISIDHASH)', seam: 'directYoutube' },
   youtubeDelete: { platform: 'youtube', library: 'youtubeApi (curl_cffi) for the session check, then the youtubeDelete browser flow', only: true, surface: 'posts', method: 'ping', when: 'delete --live (checks the session on the direct-API engine, then deletes the video in the account own browser through the youtubeDelete flow)', seam: 'directYoutube' },
   youtubePost: { platform: 'youtube', library: 'youtubeApi (curl_cffi) for the session check, then the youtubePublish browser flow', only: true, surface: 'posts', method: 'ping', when: 'post --live (checks the session on the direct-API engine, then publishes the video in the account own browser through the youtubePublish flow, so Studio makes the BotGuard-signed calls)', seam: 'directYoutube' },
-  youtubeCookies: { platform: 'youtube', library: 'youtubeApi (curl_cffi, YouTube Studio calls)', only: true, surface: 'account', method: 'ping', when: 'cookies save (the cookies are checked with YouTube Studio before they are saved)', seam: 'directYoutube' }
+  youtubeCookies: { platform: 'youtube', library: 'youtubeApi (curl_cffi, YouTube Studio calls)', only: true, surface: 'account', method: 'ping', when: 'cookies save (the cookies are checked with YouTube Studio before they are saved)', seam: 'directYoutube' },
+  fiverrSession: { platform: 'fiverr', library: 'no client vendored yet', only: true, surface: 'account', method: 'ping', when: 'session check', seam: 'directFiverr' }
 }
 
 export function commandEngine(command: string, name: string = command): CommandEngine {

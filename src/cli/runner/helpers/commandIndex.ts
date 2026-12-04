@@ -159,4 +159,5 @@ export const COMMAND_INDEX: CommandIndexEntry[] = [
   { name: "post", platform: "youtube", module: "src/cli/youtube/index.ts", exportName: "youtubePostCommand" },
   { name: "delete", platform: "youtube", module: "src/cli/youtube/index.ts", exportName: "youtubeDeleteCommand" },
   { name: "cookies", platform: "youtube", module: "src/cli/youtube/index.ts", exportName: "youtubeCookiesCommand", terminalOnly: "reads a studio.youtube.com request copied as cURL off the clipboard after a Clack prompt and checks it with YouTube Studio before saving. Run `log youtube cookies save --account <accountName>` in a terminal." },
+  { name: "session", platform: "fiverr", module: "src/cli/fiverr/index.ts", exportName: "fiverrSessionCommand" },
 ]

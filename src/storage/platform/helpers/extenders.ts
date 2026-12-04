@@ -107,6 +107,7 @@ export const EXTENDERS: Readonly<Record<string, PlatformExtender>> = {
   reddit: redditExtender,
   tiktok: makeExtender({ platform: 'tiktok', chatKind: () => 'dm', kindFromMembers: true }),
   youtube: makeExtender({ platform: 'youtube', chatKind: () => 'dm' }),
+  fiverr: makeExtender({ platform: 'fiverr', chatKind: () => 'dm' }),
 }
 
 export function extenderOf(platform: string): PlatformExtender {

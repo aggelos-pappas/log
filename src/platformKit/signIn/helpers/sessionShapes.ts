@@ -1,6 +1,7 @@
 import type { Platform } from "../../../cli/runner/helpers/platforms.ts";
 import { PLATFORM_LABELS } from "../../../cli/runner/helpers/platforms.ts";
 import { DISCORD_PLATFORM } from "../../../discord/account/session/client.ts";
+import { FIVERR_PLATFORM } from "../../../fiverr/account/session/client.ts";
 import { INSTAGRAM_PLATFORM } from "../../../instagram/account/session/client.ts";
 import { LINKEDIN_PLATFORM } from "../../../linkedin/account/session/client.ts";
 import { hasFacebookSession } from "../../socialAccount/index.ts";
@@ -27,6 +28,7 @@ export const BROWSER_SESSION_NEEDS: Readonly<Record<Exclude<Platform, "facebook"
   instagram: INSTAGRAM_PLATFORM,
   tiktok: TIKTOK_PLATFORM,
   youtube: YOUTUBE_PLATFORM,
+  fiverr: FIVERR_PLATFORM,
 };
 
 export function browserSessionGate(platform: Platform | null, state: BrowserSession): BrowserSessionGate {

@@ -135,7 +135,7 @@ def http_client(platform: str | None = None, env: Mapping[str, str] | None = Non
     return resolve(platform, env)["client"]
 
 
-DRIVER_FAMILY = {"camoufox": "firefox", "firefox": "firefox", "adsPower": "chrome", "brave": "chrome", "chrome": "chrome"}
+DRIVER_FAMILY = {"camoufox": "firefox", "firefox": "firefox", "adsPower": "chrome", "brave": "chrome", "camouwolf": "chrome", "chrome": "chrome"}
 FIREFOX_FETCH_HEAD = ("user-agent", "accept", "accept-language", "accept-encoding", "referer")
 FIREFOX_FETCH_TAIL = ("content-length", "origin", "cookie", "sec-fetch-dest", "sec-fetch-mode", "sec-fetch-site", "priority", "te")
 FIREFOX_FETCH_EXTRA = {"priority": "u=4", "te": "trailers"}

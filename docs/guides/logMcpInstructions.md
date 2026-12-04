@@ -136,6 +136,7 @@ Each tool's description names its guide. Load it with `getGuide({ topic })` befo
 | `ui` | Generative UI in the chat: the report tool, where you write a small React view against log's kit and log draws it with data from log.db, or send just data for a starter view; text everywhere else |
 | `tiktok` | TikTok search, full video exports, account sessions and TikTok Studio commands |
 | `youtube` | A YouTube account's session, its cookies, and posting or deleting a video through YouTube Studio |
+| `fiverr` | A Fiverr account's session |
 
 ## How a run reports back
 

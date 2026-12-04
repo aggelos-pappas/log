@@ -2619,6 +2619,24 @@
     ],
     "action": "Tell the owner: the caller must pass accountId in the session config."
   },
+  "camouwolfNotFound": {
+    "layer": "browser",
+    "meaning": "The account runs on Camouwolf and no Camouwolf build was found at LOG_CAMOUWOLF_PATH or installed for this machine.",
+    "retryable": false,
+    "raisedIn": [
+      "python/browserDriver"
+    ],
+    "action": "Run `camouwolf fetch` where a build exists for this machine, or set LOG_CAMOUWOLF_PATH to a camouwolf executable."
+  },
+  "camouwolfProfileMissing": {
+    "layer": "browser",
+    "meaning": "A Camouwolf session was asked for without the account's id, so it has no profile folder of its own.",
+    "retryable": false,
+    "raisedIn": [
+      "python/browserDriver"
+    ],
+    "action": "Tell the owner: the caller must pass accountId in the session config."
+  },
   "browserDriverUnknown": {
     "layer": "browser",
     "meaning": "The account's browserDriver, or LOG_BROWSER_DRIVER, names a browser log does not drive.",

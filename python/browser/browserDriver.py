@@ -8,7 +8,7 @@ from typing import Any, AsyncIterator
 from browser import proxyGate
 from browser.visibleBrowser import launch_kwargs
 
-BROWSERS = ("camoufox", "adsPower", "brave")
+BROWSERS = ("camoufox", "adsPower", "brave", "camouwolf")
 
 BRAVE_PATH_ENV = "LOG_BRAVE_PATH"
 
@@ -19,6 +19,8 @@ BRAVE_INSTALL_PATHS: dict[str, tuple[str, ...]] = {
 }
 
 BRAVE_VIEWPORT = {"width": 1280, "height": 800}
+
+CAMOUWOLF_PATH_ENV = "LOG_CAMOUWOLF_PATH"
 
 
 @dataclass
@@ -156,6 +158,50 @@ async def open_brave(config: dict[str, Any], own_trajectory: bool) -> AsyncItera
                 pass
 
 
+def camouwolf_executable(env: dict[str, str] | None = None) -> str:
+    import os
+
+    env = dict(os.environ if env is None else env)
+    own = str(env.get(CAMOUWOLF_PATH_ENV) or "").strip()
+    if own:
+        if not Path(own).is_file():
+            raise proxyGate.GateError("camouwolfNotFound", f"no Camouwolf at {own} ({CAMOUWOLF_PATH_ENV})")
+        return own
+    try:
+        from camouwolf.pkgman import launch_path
+
+        return str(launch_path())
+    except Exception as exc:
+        first = str(exc).splitlines()[0][:200] if str(exc) else ""
+        raise proxyGate.GateError("camouwolfNotFound", f"no Camouwolf build for this machine ({type(exc).__name__}: {first}): set {CAMOUWOLF_PATH_ENV} to a camouwolf executable") from None
+
+
+@asynccontextmanager
+async def open_camouwolf(config: dict[str, Any], own_trajectory: bool) -> AsyncIterator[Opened]:
+    from browser import browserWindow
+    from device import deviceProfile
+    from camouwolf.utils import launch_options
+    from playwright.async_api import async_playwright
+
+    executable = camouwolf_executable()
+    profile = own_profile_dir(config, "camouwolf", "camouwolfProfileMissing", "Camouwolf")
+    locale = deviceProfile.read_run_file(proxyGate._armed["devicePath"])["locale"]
+    built = launch_options(locale=locale, executable_path=executable, headless=False, show_cursor=True)
+    gated = proxyGate.chromium_launch(str(built["executable_path"]), built.get("env"))
+    options = {**built, **gated, "args": [*built.get("args", []), *gated["args"], *browserWindow.chromium_args(browserWindow.window_mode(config))]}
+    proxyGate.log(f"Camouwolf {built['executable_path']}: opening the account's own profile headed")
+    async with async_playwright() as playwright:
+        context = await playwright.chromium.launch_persistent_context(str(profile), no_viewport=True, **options)
+        try:
+            await carry_session_once(context, Path(config["storageStatePath"]), config.get("site"))
+            yield Opened(context.browser, context, "camouwolf")
+        finally:
+            try:
+                await context.close()
+            except Exception:
+                pass
+
+
 async def carry_site_session_once(context: Any, state: Path, site: dict[str, Any]) -> None:
     import json
 
@@ -193,7 +239,7 @@ async def carry_session_once(context: Any, state: Path, site: dict[str, Any] | N
         proxyGate.log(f"The profile had no Facebook login: carried Twenty's session in once ({len(facebook)} cookies)")
 
 
-OPENERS = {"camoufox": open_camoufox, "adsPower": open_ads_power, "brave": open_brave}
+OPENERS = {"camoufox": open_camoufox, "adsPower": open_ads_power, "brave": open_brave, "camouwolf": open_camouwolf}
 
 
 @asynccontextmanager

@@ -11,6 +11,7 @@ const WORDS: Readonly<Record<Platform, readonly RegExp[]>> = {
   instagram: [/\binstagram\b/i],
   tiktok: [/\btiktok\b/i],
   youtube: [/\byoutube\b/i],
+  fiverr: [/\bfiverr\b/i],
 };
 
 export function platformsNamed(text: string): Platform[] {
