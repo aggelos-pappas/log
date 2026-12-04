@@ -93,9 +93,28 @@ export function startJob(fields: Pick<JobRecord, "tool" | "argv" | "account" | "
   return record;
 }
 
-export function appendProgress(id: string, line: JobProgressLine): void {
-  const handle = db();
-  inWrite(handle, () => handle.prepare("INSERT INTO jobLines (jobId, n, at, source, line) VALUES (?, (SELECT COALESCE(MAX(n), -1) + 1 FROM jobLines WHERE jobId = ?), ?, ?, ?)").run(id, id, line.at, line.source, line.line));
+const heldLines: { id: string; line: JobProgressLine }[] = [];
+
+export const isBusy = (error: unknown): boolean => /database is locked|SQLITE_BUSY/i.test(error instanceof Error ? `${error.message} ${(error as { code?: string }).code ?? ""}` : String(error));
+
+function writeHeld(handle: Database): void {
+  inWrite(handle, () => {
+    const insert = handle.prepare("INSERT INTO jobLines (jobId, n, at, source, line) VALUES (?, (SELECT COALESCE(MAX(n), -1) + 1 FROM jobLines WHERE jobId = ?), ?, ?, ?)");
+    for (const held of heldLines) insert.run(held.id, held.id, held.line.at, held.line.source, held.line.line);
+  });
+  heldLines.length = 0;
+}
+
+export function appendProgress(id: string, line: JobProgressLine, handle: Database = db()): void {
+  heldLines.push({ id, line });
+  try {
+    writeHeld(handle);
+  } catch (error) {
+    if (!isBusy(error)) {
+      heldLines.length = 0;
+      throw error;
+    }
+  }
 }
 
 export function readProgress(id: string): JobProgressLine[] {
@@ -105,6 +124,14 @@ export function readProgress(id: string): JobProgressLine[] {
 
 export function finishJob(id: string, status: Exclude<JobStatus, "running" | "lost">, result: Record<string, unknown>, text: string, now = new Date()): void {
   const handle = db();
+  for (let tries = 0; heldLines.length && tries < 6; tries++) {
+    try {
+      writeHeld(handle);
+    } catch (error) {
+      if (!isBusy(error)) break;
+      Bun.sleepSync(500);
+    }
+  }
   inWrite(handle, () => handle.prepare("UPDATE jobs SET status = ?, result = ?, text = ?, endedAt = ? WHERE id = ?").run(status, JSON.stringify(result), text, now.toISOString(), id));
 }
 

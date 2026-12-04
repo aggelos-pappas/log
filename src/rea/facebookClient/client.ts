@@ -252,7 +252,8 @@ export function writeOperationDocs(operations: ClientOperation[], docsDir: strin
     seenBy.set(operation.name, facts.seen);
     kindBy.set(operation.name, facts.kind);
     const known = { ...operation, kind: facts.kind, sends: facts.sends, reads: facts.reads, calledFrom: facts.calledFrom, reaEvidenceId: facts.reaEvidenceId };
-    const doc = redactDoc(renderOperationDoc(known, oldText, renderStoredSightings(facts), reasoning), denylist);
+    const rendered = redactDoc(renderOperationDoc(known, oldText, renderStoredSightings(facts), reasoning), denylist);
+    const doc = /\n## Related\n/.test(rendered) ? rendered : `${rendered.replace(/\s*$/, "")}\n\n## Related\n\n- Up: [${basename(docsDir)}](../README.md)\n`;
     mkdirSync(join(docsDir, operation.domain), { recursive: true });
     writeFileSync(path, doc);
     if (old && resolve(old) !== resolve(path)) rmSync(old);
