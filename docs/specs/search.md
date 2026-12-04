@@ -4,13 +4,13 @@ title: "Conversation search"
 
 # Conversation search
 
-Finding context in conversations is a search, never reading every thread. `log search "<query>"` (MCP `search`) runs keyword and meaning search together over every conversation log has read, fused into one ranking, with filters for platform, account, person and day. `log search index` reads the conversations and keeps the indexes on disk; `log search bench` times it. Rule 89 (with rule 88 for X Chat, decrypted with the saved PIN).
+Finding context in conversations is a search, never reading every thread. `log search "<query>"` (MCP `search`) runs keyword and meaning search together over every conversation log has read, fused into one ranking, with filters for platform, account, person and day. `log search index` reads the conversations and keeps the index in log.db, one row per chunk; `log search bench` times it. Rule 89 (with rule 88 for X Chat, decrypted with the saved PIN).
 
 ## Searching
 
 ### REQ-SEARCH-01: Keyword and meaning search run together and are fused
 
-A query runs BM25 keyword ranking (bm25s) and meaning ranking (verso-db HNSW over the query's embedding) in parallel, and fuses the lists: by default as evidence with the relationship retriever (REQ-SEARCH-09, REQ-SEARCH-10), and with reciprocal rank fusion under `--fusion rrf`. Each hit keeps its keyword rank and its meaning rank.
+A query runs BM25 keyword ranking (SQLite FTS5 over the chunk rows) and meaning ranking (cosine similarity between the query's embedding and every chunk's stored vector) in parallel, and fuses the lists: by default as evidence with the relationship retriever (REQ-SEARCH-09, REQ-SEARCH-10), and with reciprocal rank fusion under `--fusion rrf`. Each hit keeps its keyword rank and its meaning rank.
 
 Checked by: code and SubQ
 
@@ -40,15 +40,15 @@ Checked by: code (anchors)
 
 Checked by: code and SubQ
 
-### REQ-SEARCH-06: The indexes survive restarts
+### REQ-SEARCH-06: The index is rows in log.db
 
-The chunks, the BM25 index and the vector index are written to `~/.logCli/search` (`LOG_SEARCH_DIR` moves it), and a search opens them from there.
+Each chunk is one row of the `searchChunks` table in the workspace `log.db`: its text, who and where it was said, and its vector together. The keyword table `searchChunksText` is kept in step with those rows by triggers. Each embedded batch is written in one transaction, so a build stopped halfway leaves a smaller index that still answers, and the next run carries on from it. A search reads the rows from that same database. The old index folder `~/.logCli/search/conversations` is removed once the rows are written; no index file is kept beside the database.
 
 Checked by: code and SubQ
 
 ### REQ-SEARCH-07: An update embeds only what changed
 
-An index update embeds only the chunks that are new or whose text changed and removes the ones gone. The whole index is rebuilt when it doesn't exist yet, when the embedding model or its size changed, or with `--rebuild`.
+An index update embeds only the chunks that are new or whose text, embedding model or vector size changed, and removes the rows of the ones gone. `--rebuild` embeds every chunk again.
 
 Checked by: code and SubQ
 

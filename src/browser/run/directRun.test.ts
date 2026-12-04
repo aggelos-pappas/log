@@ -18,14 +18,14 @@ describe('runs by platform', () => {
 
   test('an X account has no browser path; an unknown platform is refused', () => {
     expect(checkRunnable(account({ platform: 'TWITTER' }), 'connect')).toMatchObject({ ok: false, code: 'accountNotFacebook' })
-    expect(checkRunnable(account({ platform: 'YOUTUBE' }), 'connect')).toMatchObject({ ok: false, code: 'accountNotFacebook' })
+    expect(checkRunnable(account({ platform: 'MYSPACE' }), 'connect')).toMatchObject({ ok: false, code: 'accountNotFacebook' })
   })
 
   test("an account's platform and site come from its account platform value", () => {
     expect(platformOfAccount({ platform: 'TWITTER' })).toBe('twitter')
     expect(siteOfAccount({ platform: 'FACEBOOK' }).proxy).toBe('required')
     expect(() => platformOfAccount({ platform: null })).toThrow('accountPlatformMissing')
-    expect(() => platformOfAccount({ platform: 'YOUTUBE' })).toThrow('accountPlatformMissing')
+    expect(() => platformOfAccount({ platform: 'MYSPACE' })).toThrow('accountPlatformMissing')
     expect(knownPlatformOfAccount({ platform: null })).toBeNull()
   })
 

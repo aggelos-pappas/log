@@ -19,6 +19,8 @@ STORES: dict[str, dict[str, Any]] = {
     "xThreads": {"platform": "twitter", "splits": ("posts",)},
     "discordServers": {"platform": "discord", "splits": ()},
     "discordThreads": {"platform": "discord", "splits": ()},
+    "discordVoiceRoom": {"platform": "discord", "splits": ()},
+    "discordVoiceRoomAsk": {"platform": "discord", "splits": ()},
     "linkedinConnects": {"platform": "linkedin", "splits": ()},
 }
 

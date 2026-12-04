@@ -80,7 +80,10 @@ function playSkillOf(platform, page, text) {
     ...(REFERRAL_LINK.test(text) ? [`> ${REFERRAL_NOTE}`, ""] : []),
   ].join("\n");
   const skill = `---\nname: ${name}\ndescription: ${yamlValue(description)}\nwhen_to_use: ${yamlValue(whenToUse)}\nmetadata:\n  summary: ${yamlValue(title)}\n---\n\n${body}`;
-  return { name, description, summary: title, skill };
+  const shortDescription = `${title}. A log play (docs/useCases/${id}.md), picked by log's router: getGuide({ ask }) loads it.`;
+  const shortBody = [`# ${title}`, "", `This is the log play \`${id}\`. The router picks plays: pass the owner's words to the log MCP tool \`getGuide({ ask })\`, or load this one by name with \`getGuide({ useCase: "${id}" })\`. The full page comes back from that call and becomes the session's play (rules 157, 158).`, ""].join("\n");
+  const repoSkill = `---\nname: ${name}\ndescription: ${yamlValue(shortDescription)}\nmetadata:\n  summary: ${yamlValue(title)}\n---\n\n${shortBody}`;
+  return { name, description, summary: title, skill, repoSkill };
 }
 
 function plainValueProblem(value) {
@@ -143,7 +146,7 @@ for (const platform of platforms) {
     const text = publicTextOf(readFileSync(join(useCasesDir, platform, file), "utf8").replace(/\r\n/g, "\n"), `docs/useCases/${platform}/${file}`);
     const play = playSkillOf(platform, page, text);
     files.set(join(play.name, "SKILL.md"), play.skill);
-    repoFiles.set(join(play.name, "SKILL.md"), play.skill);
+    repoFiles.set(join(play.name, "SKILL.md"), play.repoSkill);
     sources.set(join(play.name, "SKILL.md"), `docs/useCases/${platform}/${file}`);
     index.skills.push({ name: play.name, description: play.description, files: ["SKILL.md"], summary: play.summary });
   }

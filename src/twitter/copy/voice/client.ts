@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import type { DecisionRequest, DecisionsClient } from '../../../subq/decisions/index'
-import { ANSWER_WINDOW_MS, CONTEXT_PASS, OWNER_DMS, NEVER_SAYS, VOICE_MODEL, VOICE_PASS } from './types'
+import type { DecisionAnswer, DecisionRequest, DecisionsClient } from '../../../subq/decisions/index'
+import { ANSWER_WINDOW_MS, CONTEXT_PASS, OWNER_DMS, NEVER_SAYS, VOICE_MODEL, VOICE_PASS, VOICE_READS } from './types'
 import type { OptionDraft, VoiceDraft, VoiceReading } from './types'
 import { watermarkReadingOf } from '../watermark/index'
 
@@ -125,9 +125,19 @@ export function voiceReadingOf(draft: VoiceDraft, raw: Record<string, unknown>, 
   return { firstContact: coldDm, opensOnTheirPost, to: draft.to, voice, inContext, answerRequired, friendLike, openerOnly, toThem, buildsOn, fitsTheRoom, neverSays, watermark, pass: !neverSays.length && watermark.level !== 'artifacts' && voice >= VOICE_PASS && (!answerRequired || inContext >= CONTEXT_PASS) && friendLike >= CONTEXT_PASS && openerOnly >= CONTEXT_PASS && (toThem === null || toThem >= CONTEXT_PASS) && (buildsOn === null || buildsOn >= CONTEXT_PASS) && (fitsTheRoom === null || fitsTheRoom >= CONTEXT_PASS), model }
 }
 
-export async function readVoice(draft: VoiceDraft, guide: string, decide: DecisionsClient): Promise<VoiceReading> {
-  const response = await decide(voiceRequestOf(draft, guide))
-  return voiceReadingOf(draft, response.answers, response.model ?? null)
+export function medianAnswers(reads: readonly Record<string, DecisionAnswer>[]): Record<string, DecisionAnswer> {
+  const keys = [...new Set(reads.flatMap((r) => Object.keys(r)))]
+  return Object.fromEntries(keys.map((key) => {
+    const all = reads.map((r) => r[key]).filter((a): a is DecisionAnswer => !!a)
+    const nouls = all.flatMap((a) => (a.type === 'noul' ? [a.noul] : [])).sort((a, b) => a - b)
+    return [key, nouls.length === all.length && nouls.length ? { type: 'noul' as const, noul: nouls[Math.floor(nouls.length / 2)] } : all[0]]
+  }))
+}
+
+export async function readVoice(draft: VoiceDraft, guide: string, decide: DecisionsClient, reads = VOICE_READS): Promise<VoiceReading> {
+  const request = voiceRequestOf(draft, guide)
+  const responses = await Promise.all(Array.from({ length: Math.max(1, reads) }, () => decide(request)))
+  return voiceReadingOf(draft, medianAnswers(responses.map((r) => r.answers)), responses[0].model ?? null)
 }
 
 const PER_OPTION_STATE = ['dm', 'dmAsItWillBeSent', 'wordsInEachMessageAsSent', 'wordPairsOwnerHasNeverWritten', 'watermarkScramblerLayerA']

@@ -159,6 +159,26 @@ export const PERSON_FACT_TABLES: readonly string[] = [
   'CREATE INDEX IF NOT EXISTS factCandidatesOpen ON factCandidates (chatId) WHERE decided IS NULL',
 ]
 
+export const PERSON_DESCRIPTION_TABLES: readonly string[] = [
+  'CREATE TABLE IF NOT EXISTS personDescriptions (platform TEXT NOT NULL, subject TEXT NOT NULL, userId TEXT, handle TEXT, role TEXT NOT NULL, extracted TEXT NOT NULL CHECK (json_valid(extracted)), evidence TEXT, source TEXT NOT NULL, score REAL NOT NULL, describedBy TEXT NOT NULL, configHash TEXT NOT NULL, inputHash TEXT NOT NULL, describedAt TEXT NOT NULL, eventId TEXT NOT NULL, PRIMARY KEY (platform, subject)) WITHOUT ROWID',
+  'CREATE INDEX IF NOT EXISTS personDescriptionsByRole ON personDescriptions (role, configHash)',
+  'CREATE INDEX IF NOT EXISTS personDescriptionsByUser ON personDescriptions (platform, userId)',
+]
+
+export const SEARCH_CHUNK_TABLES: readonly string[] = [
+  'CREATE TABLE IF NOT EXISTS searchChunks (rowId INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, platform TEXT NOT NULL, account TEXT NOT NULL, conversationId TEXT NOT NULL, withWho TEXT NOT NULL, place TEXT, at TEXT, messageIds TEXT NOT NULL, text TEXT NOT NULL, model TEXT NOT NULL, vector BLOB NOT NULL)',
+  'CREATE INDEX IF NOT EXISTS searchChunksByChat ON searchChunks (platform, account, conversationId)',
+  "CREATE VIRTUAL TABLE IF NOT EXISTS searchChunksText USING fts5(text, content='searchChunks', content_rowid='rowId', tokenize='porter unicode61')",
+  'CREATE TRIGGER IF NOT EXISTS searchChunksAdded AFTER INSERT ON searchChunks BEGIN INSERT INTO searchChunksText (rowid, text) VALUES (new.rowId, new.text); END',
+  "CREATE TRIGGER IF NOT EXISTS searchChunksRemoved AFTER DELETE ON searchChunks BEGIN INSERT INTO searchChunksText (searchChunksText, rowid, text) VALUES ('delete', old.rowId, old.text); END",
+  "CREATE TRIGGER IF NOT EXISTS searchChunksChanged AFTER UPDATE OF text ON searchChunks BEGIN INSERT INTO searchChunksText (searchChunksText, rowid, text) VALUES ('delete', old.rowId, old.text); INSERT INTO searchChunksText (rowid, text) VALUES (new.rowId, new.text); END",
+]
+
+export const HATED_PEOPLE_TABLES: readonly string[] = [
+  'CREATE TABLE IF NOT EXISTS hatedPeople (platform TEXT NOT NULL, userId TEXT NOT NULL, personId TEXT, reason TEXT, addedBy TEXT NOT NULL, addedAt TEXT NOT NULL, eventId TEXT NOT NULL, PRIMARY KEY (platform, userId)) WITHOUT ROWID',
+  'CREATE INDEX IF NOT EXISTS hatedPeopleByPerson ON hatedPeople (personId)',
+]
+
 export const MEMORY_TABLES: readonly string[] = [
   'CREATE TABLE IF NOT EXISTS kbArticles (key TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, source TEXT NOT NULL, tags TEXT NOT NULL, author TEXT NOT NULL, contentHash TEXT NOT NULL, syncedAt TEXT NOT NULL) WITHOUT ROWID',
   'CREATE INDEX IF NOT EXISTS kbArticlesByKind ON kbArticles (kind)',
@@ -458,6 +478,30 @@ export const MIGRATIONS: readonly Migration[] = [
     creates: ['kbArticles', 'kbArticlesByKind', 'kbChunks', 'kbChunksByKey', 'kbChunksByKind'],
     apply(handle) {
       for (const statement of MEMORY_TABLES) handle.exec(statement)
+    },
+  },
+  {
+    version: 34,
+    name: 'personDescriptions',
+    creates: ['personDescriptions', 'personDescriptionsByRole', 'personDescriptionsByUser'],
+    apply(handle) {
+      for (const statement of PERSON_DESCRIPTION_TABLES) handle.exec(statement)
+    },
+  },
+  {
+    version: 35,
+    name: 'searchChunks',
+    creates: ['searchChunks', 'searchChunksByChat', 'searchChunksText', 'searchChunksAdded', 'searchChunksRemoved', 'searchChunksChanged'],
+    apply(handle) {
+      for (const statement of SEARCH_CHUNK_TABLES) handle.exec(statement)
+    },
+  },
+  {
+    version: 36,
+    name: 'hatedPeople',
+    creates: ['hatedPeople', 'hatedPeopleByPerson'],
+    apply(handle) {
+      for (const statement of HATED_PEOPLE_TABLES) handle.exec(statement)
     },
   },
 ]

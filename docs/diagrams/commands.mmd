@@ -120,6 +120,8 @@ flowchart TB
     c_discordChats["chats"]
     c_discordServers["servers"]
     c_discordChannels["channels"]
+    c_discordAway["away"]
+    c_discordRoom["room"]
     c_discordPosts["posts"]
     c_discordSearch["search"]
     c_discordRead["read"]
@@ -160,6 +162,7 @@ flowchart TB
     c_instagramDms["dms"]
     c_instagramSend["send"]
     c_instagramWatch["watch"]
+    c_instagramPost["post"]
     c_instagramReact["react"]
     c_instagramVoice["voice"]
   end
@@ -170,6 +173,15 @@ flowchart TB
     c_tiktokDelete["delete"]
     c_tiktokSearch["search"]
     c_tiktokScrape["scrape"]
+  end
+  subgraph g_youtube["YouTube"]
+    c_youtubeSession["session"]
+    c_youtubePost["post"]
+    c_youtubeDelete["delete"]
+    c_youtubeCookies["cookies"]
+  end
+  subgraph g_fiverr["Fiverr"]
+    c_fiverrSession["session"]
   end
   cli --> c_launch
   c_launch -.- terminal
@@ -396,6 +408,10 @@ flowchart TB
   mcp --> c_discordServers
   cli --> c_discordChannels
   mcp --> c_discordChannels
+  cli --> c_discordAway
+  mcp --> c_discordAway
+  cli --> c_discordRoom
+  mcp --> c_discordRoom
   cli --> c_discordPosts
   mcp --> c_discordPosts
   cli --> c_discordSearch
@@ -469,6 +485,8 @@ flowchart TB
   cli --> c_instagramWatch
   mcp --> c_instagramWatch
   c_instagramWatch --> live
+  cli --> c_instagramPost
+  mcp --> c_instagramPost
   cli --> c_instagramReact
   mcp --> c_instagramReact
   cli --> c_instagramVoice
@@ -489,6 +507,16 @@ flowchart TB
   c_tiktokSearch -.- terminal
   cli --> c_tiktokScrape
   mcp --> c_tiktokScrape
+  cli --> c_youtubeSession
+  mcp --> c_youtubeSession
+  cli --> c_youtubePost
+  mcp --> c_youtubePost
+  cli --> c_youtubeDelete
+  mcp --> c_youtubeDelete
+  cli --> c_youtubeCookies
+  c_youtubeCookies -.- terminal
+  cli --> c_fiverrSession
+  mcp --> c_fiverrSession
   f_deletePost["facebookFlowDeletePost: flow run deletePost"]
   mcp --> f_deletePost
   f_deletePost --> c_flow
@@ -552,3 +580,9 @@ flowchart TB
   f_warmupSellingVisit["facebookFlowWarmupSellingVisit: flow run warmupSellingVisit"]
   mcp --> f_warmupSellingVisit
   f_warmupSellingVisit --> c_flow
+  f_youtubeDelete["youtubeFlowDelete: flow run youtubeDelete"]
+  mcp --> f_youtubeDelete
+  f_youtubeDelete --> c_flow
+  f_youtubePublish["youtubeFlowPublish: flow run youtubePublish"]
+  mcp --> f_youtubePublish
+  f_youtubePublish --> c_flow

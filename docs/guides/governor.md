@@ -10,7 +10,7 @@ When the owner asks for one of these, follow its page step by step.
 
 | Use case | What it is | How the owner asks for it |
 |---|---|---|
-| `getGuide({ useCase: "inbox/governorReset" })` | Resetting an account's governor count | "reset the governor on X back to 0", "confirm it's in the db", "reset X to 0", "reset the limit back to 0 from 500", "reset the platforms count to 0" |
+| `getGuide({ useCase: "inbox/governorReset" })` | Resetting an account's governor count | "reset the governor on X back to 0", "confirm it's in the db", "reset X to 0", "reset the limit back to 0 from 500", "reset the platforms count to 0", "clear the launch budget", "let the browser open now" |
 
 ## The tools in this guide
 
@@ -20,6 +20,7 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 |---|---|---|
 | `governorShow` | Every platform account's governor count today | `log governor show [--platform <p>] [--json]` |
 | `governorReset` | Put a platform account's governor count | `log governor reset --platform <p> --account <accountName\|all> --by <who> [--reason <text>] [--json]` |
+| `governorResetLaunches` | Clear an account's browser launch budget | `log governor resetLaunches --account <accountName\|all> --by <who> [--platform <p>] [--reason <text>] [--json]` |
 
 ## The work, step by step: governor
 
@@ -54,7 +55,7 @@ Each by its number and first line. The full text is in AGENTS.md (`log://agents`
 - **Rule 40.** Do not propose physical infrastructure unless The owner asks.
 - **Rule 41.** Paid work must stay within the authorized task and spend.
 - **Rule 73.** For an unknown platform state, collate the goal, account/runtime, action, sent requests, answers, timing and page evidence.
-- **Rule 86.** Governor, waking-hours, voice-gate and other overrides apply only when The owner asks for the specific supported override.
+- **Rule 86.** Governor, voice-gate and other overrides apply only when The owner asks for the specific supported override.
 - **Rule 94.** Every platform call goes through Log and its governor, never a scratch client with account tokens/cookies.
 - **Rule 105.** One platform/account owns one continuous engine session and push connection.
 - **Rule 163.** Agent Log actions go through Log MCP tools; never work around a stale or unavailable MCP with shell Log commands or scratch clients.

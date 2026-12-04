@@ -72,6 +72,7 @@ class Endpoint:
     XCHAT_PUBLIC_KEYS = XCHAT_HOST + 'C-YphxeIcPLOGtFNGhkuOw/GetPublicKeysQuery'
     XCHAT_GENERATE_TOKEN = XCHAT_HOST + 'Qh3fZRjPPtPoHYR_2sCZsA/GenerateXChatTokenMutation'
     XCHAT_SEND_MESSAGE_CREATE = XCHAT_HOST + 'TWRPP7gnKwV_R8-tE-Dd3Q/SendMessageCreateMutation'
+    XCHAT_ADD_CONVERSATION_KEYS = XCHAT_HOST + 'F29KnUNMCNhCDFDgJhdhyA/AddEncryptedConversationKeysMutation'
     XCHAT_INITIALIZE_MEDIA_UPLOAD = XCHAT_HOST + '6M543IPabOfZm7-yyIczdw/InitializeXChatMediaUploadMutation'
     XCHAT_FINALIZE_MEDIA_UPLOAD = XCHAT_HOST + '3O4jPQ2hwW9LbqCc-wFmqA/FinalizeXChatMediaUploadMutation'
     USER_BY_REST_ID = url('tD8zKvQzwY3kdx5yz6YmOw/UserByRestId')
@@ -191,6 +192,10 @@ class GQLClient:
         if conversation_token:
             variables['conversation_token'] = conversation_token
         return await self.gql_post(Endpoint.XCHAT_SEND_MESSAGE_CREATE, variables)
+
+    async def add_xchat_conversation_keys(self, conversation_id: str, conversation_key_version: str, participant_keys: list[dict], action_signatures: list[dict]):
+        variables = {'conversation_id': conversation_id, 'conversation_key_version': conversation_key_version, 'conversation_participant_keys': participant_keys, 'action_signatures': action_signatures}
+        return await self.gql_post(Endpoint.XCHAT_ADD_CONVERSATION_KEYS, variables)
 
     async def initialize_xchat_media_upload(self, conversation_id: str, message_id: str, total_bytes: int, content_type: str):
         variables = {'conversation_id': conversation_id, 'message_id': message_id, 'total_bytes': str(total_bytes), 'is_public': False}

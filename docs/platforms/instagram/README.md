@@ -9,6 +9,7 @@ Instagram is a platform of its own: every command is `log instagram <command> â€
 | `log instagram session check` | `instagramSessionCheck` | Checks Instagram still accepts the saved session; the answer goes to the account row |
 | `log instagram dms` | `instagramDms` | The DM threads, newest first, or one thread's messages with `--with` (kept for `log search` and the voice index) |
 | `log instagram send` | `instagramSend`, `instagramSendLive` | Text one message per line, and a photo first with `--photo` (a meme); a dry run unless `--live` with `--approvedBy`; stops the moment they write back (rule 130) |
+| `log instagram post` | `instagramPost`, `instagramPostLive` | Posts one video as a Reel (`clip_upload`) with a caption, an optional JPEG cover and people tagged; answers the Reel's link; a dry run unless `--live` with `--approvedBy`. `--aiLabel` is refused: the vendored instagrapi can't set the AI label |
 | `log instagram watch` | `instagramWatch` | Holds Instagram's realtime connection and pushes every new DM to the inbox (the inbox hook runs it) |
 
 ## What is here
@@ -26,10 +27,11 @@ Instagram is a platform of its own: every command is `log instagram <command> â€
 ## Use cases
 
 - [Reading and answering an Instagram DM](../../useCases/instagram/dmReply.md)
+- [Posting a video as a Reel](../../useCases/instagram/post.md)
 - [Bringing a new platform up, then vendoring its client](../../useCases/instagram/newPlatform.md)
 
 ## Not built yet
 
-Notifications, followers, comments and posting aren't on the engine yet. Each is built on the engine first, never done in the browser (rule 128).
+Notifications, followers, comments, photo and carousel posts, and the per-post AI label aren't on the engine yet. Each is built on the engine first, never done in the browser (rule 128).
 
 Spec: [docs/specs/instagram.md](../../specs/instagram.md).

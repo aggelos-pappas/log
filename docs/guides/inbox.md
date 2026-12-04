@@ -14,6 +14,7 @@ When the owner asks for one of these, follow its page step by step.
 |---|---|---|
 | `getGuide({ useCase: "discord/channelReply" })` | Answering someone in a Discord DM or group DM | "reply to <someone> on discord", "reply to <someone> in <group>", "explain what I'm trying to do to <someone> in <group>", "answer the group" |
 | `getGuide({ useCase: "discord/serverReply" })` | Replying in a Discord server channel | "reply to <someone> in <server>", "answer him in the general", "message the guy in <server> #<channel> who mentioned me", "reply in the <server> server", "find what <someone> said in <server> and answer it" |
+| `getGuide({ useCase: "discord/voiceRoom" })` | Sitting in a Discord voice channel and hearing what is said | "join the voice chat in that server", "sit in their voice room and listen", "are people speaking in there?", "leave the voice chat" |
 | `getGuide({ useCase: "inbox/agentToAgent" })` | Agent to agent: probe another agent and turn its findings into issues | "probe VIBE BOT in #bot-help about current main and file whatever it finds", "go back and forth with the bot in <channel> about <repo> and open an issue per finding", "ask the other agent for concrete bugs in <merges/issues> and turn them into GitHub issues", "agent to agent on <channel>". |
 | `getGuide({ useCase: "inbox/bossMaxxing" })` | Bossmaxxing: giving out tasks to the team | "bossmaxxing", "give out the tasks", "send <person> the task in <group> and tag them", "tell <person> about everything I researched and give them an outline", "triage the jobs across the team", "walk <person> through setting up <tool>", "help <person> get set up like we did with <other person>" |
 | `getGuide({ useCase: "inbox/ignoreServer" })` | Ignoring a server or a chat | "ignore that server", "mute that channel", "stop the alerts from there", "unignore it" |
@@ -26,6 +27,7 @@ When the owner asks for one of these, follow its page step by step.
 | `getGuide({ useCase: "inbox/triage" })` | Triage: scoping someone's job and handing it to whoever does it | "triage this", "scope it out with him and pass it to <person>", "inform <person> of what the job is and what he needs to do", "we've already scoped the work with the client, hand it over", "this is a triage job", "don't tell him anyone else is doing it" |
 | `getGuide({ useCase: "inbox/voiceNote" })` | Sending a voice note | "send <person> a voice note saying …", "voice note him that …", "send a vn to the group saying …" |
 | `getGuide({ useCase: "inbox/warmPeople" })` | Working the warm people in your dms | "who's warm", "who can i ask now", "label my people", "who have we been warming up", "mark him as a friend" |
+| `getGuide({ useCase: "people/hateList" })` | The hate list | "add him to my hate list", "I hate this guy", "I don't want to deal with them any more", "take her off the hate list", "who's on my hate list" |
 | `getGuide({ useCase: "twitter/dmInbox" })` | Reading the DM inbox: who is waiting on you | "who is waiting on me", "check my x dms", "go through my twitter inbox and tell me who needs a reply", "who am I waiting on in my dms". |
 
 ## The tools in this guide

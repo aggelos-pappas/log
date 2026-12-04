@@ -13,6 +13,14 @@
       ]
     },
     {
+      "name": "log-discord-away-rooms",
+      "description": "Setting the away switch and its rooms on Discord. A log play (docs/useCases/discord/awayRooms.md): The owner picks the server channels log may answer in while he is not there, and turns that on or off. The list holds rooms by name: one channel of a server, or a whole server. Nothing is sent by setting it. With the switch off, or in a room that is not listed, nothing is answered for him.",
+      "files": [
+        "SKILL.md"
+      ],
+      "summary": "Setting the away switch and its rooms on Discord"
+    },
+    {
       "name": "log-discord-channel-reply",
       "description": "Answering someone in a Discord DM or group DM. A log play (docs/useCases/discord/channelReply.md): Answer what someone said to the account in a Discord DM or group DM, with words: a question about what the owner is building, a reply to something the owner posted. A group DM is a private chat of a few people with no server; a channel inside a server (\"pennyserver #general\") is a different place, read and answered differently, and is [serverReply](serverReply.md). The chat is read first, the answer is written from what was said there and what the owner has told you, gated like every send, and sent through the account's one session. No meme and no voice note (those are [memeReply](memeReply.md) and [voiceNote](../inbox/voiceNote.md)).",
       "files": [
@@ -67,6 +75,14 @@
         "SKILL.md"
       ],
       "summary": "Finding a conversation in a Discord server"
+    },
+    {
+      "name": "log-discord-voice-room",
+      "description": "Sitting in a Discord voice channel and hearing what is said. A log play (docs/useCases/discord/voiceRoom.md): The owner names a server's voice channel. log joins it with the microphone off, stays there, and saves each stretch of speech as its own audio file with who spoke. Nothing is said, played or typed. It is for getting to know a room before the owner speaks there himself.",
+      "files": [
+        "SKILL.md"
+      ],
+      "summary": "Sitting in a Discord voice channel and hearing what is said"
     },
     {
       "name": "log-facebook-groups",
@@ -229,6 +245,14 @@
       "summary": "Bringing a new platform up, then vendoring its client"
     },
     {
+      "name": "log-instagram-post",
+      "description": "Posting a video as an Instagram Reel. A log play (docs/useCases/instagram/post.md): Post one video on the account's Instagram as a Reel, with a caption, a cover and the people in it tagged, on the direct-API engine through vendor/instagrapi (`clip_upload`). No browser. Instagram's own answer decides: the Reel's link comes back, or the run stops.",
+      "files": [
+        "SKILL.md"
+      ],
+      "summary": "Posting a video as an Instagram Reel"
+    },
+    {
       "name": "log-linkedin-network",
       "description": "Growing a LinkedIn network, and reading and answering its inbox. A log play (docs/useCases/linkedin/network.md): Invite the people LinkedIn suggests on My Network, slowly, and read and answer the account's conversations, from its own session with no browser.",
       "files": [
@@ -325,12 +349,28 @@
       "summary": "Bots"
     },
     {
+      "name": "log-people-describe",
+      "description": "Describing people from their bios. A log play (docs/useCases/people/describe.md): log labels the people in your network from their bios with labels you write yourself (who runs a software product, who runs an agency, who is learning, or whatever kinds of people you look for), on your own CPU, and keeps each label with the words from the bio that show it. Then it lists who has which label, for example the ones who follow you and you never messaged.",
+      "files": [
+        "SKILL.md"
+      ],
+      "summary": "Describing people from their bios"
+    },
+    {
       "name": "log-people-facts",
       "description": "Person facts. A log play (docs/useCases/people/facts.md): log keeps what people said that stays true (their job, where they work, what they are building, what the owner promised them, money owed) as events in log.db, each with the exact message it came from. A draft that says a promise again is held by the voice gate as already promised, and the person card, the conversation card and the Relate graph show the current facts.",
       "files": [
         "SKILL.md"
       ],
       "summary": "Person facts"
+    },
+    {
+      "name": "log-people-hate-list",
+      "description": "The hate list. A log play (docs/useCases/people/hateList.md): Some people asked the owner for work and never paid, or he simply doesn't want to deal with them any more. The hate list keeps them out of every list that asks him to act: who is waiting on him, who opened his message without answering, and the reach-out cards. Their messages are still stored and readable, and their person card says they are on the list. It covers every account linked to the same person. Taking someone off brings them back.",
+      "files": [
+        "SKILL.md"
+      ],
+      "summary": "The hate list"
     },
     {
       "name": "log-reddit-contributor-maxxing",
@@ -499,6 +539,22 @@
         "SKILL.md"
       ],
       "summary": "Competitor traffic: finding how to rank on your competitors' names"
+    },
+    {
+      "name": "log-youtube-delete",
+      "description": "Deleting a video on YouTube. A log play (docs/useCases/youtube/delete.md): Delete one of the account's own YouTube videos for good, through the account's own browser (the `youtubeDelete` flow). YouTube's own answer decides (rule 73). There is no undo.",
+      "files": [
+        "SKILL.md"
+      ],
+      "summary": "Deleting a video on YouTube"
+    },
+    {
+      "name": "log-youtube-post",
+      "description": "Posting a video on YouTube. A log play (docs/useCases/youtube/post.md): Publish one video to the account's YouTube channel with a title, a description and the altered content answer, through the account's own browser (the `youtubePublish` flow), so YouTube Studio's own page makes the BotGuard-signed calls the cookie engine can't. YouTube's own answers decide each step (rule 73). It publishes as a private video with AI disclosed, the recorded choices.",
+      "files": [
+        "SKILL.md"
+      ],
+      "summary": "Posting a video on YouTube"
     }
   ]
 }

@@ -38,6 +38,10 @@ export const THRESHOLDS_FILE = 'thresholds.json'
 
 export const GOLDEN_FILE = 'golden.json'
 
+export const VIEWS_FILE = 'views.json'
+
+export const VIEW_PREFIX = 'view/'
+
 export const NOT_A_PROMPT: readonly RegExp[] = [/<task-notification>/i, /^\s*</, /^\[SYSTEM NOTIFICATION/i, /This session is being continued from a previous conversation/i]
 
 export const STOP_WORDS: ReadonlySet<string> = new Set([
@@ -67,6 +71,7 @@ export const PLATFORM_WORDS: Readonly<Record<string, string>> = {
   messenger: 'facebook',
   linkedin: 'linkedin',
   tiktok: 'tiktok',
+  youtube: 'youtube',
 }
 
 export const PLATFORM_FOLDERS: ReadonlySet<string> = new Set(Object.values(PLATFORM_WORDS))
@@ -75,6 +80,11 @@ export interface RoutableUseCase {
   id: string
   title: string
   asks: string
+}
+
+export interface ViewRoute extends RoutableUseCase {
+  block: string
+  reads: string[]
 }
 
 export interface PlayMatch {
@@ -109,11 +119,12 @@ export interface RouteContext {
   vocabulary?: ReadonlySet<string> | null
 }
 
-export type RouteOutcome = 'play' | 'menu' | 'none'
+export type RouteOutcome = 'play' | 'view' | 'menu' | 'none'
 
 export interface RouteDecision {
   outcome: RouteOutcome
   play: PlayMatch | null
+  view?: ViewRoute | null
   matches: PlayMatch[]
   ranked: PlayMatch[]
   menu: PlayMatch[]

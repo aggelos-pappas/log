@@ -1,11 +1,10 @@
 import { timedSync } from '../../observability/timing/index'
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
-import { BM25, tokenize } from 'bm25s'
-import { VectorDB } from 'verso-db'
-import type { Collection } from 'verso-db'
 import { bayesFusion, chunkPlace, chunksOf, onePerPerson, percentiles, placeFromBox, placeMatches, reciprocalRankFusion } from './helpers/index'
 import type { Scored } from './helpers/index'
+import { chunkCount, chunkLabel, dropChunks, heldChunks, keywordMatches, meaningMatches, putChunks, relabelChunks, storedChunks, vectorMatrix } from './helpers/chunkStore'
+import type { HeldChunk, VectorMatrix } from './helpers/chunkStore'
 import { RELATION_TRUST, SEARCH_DEPTH } from './types'
 import type { Chunk, Conversation, Embedder, Latency, SearchHit, SearchOptions } from './types'
 import type { TwitterDmConversation } from '../../twitter/account/session/index'
@@ -16,15 +15,12 @@ import { defaultDbPath, useDatabase } from '../../storage/schema'
 import { loadConversationRows, saveConversationRows } from '../../storage/platform'
 import { logHome } from '../../config/logHome/index'
 
-type ChunkMeta = { platform: string; account: string; conversationId: string; at: string }
-
 export interface ConversationIndex {
-  dir: string
+  path: string
   chunks: Chunk[]
   byId: Map<string, Chunk>
-  keyword: BM25
   embedder: Embedder
-  vectors: Collection<ChunkMeta>
+  matrix: VectorMatrix | null
   close(): Promise<void>
 }
 
@@ -119,68 +115,60 @@ export function withSiblingNames(conversations: readonly Conversation[]): Conver
   })
 }
 
-function queryTerms(query: string): string[][] {
-  const tokens = tokenize([query])
-  const words = new Map([...tokens.vocab].map(([word, id]) => [id, word]))
-  return [tokens.ids[0].map((id) => words.get(id) ?? '').filter(Boolean)]
-}
-
-export async function buildIndex(conversations: Conversation[], embedder: Embedder, dir = join(searchRoot(), 'conversations'), batch = 64): Promise<{ chunks: number; conversations: number; ms: number }> {
-  const started = performance.now()
-  const merged = onePerPerson(conversations)
-  const chunks = merged.flatMap((c) => chunksOf(c))
+export function retireIndexFiles(path: string): boolean {
+  const dir = join(logHome(), 'search', 'conversations')
+  if (path !== join(logHome(), 'log.db') || !existsSync(dir)) return false
   rmSync(dir, { recursive: true, force: true })
-  mkdirSync(dir, { recursive: true })
-  writeFileSync(join(dir, 'chunks.json'), JSON.stringify(chunks))
-  writeFileSync(join(dir, 'model.json'), JSON.stringify({ model: embedder.model, dimensions: embedder.dimensions, builtAt: new Date().toISOString() }))
-  const keyword = new BM25()
-  keyword.index(tokenize(chunks.map((c) => c.text)))
-  await keyword.save(join(dir, 'bm25'))
-  const db = await VectorDB.open({ path: join(dir, 'vectors') })
-  const collection = await db.createCollection<ChunkMeta>('chunks', { vector: { dimensions: embedder.dimensions, metric: 'cosine' }, index: { type: 'hnsw', profile: 'balanced' } })
-  for (let start = 0; start < chunks.length; start += batch) {
-    const slice = chunks.slice(start, start + batch)
-    const vectors = await embedder.embed(slice.map((c) => c.text))
-    await collection.insert(slice.map((c, i) => ({ id: c.id, vector: vectors[i], metadata: { platform: c.platform, account: c.account, conversationId: c.conversationId, at: c.at ?? '' } })))
-  }
-  await db.close()
-  return { chunks: chunks.length, conversations: merged.length, ms: performance.now() - started }
+  rmSync(`${dir}.lock`, { force: true })
+  return true
 }
 
-export async function updateIndex(conversations: Conversation[], embedder: Embedder, dir = join(searchRoot(), 'conversations'), batch = 64): Promise<{ chunks: number; conversations: number; embedded: number; removed: number; ms: number; rebuilt: boolean }> {
-  const started = performance.now()
-  if (!existsSync(join(dir, 'chunks.json')) || !existsSync(join(dir, 'model.json'))) {
-    const built = await buildIndex(conversations, embedder, dir, batch)
-    return { ...built, embedded: built.chunks, removed: 0, rebuilt: true }
-  }
-  const model = JSON.parse(readFileSync(join(dir, 'model.json'), 'utf8')) as { model: string; dimensions: number }
-  if (model.model !== embedder.model || model.dimensions !== embedder.dimensions) {
-    const built = await buildIndex(conversations, embedder, dir, batch)
-    return { ...built, embedded: built.chunks, removed: 0, rebuilt: true }
-  }
-  const merged = onePerPerson(conversations)
-  const chunks = merged.flatMap((c) => chunksOf(c))
-  const held = new Map((JSON.parse(readFileSync(join(dir, 'chunks.json'), 'utf8')) as Chunk[]).map((c) => [c.id, c]))
-  const fresh = chunks.filter((c) => held.get(c.id)?.text !== c.text)
-  const relabelled = chunks.some((c) => JSON.stringify(held.get(c.id)?.place ?? null) !== JSON.stringify(c.place ?? null))
+export async function syncChunks(path: string, chunks: readonly Chunk[], held: ReadonlyMap<string, HeldChunk>, embedder: Embedder, batch = 64, all = false, told?: (done: number, total: number) => void): Promise<{ embedded: number; removed: number }> {
+  const fresh = chunks.filter((c) => {
+    const older = held.get(c.id)
+    return all || !older || older.text !== c.text || older.model !== embedder.model || older.width !== embedder.dimensions
+  })
+  const embedded = new Set(fresh.map((c) => c.id))
+  const relabelled = chunks.filter((c) => !embedded.has(c.id) && held.get(c.id)?.label !== chunkLabel(c))
   const ids = new Set(chunks.map((c) => c.id))
   const gone = [...held.keys()].filter((id) => !ids.has(id))
-  if (!fresh.length && !gone.length && !relabelled) return { chunks: chunks.length, conversations: merged.length, embedded: 0, removed: 0, ms: performance.now() - started, rebuilt: false }
-  const db = await VectorDB.open({ path: join(dir, 'vectors') })
-  const collection = await db.collection<ChunkMeta>('chunks')
-  if (gone.length) await collection.delete(gone)
   for (let start = 0; start < fresh.length; start += batch) {
     const slice = fresh.slice(start, start + batch)
     const vectors = await embedder.embed(slice.map((c) => c.text))
-    await collection.upsert(slice.map((c, i) => ({ id: c.id, vector: vectors[i], metadata: { platform: c.platform, account: c.account, conversationId: c.conversationId, at: c.at ?? '' } })))
+    useDatabase(path, (handle) => putChunks(handle, embedder.model, slice, vectors))
+    told?.(Math.min(start + batch, fresh.length), fresh.length)
   }
-  await db.close()
-  const keyword = new BM25()
-  keyword.index(tokenize(chunks.map((c) => c.text)))
-  await keyword.save(join(dir, 'bm25'))
-  writeFileSync(join(dir, 'chunks.json'), JSON.stringify(chunks))
-  writeFileSync(join(dir, 'model.json'), JSON.stringify({ model: embedder.model, dimensions: embedder.dimensions, builtAt: new Date().toISOString() }))
-  return { chunks: chunks.length, conversations: merged.length, embedded: fresh.length, removed: gone.length, ms: performance.now() - started, rebuilt: false }
+  if (relabelled.length || gone.length) {
+    useDatabase(path, (handle) => {
+      relabelChunks(handle, relabelled)
+      dropChunks(handle, gone)
+    })
+  }
+  retireIndexFiles(path)
+  return { embedded: fresh.length, removed: gone.length }
+}
+
+export function indexedChunks(path = conversationsDbPath(), model?: string): number {
+  if (!existsSync(path)) return 0
+  return useDatabase(path, (handle) => chunkCount(handle, model))
+}
+
+export async function buildIndex(conversations: Conversation[], embedder: Embedder, path = conversationsDbPath(), batch = 64, told?: (done: number, total: number) => void): Promise<{ chunks: number; conversations: number; ms: number }> {
+  const started = performance.now()
+  const merged = onePerPerson(conversations)
+  const chunks = merged.flatMap((c) => chunksOf(c))
+  await syncChunks(path, chunks, useDatabase(path, (handle) => heldChunks(handle)), embedder, batch, true, told)
+  return { chunks: chunks.length, conversations: merged.length, ms: performance.now() - started }
+}
+
+export async function updateIndex(conversations: Conversation[], embedder: Embedder, path = conversationsDbPath(), batch = 64): Promise<{ chunks: number; conversations: number; embedded: number; removed: number; ms: number; rebuilt: boolean }> {
+  const started = performance.now()
+  const merged = onePerPerson(conversations)
+  const chunks = merged.flatMap((c) => chunksOf(c))
+  const held = useDatabase(path, (handle) => heldChunks(handle))
+  const rebuilt = ![...held.values()].some((h) => h.model === embedder.model && h.width === embedder.dimensions)
+  const done = await syncChunks(path, chunks, held, embedder, batch)
+  return { chunks: chunks.length, conversations: merged.length, ...done, ms: performance.now() - started, rebuilt }
 }
 
 export function twitterConversationOf(account: string, c: TwitterDmConversation): Conversation {
@@ -195,13 +183,10 @@ export function twitterConversationOf(account: string, c: TwitterDmConversation)
   }
 }
 
-export async function openIndex(embedder: Embedder, dir = join(searchRoot(), 'conversations')): Promise<ConversationIndex> {
-  if (!existsSync(join(dir, 'chunks.json'))) throw new Error(`no conversation index at ${dir}: build it with \`log search index\``)
-  const chunks = JSON.parse(readFileSync(join(dir, 'chunks.json'), 'utf8')) as Chunk[]
-  const keyword = await BM25.load(join(dir, 'bm25'))
-  const db = await VectorDB.open({ path: join(dir, 'vectors') })
-  const vectors = await db.collection<ChunkMeta>('chunks')
-  return { dir, chunks, byId: new Map(chunks.map((c) => [c.id, c])), keyword, embedder, vectors, close: () => db.close() }
+export async function openIndex(embedder: Embedder, path = conversationsDbPath()): Promise<ConversationIndex> {
+  const chunks = existsSync(path) ? useDatabase(path, (handle) => storedChunks(handle, embedder.model)) : []
+  if (!chunks.length) throw new Error(`no conversation index in ${path}: build it with \`log search index --saved\``)
+  return { path, chunks, byId: new Map(chunks.map((c) => [c.id, c])), embedder, matrix: null, close: async () => undefined }
 }
 
 function passes(chunk: Chunk, options: SearchOptions): boolean {
@@ -227,16 +212,11 @@ export async function search(index: ConversationIndex, query: string, options: S
   const filtered = Boolean(options.platform || options.account || options.with || options.after || options.kind || options.server || options.channel)
   const depth = Math.min(index.chunks.length, (options.depth ?? SEARCH_DEPTH) * (filtered ? 4 : 1))
   if (!depth) return []
-  const keywordList = (async () => {
-    const terms = queryTerms(query)
-    if (!terms[0].length) return []
-    const found = index.keyword.retrieve(terms, { k: depth })
-    return Array.from(found.documents[0]).map((n, i) => ({ id: index.chunks[n as number].id, score: Number(found.scores[0][i]) })).filter((s) => s.score > 0)
-  })()
+  const keywordList = (async () => useDatabase(index.path, (handle) => keywordMatches(handle, index.embedder.model, query, depth)))()
   const meaningList = (async () => {
     const [vector] = await index.embedder.embed([query])
-    const found = await index.vectors.search({ vector, limit: depth })
-    return found.matches.map((m: { id: string | number; score: number }) => ({ id: String(m.id), score: m.score }))
+    index.matrix ??= useDatabase(index.path, (handle) => vectorMatrix(handle, index.embedder.model, index.embedder.dimensions))
+    return meaningMatches(index.matrix, vector, depth)
   })()
   const [byKeyword, byMeaning] = await Promise.all([keywordList, meaningList])
   const keep = (list: Scored[]) => list.filter((s) => index.byId.has(s.id) && passes(index.byId.get(s.id)!, options))

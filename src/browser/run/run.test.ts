@@ -13,7 +13,7 @@ afterAll(() => rmSync(ROOT, { recursive: true, force: true }))
 
 async function account(name: string, changes: Record<string, unknown> = {}) {
   const store = marketplaceFixture()
-  await store.update('socialAccounts', name, { activeHoursStart: null, activeHoursEnd: null, ...changes })
+  await store.update('socialAccounts', name, changes)
   return findAccount(store, name)
 }
 
@@ -54,13 +54,12 @@ describe('prepareRun: home, hours and device', () => {
     expect(existsSync(prepared.run.devicePath!)).toBe(false)
   })
 
-  test('outside the local window nothing is written and nothing opens, connect included', async () => {
-    for (const purpose of ['run', 'connect'] as const) {
+  test("a run opens at any hour of the account's day, connect included", async () => {
+    for (const purpose of ['run', 'connect', 'check'] as const) {
       const prepared = prepareRun(await account('galwayOne'), purpose, { now: NIGHT, root: ROOT })
-      expect(prepared).toMatchObject({ ok: false, code: 'outsideActiveHours' })
-      if (!prepared.ok) expect(prepared.detail).toContain('it is 03:00 in Galway (Europe/Dublin)')
+      expect(prepared).toMatchObject({ ok: true })
+      if (prepared.ok) prepared.run.cleanup()
     }
-    expect(prepareRun(await account('galwayOne'), 'check', { now: NIGHT, root: ROOT })).toMatchObject({ ok: true })
   })
 
   test("the capture folder is named after the browser that runs: inspect, flow, warmup and host follow the account, the rest are Camoufox", () => {
@@ -81,15 +80,8 @@ describe('prepareRun: home, hours and device', () => {
     if (check.ok) check.run.cleanup()
   })
 
-  test('bypassHours skips only the waking hours: the proxy rule still refuses', async () => {
-    expect(prepareRun(await account('galwayOne'), 'run', { now: NIGHT, root: ROOT, bypassHours: true })).toMatchObject({ ok: true })
-    expect(prepareRun(await account('noProxy'), 'run', { now: NIGHT, root: ROOT, bypassHours: true })).toMatchObject({ ok: false })
-  })
-
-  test("the account's own window is used", async () => {
-    const late = await account('galwayOne', { activeHoursStart: 2, activeHoursEnd: 4 })
-    expect(prepareRun(late, 'run', { now: NIGHT, root: ROOT })).toMatchObject({ ok: true })
-    expect(prepareRun(late, 'run', { now: DAY, root: ROOT })).toMatchObject({ ok: false, code: 'outsideActiveHours' })
+  test('the proxy rule still refuses at night', async () => {
+    expect(prepareRun(await account('noProxy'), 'run', { now: NIGHT, root: ROOT })).toMatchObject({ ok: false })
   })
 
   test('a country with no pinned locale is refused', async () => {

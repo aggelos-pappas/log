@@ -23,9 +23,9 @@ const world = await (async () => {
   const dbPath = join(root, 'log.db')
   seedDemoWorld(openDatabase(dbPath))
   buildGraph(dbPath, new Date(DEMO_NOW))
-  const indexDir = join(root, 'index')
-  await buildIndex(conversations, hashEmbedder(), indexDir)
-  return { dbPath, indexDir, deps: { dbPath, indexDir, embedder: () => hashEmbedder() } }
+  const indexPath = join(root, 'index.db')
+  await buildIndex(conversations, hashEmbedder(), indexPath)
+  return { dbPath, indexPath, deps: { dbPath, indexPath, embedder: () => hashEmbedder() } }
 })()
 
 describe('one search: keyword, meaning and relationship fused, for the hook', () => {
@@ -44,7 +44,7 @@ describe('one search: keyword, meaning and relationship fused, for the hook', ()
   })
 
   test('no search index means no search, never an error', async () => {
-    expect(await connectedSearch('grace_ships hackathon', { ...world.deps, indexDir: join(world.indexDir, 'missing') })).toBeNull()
+    expect(await connectedSearch('grace_ships hackathon', { ...world.deps, indexPath: join(world.indexPath, 'missing') })).toBeNull()
   })
 
   test('a search that runs past its budget is dropped, so the hook never hangs', async () => {

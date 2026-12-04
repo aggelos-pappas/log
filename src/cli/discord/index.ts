@@ -8,10 +8,12 @@ import { basename, isAbsolute, join, relative, resolve as resolvePath } from "no
 import { watermarkLine, watermarkReadingOf } from "../../twitter/copy/watermark/index.ts";
 import { roomFromRead } from "../../voice/room/index.ts";
 import { findDiscordAccount, recordDiscordSession, discordGate } from "../../discord/account/session/index.ts";
-import { labelOf, matchChat, normalizedName, withSavedChannels } from "../../discord/chat/match/index.ts";
-const withChannels = (account: string) => (chats: DiscordChat[], said: string) => matchChat(withSavedChannels(chats, savedServerChannels("discord", account)), said);
+import { labelOf, matchChat, normalizedName, withSavedNames } from "../../discord/chat/match/index.ts";
+const withChannels = (account: string) => (chats: DiscordChat[], said: string) => matchChat(withSavedNames(chats, savedChatNames("discord", account)), said);
 import { closestNamed } from "../../inbox/nameHints/index.ts";
 import { embeddableXLinks } from "../../discord/chat/embed/index.ts";
+import { CHANNEL_GATE_READ, CHANNEL_MAX_LINES, channelGateOf, channelHabitsOf } from "../../discord/chat/channelGate/index.ts";
+import type { ChannelMessage } from "../../discord/chat/channelGate/index.ts";
 import { addPending, incomingSince, interruptedLines, watchLogMark } from "../../inbox/watch/index.ts";
 import { ownOrAttach } from "../../inbox/relay/index.ts";
 import { enqueueAttachments, mediaByPath, mediaLine } from "../../media/describer/index.ts";
@@ -23,11 +25,12 @@ import type { ReadMessage } from "../../inbox/catchUp/index.ts";
 import { guardSend } from "../../inbox/claims/index.ts";
 import type { SendGuard } from "../../inbox/claims/index.ts";
 import { confirmParts, passGate, rethrowFailure, runAction } from "../../platformKit/action/index.ts";
-import { cachedChatList, savedServerChannels, chatMessageCount, chatMessages, findInChatList, isVisualAttachment, markBackfilled, mediaNotSaved, readSourceFor, sourceLine } from "../../inbox/dbRead/index.ts";
+import { cachedChatList, savedChatNames, chatMessageCount, chatMessages, findInChatList, isVisualAttachment, markBackfilled, mediaNotSaved, readSourceFor, sourceLine } from "../../inbox/dbRead/index.ts";
 import type { ReadSource } from "../../inbox/dbRead/index.ts";
 import type { MessageAttachment } from "../../inbox/catchUp/index.ts";
 import type { InboxMessage } from "../../inbox/watch/index.ts";
 import { withVoiceNotes } from "../transcribe/index.ts";
+import { sayHeard } from "./room/helpers.ts";
 import type { AudioOf } from "../transcribe/index.ts";
 import { profileFor, readProfiles, splitPlan } from "../../voice/pairs/index.ts";
 import type { VoiceProfile } from "../../voice/pairs/index.ts";
@@ -222,16 +225,18 @@ export interface SavedFile extends MessageAttachment {
   preview?: string;
 }
 
-export function attachmentLines(m: { attachments?: { name: string; type?: string; path?: string; error?: string }[]; audio?: AudioOf[]; images?: MessageAttachment[]; files?: SavedFile[] }): string[] {
+export function attachmentLines(m: { id?: string; at?: string; text?: string; attachments?: { name: string; type?: string; path?: string; error?: string }[]; audio?: AudioOf[]; images?: MessageAttachment[]; files?: SavedFile[] }, where?: { account: string; conversationId: string }): string[] {
   const images = m.images ?? (m.attachments ?? []).filter((a) => isVisualAttachment(a));
   const files = m.files ?? [];
   const shown = new Set([...(m.audio ?? []).map((v) => v.name), ...images.map((a) => a.name), ...files.map((a) => a.name)]);
   const keptMedia = mediaByPath(images.map((a) => a.path ?? ""));
+  const unkept = images.filter((a) => a.path && !keptMedia.has(a.path) && existsSync(a.path));
+  if (where && m.at && unkept.length) for (const row of enqueueAttachments({ platform: "discord", account: where.account, conversationId: where.conversationId, at: m.at, text: m.text ?? "", id: m.id ?? null }, unkept)) if (row.path) keptMedia.set(row.path, row);
   return [
     ...images.map((a) => {
       const kept = a.path ? keptMedia.get(a.path) : undefined;
       if (kept && (kept.status === "described" || kept.fileRemovedAt || !existsSync(a.path!))) return `    [image] ${mediaLine(kept)}`;
-      return `    [image] ${a.name}${a.path ? `: ${a.path}` : a.error ? ` (not saved: ${a.error})` : " (not saved)"}`;
+      return `    [image] ${a.name}${a.path ? `: ${a.path}` : a.error ? ` (not saved: ${a.error})` : " (not saved)"}${kept ? ` (picture: media view ${kept.id})` : ""}`;
     }),
     ...files.flatMap((a) => (a.path ? [`    [file] ${a.name}: ${a.path}`, ...(a.preview !== undefined ? [`      ${UNTRUSTED_FILE_LINE}`, ...a.preview.split("\n").map((l) => `      | ${l}`)] : [])] : [`    [file] ${a.name} (not saved: ${a.error ?? "no copy kept"})`])),
     ...(m.attachments ?? []).filter((a) => !shown.has(a.name)).map((a) => `    [attachment] ${a.name}`),
@@ -309,7 +314,7 @@ export const discordReadCommand: Command = {
         const messages: DiscordRead[] = stored.map((m) => ({ id: m.id, at: m.at, from: m.from, bot: false, fromMe: m.fromMe, replyTo: null, text: m.text, embeds: [], ...(m.attachments?.length ? { attachments: m.attachments, images: m.attachments.filter((a) => isVisualAttachment(a)), files: filesOfStored(m.attachments) } : {}) }));
         context.err(sourceLine(source, "Discord", account.accountName, performance.now() - started));
         if (parsed.flags["json"]) return { code: 0, stdout: JSON.stringify({ engine: "db", platform: "discord", account: account.accountName, ok: true, source, messages }, null, 2) };
-        return { code: 0, stdout: [`log discord read: ${messages.length} message(s) in ${target}${after ? ` after ${after}` : ""}, from the .db`, ...messages.map((m) => [`  ${m.at} ${m.from}${m.fromMe ? " (me)" : ""} · ${m.id}`, ...(m.text ? m.text.split("\n").map((l) => `    ${l}`) : []), ...attachmentLines(m)].join("\n"))].join("\n") };
+        return { code: 0, stdout: [`log discord read: ${messages.length} message(s) in ${target}${after ? ` after ${after}` : ""}, from the .db`, ...messages.map((m) => [`  ${m.at} ${m.from}${m.fromMe ? " (me)" : ""} · ${m.id}`, ...(m.text ? m.text.split("\n").map((l) => `    ${l}`) : []), ...attachmentLines(m, { account: account.accountName, conversationId: target })].join("\n"))].join("\n") };
       }
       context.err(sourceLine(source, "Discord", account.accountName, 0));
       const run = direct(account, { action: "read", channel: target, limit, ...(after ? { after } : {}), ...(parsed.flags["noMedia"] ? { saveAudio: false, saveImages: false } : {}) });
@@ -323,7 +328,7 @@ export const discordReadCommand: Command = {
         code,
         stdout: [
           `log discord read: ${messages.length} message(s) in ${target}${after ? ` after ${after}` : ""}`,
-          ...messages.map((m) => [`  ${m.at} ${m.from}${m.bot ? " [bot]" : ""}${m.fromMe ? " (me)" : ""}${m.replyTo ? ` replying to ${m.replyTo}` : ""} · ${m.id}`, ...(m.text ? m.text.split("\n").map((l) => `    ${l}`) : []), ...m.embeds.map((e) => `    [embed] ${[e.title, e.description, e.url].filter(Boolean).join(" · ")}`), ...attachmentLines(m)].join("\n")),
+          ...messages.map((m) => [`  ${m.at} ${m.from}${m.bot ? " [bot]" : ""}${m.fromMe ? " (me)" : ""}${m.replyTo ? ` replying to ${m.replyTo}` : ""} · ${m.id}`, ...(m.text ? m.text.split("\n").map((l) => `    ${l}`) : []), ...m.embeds.map((e) => `    [embed] ${[e.title, e.description, e.url].filter(Boolean).join(" · ")}`), ...attachmentLines(m, { account: account.accountName, conversationId: target })].join("\n")),
         ].join("\n"),
       };
     } catch (error) {
@@ -355,6 +360,9 @@ export const DISCORD_WATCH_INPUT: CommandInput = {
 };
 
 export function watchLine(event: Record<string, unknown>): string {
+  if (event.kind === "voiceSaid") return `${event.at ?? ""} voice room "${event.server ?? ""} ${event.room ?? ""}" · ${event.from ?? "unknown"}, ${event.seconds ?? 0} s: ${event.ok ? String(event.text ?? "") || "(no words)" : `not turned into text: ${event.detail ?? ""}`}`;
+  if (event.kind === "voiceCall") return `${event.at ?? ""} call ${event.state === "ringing" ? "ringing the account" : String(event.state ?? "")} in "${event.chat ?? "a chat with no saved name"}"${event.people ? `, ${event.people} in it` : ""}`;
+  if (event.kind === "voiceHeard") return `${event.at ?? ""} voice room "${event.server ?? ""} ${event.room ?? ""}" · ${event.from ?? "unknown"} spoke for ${event.seconds ?? 0} s`;
   if (event.kind !== "message") return `${event.at ?? ""} ${String(event.kind)}: ${event.detail ?? ""}`;
   const text = String(event.text ?? "").replace(/\s+/g, " ").slice(0, 400);
   return `${event.at ?? ""} ${event.guildId ? `channel ${event.channelId}` : `chat ${event.channelId}`} · ${event.from}${event.bot ? " [bot]" : ""}${event.fromMe ? " (me)" : ""}${event.replyTo ? ` replying to ${event.replyTo}` : ""} · ${event.id}: ${text}`;
@@ -449,7 +457,12 @@ export const discordWatchCommand: Command = {
               return;
             }
             if (event.kind === "message" && !event.fromMe && event.channelId && event.fromId) clearTyping({ platform: "discord", account: account.accountName, conversationId: String(event.channelId) }, String(event.fromId));
+            if (event.kind === "voiceCall") event.chat = savedChatNames("discord", account.accountName).find((c) => c.id === String(event.chatId))?.name ?? null;
             emit(event);
+            if (event.kind === "voiceHeard") void sayHeard(event, (said) => {
+              emit(said);
+              context.err(parsed.flags["json"] ? JSON.stringify(said) : watchLine(said));
+            });
             if (event.kind === "message" && !event.guildId && event.channelId && event.id) {
               recordPosition("discord", account.accountName, String(event.id), String(event.channelId));
               if (event.fromMe) storeRead("discord", account.accountName, String(event.channelId), "dm", { id: String(event.id), at: String(event.at ?? ""), from: "me", fromMe: true, text: String(event.text ?? "") }, context.now?.() ?? new Date(), "live");
@@ -691,7 +704,7 @@ export const DISCORD_SEND_USAGE = [
   "Sends one message to a DM, a group DM (by its id or its name, from log discord chats) or a server channel (by its id), on the direct-API engine (no browser). Each message is typed first, as Discord's own app does: the typing signal (POST channels/<id>/typing, so the chat shows the account typing) goes out, then the account waits as long as the text takes to type, sending the signal again every 8 s, before the message. A typing signal Discord refuses or doesn't answer stops it before the message, nothing retried (rule 94).",
   "--brief says the message hands someone a task, not a casual reply: the gate reads it as a brief instead of the owner's chat voice (rule 162), asking SubQ whether it says clearly what to do, why, what done looks like and by when, kindly, and how to ask when stuck, with the attached files read beside it. The sameness, AI artifact and scrambler checks still run.",
   "--file attaches files (a guide, a spreadsheet) to the last message, uploaded through the account's own session: only files under OUTBOX or ~/.logCli, at most 10 MB each, refused before anything is sent otherwise (fileRefused).",
-  "A draft written on several lines goes out one message per line, wherever it is sent (the owner, 2026-10-28: stop sending as one). A one-line draft is split the way the owner writes in that chat, from his own messages there (log voice index): how many he sends in a row and how many words each runs to, cut at the draft's own line breaks or punctuation, else the nearest space, and sent with his usual gap between them; a chat where he mostly sends one gets one. --asOne always sends one. Without --live it is a dry run and Discord is not contacted. --live sends it, only when the owner asked, and needs --approvedBy (rule 8). Discord's answer decides: a message id is sent, none is a drop. The account's governor counts it as a write. Before anything is sent, dry run or --live, the copy is read for what AI chat interfaces leave in text (rule 111): hidden characters, odd spaces or pasted Claude HTML refuse it with aiArtifacts, and the reading is printed and kept in --json. --overGate sends it over the voice gate's refusal when the owner said to send that exact message: the gate's SubQ read is skipped and the AI artifact check still runs (rule 152). A link to an X post (x.com or twitter.com) is sent as fixupx.com, so Discord embeds the post with its video (the owner, 2026-11-13).",
+  "A draft written on several lines goes out one message per line, wherever it is sent (the owner, 2026-10-28: stop sending as one). A one-line draft is split the way the owner writes in that chat, from his own messages there (log voice index): how many he sends in a row and how many words each runs to, cut at the draft's own line breaks or punctuation, else the nearest space, and sent with his usual gap between them; a chat where he mostly sends one gets one. --asOne always sends one. Without --live it is a dry run and Discord is not contacted. --live sends it, only when the owner asked, and needs --approvedBy (rule 8). Discord's answer decides: a message id is sent, none is a drop. The account's governor counts it as a write. Before anything is sent, dry run or --live, the copy is read for what AI chat interfaces leave in text (rule 111): hidden characters, odd spaces or pasted Claude HTML refuse it with aiArtifacts, and the reading is printed and kept in --json. --overGate sends it over the voice gate's refusal when the owner said to send that exact message: the gate's SubQ read is skipped and the AI artifact check still runs (rule 152). --replyTo <message id> sends the first message as a Discord reply to that message, the way clicking Reply does, so a server channel answer needs no <@id> tag; the gate answers that message's author. A link to an X post (x.com or twitter.com) is sent as fixupx.com, so Discord embeds the post with its video (the owner, 2026-11-13).",
 ].join("\n");
 
 export const DISCORD_SEND_INPUT: CommandInput = {
@@ -709,6 +722,7 @@ export const DISCORD_SEND_INPUT: CommandInput = {
         { name: "approvedBy", kind: "string", approval: true, description: "Who approved it: needed with --live (rule 8)" },
         { name: "file", kind: "list", description: "Files to attach to the last message, comma-separated paths under OUTBOX or ~/.logCli, at most 10 MB each" },
         { name: "brief", kind: "boolean", description: "The message hands someone a task: gated as a brief (clear, why, done when, kind, how to ask), not as casual chat (rule 162)" },
+        { name: "replyTo", kind: "string", pattern: "^\\d+$", takes: "a Discord message id (digits)", refusal: "sendInvalid", description: "Message id to answer as a Discord reply, no tag needed" },
         { name: "asOne", kind: "boolean", description: "Send it as one message, never split" },
         { name: "overGate", kind: "boolean", description: "the owner said to send this exact message over the voice gate's refusal: its SubQ read is skipped, the AI artifact check still runs; only when he said so for this message (rule 152)" },
         { name: "followUp", kind: "boolean", description: "the owner asked for this follow-up, so the already-answered check lets it through; the voice gate still runs" },
@@ -737,6 +751,7 @@ export const discordSendCommand: Command = {
     const text = embeddableXLinks(String(parsed.flags["text"]));
     const approvedBy = typeof parsed.flags["approvedBy"] === "string" ? parsed.flags["approvedBy"].trim() : "";
     const live = parsed.flags["live"] === true;
+    const replyTo = typeof parsed.flags["replyTo"] === "string" ? parsed.flags["replyTo"].trim() : null;
     if (userId && channel) return refuseInput("discord send", "--channel or --userId, not both", DISCORD_SEND_USAGE);
     if ((!channel && !userId) || !text.trim()) return refuseInput("discord send", "--channel (or --userId) and --text can't be empty", DISCORD_SEND_USAGE);
     if (live && !approvedBy) return refuse("discord send", "notApproved", "--live needs --approvedBy <who> (rule 8)");
@@ -799,8 +814,20 @@ export const discordSendCommand: Command = {
             const same = gateDeps.same({ platform: "discord", account: account.accountName, to: shown, text });
             if (!same.ok) return { ok: false, code: "sameAsSent", detail: same.refused };
             context.err(`${account.accountName}: --overGate: the owner said to send this message over the voice gate, so its read is skipped; the AI artifact check passed (rule 152)`);
+          } else if (kind === "channel") {
+            const live = direct(account, { action: "read", channel: target, limit: CHANNEL_GATE_READ, saveAudio: false, saveImages: false } as never).answer as { ok: boolean; code?: string; detail?: string; messages?: ChannelMessage[] };
+            if (!live.ok) return { ok: false, code: (live.code ?? "platformError") as never, detail: `reading ${shown} from Discord before gating: ${live.detail ?? ""}` };
+            const read = channelGateOf(text, live.messages ?? [], shown, replyTo);
+            const habits = channelHabitsOf(text, live.messages ?? [], replyTo);
+            if (habits.tooLong) return { ok: false, code: "channelAnswerTooLong", detail: `${habits.lines} lines for ${shown}: an answer in a server channel is at most ${CHANNEL_MAX_LINES} lines, since only the first goes out as the reply and other people's messages land between the rest. Say it in ${CHANNEL_MAX_LINES} lines or fewer.` };
+            if (habits.repeats.length) return { ok: false, code: "channelAnswerRepeats", detail: `${Math.round(habits.repeatShare * 100)}% of this answer was already said to them in ${shown} after they asked:\n${habits.repeats.map((r) => `  ${r.from}: ${r.text}`).join("\n")}\nAdd what nobody said yet, or leave it.` };
+            if (habits.late && habits.ageHours !== null) context.err(`${account.accountName}: their message is ${Math.round(habits.ageHours)} h old, so this is a late answer: it should read like one`);
+            context.err(`${account.accountName}: gated against ${shown} read live from Discord just now (${(live.messages ?? []).length} message(s)), ${read.tagged ? `answering ${read.to}` : "no tagged person found in it, so against the room"}`);
+            const voiced = await gateDeps.gate(context, { platform: "discord", account: account.accountName, to: read.to, text: read.text, conversationId: target, said: read.said, held: read.held, lastId: read.lastId, room: roomFromRead(shown, kind, live), ...(parsed.flags["followUp"] === true ? { followUp: true } : {}) });
+            if (!voiced.ok) return { ok: false, code: "voiceGateFailed", detail: voiced.refused };
+            context.err(voiced.line);
           } else {
-            const roomSource = kind === "channel" ? null : await readSourceFor("discord", account.accountName, target, chatMessageCount("discord", account.accountName, target), 20);
+            const roomSource = await readSourceFor("discord", account.accountName, target, chatMessageCount("discord", account.accountName, target), 20);
             const voiced = await gateDeps.gate(context, { platform: "discord", account: account.accountName, to: shown, text, conversationId: target, ...(parsed.flags["followUp"] === true ? { followUp: true } : {}), ...(parsed.flags["brief"] === true ? { brief: true, files: files.paths } : {}), readRoom: () => (roomSource?.from === "db" || chatCurrent ? roomFromRead(shown, kind, { ok: true, messages: chatMessages("discord", account.accountName, target, 20) }) : roomFromRead(shown, kind, direct(account, { action: "read", channel: target, limit: 20, saveAudio: false, saveImages: false } as never).answer)) });
             if (!voiced.ok) return { ok: false, code: "voiceGateFailed", detail: voiced.refused };
             context.err(voiced.line);
@@ -836,7 +863,7 @@ export const discordSendCommand: Command = {
               sending.sent.push({ ok: true, event: "sent", messageId: "(already sent before)" } as PlatformAnswer);
               continue;
             }
-            const run = direct(account, { action: "send", channel: target, text: part, live: true, approvedBy, holdIf, ...(i ? { continuesSend: true } : {}), ...(files.paths.length && i === plan.parts.length - 1 ? { files: files.paths } : {}) });
+            const run = direct(account, { action: "send", channel: target, text: part, live: true, approvedBy, holdIf, ...(i ? { continuesSend: true } : replyTo ? { replyTo } : {}), ...(files.paths.length && i === plan.parts.length - 1 ? { files: files.paths } : {}) });
             if (!run.answer.ok && run.answer.code === "chatMovedOn") {
               const stored = discordDeps.incoming(account.accountName, target, startedAt);
               sending.interrupted = stored.length ? stored : [{ platform: "discord", account: account.accountName, conversationId: target, with: "they", text: String(run.answer.detail ?? ""), at: discordDeps.now(), box: "dm", seenAt: discordDeps.now() }];
@@ -873,8 +900,8 @@ export const discordSendCommand: Command = {
   },
 };
 
-type DirectDiscord = NonNullable<Parameters<Command["run"]>[0]["directDiscord"]>;
-type DiscordAccount = Awaited<ReturnType<typeof findDiscordAccount>>;
+export type DirectDiscord = NonNullable<Parameters<Command["run"]>[0]["directDiscord"]>;
+export type DiscordAccount = Awaited<ReturnType<typeof findDiscordAccount>>;
 interface ServerRow { id: string; name: string | null; owner: boolean }
 interface KeptChannel extends DiscordChat { server?: string | null; serverId?: string }
 
@@ -896,7 +923,7 @@ export function forgetServerLists(): void {
   serverLists.clear();
 }
 
-function serverByName(direct: DirectDiscord, account: DiscordAccount, said: string, now: number = Date.now()) {
+export function serverByName(direct: DirectDiscord, account: DiscordAccount, said: string, now: number = Date.now()) {
   const kept = serverLists.get(account.accountName);
   if (kept && now - kept.at < SERVER_LIST_TTL_MS) {
     const found = matchServer(kept.servers, said);
@@ -916,7 +943,7 @@ function channelByName(direct: DirectDiscord, account: DiscordAccount, said: str
   });
 }
 
-async function serverCommandStart(context: Parameters<Command["run"]>[0], accountName: string, label: string): Promise<{ refused: CommandResult } | { account: DiscordAccount; direct: DirectDiscord }> {
+export async function serverCommandStart(context: Parameters<Command["run"]>[0], accountName: string, label: string): Promise<{ refused: CommandResult } | { account: DiscordAccount; direct: DirectDiscord }> {
   const account = await findDiscordAccount(context.accounts, accountName);
   const gate = discordGate(account);
   if (!gate.ok) return { refused: refuse(label, gate.code === "accountDeactivated" ? "accountNotUsable" : gate.code, gate.detail) };
@@ -1221,3 +1248,5 @@ function stopped(prompts: SecretPrompts) {
   prompts.cancel("Nothing saved.");
   return refuseInput("discord secrets", "cancelled, nothing saved");
 }
+export { discordAwayCommand, DISCORD_AWAY_INPUT, DISCORD_AWAY_USAGE } from "./away/index.ts";
+export { discordRoomCommand, DISCORD_ROOM_INPUT, DISCORD_ROOM_USAGE } from "./room/index.ts";

@@ -25,7 +25,7 @@ export function labelOf(chat: DiscordChat): string {
 }
 
 function namesOf(chat: DiscordChat): string[] {
-  return [...(chat.name?.trim() ? [chat.name] : []), ...(chat.kind === 'dm' || !chat.name?.trim() ? chat.members : [])]
+  return [...(chat.name?.trim() ? [chat.name] : []), ...(chat.kind === 'dm' || !chat.name?.trim() ? chat.members : []), ...(chat.aliases ?? [])]
 }
 
 function typoOf(said: string[], names: string[]): boolean {
@@ -39,7 +39,7 @@ function typoOf(said: string[], names: string[]): boolean {
 function scoreOf(said: string[], chat: DiscordChat): { score: number; how: 'exact' | 'words' | 'prefix' | 'typo' } | null {
   const names = namesOf(chat).map((n) => normalizedName(n)).filter(Boolean)
   const phrase = said.join(' ')
-  const own = chat.kind === 'dm' || chat.name?.trim() ? names : []
+  const own = [...(chat.name?.trim() ? [chat.name] : []), ...(chat.kind === 'dm' ? chat.members : []), ...(chat.aliases ?? [])].map((n) => normalizedName(n)).filter(Boolean)
   if (own.some((n) => n === phrase)) return { score: 4, how: 'exact' }
   if (names.some((n) => n === phrase)) return { score: 3, how: 'exact' }
   const pool = new Set(names.flatMap((n) => n.split(' ')))
@@ -63,7 +63,13 @@ export function matchChat(chats: readonly DiscordChat[], said: string): ChatMatc
   return { ok: true, chat: top[0].chat, label: labelOf(top[0].chat), how: top[0].hit.how }
 }
 
-export function withSavedChannels(chats: readonly DiscordChat[], saved: readonly SavedChannel[]): DiscordChat[] {
+export function withSavedNames(listed: readonly DiscordChat[], saved: readonly SavedChannel[]): DiscordChat[] {
+  const savedName = new Map(saved.filter((c) => c.name?.trim()).map((c) => [c.id, c.name!.trim()]))
+  const chats = listed.map((c) => {
+    const name = savedName.get(c.id)
+    const known = [c.name ?? '', ...c.members, ...(c.aliases ?? [])].map((n) => normalizedName(n))
+    return name && !known.includes(normalizedName(name)) ? { ...c, aliases: [...(c.aliases ?? []), name] } : c
+  })
   const servers = new Map(chats.filter((c) => c.serverId && c.server?.trim()).map((c) => [String(c.serverId), c.server!.trim()]))
   const kept = new Set(chats.map((c) => c.id))
   const aliases = saved.flatMap((c) => {

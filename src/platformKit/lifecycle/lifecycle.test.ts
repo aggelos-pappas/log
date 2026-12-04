@@ -32,7 +32,7 @@ function run(standing: AccountStanding, script: Script = {}, liveActions = false
     })
   const names: (keyof LifecycleActorInputs)[] = [
     'checkProxy', 'openBrowser', 'closeBrowser', 'signIn', 'checkAccount', 'setProfile', 'setName',
-    'setLocation', 'warmupActivity', 'watchCheck', 'act', 'waitForActiveHours'
+    'setLocation', 'warmupActivity', 'watchCheck', 'act'
   ]
   const machine = lifecycleMachine.provide({ actors: Object.fromEntries(names.map((n) => [n, actor(n)])) as never })
   const a = createActor(machine, { input: { standing, liveActions, timing: FAST } })
@@ -44,32 +44,17 @@ const inState = (a: ReturnType<typeof run>['actor'], path: string) => waitFor(a,
 
 describe('the account lifecycle (rule 35)', () => {
   test('a fresh account goes through onboarding and a day of warm-up in ONE open browser, then to its host', async () => {
-    const r = run(fresh, {
-      watchCheck: (_i, n) => (n >= 2 ? { kind: 'ok', endOfDay: true } : { kind: 'ok' }),
-      waitForActiveHours: () => new Promise<StepOutcome>(() => {})
-    })
-    await inState(r.actor, 'host.overnight.rest')
+    const r = run(fresh, {})
+    await inState(r.actor, 'host.watching')
     const ctx = r.actor.getSnapshot().context
     expect(r.names().slice(0, 7)).toEqual(['checkProxy', 'openBrowser', 'signIn', 'checkAccount', 'setProfile', 'setName', 'setLocation'])
     expect(ctx.trail.filter((t) => t.startsWith('warmup:'))).toEqual([
       'warmup:feedBrowse', 'warmup:marketplaceBrowse', 'warmup:createAccessCheck', 'warmup:sellingVisit', 'warmup:messagesVisit'
     ])
     expect(r.count.openBrowser).toBe(1)
-    expect(ctx.browser.closes.map((c) => c.reason)).toEqual(['endOfActiveHours'])
+    expect(ctx.browser.closes).toEqual([])
     expect(ctx.trail).toContain('attached')
     expect(ctx.standing.warmedAt).not.toBeNull()
-    r.actor.stop()
-  })
-
-  test('the night closes for a reason, the morning reopens, and the host carries on', async () => {
-    const r = run({ ...fresh, hasProxy: true, hasSession: true, status: 'active', profileSet: true, named: true, locationSet: true, warmedAt: '2026-10-18T10:00:00Z' }, {
-      watchCheck: (_i, n) => (n === 1 ? { kind: 'ok', endOfDay: true } : { kind: 'ok' })
-    })
-    await waitFor(r.actor, (s) => s.matches({ host: 'watching' } as never) && s.context.trail.includes('newDay'), { timeout: 3000 })
-    const ctx = r.actor.getSnapshot().context
-    expect(r.count.openBrowser).toBe(2)
-    expect(ctx.browser.opensToday).toBe(1)
-    expect(ctx.browser.closes.map((c) => c.reason)).toEqual(['endOfActiveHours'])
     r.actor.stop()
   })
 
@@ -157,25 +142,6 @@ describe('the account lifecycle (rule 35)', () => {
     await inState(live.actor, 'host')
     expect(live.calls.find((c) => c.name === 'warmupActivity')!.input).toMatchObject({ activity: 'feedBrowse', live: true })
     live.actor.stop()
-  })
-
-  test("waiting out the warm-up day, the end of the account's day sends it overnight (rule 18), and the morning resumes it", async () => {
-    const day = createActor(
-      lifecycleMachine.provide({
-        actors: Object.fromEntries(
-          ['checkProxy', 'openBrowser', 'closeBrowser', 'signIn', 'checkAccount', 'setProfile', 'setName', 'setLocation', 'warmupActivity', 'waitForActiveHours'].map((n) => [n, fromPromise(async () => ({ kind: 'ok' }) as StepOutcome)])
-            .concat([['watchCheck', fromPromise(async () => ({ kind: 'ok', endOfDay: true }) as StepOutcome)]])
-        ) as never
-      }),
-      { input: { standing: fresh, liveActions: false, timing: { ...FAST, warmupMs: 60_000 } } }
-    )
-    day.start()
-    await waitFor(day, (s) => s.context.browser.closes.length >= 1, { timeout: 3000 })
-    const ctx = day.getSnapshot().context
-    expect(ctx.trail).toContain('dayCheck')
-    expect(ctx.browser.closes[0].reason).toBe('endOfActiveHours')
-    expect(ctx.warmup.done).toHaveLength(5)
-    day.stop()
   })
 
   test('a sign-in that keeps ending signed out goes to a person after two, never round again (Harrisburg)', async () => {

@@ -36,6 +36,8 @@ What log-cli is built to do, one page each, by platform. Each page gives the ide
 | Every chat | [Bossmaxxing: giving out tasks to the team](inbox/bossMaxxing.md) | reads each person's chat, triages every job across the team, sends each task as a brief with a live monitor on, and walks people through setups one step at a time |
 | Every chat | [Agent to agent: probe another agent and turn its findings into issues](inbox/agentToAgent.md) | probes a bot in a Discord channel over the gate, drills each finding to a file, line, reproduction, severity and fix, then files one deduped GitHub issue per finding |
 | Every chat | [Bots](people/bots.md) | asks each platform that keeps an automated flag for its own answer and records it, so a bot with an ordinary name leaves the network view while its own page still answers |
+| Every chat | [The hate list](people/hateList.md) | puts someone the owner doesn't want to deal with on a list, so they leave the waiting, follow-up and reach-out lists and their card says so, without losing a message |
+| Every bio | [Describing people from their bios](people/describe.md) | labels the people in your network from their bios with labels you write in describer.yaml, on your own CPU, each label with the words from the bio that show it, then lists who has which label |
 | Every chat | [Sending a voice note](inbox/voiceNote.md) | only when the owner asks: the owner's words said in the owner's cloned voice and sent as Discord's, Instagram's or Slack's own voice note, gated and claimed like a send |
 | Every chat | [Showing it as a view: generative UI in the chat](inbox/showMe.md) | builds a view for the question (stats, charts, people, a page per person) from log.db and draws it in the chat, or as text where the host can't, sends nothing |
 | Every platform | [Signing an account in: checking it, then the live browser](inbox/signIn.md) | checks the session through the platform's answer and, when it needs a person, opens the account's own browser, streamed live into the chat (MCP Apps hosts, Hermes Desktop) on your machine or a remote runtime |
@@ -44,12 +46,17 @@ What log-cli is built to do, one page each, by platform. Each page gives the ide
 | X | [Manager maxxing: the managers of the biggest Kick streamers](twitter/managerMaxxing.md) | the managers of the biggest Kick streamers: found on X, replied to for a few days, then a first DM to the ones who engaged |
 | Discord | [Answering someone in a Discord DM or group DM](discord/channelReply.md) | answers what someone said to the account in a Discord DM or group DM, gated and sent after the owner's yes |
 | Discord | [Replying in a Discord server channel](discord/serverReply.md) | answers a mention, a reply or a question in a channel of a server the owner is part of |
+| Discord | [Setting the away switch and its rooms on Discord](discord/awayRooms.md) | picks the server channels log may answer in while the owner is away, and turns that on or off |
+| Discord | [Sitting in a Discord voice channel and hearing what is said](discord/voiceRoom.md) | joins a server's voice channel with the microphone off and saves what each person says |
 | Discord | [First DMs from a Discord channel](discord/coldOutbound.md) | messages the people who talked to the owner in a channel, one gated DM each, and sends a friend request when Discord won't open the DM |
 | Discord | [Finding a conversation in a Discord server](discord/serverSearch.md) | finds what someone said in a server with Discord's own search, then reads around it, sends nothing |
 | Discord | [Going through a Discord forum for posts worth answering](discord/forumPosts.md) | lists a server forum's posts and says which are worth answering and why, sends nothing |
 | Reddit | [Contributor maxxing: builders by what they share](reddit/contributorMaxxing.md) | finds builders through the GitHub repos they post in a subreddit, ranked, reads only |
 | TikTok | [Researching public TikTok videos](tiktok/videoResearch.md) | searches public video cards and exports full video details into one JSON file |
 | TikTok | [Posting a video on TikTok, and deleting it](tiktok/post.md) | posts one video with a caption, or deletes one of the account's posts, on the direct-API engine |
+| YouTube | [Posting a video on YouTube](youtube/post.md) | uploads one video with its title, description, visibility and altered content answer, in the account's own browser |
+| YouTube | [Deleting a video on YouTube](youtube/delete.md) | deletes one of the account's own videos for good, in the account's own browser, checked on YouTube's video/delete answer |
+| Instagram | [Posting a video as an Instagram Reel](instagram/post.md) | posts one video as a Reel with a caption, a cover and people tagged, on the direct-API engine; the AI label is refused, since nothing can set it |
 | Every chat | [Triage: scoping someone's job and handing it to whoever does it](inbox/triage.md) | reads what someone needs built, gets the scope out of them and hands it to whoever does it |
 | Every chat | [Scoping a job out of someone in a DM](inbox/scopeAJob.md) | gets the scope of a job out of someone in a DM |
 | Every chat | [Working the warm people in your dms](inbox/warmPeople.md) | works the people already in the owner's DMs, by who they are and where they are |
@@ -72,7 +79,7 @@ What log-cli is built to do, one page each, by platform. Each page gives the ide
 - **An engine:** the direct API where there is one (twikit for X, fbk for Facebook reads), the account's own browser otherwise. The [reference](../reference.md)'s Engines section says which command uses which.
 - **The platform's own answer decides:** every step reads what the platform sent back, never the screen or a timer.
 - **A dry run first:** anything that acts on a platform does nothing without `--live`, and over MCP it is a separate `…Live` tool that needs `confirmLive`.
-- **Pacing:** each account has its own governor, local hours and limits.
+- **Pacing:** each account has its own governor and limits.
 
 A new use case gets its own page here, under its platform: `docs/useCases/<platform>/<useCase>.md`. The log MCP serves each page as `getGuide({ useCase: "<platform>/<useCase>" })`, names it on every tool the page names, and the pre-commit review asks SubQ whether a session left a page stale or work uncovered ([MCP server](../specs/mcpServer.md)). Pages describe the method, never the owner's own accounts, people, prices, links or files: examples use placeholders like `<account>`, `<role link>` and `@someone`.
 

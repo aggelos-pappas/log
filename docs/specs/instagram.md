@@ -58,6 +58,14 @@ Every Instagram call goes through the account's one session host (`python/instag
 
 Checked by: code and SubQ
 
+## Posting
+
+### REQ-INSTAGRAM-10: A video is posted as a Reel through instagrapi, a dry run unless --live
+
+`log instagram post` posts one MP4 or MOV as a Reel through the engine's `post` action on the vendored instagrapi (`clip_upload`: `upload_settings`, the video to `rupload_igvideo`, the cover through `photo_rupload`, then `media/configure_to_clips`), never the account's browser. Without `--live` it is a dry run that contacts nothing; `--live` needs `--approvedBy` (rule 8), and the engine's kit refuses a `post` that is not live and approved. Before any call, the command and the engine both refuse a missing video (`videoMissing`), a video that isn't MP4 or MOV (`videoTypeUnsupported`), a caption over 2200 characters (`captionTooLong`), over 30 hashtags (`hashtagsTooMany`), over 20 people tagged or 20 @mentions (`tagsTooMany`), a tag that isn't a handle (`tagInvalid`) and a missing or non-JPEG cover (`coverMissing`, `coverTypeUnsupported`). `--tag` handles are looked up with `user_id_from_username` and sent as the configure call's usertags. Without `--cover` the engine cuts a frame one second in with imageio-ffmpeg (`coverNotMade` when it can't). `--aiLabel` is refused with `aiLabelUnsupported`: the vendored instagrapi sends no per-post AI-info field, and log has no recording of the one Instagram's app sends, so a Reel the owner wanted labelled is never posted without the label. Instagram's answer decides: the configured media's code is the Reel, answered as `https://www.instagram.com/reel/<code>/`; an exception or an answer with no media is `reelRefused`, or Instagram's challenge, rate limit and login refusals, and nothing is retried (rule 94). The host waits up to 30 minutes for a post, since Instagram transcodes before it configures.
+
+Checked by: code and SubQ
+
 ## Wiring
 
 ### REQ-INSTAGRAM-04: The platform is wired into the CLI and the direct-API routes

@@ -9,6 +9,7 @@ const typed = COMMANDS.filter((c) => c.input);
 const SHAPED: Readonly<Record<string, string>> = {
   tweet: "https://x.com/fakeBird/status/1900000000000000001",
   userId: "1234567",
+  replyTo: "1234567890123456789",
   cursor: "2",
   message: "1234567890123456789",
   window: "90m",
@@ -99,7 +100,7 @@ describe("one flag spec per command", () => {
 
   test("false booleans and unset fields add nothing", () => {
     const check = COMMANDS.find((c) => c.name === "check")!.input!.forms[0];
-    expect(argvOfInput(check, { account: "a", bypass: false, json: false })).toEqual({ ok: true, argv: ["--account=a"], live: false, bypass: false });
+    expect(argvOfInput(check, { account: "a", json: false })).toEqual({ ok: true, argv: ["--account=a"], live: false });
   });
 
   test("a terminal-only form is parsed and documented but is never a tool", () => {
@@ -163,14 +164,14 @@ describe("typed flag kinds", () => {
   test("argvOfInput turns numbers, lists and true-or-false values back into argv the parser reads the same", () => {
     const one = form([limit, files, archived]);
     const built = argvOfInput(one, { limit: 30, file: ["a b.png", "c.png"], archived: false });
-    expect(built).toEqual({ ok: true, argv: ["--limit=30", "--file=a b.png", "--file=c.png", "--archived=false"], live: false, bypass: false });
+    expect(built).toEqual({ ok: true, argv: ["--limit=30", "--file=a b.png", "--file=c.png", "--archived=false"], live: false });
     expect(argvOfInput(one, { limit: 0 })).toEqual({ ok: false, message: "limit must be a whole number from 1 to 200" });
   });
 
   test("for one release a numeric string, a comma string and a true-or-false string are coerced at the MCP boundary", () => {
     const one = form([limit, files, archived]);
     expect(coerceInput(one, { limit: "20", file: "a.png, b.png", archived: "true" })).toEqual({ limit: 20, file: ["a.png", "b.png"], archived: true });
-    expect(argvOfInput(one, { limit: "20" })).toEqual({ ok: true, argv: ["--limit=20"], live: false, bypass: false });
+    expect(argvOfInput(one, { limit: "20" })).toEqual({ ok: true, argv: ["--limit=20"], live: false });
     expect(argvOfInput(one, { limit: "twenty" }).ok).toBe(false);
   });
 });

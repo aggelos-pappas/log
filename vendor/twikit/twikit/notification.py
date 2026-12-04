@@ -61,6 +61,7 @@ def _user_brief(users: dict, user_id: str) -> dict:
         'screen_name': data.get('screen_name'),
         'name': data.get('name'),
         'followers_count': data.get('followers_count'),
+        'description': data.get('description'),
         'following': data.get('following'),
         'followed_by': data.get('followed_by'),
         'profile_image_url_https': data.get('profile_image_url_https') or (data.get('avatar') or {}).get('image_url'),

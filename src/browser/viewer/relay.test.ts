@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
-import { DEFAULT_RELAY_PORT, ensureRelay, frameAfter, relayAnswer, relayDeps, relayOrigin, relayPort, stopRelay } from "./index";
+import { DEFAULT_RELAY_PORT, ensureRelay, frameAfter, RELAY_WATCH_MS, relayAnswer, relayDeps, relayOrigin, relayPort, stopRelay } from "./index";
 
 const serve = relayDeps.serve;
 const probe = relayDeps.probe;
@@ -45,10 +45,39 @@ describe("the loopback stream relay a view on this machine reads", () => {
     expect(await ensureRelay({})).toBe(false);
   });
 
+  test("a shared relay that goes away is taken over once its port is free", async () => {
+    let held = true;
+    let served = 0;
+    relayDeps.serve = () => {
+      if (held) throw new Error("EADDRINUSE");
+      served++;
+      return { stop: () => {} };
+    };
+    relayDeps.probe = async () => held;
+    expect(await ensureRelay({})).toBe(true);
+    held = false;
+    await Bun.sleep(RELAY_WATCH_MS + 300);
+    expect(served).toBe(1);
+    stopRelay();
+  }, RELAY_WATCH_MS * 3);
+
   test("the frame a view already has is a whole number, anything else counts as none", () => {
     expect(frameAfter(12)).toBe(12);
     expect(frameAfter(-1)).toBe(0);
     expect(frameAfter("3")).toBe(0);
     expect(frameAfter(1.5)).toBe(0);
+  });
+
+  test("a relay asked on another port gets its own server, not the answer cached for the first port", async () => {
+    const ports: number[] = [];
+    relayDeps.serve = (port) => {
+      if (port === DEFAULT_RELAY_PORT) throw new Error("EADDRINUSE");
+      ports.push(port);
+      return { stop: () => {} };
+    };
+    relayDeps.probe = async () => true;
+    expect(await ensureRelay({})).toBe(true);
+    expect(await ensureRelay({ LOG_BROWSER_STREAM_PORT: "50999" })).toBe(true);
+    expect(ports).toEqual([50999]);
   });
 });

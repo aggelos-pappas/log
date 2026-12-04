@@ -15,7 +15,6 @@
   { "prompt": "who is waiting on me", "expect": "twitter/dmInbox", "note": "audit: missed. The DM inbox play is the one that answers it" },
   { "prompt": "reply to her", "expect": "menu", "note": "audit" },
   { "prompt": "reply to my dms", "expect": "menu", "note": "audit" },
-
   { "prompt": "reply to him on discord", "expect": "discord/channelReply" },
   { "prompt": "answer the group on discord", "expect": "discord/channelReply" },
   { "prompt": "go through the forum in the discord server and tell me which posts to respond to", "expect": "discord/forumPosts" },
@@ -25,12 +24,10 @@
   { "prompt": "find the conversation i had with the designer in the discord server about the logo", "expect": "discord/serverSearch" },
   { "prompt": "read the discord group chat over the last 6 hours", "expect": "discord/groupChatRead" },
   { "prompt": "message them in the guild", "expect": "menu" },
-
   { "prompt": "post a marketplace listing in every town", "expect": "facebook/marketplaceListings" },
   { "prompt": "take the marketplace listing down", "expect": "facebook/marketplaceListings" },
   { "prompt": "poll the facebook group for new posts", "expect": "facebook/groups" },
   { "prompt": "reply to the comments on my facebook post", "expect": "menu" },
-
   { "prompt": "bossmaxxing", "expect": "inbox/bossMaxxing" },
   { "prompt": "give out the tasks to the team", "expect": "inbox/bossMaxxing" },
   { "prompt": "reset the governor on x back to 0", "expect": "inbox/governorReset" },
@@ -64,15 +61,16 @@
   { "prompt": "send a vn to the group saying we are live", "expect": "inbox/voiceNote" },
   { "prompt": "voice note him that the call is at five", "expect": "inbox/voiceNote" },
   { "prompt": "send a voice note on slack saying the call moved", "expect": "inbox/voiceNote" },
-
   { "prompt": "read my instagram dms", "expect": "instagram/dmReply" },
   { "prompt": "post this video on tiktok", "expect": "tiktok/post" },
   { "prompt": "delete that tiktok", "expect": "tiktok/post" },
+  { "prompt": "upload this video to youtube", "expect": "youtube/post" },
+  { "prompt": "post it on youtube as a short", "expect": "youtube/post" },
+  { "prompt": "delete the test video from youtube", "expect": "youtube/delete" },
   { "prompt": "reply to them on instagram", "expect": "instagram/dmReply" },
   { "prompt": "what did he say on instagram", "expect": "instagram/dmReply" },
   { "prompt": "send her a meme on insta", "expect": "instagram/dmReply" },
   { "prompt": "make a new platform via the mcp for threads", "expect": "instagram/newPlatform" },
-
   { "prompt": "contributormaxxing", "expect": "reddit/contributorMaxxing" },
   { "prompt": "find talented people out there on reddit who are interested in the same things we are", "expect": "reddit/contributorMaxxing" },
   { "prompt": "post in the subreddit", "expect": "none" },
@@ -80,11 +78,9 @@
   { "prompt": "find contributors across my messages", "expect": "reddit/contributorMaxxing" },
   { "prompt": "search everything for pricing", "expect": "none", "note": "the search tool, never inbox/saidBy" },
   { "prompt": "find his messages", "expect": "inbox/saidBy" },
-
   { "prompt": "reply to her on slack", "expect": "slack/dmReply" },
   { "prompt": "read the messages with the designer on slack", "expect": "slack/dmReply" },
   { "prompt": "read the slack workspace", "expect": "slack/dmReply" },
-
   { "prompt": "dm everyone who liked my post", "expect": "twitter/engagerDms" },
   { "prompt": "does this guy follow me on twitter", "expect": "twitter/followers" },
   { "prompt": "check who really follows me on x", "expect": "twitter/followers" },
@@ -106,10 +102,8 @@
   { "prompt": "dm him on x", "expect": "none" },
   { "prompt": "all them people messaging me, just message them something nice, get the ball moving with the networking", "expect": "twitter/networkMaxing" },
   { "prompt": "position a collab first then be like just a few quid so i can make a video about it", "expect": "twitter/collabMaxxing" },
-
   { "prompt": "find out all of our competitors", "expect": "web/competitorTraffic" },
   { "prompt": "what are we lacking against the competitors", "expect": "web/competitorTraffic" },
-
   { "prompt": "fix the typecheck error in the site", "expect": "none" },
   { "prompt": "ok", "expect": "none" },
   { "prompt": "what is the weather in lisbon", "expect": "none" },
@@ -118,5 +112,17 @@
   { "prompt": "commit and push this", "expect": "none" },
   { "prompt": "thanks", "expect": "none" },
   { "prompt": "write the spec for slice 17", "expect": "none" },
-  { "prompt": "<task-notification> agent finished", "expect": "none" }
+  { "prompt": "<task-notification> agent finished", "expect": "none" },
+  { "prompt": "show me one person who could do business with me", "expect": "view/person", "note": "#353: a question gets a view, not a play" },
+  { "prompt": "who is this guy", "expect": "view/person", "note": "#353: a question gets a view, not a play" },
+  { "prompt": "did I message him on x", "expect": "view/person", "note": "#353: a question gets a view, not a play" },
+  { "prompt": "what do I know about her", "expect": "view/person", "note": "#353: a question gets a view, not a play" },
+  { "prompt": "who could I work with", "expect": "view/people", "note": "#353: a question gets a view, not a play" },
+  { "prompt": "which of my contacts make videos", "expect": "view/people", "note": "#353: a question gets a view, not a play" },
+  { "prompt": "who have I left hanging", "expect": "view/reachOut", "note": "#353: a question gets a view, not a play" },
+  { "prompt": "who haven't I got back to", "expect": "view/reachOut", "note": "#353: a question gets a view, not a play" },
+  { "prompt": "when did we last talk", "expect": "view/timeline", "note": "#353: a question gets a view, not a play" },
+  { "prompt": "show me the history with her", "expect": "view/timeline", "note": "#353: a question gets a view, not a play" },
+  { "prompt": "how many people messaged me this week", "expect": "view/numbers", "note": "#353: a question gets a view, not a play" },
+  { "prompt": "how many dms did I send today", "expect": "view/numbers", "note": "#353: a question gets a view, not a play" }
 ]

@@ -3684,6 +3684,40 @@ class Client:
             raise TwitterException(f"FinalizeXChatMediaUploadMutation answered {json.dumps((finished or {}).get('upload_error') or (response or {}).get('errors'))[:300]}")
         return {'media_hash_key': media_hash_key, 'resume_id': resume_id, 'parts': len(parts), 'encrypted_bytes': len(ciphertext), 'bytes': len(data)}
 
+    async def start_xchat_conversation(self, user_id: str) -> tuple[str, str, bytes]:
+        """
+        Starts a one-to-one X Chat with someone the account has no encrypted
+        conversation with yet, the way X's chat app does
+        (``AddEncryptedConversationKeysMutation``): a fresh conversation key,
+        wrapped to both people's registered public keys and signed.
+
+        Returns
+        -------
+        tuple[:class:`str`, :class:`str`, :class:`bytes`]
+            The conversation id (``<a>:<b>``), the key version and the raw key.
+        """
+        chat = getattr(self, '_xchat', None)
+        if chat is None:
+            raise ValueError('call unlock_xchat(pin) first')
+        me = str(await self.user_id())
+        keys = await self.get_xchat_public_keys(sorted({me, str(user_id)}))
+        have = {k['user_id'] for k in keys if k.get('public_key') and k.get('version')}
+        if str(user_id) not in have:
+            raise TwitterException(f'{user_id} has no X Chat public key registered, so an encrypted chat cannot be started with them')
+        if me not in have:
+            raise TwitterException('the account has no X Chat public key registered')
+        prepared = chat.prepare_conversation_key_change([{'user_id': k['user_id'], 'public_key': k['public_key'], 'key_version': k['version']} for k in keys if k['user_id'] in have])
+        participant_keys = [{'user_id': str(p['user_id']), 'encrypted_conversation_key': p['encrypted_key'], 'public_key_version': str(p['public_key_version'])} for p in prepared['participant_keys']]
+        signatures = [{'message_id': s['message_id'], 'encoded_message_event_detail': s['encoded_message_event_detail'], 'message_event_signature': {'signature': s['signature'], 'public_key_version': str(s['public_key_version']), 'signature_version': str(s['signature_version'])}} for s in prepared['action_signatures']]
+        version = str(prepared['conversation_key_version'])
+        response, _ = await self.gql.add_xchat_conversation_keys(prepared['conversation_id'], version, participant_keys, signatures)
+        answer = ((response or {}).get('data') or {}).get('xchat_add_encrypted_conversation_key')
+        if not answer or answer.get('error_code') or not answer.get('conversation_key_change_sequence_id'):
+            raise TwitterException(f"AddEncryptedConversationKeysMutation answered {json.dumps((response or {}).get('errors') or answer)[:300]}")
+        raw = bytes(prepared['conversation_key'])
+        self._keep_xchat_keys({'conversation_keys': {'keys': {version: raw}}})
+        return str(prepared['conversation_id']), version, raw
+
     async def send_xchat_message(self, conversation_id: str, text: str = '', attachments: list[dict] | None = None, key: tuple[str, bytes] | None = None, message_id: str | None = None) -> dict:
         chat = getattr(self, '_xchat', None)
         if chat is None:
@@ -3708,6 +3742,28 @@ class Client:
         attachment = {'attachment_type': 'media', 'media_hash_key': uploaded['media_hash_key'], 'width': 0, 'height': 0, 'filesize_bytes': len(audio), 'filename': filename, 'media_type': XCHAT_MEDIA_AUDIO, 'duration_millis': int(duration_ms)}
         sent = await self.send_xchat_message(conversation_id, '', [attachment], key, message_id)
         return {**sent, 'media': uploaded, 'duration_ms': int(duration_ms), 'filename': filename}
+
+    async def send_xchat_media(self, conversation_id: str, data: bytes, filename: str, media_type: int, text: str = '', width: int = 0, height: int = 0, duration_ms: int | None = None, content_type: str = 'application/octet-stream', key: tuple[str, bytes] | None = None) -> dict:
+        """
+        Sends one file (an image, gif, video or other file) in an X Chat
+        conversation the way X's chat app does: the file is encrypted with the
+        conversation key, uploaded with :func:`upload_xchat_media` under the
+        message's own id, then sent as that message's one media attachment,
+        with ``text`` alongside it.
+
+        ``media_type`` is X Chat's ``MediaType``: 1 image, 2 gif, 3 video,
+        4 audio, 5 file.
+        """
+        from uuid import uuid4
+
+        key = key or await self.xchat_latest_key(conversation_id)
+        message_id = str(uuid4())
+        uploaded = await self.upload_xchat_media(conversation_id, data, content_type, key[1], message_id)
+        attachment = {'attachment_type': 'media', 'media_hash_key': uploaded['media_hash_key'], 'width': int(width or 0), 'height': int(height or 0), 'filesize_bytes': len(data), 'filename': filename, 'media_type': int(media_type)}
+        if duration_ms:
+            attachment['duration_millis'] = int(duration_ms)
+        sent = await self.send_xchat_message(conversation_id, text, [attachment], key, message_id)
+        return {**sent, 'media': uploaded, 'filename': filename, 'media_type': int(media_type)}
 
     async def get_xchat_media(self, conversation_id: str, media_hash_key: str, key_version: str) -> bytes:
         """

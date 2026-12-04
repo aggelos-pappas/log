@@ -15,6 +15,8 @@ PLATFORM_HOSTS: dict[str, tuple[str, ...]] = {
     "slack": ("slack.com", "app.slack.com"),
     "instagram": ("instagram.com", "www.instagram.com"),
     "tiktok": ("www.tiktok.com", "tiktok.com"),
+    "youtube": ("youtube.com", "studio.youtube.com", "upload.youtube.com", "accounts.google.com"),
+    "fiverr": ("fiverr.com",),
 }
 
 FACEBOOK_INPUT = {"loginForm", "wrongPassword", "findAccount", "twoStepCode", "twoStepMethod", "trustDevice", "saveLogin", "continueAs"}

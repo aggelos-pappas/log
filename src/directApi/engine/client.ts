@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { commandBrowser } from '../../browser/run/index'
 import { commandWordOfKey, isPlatform, PLATFORM_LABELS, PLATFORMS } from '../../cli/runner/helpers/platforms'
-import { homeOf, outsideActiveHours } from '../../platformKit/home/index'
+import { homeOf } from '../../platformKit/home/index'
 import { engineRoute, parseProxyUrl } from '../../platformKit/socialAccount/index'
 import type { FacebookAccount } from '../../platformKit/socialAccount/index'
 import { setStatusAndReplace } from '../../facebook/marketplace/replacement/index'
@@ -57,9 +57,11 @@ export const DIRECT_ROUTES: Readonly<Record<string, DirectRoute>> = {
   discordRead: { platform: 'discord', library: 'endcord', only: true, surface: 'messages', method: 'get_messages', when: 'read (a chat or channel, paged with before)', seam: 'directDiscord' },
   discordServers: { platform: 'discord', library: 'endcord', only: true, surface: 'account', method: 'get_guilds', when: 'servers (the servers the account is in)', seam: 'directDiscord' },
   discordChannels: { platform: 'discord', library: 'endcord', only: true, surface: 'messages', method: 'get_channels', when: 'channels (one server, by category and kind)', seam: 'directDiscord' },
+  discordAway: { platform: 'discord', library: 'endcord', only: true, surface: 'messages', method: 'get_channels', when: 'away add (the server list and that server\'s channels, to find the room) and away look (each listed room\'s latest messages); on, off, status and remove touch only log.db', seam: 'directDiscord' },
   discordPosts: { platform: 'discord', library: 'endcord', only: true, surface: 'messages', method: 'get_threads', when: 'posts (a forum or media channel, threads/search)', seam: 'directDiscord' },
   discordSearch: { platform: 'discord', library: 'endcord', only: true, surface: 'messages', method: 'search', when: 'search (a whole server, messages/search)', seam: 'directDiscord' },
   discordWatch: { platform: 'discord', library: 'endcord', only: true, surface: 'gateway', method: 'Gateway', when: 'watch (Discord pushes each message over wss://gateway.discord.gg, nothing polled)', seam: 'directDiscordLive' },
+  discordRoom: { platform: 'discord', library: 'endcord', only: true, surface: 'gateway', method: 'voice.Gateway', when: 'room join --live (the server list and that server\'s channels to find the voice channel, then the watch\'s gateway asks for the room and the voice connection opens with the microphone off), room leave --live and room status', seam: 'directDiscord' },
   discordVoice: { platform: 'discord', library: 'endcord', only: true, surface: 'messages', method: 'send_voice_message', when: 'voice --live (a voice note in the voice cloned from the owner, flags 8192)', seam: 'directDiscord' },
   discordReact: { platform: 'discord', library: 'endcord', only: true, surface: 'messages', method: 'send_reaction', when: 'react --live (--remove takes it off)', seam: 'directDiscord' },
   discordSend: { platform: 'discord', library: 'endcord', only: true, surface: 'messages', method: 'send_message', when: 'send --live', seam: 'directDiscord' },
@@ -92,13 +94,19 @@ export const DIRECT_ROUTES: Readonly<Record<string, DirectRoute>> = {
   instagramVoice: { platform: 'instagram', library: 'instagrapi', only: true, surface: 'messages', method: 'direct_send_voice', when: 'voice --live (a voice note in the voice cloned from the owner, its upload on curl_cffi)', seam: 'directInstagram' },
   instagramReact: { platform: 'instagram', library: 'instagrapi', only: true, surface: 'messages', method: 'direct_send_reaction', when: 'react --live (--remove takes it off)', seam: 'directInstagram' },
   instagramSend: { platform: 'instagram', library: 'instagrapi', only: true, surface: 'messages', method: 'direct_send', when: 'send --live (text one message per line, and --photo through direct_send_photo)', seam: 'directInstagram' },
+  instagramPost: { platform: 'instagram', library: 'instagrapi', only: true, surface: 'posts', method: 'clip_upload', when: 'post --live (a Reel: upload_settings, rupload_igvideo, the cover through photo_rupload, then media/configure_to_clips)', seam: 'directInstagram' },
   instagramWatch: { platform: 'instagram', library: 'instagrapi', only: true, surface: 'websocket', method: 'realtime_connect', when: 'watch (Instagram pushes each DM over its realtime MQTT, edge-mqtt.facebook.com, nothing polled)', seam: 'directInstagramLive' },
   tiktokSearch: { engine: 'browser', platform: 'tiktok', library: 'shared inspect browser', only: false, surface: 'search', method: 'videos', when: 'text or hashtag video searches', seam: 'sendInspect' },
   tiktokScrape: { engine: 'browser', platform: 'tiktok', library: 'bundled omkarcloud/tiktok-scraper', only: false, surface: 'videos', method: 'details', when: 'browser query discovery followed by governed internal video extraction; a supplied link uses the internal engine', seam: 'directTiktok' },
   tiktokSession: { platform: 'tiktok', library: 'tiktokApi (curl_cffi, TikTok Studio calls)', only: true, surface: 'account', method: 'ping', when: 'session check (/tiktokstudio/api/web/user)', seam: 'directTiktok' },
   tiktokStats: { platform: 'tiktok', library: 'tiktokApi (curl_cffi, TikTok Studio calls)', only: true, surface: 'posts', method: 'stats', when: 'stats (multiGetFollowRelationCount, then creator/manage/item_list/v1 paged)', seam: 'directTiktok' },
   tiktokPost: { platform: 'tiktok', library: 'tiktokApi (curl_cffi, TikTok Studio calls)', only: true, surface: 'posts', method: 'post', when: 'post --live (upload/auth, ApplyUploadInner signed AWS4, the video to TikTok storage, then project/post/v1)', seam: 'directTiktok' },
-  tiktokDelete: { platform: 'tiktok', library: 'tiktokApi (curl_cffi, TikTok Studio calls)', only: true, surface: 'posts', method: 'deletePost', when: 'delete --live (post/edit/v1 with delete_type 1)', seam: 'directTiktok' }
+  tiktokDelete: { platform: 'tiktok', library: 'tiktokApi (curl_cffi, TikTok Studio calls)', only: true, surface: 'posts', method: 'deletePost', when: 'delete --live (post/edit/v1 with delete_type 1)', seam: 'directTiktok' },
+  youtubeSession: { platform: 'youtube', library: 'youtubeApi (curl_cffi, YouTube Studio calls)', only: true, surface: 'account', method: 'ping', when: 'session check (studio.youtube.com/ config, then creator/get_creator_channels signed with SAPISIDHASH)', seam: 'directYoutube' },
+  youtubeDelete: { platform: 'youtube', library: 'youtubeApi (curl_cffi) for the session check, then the youtubeDelete browser flow', only: true, surface: 'posts', method: 'ping', when: 'delete --live (checks the session on the direct-API engine, then deletes the video in the account own browser through the youtubeDelete flow)', seam: 'directYoutube' },
+  youtubePost: { platform: 'youtube', library: 'youtubeApi (curl_cffi) for the session check, then the youtubePublish browser flow', only: true, surface: 'posts', method: 'ping', when: 'post --live (checks the session on the direct-API engine, then publishes the video in the account own browser through the youtubePublish flow, so Studio makes the BotGuard-signed calls)', seam: 'directYoutube' },
+  youtubeCookies: { platform: 'youtube', library: 'youtubeApi (curl_cffi, YouTube Studio calls)', only: true, surface: 'account', method: 'ping', when: 'cookies save (the cookies are checked with YouTube Studio before they are saved)', seam: 'directYoutube' },
+  fiverrSession: { platform: 'fiverr', library: 'no client vendored yet', only: true, surface: 'account', method: 'ping', when: 'session check', seam: 'directFiverr' }
 }
 
 export function commandEngine(command: string, name: string = command): CommandEngine {
@@ -112,7 +120,7 @@ export function engineHead(route: DirectRoute): string {
   if (route.engine === 'browser') return `the account's existing Log inspect browser, with recorded navigation and scroll steps for ${route.when}`
   if (route.platform === 'twitter') return `the direct-API engine only (twikit, vendored in vendor/twikit, ${route.surface}.${route.method} for the ${route.when}; no browser; direct unless the account has a proxy, rule 80)`
   if (route.platform !== 'facebook') return `the direct-API engine only (${route.library}, vendored in vendor/${route.library}, ${route.surface}.${route.method} for the ${route.when}; no browser)`
-  return `the direct-API engine first (fbk ${route.surface}.${route.method}, no browser) for ${route.when}, when the account has a saved c_user + xs session, a proxy in its home country and is inside its hours (--bypass skips the hours)`
+  return `the direct-API engine first (fbk ${route.surface}.${route.method}, no browser) for ${route.when}, when the account has a saved c_user + xs session, a proxy in its home country`
 }
 
 export function platformEngineText(platform: string): string {
@@ -210,7 +218,7 @@ function python(): string {
   return process.env.LOG_PYTHON || 'python'
 }
 
-export function directGate(account: FacebookAccount, options: { bypass: boolean; now: Date }): DirectGate {
+export function directGate(account: FacebookAccount): DirectGate {
   if (account.platform !== 'FACEBOOK') return { ok: false, detail: 'not a FACEBOOK account' }
   if (account.status === 'deactivated') return { ok: false, detail: 'deactivated' }
   if (!accountHasSession(account)) return { ok: false, detail: 'no saved c_user + xs session' }
@@ -220,8 +228,6 @@ export function directGate(account: FacebookAccount, options: { bypass: boolean;
   }
   const home = homeOf(account)
   if (!home.ok) return { ok: false, detail: home.detail }
-  const outside = options.bypass ? null : outsideActiveHours(account, home.home.timezone, options.now)
-  if (outside) return { ok: false, detail: outside }
   return { ok: true }
 }
 

@@ -86,6 +86,7 @@ describe('redactDoc', () => {
   test('keys are matched whatever their case or separators', () => {
     expect(keyKindOf('X-CSRF-Token')).toBe('csrfToken')
     expect(keyKindOf('actor_id')).toBe('actorId')
+    expect(keyKindOf('AWSAccessKeyId')).toBe('token')
     expect(keyKindOf('doc_id')).toBeUndefined()
   })
 })

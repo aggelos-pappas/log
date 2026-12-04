@@ -34,9 +34,9 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 | `adsPowerSyncLive` | One AdsPower profile per account, live on the platform | `log adsPower sync [--apply] [--account <accountName>] [--homes <US,IE>] [--json]   (dry run unless --apply; a DEACTIVATED account, or one whose home isn't in --homes or LOG_ADSPOWER_HOMES, gives its profile back first)` |
 | `localAccountAdd` | Add or update one account in the local accounts file, with its… | `log localAccount add --platform <facebook\|twitter\|reddit\|discord\|linkedin\|slack> --account <accountName> [--browser <name>] [--adsPower <profileId>] [--proxy <url>] [--home <CC>] [--city <city>]` |
 | `localAccountList` | Every account in the local accounts file | `log localAccount list [--json]` |
-| `inspectStart` | Open the account's browser through every gate and keep it open | `log inspect start --account <accountName> [--goal <text>] [--url <the platform's own page>] [--bypass] [--now] [--noIdleMouse] [--detach] [--window <w>] [--ownerDriven]   (one session per account; --detach runs it as its own process, returning once it is open)` |
-| `inspectDo` | Send one step to the open browser | `log inspect do <goto <url>\|snapshot\|back\|wait [s]\|click <ref>\|type <ref> <text>\|press <key>\|upload <ref> <file>\|highlight <role> <name>\|solve\|signIn\|code\|pin\|stop> [--live] [--goal <text>] [--timeout <s>] [--json] [--account <accountName>]   (--account picks the session when more than one is open; every step's internal API calls are read, and a step no known state names is read by SubQ against the goal, rule 73)` |
-| `inspectDoLive` | Send one step to the open browser, live on the platform | `log inspect do <goto <url>\|snapshot\|back\|wait [s]\|click <ref>\|type <ref> <text>\|press <key>\|upload <ref> <file>\|highlight <role> <name>\|solve\|signIn\|code\|pin\|stop> [--live] [--goal <text>] [--timeout <s>] [--json] [--account <accountName>]   (--account picks the session when more than one is open; every step's internal API calls are read, and a step no known state names is read by SubQ against the goal, rule 73)` |
+| `inspectStart` | Open the account's browser through every gate and keep it open | `log inspect start --account <accountName> [--goal <text>] [--url <the platform's own page>] [--now] [--noIdleMouse] [--detach] [--window <w>] [--ownerDriven]   (one session per account; --detach runs it as its own process, returning once it is open)` |
+| `inspectDo` | Send one step to the open browser | `log inspect do <goto <url>\|snapshot\|back\|wait [s]\|click <ref>\|clickEach <refs>\|type <ref> <text>\|press <key>\|upload <ref> <file>\|highlight <role> <name>\|solve\|signIn\|code\|pin\|stop> [--live] [--goal <text>] [--timeout <s>] [--json] [--account <accountName>]   (--account picks among open sessions; every step's API calls are read, and SubQ reads a step no known state names against the goal, rule 73)` |
+| `inspectDoLive` | Send one step to the open browser, live on the platform | `log inspect do <goto <url>\|snapshot\|back\|wait [s]\|click <ref>\|clickEach <refs>\|type <ref> <text>\|press <key>\|upload <ref> <file>\|highlight <role> <name>\|solve\|signIn\|code\|pin\|stop> [--live] [--goal <text>] [--timeout <s>] [--json] [--account <accountName>]   (--account picks among open sessions; every step's API calls are read, and SubQ reads a step no known state names against the goal, rule 73)` |
 | `inspectRead` | Read a recorded step again | `log inspect read <stepFolder> --account <accountName> [--goal <text>] [--json]   (read a recorded step again: its internal API calls, the page and the earlier steps, by SubQ when no known state names it)` |
 | `inspectMap` | The recorded steps as states and transitions | `log inspect map [<runDir>] [--all]  (the recorded steps as states and transitions: flow.md, machine.json; default the latest run; --all collates every run)` |
 | `inspectGoal` | The session's goal, whether a step's reading says it is reached, and… | `log inspect goal [--set <text>] [--account <accountName>] [--json]   (the session's goal, whether a step's reading says it is reached, and its P.E.E. findings: what went wrong, the evidence, why, and how it was fixed; rule 73)` |
@@ -61,7 +61,7 @@ log-cli's own launch, in the account's own browser (rules 35, 44).
 
 1. **One launch, every gate** (rules 19, 35): headed, proxy in
    country, the account's device and locale, the self-check, the raw HAR, the
-   launch budget. `--bypass` only for the owner's runs outside waking hours.
+   launch budget.
 2. **Read-only unless the owner asked** (rule 8): `goto`, `snapshot`, `back`,
    `wait` read; `click`, `type`, `press` act on the platform and need `--live`
    (over MCP, `inspectDoLive` with confirmLive).
@@ -273,7 +273,7 @@ Each by its number and first line. The full text is in AGENTS.md (`log://agents`
 - **Rule 26.** Stream progress while work runs, one meaningful line per stage, with the run log retained.
 - **Rule 29.** Record a browser page with the existing inspect tool before implementing actions on it.
 - **Rule 30.** Complete the authorized task.
-- **Rule 35.** Browser work uses one account browser through its active day, with actions as tabs/steps; close only for a logged lifecycle reason.
+- **Rule 35.** Browser work uses one account browser through its day, with actions as tabs/steps; close only for a logged lifecycle reason.
 - **Rule 38.** Do not introduce discussions of Meta/Facebook rules, terms, eligibility or account ownership unless The owner raises them.
 - **Rule 39.** Use only the scope, options and intent The owner stated or implied.
 - **Rule 40.** Do not propose physical infrastructure unless The owner asks.

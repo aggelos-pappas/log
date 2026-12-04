@@ -44,7 +44,7 @@ describe("toolsFromCommands", () => {
     const tools = toolsFromCommands(COMMANDS);
     const start = tools.find((t) => t.name === "inspectStart")!;
     expect(start.inputSchema.required).toEqual(["account"]);
-    expect(Object.keys(start.inputSchema.properties)).toEqual(["account", "url", "bypass", "now", "noIdleMouse", "detach", "goal", "window", "ownerDriven", "proxyMs", "confirmBypass", "waitMs"]);
+    expect(Object.keys(start.inputSchema.properties)).toEqual(["account", "url", "now", "noIdleMouse", "detach", "goal", "window", "ownerDriven", "proxyMs", "waitMs"]);
     const step = tools.find((t) => t.name === "inspectDo")!;
     expect((step.inputSchema.properties.action as { enum: string[] }).enum).toContain("setLocation");
     expect((step.inputSchema.properties.values as { type: string }).type).toBe("array");
@@ -120,9 +120,9 @@ describe("guardCall", () => {
     expect(guardCall("warmupLive", { args: ["facebook", "reel", "run", "--account", "a", "--likes"], confirmLive: true }, COMMANDS)).toMatchObject({ ok: true, argv: ["facebook", "warmup", "reel", "run", "--account", "a", "--likes"] });
   });
 
-  test("bypass needs confirmBypass", () => {
+  test("bypass is no longer an input", () => {
     expect(guardCall("facebookCheck", { account: "a", bypass: true }, COMMANDS).ok).toBe(false);
-    expect(guardCall("facebookCheck", { account: "a", bypass: true, confirmBypass: true }, COMMANDS)).toEqual({ ok: true, argv: ["facebook", "check", "--account=a", "--bypass"] });
+    expect(guardCall("facebookCheck", { account: "a" }, COMMANDS)).toEqual({ ok: true, argv: ["facebook", "check", "--account=a"] });
   });
 
   test("a typed call becomes the argv the terminal would run, each value whole", () => {
@@ -260,7 +260,7 @@ describe("live logs", () => {
 });
 
 describe("readMembers", () => {
-  test("is its own tool with named fields, no live twin, and bypass needs confirmBypass", () => {
+  test("is its own tool with named fields and no live twin", () => {
     const names = toolsFromCommands(COMMANDS).map((t) => t.name);
     expect(names).toContain("facebookReadMembers");
     expect(names).toContain("facebookReadGroup");
@@ -268,10 +268,9 @@ describe("readMembers", () => {
     expect(names).not.toContain("readMembersLive");
     const tool = toolsFromCommands(COMMANDS).find((t) => t.name === "facebookReadMembers")!;
     expect(tool.inputSchema.required).toEqual(["account", "group", "count"]);
-    expect(Object.keys(tool.inputSchema.properties)).toEqual(expect.arrayContaining(["secondsPerScroll", "maxScrolls", "owners", "bypass", "confirmBypass", "waitMs"]));
+    expect(Object.keys(tool.inputSchema.properties)).toEqual(expect.arrayContaining(["secondsPerScroll", "maxScrolls", "owners", "waitMs"]));
     expect(guardCall("facebookReadMembers", { account: "a", group: "junkremovalwinners", count: 30, secondsPerScroll: 10 }, COMMANDS)).toEqual({ ok: true, argv: ["facebook", "read", "members", "--account=a", "--group=junkremovalwinners", "--count=30", "--secondsPerScroll=10"] });
     expect(guardCall("facebookReadMembers", { account: "a", group: "g", count: 30, bypass: true }, COMMANDS).ok).toBe(false);
-    expect(guardCall("facebookReadMembers", { account: "a", group: "g", count: 30, bypass: true, confirmBypass: true }, COMMANDS).ok).toBe(true);
     expect(guardCall("facebookReadMembers", { account: "a", group: "g", count: 30, live: true }, COMMANDS).ok).toBe(false);
   });
 });

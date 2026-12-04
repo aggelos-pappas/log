@@ -88,6 +88,7 @@ export async function cookieCommandOf(platform: Platform): Promise<Command | nul
   if (platform === "twitter") return (await import("../../twitter/helpers/cookies.ts")).cookiesCommand;
   if (platform === "linkedin") return (await import("../../linkedin/helpers/cookies.ts")).linkedinCookiesCommand;
   if (platform === "slack") return (await import("../../slack/helpers/cookies.ts")).slackCookiesCommand;
+  if (platform === "youtube") return (await import("../../youtube/helpers/cookies.ts")).youtubeCookiesCommand;
   return null;
 }
 

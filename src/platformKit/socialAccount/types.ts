@@ -58,8 +58,6 @@ export interface FacebookAccount {
   lastPostedAt: string | null
   vendor: string | null
   deviceProfile: unknown
-  activeHoursStart: number | null
-  activeHoursEnd: number | null
   storageOrigins: unknown
   profileName: string | null
   profilePhoto: string | null

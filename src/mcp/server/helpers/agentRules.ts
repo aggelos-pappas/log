@@ -1,4 +1,4 @@
-export const RULES_REVIEWED_THROUGH = 178;
+export const RULES_REVIEWED_THROUGH = 179;
 
 export const AGENTS_URI = "log://agents";
 
@@ -26,7 +26,7 @@ const SHARED_INSTRUCTIONS = [
   "4. Read current private context and claims before sends; preserve voice/media checks (rules 109, 133, 137, 138, 160).",
   "5. No added scope/spend; do not raise Meta/Facebook rules unless the owner does (rules 38, 39, 41).",
   "6. Discover exact inputs with logSearch, logGet, logCall (rule 163).",
-  "7. To show something, call report (getGuide({ topic: \"ui\" })); MCP Apps hosts draw it inline, others get text.",
+  "7. Draw what you discuss, unasked: showBlocks or report (getGuide({ topic: \"ui\" })); else text (rule 179).",
 ];
 
 const STREAM_LINE: Readonly<Record<InstructionsHost, string>> = {
@@ -166,6 +166,8 @@ const SOURCE_COMMAND_RULES: Readonly<Record<string, number[]>> = {
   discordChats: [13, 63, 64, 73, 83, 94],
   discordServers: [13, 63, 64, 73, 83, 94],
   discordChannels: [13, 63, 64, 73, 83, 94],
+  discordAway: [13, 63, 64, 73, 83, 94],
+  discordRoom: [8, 13, 63, 64, 73, 83, 94, 105],
   discordPosts: [13, 63, 64, 73, 83, 94],
   discordSearch: [13, 63, 64, 73, 83, 94],
   discordRead: [13, 63, 64, 73, 83, 94, 126],
@@ -192,6 +194,7 @@ const SOURCE_COMMAND_RULES: Readonly<Record<string, number[]>> = {
   instagramSession: [13, 63, 64, 73, 83, 129],
   instagramDms: [13, 63, 64, 73, 83, 94, 126, 129],
   instagramSend: [8, 13, 63, 64, 73, 83, 90, 94, 111, 129, 130, 133, 135, 137, 138],
+  instagramPost: [8, 13, 63, 64, 73, 83, 94, 129],
   instagramWatch: [13, 26, 63, 64, 73, 83, 94, 123, 129, 131, 132],
   tiktokSession: [13, 63, 64, 73, 83],
   tiktokSearch: [8, 19, 26, 29, 35, 63, 73, 94],
@@ -200,6 +203,11 @@ const SOURCE_COMMAND_RULES: Readonly<Record<string, number[]>> = {
   tiktokStats: [63, 64, 73, 94],
   tiktokPost: [8, 63, 64, 73, 94],
   tiktokDelete: [8, 63, 64, 73, 94],
+  youtubeSession: [13, 63, 64, 73, 83],
+  youtubePost: [8, 29, 31, 35, 63, 64, 73, 94],
+  youtubeDelete: [8, 29, 31, 35, 63, 64, 73, 94],
+  youtubeCookies: [13, 21, 63, 64, 73, 83],
+  fiverrSession: [13, 63, 64, 73, 83],
 };
 
 const CONSOLIDATED_RULES: Readonly<Record<number, number | null>> = {

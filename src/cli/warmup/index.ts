@@ -22,7 +22,6 @@ export const WARMUP_INPUT: CommandInput = {
         { name: "account", kind: "string", description: "The account warmed up (needed to record or run, and for persona)" },
         { name: "live", kind: "boolean", live: true, description: "Clicks on the platform, only when the owner asked (rule 8)" },
         { name: "likes", kind: "boolean", live: true, description: "The warm-up's likes, only when the owner asked (rule 8)" },
-        { name: "bypass", kind: "boolean", bypass: true, description: "Outside the account's waking hours, only when the owner asked (rule 86)" },
         { name: "now", kind: "boolean", description: "Skip the 10-minute launch gap only (rule 35)" },
         { name: "persona", kind: "boolean", description: "Run the persona's own session (reel and feed)" },
         { name: "newPersona", kind: "boolean", description: "Draw the account a new persona" },
@@ -60,7 +59,7 @@ export const warmupCommand: Command = {
   effect: "browser",
   input: WARMUP_INPUT,
   summary: "The warm-up, by platform and activity: `log <platform> warmup reel|feed|stages` (the account's browser primed with the activity, each step checked, the outline written)",
-  args: "<platform> <activity> [plan|record|run|log|persona] [--account <a>] [--live] [--likes] [--bypass]",
+  args: "<platform> <activity> [plan|record|run|log|persona] [--account <a>] [--live] [--likes]",
   async run(context, argv) {
     const parsed = parseArgs(argv, parserSpecOf(WARMUP_INPUT));
     if (!parsed.ok) return refuseInput("facebook warmup", parsed.error, WARMUP_USAGE);

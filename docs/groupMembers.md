@@ -3,7 +3,7 @@
 `log facebook read members` reads a group's newest members from its People tab: their name, profile, bio, page category, followers and when they joined. It runs in the account's already-open browser, only scrolls, and never clicks. Use it when you want a list of who recently joined a group, for example to find business owners in it.
 
 ```
-log facebook read members --account <a> --group <url|id> --count <n> [--secondsPerScroll <s>] [--maxScrolls <n>] [--owners] [--bypass] [--json]
+log facebook read members --account <a> --group <url|id> --count <n> [--secondsPerScroll <s>] [--maxScrolls <n>] [--owners] [--json]
 ```
 
 Code: `src/facebook/group/members`. MCP tool: `facebookReadMembers` (read-only, so there is no live version). Spec: [Facebook groups](specs/facebookGroups.md), REQ-GROUP-07 to 14.
@@ -50,7 +50,7 @@ It prints the plan before the first step, for example `count 30 → ~1 scrolls, 
 3. **Scrolling:** one plain scroll, as recorded. That step's refetch answers are read from its own recording (HAR).
 4. **Stopping:** it stops at `--count` members (`count`), when `has_next_page` is false (`end`), or at `--maxScrolls` (`maxScrolls`). A failed scroll stops it and keeps what was read so far (`groupReadStepFailed`).
 
-Nothing is clicked, typed or followed: the Add friend and Follow buttons are never touched. It refuses to run outside the account's active hours unless you pass `--bypass`, and it refuses without the account's open browser (`groupBrowserNotOpen`). It never opens a browser itself.
+Nothing is clicked, typed or followed: the Add friend and Follow buttons are never touched. It refuses without the account's open browser (`groupBrowserNotOpen`). It never opens a browser itself.
 
 ## Finding owners: `--owners`
 
@@ -72,7 +72,7 @@ It prints how many members it read, how many had a bio, the owners (by bio and a
 
 ## Example run
 
-`--count 30 --secondsPerScroll 10 --bypass` on a group: the plan said `count 30 → ~1 scrolls, ~0.2 min at 10s per scroll`. The page gave 10 members, the first scroll 10 more (one answer), the second 30 more (three answers), so it stopped at 30 after 2 scrolls in 84 seconds. Of the 30, 15 had a bio and 15 were owners (4 by bio, 11 as a page only). Nothing was clicked.
+`--count 30 --secondsPerScroll 10` on a group: the plan said `count 30 → ~1 scrolls, ~0.2 min at 10s per scroll`. The page gave 10 members, the first scroll 10 more (one answer), the second 30 more (three answers), so it stopped at 30 after 2 scrolls in 84 seconds. Of the 30, 15 had a bio and 15 were owners (4 by bio, 11 as a page only). Nothing was clicked.
 
 ## The known page state
 

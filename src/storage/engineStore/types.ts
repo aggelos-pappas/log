@@ -1,4 +1,4 @@
-export type EngineStoreName = 'xInbox' | 'xNotifications' | 'xLastCall' | 'xThreads' | 'discordServers' | 'discordThreads' | 'linkedinConnects' | 'clientDocs'
+export type EngineStoreName = 'xInbox' | 'xNotifications' | 'xLastCall' | 'xThreads' | 'discordServers' | 'discordThreads' | 'discordVoiceRoom' | 'discordVoiceRoomAsk' | 'linkedinConnects' | 'clientDocs'
 
 export interface EngineStoreSpec {
   platform: string
@@ -13,6 +13,8 @@ export const ENGINE_STORES: Record<EngineStoreName, EngineStoreSpec> = {
   xThreads: { platform: 'twitter', file: 'threads.json', splits: ['posts'] },
   discordServers: { platform: 'discord', file: 'servers.json', splits: [] },
   discordThreads: { platform: 'discord', file: 'threads.json', splits: [] },
+  discordVoiceRoom: { platform: 'discord', file: 'voiceRoom.json', splits: [] },
+  discordVoiceRoomAsk: { platform: 'discord', file: 'voiceRoomAsk.json', splits: [] },
   linkedinConnects: { platform: 'linkedin', file: 'connects.json', splits: [] },
   clientDocs: { platform: 'log', file: 'clientDocs.json', splits: ['builtAt'] },
 }

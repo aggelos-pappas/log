@@ -2,7 +2,7 @@ import { Database } from 'bun:sqlite'
 import { timedSync } from '../../observability/timing/index'
 import { createHash } from 'node:crypto'
 import { gunzipSync, gzipSync } from 'node:zlib'
-import { chatIdOf, derivePersonFact, eventIdFrom, factsFollowLink, factsLeaveLink, extenderOf, groupByMembers, handleIdOf, isBareId, messageKeyOf, msOf, normalHandle, placedChat, platformMessageIdOf, profileFieldsOf, readConversations, serverKindsSql, writeConversation } from './helpers'
+import { chatIdOf, derivePersonDescription, derivePersonFact, eventIdFrom, factsFollowLink, factsLeaveLink, extenderOf, groupByMembers, handleIdOf, isBareId, messageKeyOf, msOf, normalHandle, placedChat, platformMessageIdOf, profileFieldsOf, readConversations, serverKindsSql, writeConversation } from './helpers'
 import type { ReadConversationsOptions, StoredConversation } from './helpers'
 import { moveRings, rebuildRingsIn, ringState, ringsFromEvent } from '../../relate/network/helpers/rings'
 import { DERIVED_TABLES, EXTENDER_VERSION, MESSAGE_TYPES, RAW_BLOB_KINDS, RING_MOVING_EVENTS } from './types'
@@ -87,6 +87,8 @@ export function rekeyIdentity(handle: Database, platform: string, fromId: string
   }
   handle.prepare('UPDATE OR IGNORE identityLinks SET userId = ? WHERE platform = ? AND lower(userId) = lower(?)').run(toId, platform, fromId)
   handle.prepare("UPDATE identityLinks SET revokedAt = ?, revokedBy = 'rekeyConflict' WHERE platform = ? AND lower(userId) = lower(?) AND revokedAt IS NULL").run(at, platform, fromId)
+  handle.prepare('UPDATE OR IGNORE hatedPeople SET userId = ? WHERE platform = ? AND lower(userId) = lower(?)').run(toId, platform, fromId)
+  handle.prepare('DELETE FROM hatedPeople WHERE platform = ? AND lower(userId) = lower(?) AND userId <> ?').run(platform, fromId, toId)
   moveRings(handle, platform, fromId, toId)
   if (moved) handle.prepare('INSERT INTO identityMerges (platform, fromId, toId, at, reason) VALUES (?, ?, ?, ?, ?)').run(platform, fromId, toId, at, reason)
   return moved
@@ -231,8 +233,24 @@ function deriveInternal(handle: Database, event: EventInput): boolean | 'regroup
     handle.prepare('INSERT OR IGNORE INTO identityNotLinked (platformA, userIdA, platformB, userIdB, decidedBy, decidedAt) VALUES (?, ?, ?, ?, ?, ?)').run(a.platform, a.userId, b.platform, b.userId, String(event.payload.by ?? 'owner'), event.receivedAt)
     return true
   }
+  if (event.type === 'personHated') {
+    const platform = String(event.payload.platform ?? '')
+    const userId = String(event.payload.userId ?? '')
+    if (!platform || !userId) return true
+    const text = (value: unknown): string | null => (typeof value === 'string' && value ? value : null)
+    handle.prepare('INSERT INTO hatedPeople (platform, userId, personId, reason, addedBy, addedAt, eventId) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(platform, userId) DO UPDATE SET personId = COALESCE(excluded.personId, hatedPeople.personId), reason = COALESCE(excluded.reason, hatedPeople.reason), addedBy = excluded.addedBy, eventId = excluded.eventId').run(platform, userId, text(event.payload.personId), text(event.payload.reason), String(event.payload.by ?? 'owner'), event.receivedAt, event.eventId)
+    return true
+  }
+  if (event.type === 'personUnhated') {
+    handle.prepare('DELETE FROM hatedPeople WHERE platform = ? AND userId = ?').run(String(event.payload.platform ?? ''), String(event.payload.userId ?? ''))
+    return true
+  }
   if (event.type === 'personFactRecorded') {
     derivePersonFact(handle, event)
+    return true
+  }
+  if (event.type === 'personDescribed') {
+    derivePersonDescription(handle, event)
     return true
   }
   if (event.type === 'messageEdited') {
@@ -362,6 +380,8 @@ const FINGERPRINT_COLUMNS: Record<string, string> = {
   identityNotLinked: 'platformA, userIdA, platformB, userIdB, decidedBy',
   personFacts: 'factId, personId, platform, userId, slot, text, quote, sourceMessageKeys, validFrom, validTo, closedAt, supersededBy, confidence, extractedBy',
   identityProfiles: 'platform, userId, bio, avatarHash, followerCount, verified, extra, fetchedAt',
+  personDescriptions: 'platform, subject, userId, handle, role, extracted, evidence, source, score, describedBy, configHash, inputHash, describedAt',
+  hatedPeople: 'platform, userId, personId, reason, addedBy',
 }
 
 export function derivedFingerprint(handle: Database): Record<string, { rows: number; hash: string }> {

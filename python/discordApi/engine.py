@@ -21,13 +21,13 @@ for p in (str(ROOT), str(VENDOR / "endcord")):
 from platformKit import engine as kit
 from platformKit import media
 from platformKit import reactions
-from discordApi import browserGateway, browserIdentity, browserRest
+from discordApi import browserGateway, browserIdentity, browserRest, voiceRoom
 from logHome import log_home
 from identity import accountRoute
 
 PLATFORM = "discord"
 LIBRARY = "vendor/endcord"
-WRITES: tuple[str, ...] = ("send", "delete", "react", "voice", "openDm", "friend")
+WRITES: tuple[str, ...] = ("send", "delete", "react", "voice", "openDm", "friend", "room")
 SEARCH_PAGE = 25
 
 
@@ -114,6 +114,21 @@ def refusal_of(status: int, answer: Any, where: str) -> dict[str, Any]:
 
 def attachments_of(embeds: Any) -> list[dict[str, Any]]:
     return [{k: e.get(k) for k in ("name", "type", "url", "duration", "size") if e.get(k) is not None} for e in embeds or [] if isinstance(e, dict) and e.get("name") and e.get("url")]
+
+
+def forwarded_of(d: dict[str, Any]) -> dict[str, Any]:
+    snapshot = ((d.get("message_snapshots") or [{}])[0] or {}).get("message") or {}
+    if not snapshot or d.get("content") or d.get("attachments"):
+        return d
+    return {**d, "content": f"[Forwarded]: {snapshot.get('content') or ''}".strip(), "attachments": snapshot.get("attachments") or [], "embeds": snapshot.get("embeds") or d.get("embeds") or []}
+
+
+def sticker_text(d: dict[str, Any]) -> str:
+    return " ".join(f"(sticker: {s['name']})" for s in (d.get("sticker_items") or d.get("stickers") or []) if isinstance(s, dict) and s.get("name"))
+
+
+def with_stickers(text: str, d: dict[str, Any]) -> str:
+    return " ".join(part for part in (text, sticker_text(d)) if part)
 
 
 def raw_attachments_of(d: dict[str, Any]) -> list[dict[str, Any]]:
@@ -358,7 +373,7 @@ def send_refusal(status: int, said: str) -> dict[str, Any]:
     return {**refusal_of(status, said.encode(), "the message"), "code": "rateLimited" if status == 429 else "sendRefused"}
 
 
-def send_of(token: str, channel: str, text: str, paths: list[str] | None = None, sleep: Any = time.sleep, heard: Any = None) -> dict[str, Any]:
+def send_of(token: str, channel: str, text: str, paths: list[str] | None = None, sleep: Any = time.sleep, heard: Any = None, reply_to: str | None = None) -> dict[str, Any]:
     client, failed = open_client(token)
     if failed:
         return failed
@@ -382,7 +397,7 @@ def send_of(token: str, channel: str, text: str, paths: list[str] | None = None,
         refused = typed(client, target, content, sleep, heard)
         if refused:
             return refused
-    sent = client.send_message(target, content, attachments=(files + documents) or None)
+    sent = client.send_message(target, content, reply_id=reply_to or None, reply_channel_id=target if reply_to else None, attachments=(files + documents) or None)
     if not sent:
         status, body = getattr(client, "last_answer", None) or (None, None)
         said = (body.decode("utf-8", "replace") if isinstance(body, bytes) else str(body or "")).strip()[:300]
@@ -415,7 +430,7 @@ def history_of(client: Any, channel_id: str, limit: int, pause: float) -> tuple[
 
 def exported_message(m: dict[str, Any], me: str) -> dict[str, Any]:
     attachments = attachments_of(m.get("embeds"))
-    out = {"id": m["id"], "at": m["timestamp"], "from": m.get("global_name") or m["username"], "fromMe": str(m["user_id"]) == me, "text": text_of(m["content"], attachments)}
+    out = {"id": m["id"], "at": m["timestamp"], "from": m.get("global_name") or m["username"], "fromMe": str(m["user_id"]) == me, "text": with_stickers(text_of(m["content"], attachments), m)}
     if attachments:
         out["attachments"] = [{k: v for k, v in a.items() if k != "url"} for a in attachments]
     return out
@@ -482,7 +497,7 @@ def read_of(token: str, channel: str, limit: int, after: str | None, spec: dict[
 def read_message(client: Any, spec: dict[str, Any], channel: str, m: dict[str, Any], me: str) -> dict[str, Any]:
     attachments = attachments_of(m.get("embeds"))
     flags = m.get("flags")
-    out = {"id": m["id"], "at": m["timestamp"], "from": m.get("global_name") or m["username"], "fromId": str(m["user_id"]), "bot": bool(m.get("bot")), "fromMe": str(m["user_id"]) == me, "replyTo": (m.get("referenced_message") or {}).get("id"), "text": text_of(m["content"], attachments, flags), "embeds": plain_embeds(m.get("embeds")), "attachments": attachments}
+    out = {"id": m["id"], "at": m["timestamp"], "from": m.get("global_name") or m["username"], "fromId": str(m["user_id"]), "bot": bool(m.get("bot")), "fromMe": str(m["user_id"]) == me, "replyTo": (m.get("referenced_message") or {}).get("id"), "text": with_stickers(text_of(m["content"], attachments, flags), m), "embeds": plain_embeds(m.get("embeds")), "attachments": attachments}
     if spec.get("saveAudio") is not False and any(is_audio(a, flags) for a in attachments):
         out["audio"] = saved_audio(client, spec, channel, str(m["id"]), attachments, flags)
     if spec.get("saveImages") is not False and any(media.is_visual(a) for a in attachments):
@@ -529,9 +544,24 @@ def watch_of(token: str, seconds: float, spec: dict[str, Any]) -> dict[str, Any]
     me = str(socket.get_my_id())
     save_servers_from(socket, spec)
     live({"kind": "open", "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "detail": "wss://gateway.discord.gg open, every message pushed as it lands"})
+    room = voiceRoom.Room(socket, log_home(), str(spec.get("account") or "account"), str(((identity or {}).get("headers") or {}).get("user-agent") or ""), live, lambda user: room_name_of(token, user))
+    try:
+        return watched(token, seconds, spec, socket, room, me, started)
+    finally:
+        room.close()
+
+
+def room_name_of(token: str, user: str) -> str:
+    found = member_of(token, {"user": user})
+    row = (found.get("members") or [{}])[0] if found.get("ok") else {}
+    return str(row.get("globalName") or row.get("username") or "")
+
+
+def watched(token: str, seconds: float, spec: dict[str, Any], socket: Any, room: Any, me: str, started: float) -> dict[str, Any]:
     count = 0
     rest = None
     while not seconds or time.time() - started < seconds:
+        room.tick()
         event = socket.get_messages()
         if event is None:
             if socket.get_state() == 0:
@@ -544,6 +574,9 @@ def watch_of(token: str, seconds: float, spec: dict[str, Any]) -> dict[str, Any]
             if socket.dead():
                 return {"ok": False, "code": "sessionDead", "detail": "Discord's gateway closed with 4004 (authentication failed)", "loginState": "loggedOut", "messages": count}
             break
+        if event.get("op") in ("VOICE_STATE_UPDATE", "VOICE_SERVER_UPDATE", "CALL_CREATE", "CALL_UPDATE", "CALL_DELETE"):
+            room.on_event(event)
+            continue
         if event.get("op") == "TYPING_START":
             t = event.get("d") or {}
             if str(t.get("user_id")) != me and not t.get("guild_id") and t.get("channel_id"):
@@ -551,7 +584,7 @@ def watch_of(token: str, seconds: float, spec: dict[str, Any]) -> dict[str, Any]
             continue
         if event.get("op") != "MESSAGE_CREATE":
             continue
-        d = event.get("d") or {}
+        d = forwarded_of(event.get("d") or {})
         count += 1
         attachments = raw_attachments_of(d)
         audio: list[dict[str, Any]] = []
@@ -563,7 +596,7 @@ def watch_of(token: str, seconds: float, spec: dict[str, Any]) -> dict[str, Any]
         if to_me and str(d.get("user_id")) != me and any(media.is_visual(a) for a in attachments):
             rest = rest or open_client(token)[0]
             attachments = with_visuals(rest, spec, str(d.get("channel_id")), str(d.get("id")), attachments) if rest else [{**a, "error": "no REST session to fetch it"} if media.is_visual(a) else a for a in attachments]
-        live({"kind": "message", "channelId": d.get("channel_id"), "guildId": d.get("guild_id"), "id": d.get("id"), "at": d.get("timestamp"), "from": d.get("global_name") or d.get("username"), "fromId": str(d.get("user_id")), "fromMe": str(d.get("user_id")) == me, "bot": bool(d.get("bot")), "replyTo": (d.get("referenced_message") or {}).get("id"), "mentionsMe": any(str(u.get("id")) == me for u in (d.get("mentions") or []) if isinstance(u, dict)), "repliesToMe": str((d.get("referenced_message") or {}).get("user_id")) == me, "text": text_of(d.get("content"), attachments, d.get("flags")), **({"attachments": attachments} if attachments else {}), **({"audio": audio} if audio else {})})
+        live({"kind": "message", "channelId": d.get("channel_id"), "guildId": d.get("guild_id"), "id": d.get("id"), "at": d.get("timestamp"), "from": d.get("global_name") or d.get("username"), "fromId": str(d.get("user_id")), "fromMe": str(d.get("user_id")) == me, "bot": bool(d.get("bot")), "replyTo": (d.get("referenced_message") or {}).get("id"), "mentionsMe": any(str(u.get("id")) == me for u in (d.get("mentions") or []) if isinstance(u, dict)), "repliesToMe": str((d.get("referenced_message") or {}).get("user_id")) == me, "text": with_stickers(text_of(d.get("content"), attachments, d.get("flags")), d), **({"attachments": attachments} if attachments else {}), **({"audio": audio} if audio else {})})
     return {"ok": True, "loginState": "loggedIn", "messages": count, "seconds": round(time.time() - started)}
 
 
@@ -591,7 +624,10 @@ async def send(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]:
     paths = [str(p) for p in spec.get("files") or []]
     hold = spec.get("holdIf") if isinstance(spec.get("holdIf"), dict) else None
     heard = heard_in(str(hold.get("log") or ""), int(hold.get("offset") or 0), str(hold.get("chat") or channel)) if hold and hold.get("log") else None
-    return await asyncio.to_thread(send_of, token, channel, text, paths, time.sleep, heard)
+    reply_to = str(spec.get("replyTo") or "").strip()
+    if reply_to and not reply_to.isdigit():
+        return {"ok": False, "code": "sendInvalid", "detail": "replyTo must be a Discord message id"}
+    return await asyncio.to_thread(send_of, token, channel, text, paths, time.sleep, heard, reply_to or None)
 
 
 def delete_of(token: str, channel: str, message: str) -> dict[str, Any]:
@@ -1050,7 +1086,23 @@ posts = with_token(lambda token, spec: posts_of(token, spec) if str(spec.get("ch
 search = with_token(lambda token, spec: search_of(token, spec) if str(spec.get("server") or "").isdigit() else {"ok": False, "code": "sendInvalid", "detail": "search needs a server id"})
 
 
-ACTIONS = {name: with_identity(action) for name, action in {"ping": ping, "chats": chats, "export": export, "read": read, "send": send, "delete": delete, "react": react, "openDm": open_dm, "friend": friend, "voice": voice, "watch": watch, "voiceNotes": voice_notes, "servers": servers, "members": members, "member": member, "channels": channels, "posts": posts, "search": search}.items()}
+def room_of(token: str, spec: dict[str, Any]) -> dict[str, Any]:
+    account = str(spec.get("account") or "account")
+    do = str(spec.get("do") or "")
+    if do == "leave":
+        return voiceRoom.asked_of(log_home(), account, {"action": "leave"})
+    if do == "join" and spec.get("kind") == "call" and str(spec.get("channel") or "").isdigit():
+        return voiceRoom.asked_of(log_home(), account, {"action": "join", "kind": "call", "channelId": str(spec["channel"]), "room": spec.get("roomName")})
+    if do != "join" or not str(spec.get("server") or "").isdigit() or not str(spec.get("channel") or "").isdigit():
+        return {"ok": False, "code": "sendInvalid", "detail": "room needs do join with a server id and a voice channel id, do join with kind call and a chat id, or do leave", "loginState": "unknown"}
+    return voiceRoom.asked_of(log_home(), account, {"action": "join", "serverId": str(spec["server"]), "channelId": str(spec["channel"]), "server": spec.get("serverName"), "room": spec.get("roomName")})
+
+
+room = with_token(room_of)
+room_status = with_token(lambda token, spec: voiceRoom.status_of(log_home(), str(spec.get("account") or "account")))
+
+
+ACTIONS = {name: with_identity(action) for name, action in {"room": room, "roomStatus": room_status, "ping": ping, "chats": chats, "export": export, "read": read, "send": send, "delete": delete, "react": react, "openDm": open_dm, "friend": friend, "voice": voice, "watch": watch, "voiceNotes": voice_notes, "servers": servers, "members": members, "member": member, "channels": channels, "posts": posts, "search": search}.items()}
 
 
 if __name__ == "__main__":

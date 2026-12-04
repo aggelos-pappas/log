@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { addressOf, browserInputMode, eventOf, ownerDrivenOf, streamOf, viewerDeps, viewerFrame, viewerInput, viewerState, viewerStream, viewOf, voxlOrigins } from "./index.ts";
+import { addressOf, browserInputMode, controlDescriptor, controlToken, eventOf, ownerDrivenOf, relayAnswer, streamOf, viewerDeps, viewerFrame, viewerInput, viewerState, viewerStream, viewOf, voxlOrigins } from "./index.ts";
 import { ViewerError } from "./types.ts";
 import { consoleBrowserAnswer, consoleStreamDeps } from "../../console/web/helpers/browser.ts";
 import type { ConnectionAccount } from "../../console/connections/index.ts";
@@ -11,6 +11,7 @@ const GENERATION = "a".repeat(32);
 const REVISION = "b".repeat(64);
 const NEXT = "c".repeat(64);
 const TOKEN = "fixtureToken";
+const FAKE_TICKET = "t".repeat(24);
 const PART = "--logFrame\r\nContent-Type: image/jpeg\r\nContent-Length: 4\r\n\r\njpeg\r\n";
 
 interface Fake {
@@ -25,8 +26,12 @@ function fakeViewer(fake: Fake) {
     hostname: "127.0.0.1",
     port: 0,
     async fetch(request) {
+      const url = new URL(request.url);
+      const streamed = () => new Response(new ReadableStream({ start: (controller) => controller.enqueue(new TextEncoder().encode(PART)) }), { headers: { "content-type": "multipart/x-mixed-replace; boundary=logFrame", "X-Log-Browser-Generation": GENERATION } });
+      if (url.pathname === "/stream" && url.searchParams.get("ticket") === FAKE_TICKET) return streamed();
       if (request.headers.get("authorization") !== `Bearer ${TOKEN}`) return Response.json({ error: "browserAccessDenied" }, { status: 403 });
-      const path = new URL(request.url).pathname;
+      const path = url.pathname;
+      if (path === "/ticket") return Response.json({ ticket: FAKE_TICKET, expiresIn: 60, generation: GENERATION });
       if (path === "/state") return Response.json(live());
       if (path === "/stream") return new Response(new ReadableStream({ start: (controller) => controller.enqueue(new TextEncoder().encode(PART)) }), { headers: { "content-type": "multipart/x-mixed-replace; boundary=logFrame", "X-Log-Browser-Generation": GENERATION } });
       if (path === "/frame") return new Response(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]), { headers: { "content-type": "image/jpeg", "X-Log-Browser-Generation": GENERATION, "X-Log-Browser-Revision": revision() } });
@@ -192,5 +197,53 @@ describe("the viewer client against a running viewer", () => {
     const bad = await consoleBrowserAnswer(new URL("http://127.0.0.1/api/console/browser?account=../x"), new Request("http://127.0.0.1/"))!;
     expect(bad.status).toBe(400);
     expect(consoleBrowserAnswer(new URL("http://127.0.0.1/api/console/events"), new Request("http://127.0.0.1/"))).toBeNull();
+  });
+});
+
+describe("the card drives its browser through the relay when the host can't call tools", () => {
+  const relay = (path: string, init?: RequestInit) => relayAnswer(new Request(`http://127.0.0.1:1${path}`, init));
+
+  test("a control token names one account's current browser and runs out", () => {
+    const given = controlToken("fixtureAccount", 600, Date.now())!;
+    expect(given).toMatchObject({ generation: GENERATION, expiresIn: 600 });
+    expect(controlDescriptor("fixtureAccount", given.control)?.generation).toBe(GENERATION);
+    expect(controlDescriptor("otherAccount", given.control)).toBeNull();
+    expect(controlDescriptor("fixtureAccount", `${given.control.slice(0, -2)}xx`)).toBeNull();
+    expect(controlDescriptor("fixtureAccount", given.control, Date.now() + 601_000)).toBeNull();
+    expect(controlToken("nobody")).toBeNull();
+  });
+
+  test("state comes back without the stream, and a missing or wrong control is refused", async () => {
+    const { control } = controlToken("fixtureAccount")!;
+    const ok = await relay(`/browserState?account=fixtureAccount&control=${control}`);
+    expect(ok.status).toBe(200);
+    const body = (await ok.json()) as { view: Record<string, unknown> };
+    expect(body.view).toMatchObject({ account: "fixtureAccount", generation: GENERATION });
+    expect("stream" in body.view).toBe(false);
+    expect((await relay("/browserState?account=fixtureAccount")).status).toBe(403);
+    expect((await relay(`/browserState?account=otherAccount&control=${control}`)).status).toBe(403);
+  });
+
+  test("a click goes through with the current revision and a stale one is refused", async () => {
+    const { control } = controlToken("fixtureAccount")!;
+    const revision = (await viewerState("fixtureAccount")).revision;
+    const before = fake.inputs.length;
+    const stale = await relay(`/browserInput?account=fixtureAccount&control=${control}`, { method: "POST", body: JSON.stringify({ revision: "f".repeat(64), event: { type: "click", x: 2, y: 3 } }) });
+    expect(stale.status).toBe(409);
+    expect(((await stale.json()) as { error: string }).error).toBe("browserStateChanged");
+    const sent = await relay(`/browserInput?account=fixtureAccount&control=${control}`, { method: "POST", body: JSON.stringify({ revision, event: { type: "click", x: 2, y: 3 } }) });
+    expect(sent.status).toBe(200);
+    expect(fake.inputs.length).toBe(before + 1);
+  });
+
+  test("the stream opens from the control alone, with a fresh ticket each time", async () => {
+    const { control } = controlToken("fixtureAccount")!;
+    for (let round = 0; round < 2; round++) {
+      const response = await relay(`/browserStream?account=fixtureAccount&control=${control}`);
+      expect(response.status).toBe(200);
+      const reader = response.body!.getReader();
+      expect(new TextDecoder().decode((await reader.read()).value)).toBe(PART);
+      await reader.cancel().catch(() => {});
+    }
   });
 });

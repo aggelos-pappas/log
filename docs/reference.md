@@ -5,7 +5,7 @@ Generated from the code by `bun run docs:build`, so it always matches what `log`
 <!-- surface:start · written by `bun run docs:build` from the code. Not edited by hand. -->
 ## Commands, MCP tools and hooks
 
-log-cli is platform-agnostic: 8 platforms so far, Facebook (22 commands of its own), X (21 commands of its own), Reddit (5 commands of its own), Discord (14 commands of its own), LinkedIn (12 commands of its own), Slack (9 commands of its own), Instagram (6 commands of its own), TikTok (6 commands of its own), and a new one is made by `log new platform <name>` (rule 83). A command that acts on one platform names it first, `log <platform> <command> …` (`log facebook listings`, `log twitter session`, `log reddit session`, `log discord session`, `log linkedin session`, `log slack session`, `log instagram session`, `log tiktok session`), in every form; one that works on any platform takes none (the Platform column, rule 63).
+log-cli is platform-agnostic: 10 platforms so far, Facebook (22 commands of its own), X (21 commands of its own), Reddit (5 commands of its own), Discord (16 commands of its own), LinkedIn (12 commands of its own), Slack (9 commands of its own), Instagram (7 commands of its own), TikTok (6 commands of its own), YouTube (4 commands of its own), Fiverr (1 command of its own), and a new one is made by `log new platform <name>` (rule 83). A command that acts on one platform names it first, `log <platform> <command> …` (`log facebook listings`, `log twitter session`, `log reddit session`, `log discord session`, `log linkedin session`, `log slack session`, `log instagram session`, `log tiktok session`, `log youtube session`, `log fiverr session`), in every form; one that works on any platform takes none (the Platform column, rule 63).
 Each command runs on the platform's direct API first where it has one, and on the account's browser otherwise (the Engine and Browser columns). log-cli is browser-agnostic too: each account's browser is a driver (AdsPower first, Camoufox kept, more browser providers to come), and every driver opens through the same gates.
 Every command is a CLI command (`log [<platform>] <command>`) and, unless it only works in a terminal, an MCP tool on the `log` server (Facebook's take the command's name, every other platform's start with the platform: `twitterReply`, `redditSessionCheck`).
 The same hooks fire whether it runs from a shell or over MCP, and both write the same live log, `~/.logCli/mcp/<day>.log`.
@@ -38,9 +38,9 @@ flowchart LR
   e_reverseChud --> api
   p_reddit -->|"browser: the any-platform commands"| b_reddit["Reddit's browser path: no proxy: this machine's own exit, the profile's timezone follows it (rule 84)"]
   b_reddit --> drivers
-  p_discord["Discord (DISCORD): 14 commands of its own"]
+  p_discord["Discord (DISCORD): 16 commands of its own"]
   accounts --> p_discord
-  p_discord -->|"direct API: discord session, discord secrets, discord chats, discord servers, discord channels, discord posts, discord search, discord read, discord watch, discord send, discord delete, discord friend, discord react, discord voice"| e_endcord["endcord (vendor/endcord): the saved session, a governor per account"]
+  p_discord -->|"direct API: discord session, discord secrets, discord chats, discord servers, discord channels, discord away, discord room, discord posts, discord search, discord read, discord watch, discord send, discord delete, discord friend, discord react, discord voice"| e_endcord["endcord (vendor/endcord): the saved session, a governor per account"]
   e_endcord --> api
   p_discord -->|"browser: the any-platform commands"| b_discord["Discord's browser path: no proxy: this machine's own exit, the profile's timezone follows it (rule 84)"]
   b_discord --> drivers
@@ -56,9 +56,9 @@ flowchart LR
   e_gabrielSlack --> api
   p_slack -->|"browser: the any-platform commands"| b_slack["Slack's browser path: no proxy: this machine's own exit, the profile's timezone follows it (rule 84)"]
   b_slack --> drivers
-  p_instagram["Instagram (INSTAGRAM): 6 commands of its own"]
+  p_instagram["Instagram (INSTAGRAM): 7 commands of its own"]
   accounts --> p_instagram
-  p_instagram -->|"direct API: instagram session, instagram dms, instagram send, instagram watch, instagram react, instagram voice"| e_instagrapi["instagrapi (vendor/instagrapi): the saved session, a governor per account"]
+  p_instagram -->|"direct API: instagram session, instagram dms, instagram send, instagram watch, instagram post, instagram react, instagram voice"| e_instagrapi["instagrapi (vendor/instagrapi): the saved session, a governor per account"]
   e_instagrapi --> api
   p_instagram -->|"browser: the any-platform commands"| b_instagram["Instagram's browser path: no proxy: this machine's own exit, the profile's timezone follows it (rule 84)"]
   b_instagram --> drivers
@@ -72,6 +72,22 @@ flowchart LR
   e_tiktokApi__curl_cffi__TikTok_Studio_calls_ --> api
   p_tiktok -->|"browser: the any-platform commands"| b_tiktok["TikTok's browser path: no proxy: this machine's own exit, the profile's timezone follows it (rule 84)"]
   b_tiktok --> drivers
+  p_youtube["YouTube (YOUTUBE): 4 commands of its own"]
+  accounts --> p_youtube
+  p_youtube -->|"direct API: youtube session, youtube post, youtube delete, youtube cookies"| e_youtubeApi__curl_cffi__YouTube_Studio_calls_["youtubeApi (curl_cffi, YouTube Studio calls)"]
+  e_youtubeApi__curl_cffi__YouTube_Studio_calls_ --> api
+  p_youtube -->|"direct API: youtube session, youtube post, youtube delete, youtube cookies"| e_youtubeApi__curl_cffi__for_the_session_check__then_the_youtubeDelete_browser_flow["youtubeApi (curl_cffi) for the session check, then the youtubeDelete browser flow"]
+  e_youtubeApi__curl_cffi__for_the_session_check__then_the_youtubeDelete_browser_flow --> api
+  p_youtube -->|"direct API: youtube session, youtube post, youtube delete, youtube cookies"| e_youtubeApi__curl_cffi__for_the_session_check__then_the_youtubePublish_browser_flow["youtubeApi (curl_cffi) for the session check, then the youtubePublish browser flow"]
+  e_youtubeApi__curl_cffi__for_the_session_check__then_the_youtubePublish_browser_flow --> api
+  p_youtube -->|"browser: the any-platform commands"| b_youtube["YouTube's browser path: no proxy: this machine's own exit, the profile's timezone follows it (rule 84)"]
+  b_youtube --> drivers
+  p_fiverr["Fiverr (FIVERR): 1 command of its own"]
+  accounts --> p_fiverr
+  p_fiverr -->|"direct API: fiverr session"| e_no_client_vendored_yet["no client vendored yet"]
+  e_no_client_vendored_yet --> api
+  p_fiverr -->|"browser: the any-platform commands"| b_fiverr["Fiverr's browser path: no proxy: this machine's own exit, the profile's timezone follows it (rule 84)"]
+  b_fiverr --> drivers
   anyB["Any platform with a browser path: inspect, flow, #lt;platform#gt; warmup"]
   anyB --> b_facebook
   anyB --> b_reddit
@@ -80,6 +96,8 @@ flowchart LR
   anyB --> b_slack
   anyB --> b_instagram
   anyB --> b_tiktok
+  anyB --> b_youtube
+  anyB --> b_fiverr
   anyN["Any platform, no browser: launch, setup, console, credentials, adsPower, localAccount, accounts, proxy, errors, graph, capture, router, runs, storage, version, update, models, relate, people, network, timing, tool, inbox, harness, media, browsers, browser, report, job, voice, search, index, facts, memory, runtime, memelord, treg, balance, governor, sessions, chats, messages, watchers, voiceNotes, clone, transcribe, new, saidBy"]
   anyN -.-> accounts
   newP["log new platform name: one more platform, wired whole (rule 83)"] -.-> accounts
@@ -96,15 +114,17 @@ log-cli is browser-agnostic: each account's browser is a driver picked from the 
 flowchart LR
   accounts["Account store socialAccounts: platform, browserDriver, adsPowerProfileId"]
   pick{"driverNameOf"}
-  gates["Every driver: the proxy gate (Facebook: a proxy in the home country, rule 12. Reddit, Discord, LinkedIn, Slack, Instagram, TikTok: no proxy, rule 84), self-check, HAR, human mouse (rules 17, 22, 32)"]
+  gates["Every driver: the proxy gate (Facebook: a proxy in the home country, rule 12. Reddit, Discord, LinkedIn, Slack, Instagram, TikTok, YouTube, Fiverr: no proxy, rule 84), self-check, HAR, human mouse (rules 17, 22, 32)"]
   session["One Playwright context: python/browser/browserDriver.py"]
   accounts --> pick
   pick -->|"browserDriver camoufox, or nothing set"| d_camoufox["camoufox"]
   pick -->|"a linked profile, or browserDriver adsPower"| d_adsPower["adsPower"]
   pick -->|"browserDriver brave, or LOG_BROWSER_DRIVER=brave"| d_brave["brave"]
+  pick -->|"browserDriver camouwolf, or LOG_BROWSER_DRIVER=camouwolf"| d_camouwolf["camouwolf"]
   d_camoufox --> gates
   d_adsPower --> gates
   d_brave --> gates
+  d_camouwolf --> gates
   more["Next browser provider: one more driver (src/browser/name), rule 44"] -.-> gates
   gates --> session
   account["On the account's browser: facebook host, inspect, flow, #lt;platform#gt; warmup, facebook join, facebook read, facebook poll, facebook check, reddit read, discord read, slack read"]
@@ -116,20 +136,20 @@ flowchart LR
 
 Source: [`docs/diagrams/browsers.mmd`](diagrams/browsers.mmd).
 
-- **The account's browser, through the driver:** `facebook host`, `inspect`, `flow`, `<platform> warmup`, `facebook join`, `facebook read`, `facebook poll`, `facebook check`, `reddit read`, `discord read`, `slack read`. They run on whichever browser the account uses: whatever `socialAccounts.browserDriver` names (Camoufox, AdsPower, Brave), else AdsPower when it has a linked profile (`socialAccounts.adsPowerProfileId`), else `LOG_BROWSER_DRIVER`, else Camoufox.
+- **The account's browser, through the driver:** `facebook host`, `inspect`, `flow`, `<platform> warmup`, `facebook join`, `facebook read`, `facebook poll`, `facebook check`, `reddit read`, `discord read`, `slack read`. They run on whichever browser the account uses: whatever `socialAccounts.browserDriver` names (Camoufox, AdsPower, Brave, Camouwolf), else AdsPower when it has a linked profile (`socialAccounts.adsPowerProfileId`), else `LOG_BROWSER_DRIVER`, else Camoufox.
 - **Camoufox only, not on the driver yet:** `facebook doctor`, `facebook connect`, `facebook profile`, `facebook scan`, `facebook status`, `facebook watch`, `facebook publish`, `facebook campaign`, `discord watch`, `linkedin connect`, `slack watch`, `instagram watch`. They launch Camoufox themselves (facebook-camofox-client's worker, or the publish, connect and profile sessions), so on an AdsPower account they don't open its AdsPower profile. Moving one onto the driver is moving it into `OPENER_ACTIONS` (`src/browser/run`).
-- **No browser:** `launch`, `setup`, `console`, `credentials`, `facebook listings`, `facebook listing`, `facebook accounts`, `facebook account`, `adsPower`, `localAccount`, `accounts`, `facebook lifecycle`, `facebook preflight`, `proxy`, `facebook conversations`, `facebook conversation`, `facebook messenger`, `errors`, `graph`, `capture`, `router`, `runs`, `storage`, `version`, `update`, `models`, `relate`, `people`, `network`, `timing`, `tool`, `inbox`, `harness`, `media`, `browsers`, `browser`, `report`, `job`, `twitter session`, `twitter follows`, `twitter dms`, `twitter chat`, `twitter cookies`, `voice`, `search`, `index`, `facts`, `memory`, `runtime`, `memelord`, `treg`, `balance`, `governor`, `sessions`, `chats`, `messages`, `watchers`, `voiceNotes`, `clone`, `transcribe`, `twitter followers`, `twitter posts`, `twitter own`, `twitter notifications`, `twitter reply`, `twitter quote`, `twitter post`, `twitter like`, `twitter list`, `twitter repost`, `twitter delete`, `twitter follow`, `twitter dm`, `twitter react`, `twitter queue`, `new`, `reddit session`, `reddit post`, `reddit reply`, `reddit vote`, `discord session`, `discord secrets`, `discord chats`, `discord servers`, `discord channels`, `discord posts`, `discord search`, `discord send`, `discord delete`, `discord friend`, `discord react`, `discord voice`, `linkedin session`, `linkedin cookies`, `linkedin post`, `linkedin delete`, `linkedin suggestions`, `linkedin like`, `linkedin repost`, `linkedin message`, `linkedin inbox`, `linkedin posts`, `linkedin messages`, `slack session`, `slack workspaces`, `slack chats`, `slack send`, `slack cookies`, `slack react`, `slack voice`, `instagram session`, `instagram dms`, `instagram send`, `instagram react`, `instagram voice`, `twitter voice`, `tiktok session`, `saidBy`, `tiktok stats`, `tiktok post`, `tiktok delete`, `tiktok search`, `tiktok scrape`.
+- **No browser:** `launch`, `setup`, `console`, `credentials`, `facebook listings`, `facebook listing`, `facebook accounts`, `facebook account`, `adsPower`, `localAccount`, `accounts`, `facebook lifecycle`, `facebook preflight`, `proxy`, `facebook conversations`, `facebook conversation`, `facebook messenger`, `errors`, `graph`, `capture`, `router`, `runs`, `storage`, `version`, `update`, `models`, `relate`, `people`, `network`, `timing`, `tool`, `inbox`, `harness`, `media`, `browsers`, `browser`, `report`, `job`, `twitter session`, `twitter follows`, `twitter dms`, `twitter chat`, `twitter cookies`, `voice`, `search`, `index`, `facts`, `memory`, `runtime`, `memelord`, `treg`, `balance`, `governor`, `sessions`, `chats`, `messages`, `watchers`, `voiceNotes`, `clone`, `transcribe`, `twitter followers`, `twitter posts`, `twitter own`, `twitter notifications`, `twitter reply`, `twitter quote`, `twitter post`, `twitter like`, `twitter list`, `twitter repost`, `twitter delete`, `twitter follow`, `twitter dm`, `twitter react`, `twitter queue`, `new`, `reddit session`, `reddit post`, `reddit reply`, `reddit vote`, `discord session`, `discord secrets`, `discord chats`, `discord servers`, `discord channels`, `discord away`, `discord room`, `discord posts`, `discord search`, `discord send`, `discord delete`, `discord friend`, `discord react`, `discord voice`, `linkedin session`, `linkedin cookies`, `linkedin post`, `linkedin delete`, `linkedin suggestions`, `linkedin like`, `linkedin repost`, `linkedin message`, `linkedin inbox`, `linkedin posts`, `linkedin messages`, `slack session`, `slack workspaces`, `slack chats`, `slack send`, `slack cookies`, `slack react`, `slack voice`, `instagram session`, `instagram dms`, `instagram send`, `instagram post`, `instagram react`, `instagram voice`, `twitter voice`, `tiktok session`, `saidBy`, `tiktok stats`, `tiktok post`, `tiktok delete`, `tiktok search`, `tiktok scrape`, `youtube session`, `youtube post`, `youtube delete`, `youtube cookies`, `fiverr session`.
 - **No browser path at all:** X. Its accounts run on the direct API only (rule 80).
 
 Each browser's capabilities, built or not: [`docs/browsers.md`](browsers.md) (generated, `bun run check:browsers`). AdsPower's setup: [`docs/adsPower.md`](adsPower.md).
 
 ### Engines: the direct API first, the browser behind it
 
-A command on the direct-API engine calls the platform's internal API with the account's saved session, paced by its own governor, and opens no browser. Each platform has its own vendored client: Facebook through fbk (`vendor/fbk`), X through twikit (`vendor/twikit`), Reddit through reverseChud (`vendor/reverseChud`), Discord through endcord (`vendor/endcord`), LinkedIn through openLinkedinApi (`vendor/openLinkedinApi`), Slack through gabrielSlack (`vendor/gabrielSlack`), Instagram through instagrapi (`vendor/instagrapi`), TikTok through shared inspect browser (`vendor/shared inspect browser`), bundled omkarcloud/tiktok-scraper (`vendor/bundled omkarcloud/tiktok-scraper`), tiktokApi (curl_cffi, TikTok Studio calls) (`vendor/tiktokApi (curl_cffi, TikTok Studio calls)`). Every one reaches the network through one pinned browser-impersonating session: curl_cffi for the Python clients (`check:twikitTransport`), wreq-js for reverseChud (`check:reverseChudTransport`). Which engine runs each command is code (`DIRECT_ROUTES` and `commandEngine` in `src/directApi/engine`), and this section, the Engine column and every MCP tool's description are generated from it (10 clients, 72 commands).
+A command on the direct-API engine calls the platform's internal API with the account's saved session, paced by its own governor, and opens no browser. Each platform has its own vendored client: Facebook through fbk (`vendor/fbk`), X through twikit (`vendor/twikit`), Reddit through reverseChud (`vendor/reverseChud`), Discord through endcord (`vendor/endcord`), LinkedIn through openLinkedinApi (`vendor/openLinkedinApi`), Slack through gabrielSlack (`vendor/gabrielSlack`), Instagram through instagrapi (`vendor/instagrapi`), TikTok through shared inspect browser (`vendor/shared inspect browser`), bundled omkarcloud/tiktok-scraper (`vendor/bundled omkarcloud/tiktok-scraper`), tiktokApi (curl_cffi, TikTok Studio calls) (`vendor/tiktokApi (curl_cffi, TikTok Studio calls)`), YouTube through youtubeApi (curl_cffi, YouTube Studio calls) (`vendor/youtubeApi (curl_cffi, YouTube Studio calls)`), youtubeApi (curl_cffi) for the session check, then the youtubeDelete browser flow (`vendor/youtubeApi (curl_cffi) for the session check, then the youtubeDelete browser flow`), youtubeApi (curl_cffi) for the session check, then the youtubePublish browser flow (`vendor/youtubeApi (curl_cffi) for the session check, then the youtubePublish browser flow`), Fiverr through no client vendored yet (`vendor/no client vendored yet`). Every one reaches the network through one pinned browser-impersonating session: curl_cffi for the Python clients (`check:twikitTransport`), wreq-js for reverseChud (`check:reverseChudTransport`). Which engine runs each command is code (`DIRECT_ROUTES` and `commandEngine` in `src/directApi/engine`), and this section, the Engine column and every MCP tool's description are generated from it (14 clients, 80 commands).
 
 **Facebook.** Facebook's own page decides, not accountStatus: loggedIn reads; checkpoint stops and deactivates the account; loggedOut or accountWarning hands over to the browser path. Each account has its own governor (gaps of 4 s or more, 120 an hour, 500 a day, 40 writes a day, a 15-minute pause on a soft block, 6 hours on a checkpoint) and its result is written to socialAccounts.sessionState.
 
-- `log facebook read`: the direct-API engine first (fbk groups.feed_read, no browser) for read group without --live on a numeric group id, when the account has a saved c_user + xs session, a proxy in its home country and is inside its hours (--bypass skips the hours).
+- `log facebook read`: the direct-API engine first (fbk groups.feed_read, no browser) for read group without --live on a numeric group id, when the account has a saved c_user + xs session, a proxy in its home country.
 
 **X.** X's own answer decides: the session check's HTTP status first (401 or 403 is loggedOut, 200 or 404 loggedIn), then the call's own answer, read into one event (sent, dropped, throttled, dailyLimit, gone, automated, duplicate, sessionDead, restricted). Each account has its own governor under ~/.logCli/twitter/<account> (sends count as writes, 240 a day), refreshed cookies are merged back into its account row, and the session state is written to socialAccounts.sessionState.
 
@@ -170,6 +190,8 @@ A command on the direct-API engine calls the platform's internal API with the ac
 - `log discord chats`: the direct-API engine only (endcord, vendored in vendor/endcord, messages.get_dms for the chats (the DMs and group DMs); no browser).
 - `log discord servers`: the direct-API engine only (endcord, vendored in vendor/endcord, account.get_guilds for the servers (the servers the account is in); no browser).
 - `log discord channels`: the direct-API engine only (endcord, vendored in vendor/endcord, messages.get_channels for the channels (one server, by category and kind); no browser).
+- `log discord away`: the direct-API engine only (endcord, vendored in vendor/endcord, messages.get_channels for the away add (the server list and that server's channels, to find the room) and away look (each listed room's latest messages); on, off, status and remove touch only log.db; no browser).
+- `log discord room`: the direct-API engine only (endcord, vendored in vendor/endcord, gateway.voice.Gateway for the room join --live (the server list and that server's channels to find the voice channel, then the watch's gateway asks for the room and the voice connection opens with the microphone off), room leave --live and room status; no browser).
 - `log discord posts`: the direct-API engine only (endcord, vendored in vendor/endcord, messages.get_threads for the posts (a forum or media channel, threads/search); no browser).
 - `log discord search`: the direct-API engine only (endcord, vendored in vendor/endcord, messages.search for the search (a whole server, messages/search); no browser).
 - `log discord read`: the direct-API engine only (endcord, vendored in vendor/endcord, messages.get_messages for the read (a chat or channel, paged with before); no browser).
@@ -213,6 +235,7 @@ A command on the direct-API engine calls the platform's internal API with the ac
 - `log instagram dms`: the direct-API engine only (instagrapi, vendored in vendor/instagrapi, messages.direct_threads for the dms (the inbox, or one thread with --with); no browser).
 - `log instagram send`: the direct-API engine only (instagrapi, vendored in vendor/instagrapi, messages.direct_send for the send --live (text one message per line, and --photo through direct_send_photo); no browser).
 - `log instagram watch`: the direct-API engine only (instagrapi, vendored in vendor/instagrapi, websocket.realtime_connect for the watch (Instagram pushes each DM over its realtime MQTT, edge-mqtt.facebook.com, nothing polled); no browser).
+- `log instagram post`: the direct-API engine only (instagrapi, vendored in vendor/instagrapi, posts.clip_upload for the post --live (a Reel: upload_settings, rupload_igvideo, the cover through photo_rupload, then media/configure_to_clips); no browser).
 - `log instagram react`: the direct-API engine only (instagrapi, vendored in vendor/instagrapi, messages.direct_send_reaction for the react --live (--remove takes it off); no browser).
 - `log instagram voice`: the direct-API engine only (instagrapi, vendored in vendor/instagrapi, messages.direct_send_voice for the voice --live (a voice note in the voice cloned from the owner, its upload on curl_cffi); no browser).
 
@@ -223,6 +246,17 @@ A command on the direct-API engine calls the platform's internal API with the ac
 - `log tiktok post`: the direct-API engine only (tiktokApi (curl_cffi, TikTok Studio calls), vendored in vendor/tiktokApi (curl_cffi, TikTok Studio calls), posts.post for the post --live (upload/auth, ApplyUploadInner signed AWS4, the video to TikTok storage, then project/post/v1); no browser).
 - `log tiktok delete`: the direct-API engine only (tiktokApi (curl_cffi, TikTok Studio calls), vendored in vendor/tiktokApi (curl_cffi, TikTok Studio calls), posts.deletePost for the delete --live (post/edit/v1 with delete_type 1); no browser).
 
+**YouTube.** YouTube's own answer decides. Each account has its own governor under ~/.logCli/youtube/<account>, refreshed cookies are merged back into its account row, and the session state is written to socialAccounts.sessionState.
+
+- `log youtube session`: the direct-API engine only (youtubeApi (curl_cffi, YouTube Studio calls), vendored in vendor/youtubeApi (curl_cffi, YouTube Studio calls), account.ping for the session check (studio.youtube.com/ config, then creator/get_creator_channels signed with SAPISIDHASH); no browser).
+- `log youtube post`: the direct-API engine only (youtubeApi (curl_cffi) for the session check, then the youtubePublish browser flow, vendored in vendor/youtubeApi (curl_cffi) for the session check, then the youtubePublish browser flow, posts.ping for the post --live (checks the session on the direct-API engine, then publishes the video in the account own browser through the youtubePublish flow, so Studio makes the BotGuard-signed calls); no browser).
+- `log youtube delete`: the direct-API engine only (youtubeApi (curl_cffi) for the session check, then the youtubeDelete browser flow, vendored in vendor/youtubeApi (curl_cffi) for the session check, then the youtubeDelete browser flow, posts.ping for the delete --live (checks the session on the direct-API engine, then deletes the video in the account own browser through the youtubeDelete flow); no browser).
+- `log youtube cookies`: the direct-API engine only (youtubeApi (curl_cffi, YouTube Studio calls), vendored in vendor/youtubeApi (curl_cffi, YouTube Studio calls), account.ping for the cookies save (the cookies are checked with YouTube Studio before they are saved); no browser).
+
+**Fiverr.** Fiverr's own answer decides. Each account has its own governor under ~/.logCli/fiverr/<account>, refreshed cookies are merged back into its account row, and the session state is written to socialAccounts.sessionState.
+
+- `log fiverr session`: the direct-API engine only (no client vendored yet, vendored in vendor/no client vendored yet, account.ping for the session check; no browser).
+
 ### How a call reaches log-cli
 
 From a shell or over MCP, both run the same commands through `runCli`, write the same live log, and pass through the same hooks. `commandEngine` sends each command to the platform's direct API or to the account's browser.
@@ -232,12 +266,12 @@ flowchart LR
   agent["Agent (Claude Code, Codex)"]
   owner["the owner, in a terminal"]
   shell["Bash / PowerShell / Monitor"]
-  mcp["MCP server log: 323 command tools + saved flows"]
+  mcp["MCP server log: 348 command tools + saved flows"]
   bin["bin/log.ts"]
-  runCli["runCli: 146 commands (COMMANDS)"]
+  runCli["runCli: 154 commands (COMMANDS)"]
   live[("~/.logCli/mcp/day.log: the live log")]
   engine{"commandEngine: DIRECT_ROUTES"}
-  direct["Direct-API engine: fbk, twikit, reverseChud, endcord, openLinkedinApi, gabrielSlack, instagrapi, shared inspect browser, bundled omkarcloud/tiktok-scraper, tiktokApi (curl_cffi, TikTok Studio calls) (vendor/), the account's saved session, a governor per account"]
+  direct["Direct-API engine: fbk, twikit, reverseChud, endcord, openLinkedinApi, gabrielSlack, instagrapi, shared inspect browser, bundled omkarcloud/tiktok-scraper, tiktokApi (curl_cffi, TikTok Studio calls), youtubeApi (curl_cffi, YouTube Studio calls), youtubeApi (curl_cffi) for the session check, then the youtubeDelete browser flow, youtubeApi (curl_cffi) for the session check, then the youtubePublish browser flow, no client vendored yet (vendor/), the account's saved session, a governor per account"]
   browser["The account's browser (one per day, rule 35)"]
   api["The platform's internal API: its answer decides (rule 73)"]
   accounts[("Account store: socialAccounts.sessionState, refreshed cookies")]
@@ -287,46 +321,46 @@ Source: [`docs/diagrams/surface.mmd`](diagrams/surface.mmd).
 
 ### Every command
 
-Every command also takes `--proxyMs <ms>` (this run's proxy speed limit, rule 33). `--live` acts on the platform and over MCP needs `confirmLive: true`; `--bypass` needs `confirmBypass: true` (rules 8, 10, 20).
+Every command also takes `--proxyMs <ms>` (this run's proxy speed limit, rule 33). `--live` acts on the platform and over MCP needs `confirmLive: true` (rules 8, 10).
 
 | Command | What it does | Platform | Flags | Engine | Browser | MCP tool | Hooks: shell · MCP | Live log | Rules |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | [`log launch`](#log-launch) | Start here: a guided menu to set log up (platforms, sign-ins, the account's browser and extensions), add an account, sign it in, check it and connect your agent | any (none) | `--setup` `--json` | none | none | terminal only: prompts in a terminal (Clack). Call the commands it wraps directly. | PreToolUse, PostToolUse · n/a | no | 30, 38, 39, 40, 41 |
 | [`log setup`](#log-setup) | Set up everything an agent can set up in one pass: wire the agent harnesses, set local account defaults, and name the exact sign-ins only you can finish | any (none) | `[--json]` `[--dryRun]` `[--platforms <list,…>]` `[--extensions <list,…>]` `[--harnesses <list,…>]` `[--config <file>]` | none | none | `setup` | PreToolUse, PostToolUse · PostToolUse | no | 8, 30, 47, 163, 30, 38, 39, 40, 41 |
-| [`log console`](#log-console) | The local console: this machine's status, accounts, usage, events, AI client config and settings, as an interactive terminal console, as JSON per screen, or as the web console served on loopback (--web) | any (none) | `[--web]` `[--port <integer 0..65535>]` `[--noOpen]` `[--json]` `[--platform <facebook|twitter|reddit|discord|linkedin|slack|instagram|tiktok>]` `[--days <1|7|30>]` `[--kind <kind>]` `[--status <recorded|succeeded|failed|unknown>]` `[--page <integer 0..>]` `[--pageSize <integer 1..>]` `[--client <claudeCode|codex|opencode>]` | none | none | `consoleStart`, `consoleConnections`, `consoleUsage`, `consoleEvents`, `consoleAiClients`, `consoleSettings` | PreToolUse, PostToolUse · PostToolUse | no | 47, 134, 163, 168, 172, 30, 38, 39, 40, 41 |
+| [`log console`](#log-console) | The local console: this machine's status, accounts, usage, events, AI client config and settings, as an interactive terminal console, as JSON per screen, or as the web console served on loopback (--web) | any (none) | `[--web]` `[--port <integer 0..65535>]` `[--noOpen]` `[--json]` `[--platform <facebook|twitter|reddit|discord|linkedin|slack|instagram|tiktok|youtube|fiverr>]` `[--days <1|7|30>]` `[--kind <kind>]` `[--status <recorded|succeeded|failed|unknown>]` `[--page <integer 0..>]` `[--pageSize <integer 1..>]` `[--client <claudeCode|codex|opencode>]` | none | none | `consoleStart`, `consoleConnections`, `consoleUsage`, `consoleEvents`, `consoleAiClients`, `consoleSettings` | PreToolUse, PostToolUse · PostToolUse | no | 47, 134, 163, 168, 172, 30, 38, 39, 40, 41 |
 | [`log credentials`](#log-credentials) | A provider's keys on this machine: save them from masked prompts, checked with the provider first, or read the values that are not secret | any (none) | `--provider <adsPower|typesafe|subq|memelord|fishAudio|inworld|treg|jina|assemblyAi|parallel|twoCaptcha|byteful>` `[--host <url>]` `[--homes <CC,CC|all>]` `[--json]` | none | none | `credentialsRead` | PreToolUse, PostToolUse · PostToolUse | no | 41, 47, 163, 164, 172, 30, 38, 39, 40, 41 |
 | [`log facebook listings`](#log-facebook-listings) | Retired (#339): the stored Marketplace listings | `facebook` first | `[--status <DRAFT|READY|PUBLISHING|UNCONFIRMED|FAILED|BLOCKED|REMOVED|ACCOUNT_LOST|REPLACED|ACTIVE|UNDER_REVIEW|DUPLICATE_TAKEDOWN|DELETED_BY_FB|POLICY_VIOLATION|COMMERCE_BAN|CHECKPOINT_REQUIRED|SOLD|RETRY_EXHAUSTED|UNKNOWN>]` `[--account <accountName>]` `[--campaign <campaignId>]` `[--json]` | none | none | `facebookListings` | PreToolUse, PostToolUse · PostToolUse | no | 30, 38, 39, 40, 41 |
-| [`log facebook listing`](#log-facebook-listing) | Retired (#339): one stored listing (listing lint still works) | `facebook` first | `[--json]` `--account <accountName>` `--file <listing.json>` `[--live]` `[--bypass]` `[--now]` `[--apply]` | none | none | `facebookListing`, `facebookListingCreate`, `facebookListingRemove`, `facebookListingRemoveLive`, `facebookListingSweep`, `facebookListingSweepLive`, `facebookListingLint` | PreToolUse, PostToolUse · PostToolUse | no | 35, 30, 38, 39, 40, 41 |
+| [`log facebook listing`](#log-facebook-listing) | Retired (#339): one stored listing (listing lint still works) | `facebook` first | `[--json]` `--account <accountName>` `--file <listing.json>` `[--live]` `[--now]` `[--apply]` | none | none | `facebookListing`, `facebookListingCreate`, `facebookListingRemove`, `facebookListingRemoveLive`, `facebookListingSweep`, `facebookListingSweepLive`, `facebookListingLint` | PreToolUse, PostToolUse · PostToolUse | no | 35, 30, 38, 39, 40, 41 |
 | [`log facebook accounts`](#log-facebook-accounts) | List the FACEBOOK accounts: status, home, proxy, and whether each may run | `facebook` first | `[--json]` | none | none | `facebookAccounts` | PreToolUse, PostToolUse · PostToolUse | no | 30, 38, 39, 40, 41 |
 | [`log facebook account`](#log-facebook-account) | Show one account, or set its status (banned/dead/restricted replace its campaign listings) | `facebook` first | `[--json]` `--from <folder>` `[--reason <text>]` `[--detail <text>]` | none | none | `facebookAccountShow`, `facebookAccountResave`, `facebookAccountResetOpens`, `facebookAccountStatus` | PreToolUse, PostToolUse · PostToolUse | no | 35, 30, 38, 39, 40, 41 |
 | [`log adsPower`](#log-adspower) | AdsPower: Local API status, its profiles, and one profile per saved account (sync) | any (none) | `[--json]` `[--apply]` `[--account <accountName>]` `[--homes <US,IE,…>]` | none | none | `adsPowerStatus`, `adsPowerProfiles`, `adsPowerSync`, `adsPowerSyncLive` | PreToolUse, PostToolUse · PostToolUse | no | 35, 44, 30, 38, 39, 40, 41 |
-| [`log localAccount`](#log-localaccount) | Accounts kept in the local account file: add one, with the account's browser profile, or list them | any (none) | `--platform <facebook|twitter|reddit|discord|linkedin|slack|instagram|tiktok>` `--account <accountName>` `[--browser <camoufox|adsPower|brave>]` `[--adsPower <profileId>]` `[--proxy <url>]` `[--home <CC>]` `[--city <city>]` `[--json]` | none | none | `localAccountAdd`, `localAccountList` | PreToolUse, PostToolUse · PostToolUse | no | 35, 44, 30, 38, 39, 40, 41 |
+| [`log localAccount`](#log-localaccount) | Accounts kept in the local account file: add one, with the account's browser profile, or list them | any (none) | `--platform <facebook|twitter|reddit|discord|linkedin|slack|instagram|tiktok|youtube|fiverr>` `--account <accountName>` `[--browser <camoufox|adsPower|brave|camouwolf>]` `[--adsPower <profileId>]` `[--proxy <url>]` `[--home <CC>]` `[--city <city>]` `[--json]` | none | none | `localAccountAdd`, `localAccountList` | PreToolUse, PostToolUse · PostToolUse | no | 35, 44, 30, 38, 39, 40, 41 |
 | [`log accounts`](#log-accounts) | Every social account in this workspace with its platform, status and session state, the list the hosted accountsList answers | any (none) | `[--limit <integer 1..200>]` `[--cursor <n>]` `[--json]` | none | none | `accountsList` | PreToolUse, PostToolUse · PostToolUse | no | 154, 163, 172, 30, 38, 39, 40, 41 |
 | [`log facebook lifecycle`](#log-facebook-lifecycle) | Each account's place in its lifecycle (rule 35): status, state, what onboarding has left; `states` prints the machine | `facebook` first | `[--account <name>]` `[--json]` `[--write]` | none | none | `facebookLifecycle`, `facebookLifecycleStates`, `facebookLifecycleStatesLive` | PreToolUse, PostToolUse · PostToolUse | no | 35, 30, 38, 39, 40, 41 |
-| [`log facebook preflight`](#log-facebook-preflight) | Before any browser opens, check each account will get through: home timezone, hours, proxy speed and country, the account's browser and its kernel, launches and host opens left, no session left open, its picture on disk | `facebook` first | `[--account <accountName>]` `[--homes <US,CA,…>]` `[--noProxy]` `[--apply]` `[--json]` | none | none | `facebookPreflight`, `facebookPreflightLive` | PreToolUse, PostToolUse · PostToolUse | no | 35, 79, 30, 38, 39, 40, 41 |
+| [`log facebook preflight`](#log-facebook-preflight) | Before any browser opens, check each account will get through: home timezone, proxy speed and country, the account's browser and its kernel, launches and host opens left, no session left open, its picture on disk | `facebook` first | `[--account <accountName>]` `[--homes <US,CA,…>]` `[--noProxy]` `[--apply]` `[--json]` | none | none | `facebookPreflight`, `facebookPreflightLive` | PreToolUse, PostToolUse · PostToolUse | no | 35, 79, 30, 38, 39, 40, 41 |
 | [`log facebook doctor`](#log-facebook-doctor) | Check python, facebook-camofox-client, Camoufox, the accounts, and which accounts may run | `facebook` first | `[--json]` | browser | Camoufox only | `facebookDoctor` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 35, 30, 38, 39, 40, 41 |
-| [`log facebook connect`](#log-facebook-connect) | Sign a Facebook account in through its proxy (the connect machine), save its cookies | `facebook` first | `--account <accountName>` `[--wait <integer 10..1800>]` `[--noPrompt]` `[--bypass]` `[--now]` | browser | Camoufox only | `facebookConnect` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 35, 73, 30, 38, 39, 40, 41 |
-| [`log facebook profile`](#log-facebook-profile) | Set an account's profile picture and cover photo from its account record (dry run unless --live, rule 35) | `facebook` first | `--account <accountName>` `[--live]` `[--bypass]` `[--json]` | browser | Camoufox only | `facebookProfileSetup`, `facebookProfileSetupLive` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 8, 35, 73, 30, 38, 39, 40, 41 |
-| [`log facebook host`](#log-facebook-host) | Run an account's lifecycle in ONE browser kept open for its day, resuming where it left (rule 35); send it events; read its progress | `facebook` first | `[--account <accountName>]` `[--live]` `[--likes]` `[--bypass]` `[--now]` `[--gapSeconds <integer 0..36000>]` `[--watchMinutes <integer 0..600>]` | browser | the account's | `facebookHostStart`, `facebookHostStartLive`, `facebookHostSend`, `facebookHostStatus` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 35, 73, 79, 30, 38, 39, 40, 41 |
-| [`log inspect`](#log-inspect) | Drive the account's browser, gated and headed, a step at a time: each step's snapshot, screenshot, HAR and rea, recorded as it happens (rule 29) | any (none) | `[--account <accountName>]` `[--url <the platform's own page>]` `[--bypass]` `[--now]` `[--noIdleMouse]` `[--detach]` `[--goal <text>]` `[--window <hidden|visible>]` `[--ownerDriven]` `[--live]` `[--timeout <integer 5..900>]` `[--json]` `[--all]` `[--set <text>]` `[--step <step>]` `[--point <text>]` `[--evidence <text>]` `[--explain <text>]` `[--fixes <integer 1..>]` `[--fix <text>]` | browser | the account's | `inspectStart`, `inspectDo`, `inspectDoLive`, `inspectRead`, `inspectMap`, `inspectGoal`, `inspectFinding`, `inspectSessions` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 8, 35, 19, 26, 29, 30, 73, 30, 38, 39, 40, 41 |
-| [`log flow`](#log-flow) | Recorded inspect runs as flows: docs, an XState machine per flow, run on any account (rule 31) | any (none) | `--name <name>` `[--summary <text>]` `[--rename <key=value>]` `--account <accountName>` `[--set <key=value>]` `[--live]` `[--bypass]` `[--now]` `[--json]` | browser | the account's | `flowFromInspect`, `flowDocs`, `flowList`, `flowShow`, `flowRun`, `flowRunLive` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 29, 31, 35, 73, 79, 30, 38, 39, 40, 41 |
-| [`log <platform> warmup`](#log-platform-warmup) | The warm-up, by platform and activity: `log <platform> warmup reel\|feed\|stages` (the account's browser primed with the activity, each step checked, the outline written) | `<platform>` first | `[--account <a>]` `[--live]` `[--likes]` `[--bypass]` `[--now]` `[--persona]` `[--newPersona]` `[--seed <integer>]` `[--reels <text>]` `[--watch <text>]` `[--skip <number 0..1>]` `[--comments <number 0..1>]` `[--profile <number 0..1>]` `[--posts <text>]` `[--trafficMb <integer 1..>]` `[--only <value,…>]` `[--gapSeconds <number 0..36000>]` `[--lines <integer 1..>]` `[--follow]` `[--seconds <number 1..>]` `[--json]` | browser | the account's | `warmup`, `warmupLive` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 8, 35, 25, 26, 29, 31, 73, 30, 38, 39, 40, 41 |
-| [`log facebook join`](#log-facebook-join) | Retired (#339): joining a Facebook group | `facebook` first | `--account <accountName>` `--group <group url, id or name>` `[--show]` `[--answer]` `[--set <key=value>]` `[--agree]` `[--fill]` `[--submit]` `[--live]` `[--bypass]` `[--json]` | browser | the account's | `facebookJoinGroup`, `facebookJoinGroupLive` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 8, 35, 25, 26, 29, 73, 30, 38, 39, 40, 41 |
-| [`log facebook read`](#log-facebook-read) | Read a Facebook group's newest members as one account, in its open browser, to a file; reading its new posts and comments is retired (#339) | `facebook` first | `--account <accountName>` `--group <group url or id>` `[--scrolls <integer 0..50>]` `[--commentPosts <integer 0..50>]` `[--live]` `[--show]` `[--bypass]` `[--json]` `--count <integer 1..5000>` `[--secondsPerScroll <integer 0..600>]` `[--maxScrolls <integer 0..1000>]` `[--owners]` `--worker` | direct API first | the account's | `facebookReadGroup`, `facebookReadGroupLive`, `facebookReadMembers` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 8, 35, 19, 25, 26, 29, 73, 30, 38, 39, 40, 41 |
-| [`log facebook poll`](#log-facebook-poll) | Retired (#339): polling a Facebook group | `facebook` first | `[--request <jsonObject>]` `[--bypass]` | browser | the account's | `facebookPoll` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 8, 35, 19, 26, 73, 30, 38, 39, 40, 41 |
-| [`log facebook check`](#log-facebook-check) | Retired (#339): the Marketplace account check | `facebook` first | `--account <accountName>` `[--bypass]` `[--json]` | browser | the account's | `facebookCheck` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 8, 35, 19, 29, 73, 30, 38, 39, 40, 41 |
-| [`log facebook scan`](#log-facebook-scan) | Retired (#339): the Selling scan | `facebook` first | `--account <accountName>` `[--json]` `[--bypass]` | browser | Camoufox only | `facebookScan` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 35, 19, 73, 30, 38, 39, 40, 41 |
-| [`log facebook status`](#log-facebook-status) | Open one Marketplace item page live and classify its status | `facebook` first | `--account <accountName>` `[--json]` `[--bypass]` | browser | Camoufox only | `facebookStatus` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 35, 19, 73, 30, 38, 39, 40, 41 |
-| [`log facebook watch`](#log-facebook-watch) | Retired (#339): the listing monitor | `facebook` first | `--account <accountName>` `[--checks <integer 0..>]` `[--interval <number>]` `[--json]` `[--bypass]` | browser | Camoufox only | `facebookWatch` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 35, 73, 30, 38, 39, 40, 41 |
+| [`log facebook connect`](#log-facebook-connect) | Sign a Facebook account in through its proxy (the connect machine), save its cookies | `facebook` first | `--account <accountName>` `[--wait <integer 10..1800>]` `[--noPrompt]` `[--now]` | browser | Camoufox only | `facebookConnect` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 35, 73, 30, 38, 39, 40, 41 |
+| [`log facebook profile`](#log-facebook-profile) | Set an account's profile picture and cover photo from its account record (dry run unless --live, rule 35) | `facebook` first | `--account <accountName>` `[--live]` `[--json]` | browser | Camoufox only | `facebookProfileSetup`, `facebookProfileSetupLive` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 8, 35, 73, 30, 38, 39, 40, 41 |
+| [`log facebook host`](#log-facebook-host) | Run an account's lifecycle in ONE browser kept open for its day, resuming where it left (rule 35); send it events; read its progress | `facebook` first | `[--account <accountName>]` `[--live]` `[--likes]` `[--now]` `[--gapSeconds <integer 0..36000>]` `[--watchMinutes <integer 0..600>]` | browser | the account's | `facebookHostStart`, `facebookHostStartLive`, `facebookHostSend`, `facebookHostStatus` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 35, 73, 79, 30, 38, 39, 40, 41 |
+| [`log inspect`](#log-inspect) | Drive the account's browser, gated and headed, a step at a time: each step's snapshot, screenshot, HAR and rea, recorded as it happens (rule 29) | any (none) | `[--account <accountName>]` `[--url <the platform's own page>]` `[--now]` `[--noIdleMouse]` `[--detach]` `[--goal <text>]` `[--window <hidden|visible>]` `[--ownerDriven]` `[--live]` `[--timeout <integer 5..900>]` `[--json]` `[--all]` `[--set <text>]` `[--step <step>]` `[--point <text>]` `[--evidence <text>]` `[--explain <text>]` `[--fixes <integer 1..>]` `[--fix <text>]` | browser | the account's | `inspectStart`, `inspectDo`, `inspectDoLive`, `inspectRead`, `inspectMap`, `inspectGoal`, `inspectFinding`, `inspectSessions` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 8, 35, 19, 26, 29, 30, 73, 30, 38, 39, 40, 41 |
+| [`log flow`](#log-flow) | Recorded inspect runs as flows: docs, an XState machine per flow, run on any account (rule 31) | any (none) | `--name <name>` `[--summary <text>]` `[--rename <key=value>]` `--account <accountName>` `[--set <key=value>]` `[--live]` `[--now]` `[--json]` | browser | the account's | `flowFromInspect`, `flowDocs`, `flowList`, `flowShow`, `flowRun`, `flowRunLive` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 29, 31, 35, 73, 79, 30, 38, 39, 40, 41 |
+| [`log <platform> warmup`](#log-platform-warmup) | The warm-up, by platform and activity: `log <platform> warmup reel\|feed\|stages` (the account's browser primed with the activity, each step checked, the outline written) | `<platform>` first | `[--account <a>]` `[--live]` `[--likes]` `[--now]` `[--persona]` `[--newPersona]` `[--seed <integer>]` `[--reels <text>]` `[--watch <text>]` `[--skip <number 0..1>]` `[--comments <number 0..1>]` `[--profile <number 0..1>]` `[--posts <text>]` `[--trafficMb <integer 1..>]` `[--only <value,…>]` `[--gapSeconds <number 0..36000>]` `[--lines <integer 1..>]` `[--follow]` `[--seconds <number 1..>]` `[--json]` | browser | the account's | `warmup`, `warmupLive` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 8, 35, 25, 26, 29, 31, 73, 30, 38, 39, 40, 41 |
+| [`log facebook join`](#log-facebook-join) | Retired (#339): joining a Facebook group | `facebook` first | `--account <accountName>` `--group <group url, id or name>` `[--show]` `[--answer]` `[--set <key=value>]` `[--agree]` `[--fill]` `[--submit]` `[--live]` `[--json]` | browser | the account's | `facebookJoinGroup`, `facebookJoinGroupLive` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 8, 35, 25, 26, 29, 73, 30, 38, 39, 40, 41 |
+| [`log facebook read`](#log-facebook-read) | Read a Facebook group's newest members as one account, in its open browser, to a file; reading its new posts and comments is retired (#339) | `facebook` first | `--account <accountName>` `--group <group url or id>` `[--scrolls <integer 0..50>]` `[--commentPosts <integer 0..50>]` `[--live]` `[--show]` `[--json]` `--count <integer 1..5000>` `[--secondsPerScroll <integer 0..600>]` `[--maxScrolls <integer 0..1000>]` `[--owners]` `--worker` | direct API first | the account's | `facebookReadGroup`, `facebookReadGroupLive`, `facebookReadMembers` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 8, 35, 19, 25, 26, 29, 73, 30, 38, 39, 40, 41 |
+| [`log facebook poll`](#log-facebook-poll) | Retired (#339): polling a Facebook group | `facebook` first | `[--request <jsonObject>]` | browser | the account's | `facebookPoll` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 8, 35, 19, 26, 73, 30, 38, 39, 40, 41 |
+| [`log facebook check`](#log-facebook-check) | Retired (#339): the Marketplace account check | `facebook` first | `--account <accountName>` `[--json]` | browser | the account's | `facebookCheck` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 8, 35, 19, 29, 73, 30, 38, 39, 40, 41 |
+| [`log facebook scan`](#log-facebook-scan) | Retired (#339): the Selling scan | `facebook` first | `--account <accountName>` `[--json]` | browser | Camoufox only | `facebookScan` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 35, 19, 73, 30, 38, 39, 40, 41 |
+| [`log facebook status`](#log-facebook-status) | Open one Marketplace item page live and classify its status | `facebook` first | `--account <accountName>` `[--json]` | browser | Camoufox only | `facebookStatus` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 35, 19, 73, 30, 38, 39, 40, 41 |
+| [`log facebook watch`](#log-facebook-watch) | Retired (#339): the listing monitor | `facebook` first | `--account <accountName>` `[--checks <integer 0..>]` `[--interval <number>]` `[--json]` | browser | Camoufox only | `facebookWatch` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 35, 73, 30, 38, 39, 40, 41 |
 | [`log proxy`](#log-proxy) | Check an account's proxy, give it one from a provider (2Captcha, Byteful) in its home city, or see providers' traffic | any (none) | `[--account <accountName>]` `[--json]` `[--missing]` `[--vendor <twoCaptcha|byteful>]` `[--city <city>]` `[--region <state>]` `[--anyCity]` `[--minutes <integer 1..120>]` `[--socks5]` | none | none | `proxyCheck`, `proxyAssign`, `proxyBalance`, `proxyStatic` | PreToolUse, PostToolUse · PostToolUse | no | 35, 41, 30, 38, 39, 40, 41 |
-| [`log facebook publish`](#log-facebook-publish) | Retired (#339): posting a stored listing | `facebook` first | `--listing <agencyListingId>` `[--live]` `[--formUrl <url>]` `[--bypass]` `[--now]` `[--json]` | browser | Camoufox only | `facebookPublish`, `facebookPublishLive` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 8, 35, 19, 73, 30, 38, 39, 40, 41 |
-| [`log facebook campaign`](#log-facebook-campaign) | Retired (#339): Marketplace campaigns | `facebook` first | `--campaign <agencyCampaignId>` `--from <agencyListingId>` `--accounts <integer 1..>` `[--live]` `[--bypass]` `[--json]` | browser | Camoufox only | `facebookCampaignFill`, `facebookCampaignHeal`, `facebookCampaignRun`, `facebookCampaignRunLive`, `facebookCampaignShow` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 35, 30, 38, 39, 40, 41 |
+| [`log facebook publish`](#log-facebook-publish) | Retired (#339): posting a stored listing | `facebook` first | `--listing <agencyListingId>` `[--live]` `[--formUrl <url>]` `[--now]` `[--json]` | browser | Camoufox only | `facebookPublish`, `facebookPublishLive` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 8, 35, 19, 73, 30, 38, 39, 40, 41 |
+| [`log facebook campaign`](#log-facebook-campaign) | Retired (#339): Marketplace campaigns | `facebook` first | `--campaign <agencyCampaignId>` `--from <agencyListingId>` `--accounts <integer 1..>` `[--live]` `[--json]` | browser | Camoufox only | `facebookCampaignFill`, `facebookCampaignHeal`, `facebookCampaignRun`, `facebookCampaignRunLive`, `facebookCampaignShow` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 35, 30, 38, 39, 40, 41 |
 | [`log facebook conversations`](#log-facebook-conversations) | Retired (#339): buyers' Marketplace conversations | `facebook` first | `[--account <name>]` `[--listing <agencyListingId>]` `[--json]` | none | none | `facebookConversations` | PreToolUse, PostToolUse · PostToolUse | no | 30, 38, 39, 40, 41 |
 | [`log facebook conversation`](#log-facebook-conversation) | Retired (#339): one buyer conversation | `facebook` first | `[--json]` `--listing <agencyListingId>` `--account <name>` `--file <threads.json>` | none | none | `facebookConversationShow`, `facebookConversationRead`, `facebookConversationLead`, `facebookConversationLink`, `facebookConversationRecord` | PreToolUse, PostToolUse · PostToolUse | no | 30, 38, 39, 40, 41 |
 | [`log facebook messenger`](#log-facebook-messenger) | Messenger's PIN for the account's encrypted chats: asked in a Clack prompt, saved, never printed | `facebook` first | `--account <accountName>` `--show` | none | none | terminal only: asks the owner for the Messenger PIN in a Clack prompt (masked). The owner runs `log facebook messenger pin --account <a>` in a terminal. | PreToolUse, PostToolUse · n/a | no | 8, 35, 29, 30, 38, 39, 40, 41 |
 | [`log errors`](#log-errors) | List every error code: meaning, retryable, where each machine ends up | any (none) | `[--layer <account|listing|photo|form|captcha|runtime|store|proxyVendor|auth|profile|tool>]` `[--code <code>]` `[--json]` `[--markdown]` | none | none | `errors` | PreToolUse, PostToolUse · PostToolUse | no | 25, 30, 38, 39, 40, 41 |
 | [`log graph`](#log-graph) | Print a machine's states and transitions as a Mermaid diagram | any (none) | none | none | none | `graph` | PreToolUse, PostToolUse · PostToolUse | no | 25, 30, 38, 39, 40, 41 |
-| [`log capture`](#log-capture) | Read a run's raw HAR and scripts with offline rea (any platform or browser driver), settle a run's capture, or build every platform's client docs. No browser. | any (none) | `[--out <dir>]` `[--noRea]` `[--json]` | none | none | `captureHar`, `captureSettle`, `captureDocs` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 19, 26, 73, 30, 38, 39, 40, 41 |
+| [`log capture`](#log-capture) | Read a run's raw HAR and scripts with offline rea (any platform or browser driver), settle a run's capture, or build every platform's client docs. No browser. | any (none) | `[--out <dir>]` `[--noRea]` `[--json]` `[--platform <name>]` | none | none | `captureHar`, `captureSettle`, `captureDocs` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 19, 26, 73, 30, 38, 39, 40, 41 |
 | [`log router`](#log-router) | The prompt router's meaning index | any (none) | `[--apply]` `[--json]` | none | none | `routerIndex` | PreToolUse, PostToolUse · PostToolUse | no | 26, 73, 30, 38, 39, 40, 41 |
 | [`log runs`](#log-runs) | Recorded runs, and pruning the ones rea settled and the request docs hold | any (none) | `[--json]` `[--before <date>]` `[--apply]` | none | none | `runsList`, `runsExchanges`, `runsPrune`, `runsPruneLive`, `runsSpace` | PreToolUse, PostToolUse · PostToolUse | no | 19, 25, 66, 73, 30, 38, 39, 40, 41 |
 | [`log storage`](#log-storage) | Check log.db's sealed secrets and typed tables, and rebuild the tables from events | any (none) | `[--json]` `[--apply]` | none | none | `storageStatus`, `storageVerify`, `storageRebuild`, `storageRebuildLive` | PreToolUse, PostToolUse · PostToolUse | no | 73, 134, 30, 38, 39, 40, 41 |
@@ -334,16 +368,16 @@ Every command also takes `--proxyMs <ms>` (this run's proxy speed limit, rule 33
 | [`log update`](#log-update) | Update log to the newest release and resume what ran | any (none) | `[--to <v>]` `[--track <stable|nightly>]` `[--approvedBy <who>]` `[--apply]` `[--json]` | none | none | `updateLog`, `updateLogLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 73, 167, 30, 38, 39, 40, 41 |
 | [`log models`](#log-models) | Is each pinned local model here | any (none) | `[--approvedBy <who>]` `[--fetch]` `[--json]` | none | none | `models`, `modelsLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 73, 167, 30, 38, 39, 40, 41 |
 | [`log relate`](#log-relate) | The Relate graph of the owner's people, rooms and network | any (none) | `[--json]` `[--owner <text>]` `[--person <text>]` `[--to <h>]` `[--view <person|route|network>]` `[--platform <all|twitter|discord|instagram|slack|reddit|facebook|linkedin>]` `[--state <s>]` `[--cursor <integer 0..>]` `[--quiet]` `[--limit <integer 1..6>]` `[--form <view|genui>]` | none | none | `relateBuild`, `relateStatus`, `relateVerify`, `relateAsk`, `relateMachine`, `relateQuery`, `relateMap` | PreToolUse, PostToolUse · PostToolUse | no | 89, 134, 154, 163, 30, 38, 39, 40, 41 |
-| [`log people`](#log-people) | People across platforms: links, suggestions, cards, facts | any (none) | `[--json]` `[--limit <integer 1..200>]` `[--check]` `[--approvedBy <text>]` `[--name <text>]` `[--evidence <text>]` `[--all]` `[--who <w>]` `[--since <t>]` `[--platform <p>]` | none | none | `people`, `peopleShow`, `peopleSuggest`, `peopleLink`, `peopleUnlink`, `peopleFacts`, `peopleFactsExtract`, `peopleFactsRecall`, `peopleBots`, `peopleDifferent` | PreToolUse, PostToolUse · PostToolUse | no | 30, 89, 134, 154, 163, 30, 38, 39, 40, 41 |
-| [`log network`](#log-network) | The owner's network in log.db | any (none) | `[--from <dir>]` `[--account <handle>]` `[--json]` `[--platform <facebook|twitter|reddit|discord|linkedin|slack|instagram|tiktok>]` | none | none | `networkImport`, `networkStatus` | PreToolUse, PostToolUse · PostToolUse | no | 89, 134, 154, 163, 30, 38, 39, 40, 41 |
+| [`log people`](#log-people) | People across platforms: links, suggestions, cards, facts | any (none) | `[--json]` `[--limit <integer 1..200>]` `[--check]` `[--approvedBy <text>]` `[--name <text>]` `[--evidence <text>]` `[--all]` `[--who <w>]` `[--since <t>]` `[--platform <p>]` `[--reason <text>]` `[--by <who asked>]` `[--person <w>]` `[--threads <integer 1..64>]` `[--noLlm]` `[--again]` `[--group <name>]` `[--followsMe]` `[--notMessaged]` `[--stale]` | none | none | `people`, `peopleShow`, `peopleSuggest`, `peopleLink`, `peopleUnlink`, `peopleFacts`, `peopleFactsExtract`, `peopleFactsRecall`, `peopleHate`, `peopleUnhate`, `peopleHated`, `peopleBots`, `peopleDescribe`, `peopleLabelled`, `peopleDifferent` | PreToolUse, PostToolUse · PostToolUse | no | 30, 89, 134, 154, 163, 30, 38, 39, 40, 41 |
+| [`log network`](#log-network) | The owner's network in log.db | any (none) | `[--from <dir>]` `[--account <handle>]` `[--json]` `[--platform <facebook|twitter|reddit|discord|linkedin|slack|instagram|tiktok|youtube|fiverr>]` | none | none | `networkImport`, `networkStatus` | PreToolUse, PostToolUse · PostToolUse | no | 89, 134, 154, 163, 30, 38, 39, 40, 41 |
 | [`log timing`](#log-timing) | Where the time goes: p50, p95, p99 per tool and stage from log.db, one call as a waterfall, or landed to pushed per platform | any (none) | `[--tool <name>]` `[--hours <number>]` `[--stages <number>]` `[--top <number>]` `[--all]` `[--call <callId>]` `[--turns]` `[--landed]` `[--json]` | none | none | `timing` | PreToolUse, PostToolUse · PostToolUse | no | 26, 73, 165, 30, 38, 39, 40, 41 |
 | [`log tool`](#log-tool) | Turn a one-off into a log tool, and see which tools are used | any (none) | `[--summary <text>]` `[--acts]` `[--flags <a,b,…>]` `[--area <f>]` `[--asks <a,b,…>]` `[--guide <g>]` `[--apply]` `[--json]` `[--days <integer 1..90>]` | none | none | `toolScaffold`, `toolScaffoldLive`, `toolHealth` | PreToolUse, PostToolUse · PostToolUse | no | 30, 73, 163, 165, 30, 38, 39, 40, 41 |
 | [`log inbox`](#log-inbox) | Chat claims and their action log, who is waiting on a reply, what the watchers heard, quiet the push | any (none) | `[--platform <twitter|discord|slack|instagram>]` `[--account <a>]` `[--chat <conversationId|handle>]` `[--event <eventId>]` `[--json]` `--by <who>` `[--limit <integer 1..1000>]` `[--tail <integer 0..60>]` `[--oldest]` `--reader <name>` `--minutes <integer 0..720>` `[--server <id>]` `[--undo]` `[--label <warming|readyToAsk|askedWaiting|friend|client|cold|skip>]` `[--who <w>]` `[--where <s>]` `[--as <warming|readyToAsk|askedWaiting|friend|client|cold|skip>]` `[--apply]` `[--feelings]` | none | none | `inboxClaim`, `inboxRelease`, `inboxResume`, `inboxWaiting`, `inboxPending`, `inboxQuiet`, `inboxIgnore`, `inboxIgnored`, `inboxLabels`, `inboxLabel`, `inboxLabelQueue`, `inboxLabelTeach`, `inboxLabelTrain`, `inboxOutcomes`, `inboxClaims`, `inboxActions` | PreToolUse, PostToolUse · PostToolUse | no | 94, 105, 109, 133, 134, 138, 30, 38, 39, 40, 41 |
 | [`log harness`](#log-harness) | Turn log's hooks, pushes and tools off or on from inside a harness session | any (none) | `--by <who>` `[--json]` | none | none | `harnessOff`, `harnessOn`, `harnessStatus` | PreToolUse, PostToolUse · PostToolUse | no | 8, 30, 47, 167, 30, 38, 39, 40, 41 |
 | [`log media`](#log-media) | Turn every image, meme and video into text any model reads, kept in the .db with a small preview, so replies read what was sent | any (none) | `[--json]` `[--wait <number 0..>]` | none | none | `mediaDescriber`, `mediaDescribe`, `mediaStatus`, `mediaView` | PreToolUse, PostToolUse · PostToolUse | no | 26, 41, 138, 105, 137, 30, 38, 39, 40, 41 |
 | [`log browsers`](#log-browsers) | Where every open browser is: its page, the known page state it sits on, the call that resolves it, and what only the owner can clear (rule 35) | any (none) | `[--json]` | none | none | `browsers` | PreToolUse, PostToolUse · PostToolUse | no | 29, 35, 30, 38, 39, 40, 41 |
-| [`log browser`](#log-browser) | One account's live browser: whether it needs a person to sign in, streamed inline into the chat | any (none) | `--account <accountName>` `[--json]` `[--to <camoufox|brave>]` `[--all]` `[--release]` `[--apply]` `[--approvedBy <who>]` | none | none | `browserView`, `browserMove`, `browserMoveLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 19, 35, 94, 105, 30, 38, 39, 40, 41 |
-| [`log report`](#log-report) | The numbers behind a report, read from log.db only (who messaged an account and how often, or one person's stored profile, by source), for the MCP report view | any (none) | `--source <twitterDmsBySender|dmsBySender|identityProfile|waitingOnYou>` `[--platform <facebook|twitter|reddit|discord|linkedin|slack|instagram|tiktok>]` `[--account <accountName>]` `[--since <dateOrSpan>]` `[--limit <integer 1..200>]` `[--userId <id>]` `[--handle <handle>]` `[--json]` | none | none | `reportData` | PreToolUse, PostToolUse · PostToolUse | no | 134, 154, 160, 30, 38, 39, 40, 41 |
+| [`log browser`](#log-browser) | One account's live browser: whether it needs a person to sign in, streamed inline into the chat | any (none) | `--account <accountName>` `[--json]` `[--to <camoufox|brave|camouwolf>]` `[--all]` `[--release]` `[--apply]` `[--approvedBy <who>]` | none | none | `browserView`, `browserMove`, `browserMoveLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 19, 35, 94, 105, 30, 38, 39, 40, 41 |
+| [`log report`](#log-report) | The numbers behind a report, read from log.db only (who messaged an account and how often, or one person's stored profile, by source), for the MCP report view | any (none) | `--source <twitterDmsBySender|dmsBySender|identityProfile|waitingOnYou>` `[--platform <facebook|twitter|reddit|discord|linkedin|slack|instagram|tiktok|youtube|fiverr>]` `[--account <accountName>]` `[--since <dateOrSpan>]` `[--limit <integer 1..200>]` `[--userId <id>]` `[--handle <handle>]` `[--json]` | none | none | `reportData` | PreToolUse, PostToolUse · PostToolUse | no | 134, 154, 160, 30, 38, 39, 40, 41 |
 | [`log job`](#log-job) | Follow or stop a long MCP run: each runs as a job when it outlasts its call's wait | any (none) | `[--afterLine <integer 0..>]` `[--waitMs <integer 0..>]` `[--json]` | none | none | `jobStatus`, `jobCancel`, `jobList` | PreToolUse, PostToolUse · PostToolUse | no | 8, 26, 35, 30, 38, 39, 40, 41 |
 | [`log twitter session`](#log-twitter-session) | Check that X still accepts an account's saved session, on the direct-API engine, sending nothing; the answer is saved | `twitter` first | `--account <accountName>` `[--json]` | direct API only | none | `twitterSessionCheck`, `twitterSessionWebClient` | PreToolUse, PostToolUse · PostToolUse | no | 35, 26, 73, 105, 94, 30, 38, 39, 40, 41 |
 | [`log twitter follows`](#log-twitter-follows) | Read whether handles follow an X account and it follows them, on the direct-API engine, sending nothing | `twitter` first | `--account <accountName>` `--handles <handle,handle…,…>` `[--json]` | direct API only | none | `twitterFollows` | PreToolUse, PostToolUse · PostToolUse | no | 53, 73, 105, 30, 38, 39, 40, 41 |
@@ -359,12 +393,12 @@ Every command also takes `--proxyMs <ms>` (this run's proxy speed limit, rule 33
 | [`log memelord`](#log-memelord) | The Memelord extension: search memes for a moment, read one template, see what is trending, list the image tools (free tools only) | any (none) | `[--type <meme|video|sticker>]` `[--method <context|combined|media|fulltext|fuzzy>]` `[--limit <integer 1..100>]` `[--noTaste]` `[--json]` `[--media <image|video>]` `[--category <imageToImage|imageTextToImage|textToImage>]` `[--build]` `[--from <posts.json>]` | none | none | `memelordSearch`, `memelordTemplate`, `memelordTrending`, `memelordTools`, `memelordTaste` | PreToolUse, PostToolUse · PostToolUse | no | 41, 94, 142, 30, 38, 39, 40, 41 |
 | [`log treg`](#log-treg) | The treg extension: find an endpoint by the job, read it, and call it with the key injected server-side (free ones run, priced ones only when the owner asked) | any (none) | `[--limit <integer 1..100>]` `[--json]` `[--params <jsonObject>]` `[--path <path>]` `[--method <GET|POST>]` `[--data <text>]` `[--await]` `[--maxItems <integer 1..1000>]` `[--fields <a,b,…>]` `[--where <key=value,…>]` `[--raw]` `[--approvedBy <who>]` `[--live]` | none | none | `tregSearch`, `tregGet`, `tregCall`, `tregCallLive` | PreToolUse, PostToolUse · PostToolUse | no | 41, 53, 163, 142, 164, 30, 38, 39, 40, 41 |
 | [`log balance`](#log-balance) | Every paid provider log calls, with what is left and which are out of credit | any (none) | `[--provider <subq|jina|inworld|fishAudio|assemblyAi|parallel|treg|twoCaptcha|byteful>]` `[--json]` | none | none | `balance` | PreToolUse, PostToolUse · PostToolUse | no | 41, 73, 94, 164, 30, 38, 39, 40, 41 |
-| [`log governor`](#log-governor) | Read every platform account's governor count, and put one back to 0 when the owner says so, recorded in log.db | any (none) | `[--platform <facebook|twitter|reddit|discord|linkedin|slack|instagram|tiktok>]` `[--json]` `--account <accountName|all>` `--by <who>` `[--reason <text>]` | none | none | `governorShow`, `governorReset` | PreToolUse, PostToolUse · PostToolUse | no | 73, 86, 94, 105, 163, 168, 30, 38, 39, 40, 41 |
-| [`log sessions`](#log-sessions) | Check every account's saved session through its platform's own answer, and sign one in from its own browser | any (none) | `[--platform <facebook|twitter|reddit|discord|linkedin|slack|instagram|tiktok>]` `[--account <accountName>]` `[--json]` `[--route <browser|cookies>]` `[--done]` `[--wait <integer 0..900>]` `[--open]` | none | none | `sessionsCheck`, `sessionsSignIn` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 25, 73, 94, 163, 30, 38, 39, 40, 41 |
-| [`log chats`](#log-chats) | List an account's chats on its own platform, the platform taken from the account | any (none) | `--account <account>` `[--space <space>]` `[--limit <integer 1..>]` `[--platform <facebook|twitter|reddit|discord|linkedin|slack|instagram|tiktok>]` `[--json]` | none | none | `chatsList` | PreToolUse, PostToolUse · PostToolUse | no | 89, 154, 160, 163, 30, 38, 39, 40, 41 |
-| [`log messages`](#log-messages) | Read one chat's messages on the account's own platform, the platform taken from the account; Listen to an account's messages for a set time as its platform pushes them, through the account's one watcher, the platform taken from the account; Send a message as the account on its own platform, the platform taken from the account; a dry run unless live; React to one message as the account on its own platform, the platform taken from the account; a dry run unless live | any (none) | `--account <account>` `[--chat <chat>]` `[--space <space>]` `[--limit <integer 1..>]` `[--platform <facebook|twitter|reddit|discord|linkedin|slack|instagram|tiktok>]` `[--json]` `[--seconds <integer 5..3600>]` `--text <text>` `[--asOne]` `[--brief]` `[--overGate]` `[--approvedBy <approvedBy>]` `[--live]` `--message <message>` `--emoji <emoji>` | none | none | `messagesRead`, `messagesWatch`, `messagesSend`, `messagesSendLive`, `messagesReact`, `messagesReactLive` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 8, 89, 109, 133, 137, 154, 160, 163, 30, 38, 39, 40, 41 |
-| [`log watchers`](#log-watchers) | Each account's one watcher: its state, starting the ones that aren't running and stopping them, from any harness | any (none) | `[--platform <facebook|twitter|reddit|discord|linkedin|slack|instagram|tiktok>]` `[--account <a>]` `[--json]` | none | none | `watchersStatus`, `watchersStart`, `watchersStop` | PreToolUse, PostToolUse · PostToolUse | no | 94, 105, 123, 163, 30, 38, 39, 40, 41 |
-| [`log voiceNotes`](#log-voicenotes) | Send a voice note in the owner's cloned voice as the account on its own platform, the platform taken from the account; a dry run unless live | any (none) | `--account <account>` `--chat <chat>` `--text <text>` `[--space <space>]` `[--approvedBy <approvedBy>]` `[--platform <facebook|twitter|reddit|discord|linkedin|slack|instagram|tiktok>]` `[--live]` `[--json]` | none | none | `voiceNotesSend`, `voiceNotesSendLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 109, 133, 137, 142, 163, 30, 38, 39, 40, 41 |
+| [`log governor`](#log-governor) | Read every platform account's governor count, and put one back to 0 when the owner says so, recorded in log.db | any (none) | `[--platform <facebook|twitter|reddit|discord|linkedin|slack|instagram|tiktok|youtube|fiverr>]` `[--json]` `--account <accountName|all>` `--by <who>` `[--reason <text>]` | none | none | `governorShow`, `governorReset`, `governorResetLaunches` | PreToolUse, PostToolUse · PostToolUse | no | 73, 86, 94, 105, 163, 168, 30, 38, 39, 40, 41 |
+| [`log sessions`](#log-sessions) | Check every account's saved session through its platform's own answer, and sign one in from its own browser | any (none) | `[--platform <facebook|twitter|reddit|discord|linkedin|slack|instagram|tiktok|youtube|fiverr>]` `[--account <accountName>]` `[--json]` `[--route <browser|cookies>]` `[--done]` `[--wait <integer 0..900>]` `[--open]` | none | none | `sessionsCheck`, `sessionsSignIn` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 25, 73, 94, 163, 30, 38, 39, 40, 41 |
+| [`log chats`](#log-chats) | List an account's chats on its own platform, the platform taken from the account | any (none) | `--account <account>` `[--space <space>]` `[--limit <integer 1..>]` `[--platform <facebook|twitter|reddit|discord|linkedin|slack|instagram|tiktok|youtube|fiverr>]` `[--json]` | none | none | `chatsList` | PreToolUse, PostToolUse · PostToolUse | no | 89, 154, 160, 163, 30, 38, 39, 40, 41 |
+| [`log messages`](#log-messages) | Read one chat's messages on the account's own platform, the platform taken from the account; Listen to an account's messages for a set time as its platform pushes them, through the account's one watcher, the platform taken from the account; Send a message as the account on its own platform, the platform taken from the account; a dry run unless live; React to one message as the account on its own platform, the platform taken from the account; a dry run unless live | any (none) | `--account <account>` `[--chat <chat>]` `[--space <space>]` `[--limit <integer 1..>]` `[--platform <facebook|twitter|reddit|discord|linkedin|slack|instagram|tiktok|youtube|fiverr>]` `[--json]` `[--seconds <integer 5..3600>]` `--text <text>` `[--asOne]` `[--brief]` `[--overGate]` `[--approvedBy <approvedBy>]` `[--live]` `--message <message>` `--emoji <emoji>` | none | none | `messagesRead`, `messagesWatch`, `messagesSend`, `messagesSendLive`, `messagesReact`, `messagesReactLive` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 8, 89, 109, 133, 137, 154, 160, 163, 30, 38, 39, 40, 41 |
+| [`log watchers`](#log-watchers) | Each account's one watcher: its state, starting the ones that aren't running and stopping them, from any harness | any (none) | `[--platform <facebook|twitter|reddit|discord|linkedin|slack|instagram|tiktok|youtube|fiverr>]` `[--account <a>]` `[--json]` | none | none | `watchersStatus`, `watchersStart`, `watchersStop` | PreToolUse, PostToolUse · PostToolUse | no | 94, 105, 123, 163, 30, 38, 39, 40, 41 |
+| [`log voiceNotes`](#log-voicenotes) | Send a voice note in the owner's cloned voice as the account on its own platform, the platform taken from the account; a dry run unless live | any (none) | `--account <account>` `--chat <chat>` `--text <text>` `[--space <space>]` `[--approvedBy <approvedBy>]` `[--platform <facebook|twitter|reddit|discord|linkedin|slack|instagram|tiktok|youtube|fiverr>]` `[--live]` `[--json]` | none | none | `voiceNotesSend`, `voiceNotesSendLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 109, 133, 137, 142, 163, 30, 38, 39, 40, 41 |
 | [`log clone`](#log-clone) | the owner's voice, cloned once per provider (Inworld or Fish Audio) from their own voice notes, and words said in it to a local file | any (none) | `[--provider <inworld|fishAudio>]` `[--from <file,…>]` `[--apply]` `[--replace]` `[--json]` `--text <text>` `[--model <model>]` `[--format <mp3|wav>]` | none | none | `cloneVoice`, `cloneVoiceLive`, `cloneSpeak` | PreToolUse, PostToolUse · PostToolUse | no | 39, 41, 94, 163, 142, 30, 38, 39, 40, 41 |
 | [`log transcribe`](#log-transcribe) | Transcribe every voice note in the saved X and Discord conversations with AssemblyAI, written into the conversation store for search, voice and SubQ | any (none) | `[--platform <twitter|discord>]` `[--account <a>]` `[--list]` `[--noIndex]` `[--json]` | none | none | `transcribe`, `transcribeFile` | PreToolUse, PostToolUse · PostToolUse | no | 26, 41, 89, 94, 105, 163, 138, 30, 38, 39, 40, 41 |
 | [`log twitter followers`](#log-twitter-followers) | Read an X account's own followers on the direct-API engine, sending nothing | `twitter` first | `--account <accountName>` `[--limit <integer 1..4000>]` `[--json]` | direct API only | none | `twitterFollowers` | PreToolUse, PostToolUse · PostToolUse | no | 73, 105, 30, 38, 39, 40, 41 |
@@ -393,11 +427,13 @@ Every command also takes `--proxyMs <ms>` (this run's proxy speed limit, rule 33
 | [`log discord chats`](#log-discord-chats) | The account's chats with their ids, on the direct-API engine; sends nothing | `discord` first | `--account <accountName>` `[--kind <kinds,…>]` `[--name <text>]` `[--json]` | direct API only | none | `discordChats` | PreToolUse, PostToolUse · PreToolUse, PostToolUse | no | 73, 94, 30, 38, 39, 40, 41 |
 | [`log discord servers`](#log-discord-servers) | List the Discord servers the account is in, on the direct-API engine, sending nothing | `discord` first | `--account <accountName>` `[--json]` | direct API only | none | `discordServers` | PreToolUse, PostToolUse · PreToolUse, PostToolUse | no | 73, 94, 30, 38, 39, 40, 41 |
 | [`log discord channels`](#log-discord-channels) | List one Discord server's channels by category and kind (text, forum, media, voice), on the direct-API engine, sending nothing | `discord` first | `--account <accountName>` `--server <name>` `[--json]` | direct API only | none | `discordChannels` | PreToolUse, PostToolUse · PreToolUse, PostToolUse | no | 73, 94, 30, 38, 39, 40, 41 |
+| [`log discord away`](#log-discord-away) | Set the away switch and the server rooms it may answer in, sending nothing | `discord` first | `--account <accountName>` `--by <who>` `[--json]` `--server <name>` `[--channel <name>]` | direct API only | none | `discordAwayOn`, `discordAwayOff`, `discordAwayStatus`, `discordAwayLook`, `discordAwayAdd`, `discordAwayRemove` | PreToolUse, PostToolUse · PreToolUse, PostToolUse | no | 73, 94, 30, 38, 39, 40, 41 |
+| [`log discord room`](#log-discord-room) | Sit in a server's voice channel with the microphone off and save what is said; a dry run unless --live | `discord` first | `--account <accountName>` `[--server <name>]` `[--room <name>]` `[--chat <name>]` `[--approvedBy <who>]` `[--live]` `[--json]` | direct API only | none | `discordRoomJoin`, `discordRoomJoinLive`, `discordRoomLeave`, `discordRoomLeaveLive`, `discordRoomStatus` | PreToolUse, PostToolUse · PreToolUse, PostToolUse | no | 8, 73, 94, 105, 30, 38, 39, 40, 41 |
 | [`log discord posts`](#log-discord-posts) | List the posts in a Discord forum (or a channel's threads) with each one's opening message, on the direct-API engine, sending nothing | `discord` first | `--account <accountName>` `--channel <text>` `[--limit <integer 1..200>]` `[--archived <true|false>]` `[--json]` | direct API only | none | `discordPosts` | PreToolUse, PostToolUse · PreToolUse, PostToolUse | no | 73, 94, 30, 38, 39, 40, 41 |
 | [`log discord search`](#log-discord-search) | Search a whole Discord server (channels, forum posts and threads) with Discord's own search, on the direct-API engine, sending nothing | `discord` first | `--account <accountName>` `--server <name>` `--query <text>` `[--channel <text>]` `[--from <name>]` `[--limit <integer 1..200>]` `[--json]` | direct API only | none | `discordSearch` | PreToolUse, PostToolUse · PreToolUse, PostToolUse | no | 73, 94, 30, 38, 39, 40, 41 |
 | [`log discord read`](#log-discord-read) | Read a Discord chat or channel's latest messages, on the direct-API engine, sending nothing | `discord` first | `--account <accountName>` `--channel <id|name>` `[--limit <integer 1..1000>]` `[--after <id>]` `[--noMedia]` `[--json]` | direct API only | the account's | `discordRead` | PreToolUse, PostToolUse · PreToolUse, PostToolUse | yes: watch it | 73, 94, 138, 30, 38, 39, 40, 41 |
 | [`log discord watch`](#log-discord-watch) | Watch the account's Discord messages as Discord pushes them over its gateway, nothing polled, sending nothing | `discord` first | `--account <accountName>` `[--channel <id|name>]` `[--seconds <number 0..>]` `[--inbox]` `[--json]` | direct API only | Camoufox only | `discordWatch` | PreToolUse, PostToolUse · PreToolUse, PostToolUse | yes: watch it | 26, 73, 94, 138, 105, 30, 38, 39, 40, 41 |
-| [`log discord send`](#log-discord-send) | Send one message to a Discord DM, group or channel, on the direct-API engine; a dry run unless --live | `discord` first | `--account <accountName>` `[--channel <id|name>]` `[--userId <id>]` `--text <text>` `[--approvedBy <who>]` `[--file <value,…>]` `[--brief]` `[--asOne]` `[--overGate]` `[--followUp]` `[--live]` `[--json]` | direct API only | none | `discordSend`, `discordSendLive` | PreToolUse, PostToolUse · PreToolUse, PostToolUse | no | 8, 73, 90, 94, 105, 133, 134, 109, 137, 138, 30, 38, 39, 40, 41 |
+| [`log discord send`](#log-discord-send) | Send one message to a Discord DM, group or channel, on the direct-API engine; a dry run unless --live | `discord` first | `--account <accountName>` `[--channel <id|name>]` `[--userId <id>]` `--text <text>` `[--approvedBy <who>]` `[--file <value,…>]` `[--brief]` `[--replyTo <message id>]` `[--asOne]` `[--overGate]` `[--followUp]` `[--live]` `[--json]` | direct API only | none | `discordSend`, `discordSendLive` | PreToolUse, PostToolUse · PreToolUse, PostToolUse | no | 8, 73, 90, 94, 105, 133, 134, 109, 137, 138, 30, 38, 39, 40, 41 |
 | [`log discord delete`](#log-discord-delete) | Delete the account's own Discord messages by id, on the direct-API engine; a dry run unless --live | `discord` first | `--account <accountName>` `--channel <id|name>` `--message <id,…>` `[--approvedBy <who>]` `[--live]` `[--json]` | direct API only | none | `discordDelete`, `discordDeleteLive` | PreToolUse, PostToolUse · PreToolUse, PostToolUse | no | 8, 73, 94, 30, 38, 39, 40, 41 |
 | [`log discord friend`](#log-discord-friend) | Send Discord friend requests by user id; a dry run unless --live | `discord` first | `--account <accountName>` `--userId <id,…>` `[--approvedBy <who>]` `[--live]` `[--json]` | direct API only | none | `discordFriend`, `discordFriendLive` | PreToolUse, PostToolUse · PreToolUse, PostToolUse | no | 8, 73, 94, 30, 38, 39, 40, 41 |
 | [`log discord react`](#log-discord-react) | React to a Discord message with an emoji, on the direct-API engine; a dry run unless --live | `discord` first | `--account <accountName>` `--channel <channel>` `--message <id>` `--emoji <emoji>` `[--remove]` `[--approvedBy <who>]` `[--live]` `[--json]` | direct API only | none | `discordReact`, `discordReactLive` | PreToolUse, PostToolUse · PreToolUse, PostToolUse | no | 8, 73, 94, 133, 30, 38, 39, 40, 41 |
@@ -427,6 +463,7 @@ Every command also takes `--proxyMs <ms>` (this run's proxy speed limit, rule 33
 | [`log instagram dms`](#log-instagram-dms) | Read an Instagram account's DMs: its threads, or one thread's messages with --with, on the direct-API engine, sending nothing | `instagram` first | `--account <accountName>` `[--with <handle|thread name|thread id>]` `[--limit <integer 1..200>]` `[--json]` | direct API only | none | `instagramDms` | PreToolUse, PostToolUse · PreToolUse, PostToolUse | no | 73, 94, 138, 105, 30, 38, 39, 40, 41 |
 | [`log instagram send`](#log-instagram-send) | Send text and a photo to an Instagram DM, on the direct-API engine; a dry run unless --live | `instagram` first | `--account <accountName>` `--with <handle|thread name|thread id>` `[--text <text>]` `[--photo <file>]` `[--asOne]` `[--approvedBy <who>]` `[--live]` `[--json]` | direct API only | none | `instagramSend`, `instagramSendLive` | PreToolUse, PostToolUse · PreToolUse, PostToolUse | no | 8, 73, 90, 94, 137, 105, 133, 109, 138, 30, 38, 39, 40, 41 |
 | [`log instagram watch`](#log-instagram-watch) | Watch an Instagram account's DMs as Instagram's realtime connection pushes them, nothing polled, sending nothing | `instagram` first | `--account <accountName>` `[--seconds <number 0..>]` `[--inbox]` `[--json]` | direct API only | Camoufox only | `instagramWatch` | PreToolUse, PostToolUse · PreToolUse, PostToolUse | yes: watch it | 26, 73, 94, 123, 105, 30, 38, 39, 40, 41 |
+| [`log instagram post`](#log-instagram-post) | Post one video as an Instagram Reel on the direct-API engine, with no browser; a dry run unless --live | `instagram` first | `--account <accountName>` `--video <path>` `--caption <text>` `[--cover <image.jpg>]` `[--tag <handle,…>]` `[--aiLabel]` `[--approvedBy <who>]` `[--live]` `[--json]` | direct API only | none | `instagramPost`, `instagramPostLive` | PreToolUse, PostToolUse · PreToolUse, PostToolUse | no | 8, 73, 94, 105, 30, 38, 39, 40, 41 |
 | [`log instagram react`](#log-instagram-react) | React to a Instagram message with an emoji, on the direct-API engine; a dry run unless --live | `instagram` first | `--account <accountName>` `--thread <thread>` `--message <id>` `--emoji <emoji>` `[--remove]` `[--approvedBy <who>]` `[--live]` `[--json]` | direct API only | none | `instagramReact`, `instagramReactLive` | PreToolUse, PostToolUse · PreToolUse, PostToolUse | no | 8, 73, 94, 105, 133, 30, 38, 39, 40, 41 |
 | [`log instagram voice`](#log-instagram-voice) | Send a voice note in the owner's cloned voice as Instagram's own voice note, from text; a dry run unless --live | `instagram` first | `--account <accountName>` `--with <with>` `--text <text>` `[--provider <inworld|fishAudio>]` `[--ownersWords]` `[--translationOf <text>]` `[--language <code>]` `[--approvedBy <who>]` `[--live]` `[--json]` | direct API only | none | `instagramVoice`, `instagramVoiceLive` | PreToolUse, PostToolUse · PreToolUse, PostToolUse | no | 8, 73, 94, 105, 133, 109, 137, 142, 30, 38, 39, 40, 41 |
 | [`log twitter voice`](#log-twitter-voice) | Send a voice note in the owner's cloned voice as Twitter's own voice note, from text; a dry run unless --live | `twitter` first | `--account <accountName>` `--with <with>` `--text <text>` `[--provider <inworld|fishAudio>]` `[--ownersWords]` `[--translationOf <text>]` `[--language <code>]` `[--approvedBy <who>]` `[--live]` `[--json]` | direct API only | none | `twitterVoice`, `twitterVoiceLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 73, 89, 94, 105, 133, 109, 137, 142, 30, 38, 39, 40, 41 |
@@ -437,6 +474,11 @@ Every command also takes `--proxyMs <ms>` (this run's proxy speed limit, rule 33
 | [`log tiktok delete`](#log-tiktok-delete) | Delete one of the account's own TikTok posts on the direct-API engine, with no browser; a dry run unless --live | `tiktok` first | `--account <accountName>` `--id <postId>` `[--approvedBy <who>]` `[--live]` `[--json]` | direct API only | none | `tiktokDelete`, `tiktokDeleteLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 73, 94, 30, 38, 39, 40, 41 |
 | [`log tiktok search`](#log-tiktok-search) | Search video links and card metadata in the open TikTok browser | `tiktok` first | `[--live]` `--account <name>` `--query <text or #hashtag>` `[--limit <integer>]` `[--pages <integer>]` `[--json]` | browser | none | terminal only: requires explicit browser input authorization in the terminal. | PreToolUse, PostToolUse · n/a | no | 8, 19, 26, 29, 35, 73, 94, 30, 38, 39, 40, 41 |
 | [`log tiktok scrape`](#log-tiktok-scrape) | Export video JSON | `tiktok` first | `[--live]` `--account <name>` `[--query <text>]` `[--url <link>]` `[--mode <mode>]` `[--limit <integer>]` `[--pages <integer>]` `[--output <file>]` `[--resume]` `[--json]` | browser | none | `tiktokScrape`, `tiktokScrapeLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 19, 26, 29, 35, 73, 94, 30, 38, 39, 40, 41 |
+| [`log youtube session`](#log-youtube-session) | Check that YouTube still accepts an account's saved session, on the direct-API engine, sending nothing; the answer goes to the account's row | `youtube` first | `--account <accountName>` `[--json]` | direct API only | none | `youtubeSessionCheck` | PreToolUse, PostToolUse · PostToolUse | no | 73, 30, 38, 39, 40, 41 |
+| [`log youtube post`](#log-youtube-post) | Publish one video to YouTube through the account's own browser, so Studio makes the BotGuard-signed calls; a dry run unless --live | `youtube` first | `--account <accountName>` `--video <path>` `--title <text>` `[--description <text>]` `[--visibility <text>]` `[--short]` `[--madeForKids <text>]` `[--alteredContent]` `[--channel <channelId>]` `[--tags <text>]` `[--approvedBy <who>]` `[--live]` `[--now]` `[--json]` | direct API only | none | `youtubePost`, `youtubePostLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 29, 31, 35, 73, 94, 30, 38, 39, 40, 41 |
+| [`log youtube delete`](#log-youtube-delete) | Delete one of the account's own YouTube videos for good through the account's own browser, checked on YouTube's video/delete answer; a dry run unless --live | `youtube` first | `--account <accountName>` `--id <videoId>` `[--approvedBy <who>]` `[--live]` `[--now]` `[--json]` | direct API only | none | `youtubeDelete`, `youtubeDeleteLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 29, 31, 35, 73, 94, 30, 38, 39, 40, 41 |
+| [`log youtube cookies`](#log-youtube-cookies) | Add or refresh a YouTube account: every cookie from a studio.youtube.com request copied as cURL, checked against YouTube Studio | `youtube` first | `--account <accountName>` `[--name <label>]` `--platform` `--route` | direct API only | none | terminal only: reads a studio.youtube.com request copied as cURL off the clipboard after a Clack prompt and checks it with YouTube Studio before saving. Run `log youtube cookies save --account <accountName>` in a terminal. | PreToolUse, PostToolUse · n/a | no | 35, 73, 30, 38, 39, 40, 41 |
+| [`log fiverr session`](#log-fiverr-session) | Check that Fiverr still accepts an account's saved session, on the direct-API engine, sending nothing; the answer goes to the account's row | `fiverr` first | `--account <accountName>` `[--json]` | direct API only | none | `fiverrSessionCheck` | PreToolUse, PostToolUse · PostToolUse | no | 73, 30, 38, 39, 40, 41 |
 
 ### Saved flows: MCP tools of their own (rule 31)
 
@@ -463,6 +505,8 @@ Every command also takes `--proxyMs <ms>` (this run's proxy speed limit, rule 33
 | `facebookFlowWarmupMarketplaceBrowse`, `facebookFlowWarmupMarketplaceBrowseLive` | `log flow run warmupMarketplaceBrowse` | Warm-up marketplaceBrowse: recorded on 99900000000001 2026-10-22 (rule 35). | none | gotomarketplace → dwell → scroll → openAny |
 | `facebookFlowWarmupMessagesVisit`, `facebookFlowWarmupMessagesVisitLive` | `log flow run warmupMessagesVisit` | Warm-up messagesVisit: recorded on 99900000000001 2026-10-22 (rule 35). | none | gotomarketplace → scroll → gotomarketplaceYouSelling → dwell → gotomessages → dwell → scroll |
 | `facebookFlowWarmupSellingVisit`, `facebookFlowWarmupSellingVisitLive` | `log flow run warmupSellingVisit` | Warm-up sellingVisit: recorded on 99900000000001 2026-10-22 (rule 35). | none | gotomarketplace → scroll → gotomarketplaceYouSelling → dwell |
+| `youtubeFlowDelete`, `youtubeFlowDeleteLive` | `log flow run youtubeDelete` | Delete one of the account's own YouTube videos for good from its YouTube Studio edit page: Options, Delete, then in "Permanently delete this video?" Tab to the "I understand" checkbox and Space to tick it (the mouse can't land on it), then Delete forever. Reads the internal API: video/delete must answer success true (rule 73). Deletes on YouTube (--live); there is no undo. | `videoId` | gotoEdit → dwell → clickOptions → clickDelete → dwell → pressTab → pressSpace → deleteForever |
+| `youtubeFlowPublish`, `youtubeFlowPublishLive` | `log flow run youtubePublish` | Publish one video from YouTube Studio's upload UI, in the account's own browser, so Studio's own page makes the BotGuard-signed createvideo and metadata_update calls that the cookie engine can't. Select files hands the file to the chooser; the title and description are typed; made for kids No; altered content Yes, AI was used; visibility Private; Save. Reads the internal API: upload/createvideo answers a videoId, and the Save metadata_update answers UPDATE_SUCCESS (rule 73). Writes on YouTube (--live). | `channelId`, `video`, `title`, `description` | gotoUpload → uploadSelectFiles → fillTitle → fillDescription → madeForKidsNo → showAdvanced → alteredContentYes → nextDetails → nextMonetisation → nextChecks → visibilityPrivate → save |
 
 ### Every command, CLI and MCP
 
@@ -589,6 +633,8 @@ flowchart TB
     c_discordChats["chats"]
     c_discordServers["servers"]
     c_discordChannels["channels"]
+    c_discordAway["away"]
+    c_discordRoom["room"]
     c_discordPosts["posts"]
     c_discordSearch["search"]
     c_discordRead["read"]
@@ -629,6 +675,7 @@ flowchart TB
     c_instagramDms["dms"]
     c_instagramSend["send"]
     c_instagramWatch["watch"]
+    c_instagramPost["post"]
     c_instagramReact["react"]
     c_instagramVoice["voice"]
   end
@@ -639,6 +686,15 @@ flowchart TB
     c_tiktokDelete["delete"]
     c_tiktokSearch["search"]
     c_tiktokScrape["scrape"]
+  end
+  subgraph g_youtube["YouTube"]
+    c_youtubeSession["session"]
+    c_youtubePost["post"]
+    c_youtubeDelete["delete"]
+    c_youtubeCookies["cookies"]
+  end
+  subgraph g_fiverr["Fiverr"]
+    c_fiverrSession["session"]
   end
   cli --> c_launch
   c_launch -.- terminal
@@ -865,6 +921,10 @@ flowchart TB
   mcp --> c_discordServers
   cli --> c_discordChannels
   mcp --> c_discordChannels
+  cli --> c_discordAway
+  mcp --> c_discordAway
+  cli --> c_discordRoom
+  mcp --> c_discordRoom
   cli --> c_discordPosts
   mcp --> c_discordPosts
   cli --> c_discordSearch
@@ -938,6 +998,8 @@ flowchart TB
   cli --> c_instagramWatch
   mcp --> c_instagramWatch
   c_instagramWatch --> live
+  cli --> c_instagramPost
+  mcp --> c_instagramPost
   cli --> c_instagramReact
   mcp --> c_instagramReact
   cli --> c_instagramVoice
@@ -958,6 +1020,16 @@ flowchart TB
   c_tiktokSearch -.- terminal
   cli --> c_tiktokScrape
   mcp --> c_tiktokScrape
+  cli --> c_youtubeSession
+  mcp --> c_youtubeSession
+  cli --> c_youtubePost
+  mcp --> c_youtubePost
+  cli --> c_youtubeDelete
+  mcp --> c_youtubeDelete
+  cli --> c_youtubeCookies
+  c_youtubeCookies -.- terminal
+  cli --> c_fiverrSession
+  mcp --> c_fiverrSession
   f_deletePost["facebookFlowDeletePost: flow run deletePost"]
   mcp --> f_deletePost
   f_deletePost --> c_flow
@@ -1021,6 +1093,12 @@ flowchart TB
   f_warmupSellingVisit["facebookFlowWarmupSellingVisit: flow run warmupSellingVisit"]
   mcp --> f_warmupSellingVisit
   f_warmupSellingVisit --> c_flow
+  f_youtubeDelete["youtubeFlowDelete: flow run youtubeDelete"]
+  mcp --> f_youtubeDelete
+  f_youtubeDelete --> c_flow
+  f_youtubePublish["youtubeFlowPublish: flow run youtubePublish"]
+  mcp --> f_youtubePublish
+  f_youtubePublish --> c_flow
 ```
 
 Source: [`docs/diagrams/commands.mmd`](diagrams/commands.mmd).
@@ -1255,7 +1333,7 @@ log facebook listing <agencyListingId> [--json]
 log facebook listing create --account <accountName> --file <listing.json> [--json]
 log facebook listing sweep [--apply] [--json]   (every listing whose account is blocked (checkpoint, restricted, banned, dead, deactivated, or a wrong password) is marked ACCOUNT_LOST, and a campaign's copy goes to another account; a dry run unless --apply)
 log facebook listing lint --file <listing.json> [--json]   (the copy rules on the file's copy versions, and whether it would publish; nothing is saved)
-log facebook listing remove <agencyListingId|facebookListingId> [--live] [--bypass] [--now] [--json]   (delete it on Facebook through the recorded flow marketplaceListingDelete, then REMOVED; a dry run unless --live)
+log facebook listing remove <agencyListingId|facebookListingId> [--live] [--now] [--json]   (delete it on Facebook through the recorded flow marketplaceListingDelete, then REMOVED; a dry run unless --live)
 Retired (#339): Marketplace listings were kept in Twenty, which log no longer uses. listing lint still works: it saves nothing.
 The file: title, description, price, priceCurrency, category, condition (new|usedLikeNew|usedGood|usedFair), photos (paths or URLs), locationQuery ('City, State' with the state written out, 'Bethlehem, Pennsylvania', or 'City, Country': an abbreviation, zip or number is refused, rule 72), locationCity, locationCountry, locationPostalCode (kept, never typed), copyVersions ([{ id, title, description }], written by skills/listingCopy; the first is the ad's own title and description; each copy of the ad picks the one least like what is live in its city).
 ```
@@ -1320,11 +1398,11 @@ log facebook lifecycle states [--write]   (the machine's state tree; --write reg
 
 #### log facebook preflight
 
-Before any browser opens, check each account will get through: home timezone, hours, proxy speed and country, the account's browser and its kernel, launches and host opens left, no session left open, its picture on disk MCP tools: `facebookPreflight`, `facebookPreflightLive`, one per form, with named fields.
+Before any browser opens, check each account will get through: home timezone, proxy speed and country, the account's browser and its kernel, launches and host opens left, no session left open, its picture on disk MCP tools: `facebookPreflight`, `facebookPreflightLive`, one per form, with named fields.
 
 ```text
 log facebook preflight [--account <accountName>] [--homes <US,CA>] [--noProxy] [--apply] [--json]
-Before any browser opens: each account's home timezone, waking hours, proxy (country and speed), AdsPower profile and browser kernel, today's launches and host opens, a session left open, and its profile picture on disk.
+Before any browser opens: each account's home timezone, proxy (country and speed), AdsPower profile and browser kernel, today's launches and host opens, a session left open, and its profile picture on disk.
 --apply downloads the SunBrowser kernel each profile's user agent needs when it is missing, and waits for it. Nothing opens on Facebook.
 ```
 
@@ -1341,7 +1419,7 @@ log facebook doctor [--json]
 Sign a Facebook account in through its proxy (the connect machine), save its cookies MCP tools: `facebookConnect`, one per form, with named fields.
 
 ```text
-log facebook connect --account <accountName> [--noPrompt] [--wait <seconds>] [--bypass] [--now]
+log facebook connect --account <accountName> [--noPrompt] [--wait <seconds>] [--now]
 ```
 
 #### log facebook profile
@@ -1349,7 +1427,7 @@ log facebook connect --account <accountName> [--noPrompt] [--wait <seconds>] [--
 Set an account's profile picture and cover photo from its account record (dry run unless --live, rule 35) MCP tools: `facebookProfileSetup`, `facebookProfileSetupLive`, one per form, with named fields.
 
 ```text
-log facebook profile setup --account <accountName> [--live] [--bypass] [--json]
+log facebook profile setup --account <accountName> [--live] [--json]
 ```
 
 #### log facebook host
@@ -1357,7 +1435,7 @@ log facebook profile setup --account <accountName> [--live] [--bypass] [--json]
 Run an account's lifecycle in ONE browser kept open for its day, resuming where it left (rule 35); send it events; read its progress MCP tools: `facebookHostStart`, `facebookHostStartLive`, `facebookHostSend`, `facebookHostStatus`, one per form, with named fields.
 
 ```text
-log facebook host start --account <accountName> [--live] [--likes] [--bypass] [--now] [--gapSeconds <n>] [--watchMinutes <n>]   (--live: profile, name, location; --likes: the warm-up's likes)
+log facebook host start --account <accountName> [--live] [--likes] [--now] [--gapSeconds <n>] [--watchMinutes <n>]   (--live: profile, name, location; --likes: the warm-up's likes)
 log facebook host send --account <accountName> <PERSON_DONE|PAUSE|RESUME|SHUTDOWN|LOST>
 log facebook host status [--account <accountName>]
 ```
@@ -1367,9 +1445,9 @@ log facebook host status [--account <accountName>]
 Drive the account's browser, gated and headed, a step at a time: each step's snapshot, screenshot, HAR and rea, recorded as it happens (rule 29) MCP tools: `inspectStart`, `inspectDo`, `inspectDoLive`, `inspectRead`, `inspectMap`, `inspectGoal`, `inspectFinding`, `inspectSessions`, one per form, with named fields.
 
 ```text
-log inspect start --account <accountName> [--goal <text>] [--url <the platform's own page>] [--bypass] [--now] [--noIdleMouse] [--detach] [--window <w>] [--ownerDriven]   (one session per account; --detach runs it as its own process, returning once it is open)
+log inspect start --account <accountName> [--goal <text>] [--url <the platform's own page>] [--now] [--noIdleMouse] [--detach] [--window <w>] [--ownerDriven]   (one session per account; --detach runs it as its own process, returning once it is open)
 log inspect map [<runDir>] [--all]  (the recorded steps as states and transitions: flow.md, machine.json; default the latest run; --all collates every run)
-log inspect do <goto <url>|snapshot|back|wait [s]|click <ref>|type <ref> <text>|press <key>|upload <ref> <file>|highlight <role> <name>|solve|signIn|code|pin|stop> [--live] [--goal <text>] [--timeout <s>] [--json] [--account <accountName>]   (--account picks the session when more than one is open; every step's internal API calls are read, and a step no known state names is read by SubQ against the goal, rule 73)
+log inspect do <goto <url>|snapshot|back|wait [s]|click <ref>|clickEach <refs>|type <ref> <text>|press <key>|upload <ref> <file>|highlight <role> <name>|solve|signIn|code|pin|stop> [--live] [--goal <text>] [--timeout <s>] [--json] [--account <accountName>]   (--account picks among open sessions; every step's API calls are read, and SubQ reads a step no known state names against the goal, rule 73)
 log inspect read <stepFolder> --account <accountName> [--goal <text>] [--json]   (read a recorded step again: its internal API calls, the page and the earlier steps, by SubQ when no known state names it)
 log inspect goal [--set <text>] [--account <accountName>] [--json]   (the session's goal, whether a step's reading says it is reached, and its P.E.E. findings: what went wrong, the evidence, why, and how it was fixed; rule 73)
 log inspect finding --step <step> --point <text> --explain <text> [--evidence <text>] [--account <accountName>]   (a step that went wrong: Point, the issue in one sentence; Evidence, quoted from the step's reading, plus your own; Explain, why the evidence shows it and what caused it)
@@ -1386,7 +1464,7 @@ log flow fromInspect <runDir> --name <name> [--summary <text>] [--rename text1=f
 log flow docs <name>
 log flow list
 log flow show <name>
-log flow run <name> --account <accountName> [--set <param>=<value>]... [--live] [--bypass] [--now] [--json]
+log flow run <name> --account <accountName> [--set <param>=<value>]... [--live] [--now] [--json]
 ```
 
 #### log <platform> warmup
@@ -1394,17 +1472,17 @@ log flow run <name> --account <accountName> [--set <param>=<value>]... [--live] 
 The warm-up, by platform and activity: `log <platform> warmup reel|feed|stages` (the account's browser primed with the activity, each step checked, the outline written) MCP tools: `warmup`, `warmupLive`, one per form, with named fields.
 
 ```text
-log <platform> warmup <activity> [--account <a>] [--live] [--likes] [--bypass] [--now]   (record: the account's browser opened primed with the activity, each step checked, the outline written)
+log <platform> warmup <activity> [--account <a>] [--live] [--likes] [--now]   (record: the account's browser opened primed with the activity, each step checked, the outline written)
 log <platform> warmup <activity> plan [--json]   (the activity's steps and what each must do)
 log <platform> warmup persona --account <a> [--newPersona] [--seed <n>]   (the account's behaviour profile and real viewer, from the datasets; no browser, no SubQ)
 log <platform> warmup reel plan [--reels 8-20] [--watch 4-25] [--skip 0.6] [--comments 0.3] [--profile 0.15] [--likes] [--seed <n>] [--json]   (a drawn Reels session)
-log <platform> warmup reel run --account <a> [reel plan flags] [--live] [--likes] [--bypass]   (a drawn session, stopped at the first step that doesn't do what it should)
-log <platform> warmup reel run --account <a> --persona [--newPersona] [--reels 8-20] [--trafficMb 1024] [--live] [--likes] [--bypass]   (the persona's For you feed: SubQ reads each reel, the orderer plans it from the pack and real viewer)
-log <platform> warmup feed run --account <a> --persona [--posts 8-15] [--trafficMb 1024] [--live] [--likes] [--bypass]   (the home feed post by post: SubQ reads each post, a glance or a read and a like where the persona would, then the listings pages)
+log <platform> warmup reel run --account <a> [reel plan flags] [--live] [--likes]   (a drawn session, stopped at the first step that doesn't do what it should)
+log <platform> warmup reel run --account <a> --persona [--newPersona] [--reels 8-20] [--trafficMb 1024] [--live] [--likes]   (the persona's For you feed: SubQ reads each reel, the orderer plans it from the pack and real viewer)
+log <platform> warmup feed run --account <a> --persona [--posts 8-15] [--trafficMb 1024] [--live] [--likes]   (the home feed post by post: SubQ reads each post, a glance or a read and a like where the persona would, then the listings pages)
 Platforms: facebook (reel, feed, stages).
 log <platform> warmup stages plan
-log <platform> warmup stages record --account <accountName> [--only feedBrowse,marketplaceBrowse] [--likes] [--bypass] [--now]
-log <platform> warmup stages run --account <accountName> [--only …] [--likes] [--gapSeconds <n>] [--bypass] [--now]
+log <platform> warmup stages record --account <accountName> [--only feedBrowse,marketplaceBrowse] [--likes] [--now]
+log <platform> warmup stages run --account <accountName> [--only …] [--likes] [--gapSeconds <n>] [--now]
 log <platform> warmup stages log [--account <accountName>] [--lines <n>] [--follow [--seconds <n>]]
 ```
 
@@ -1418,7 +1496,6 @@ log facebook join group --account <accountName> --group <g> --show
 log facebook join group --account <accountName> --group <g> --answer [--set <n>=<value>]... [--agree]   (Clack steps over the group's questions, or the same answers given here; saved to the account store, never sent)
 log facebook join group --account <accountName> --group <g> --fill [--live [--submit]]   (the draft into the group's dialog, step by step)
 Retired (#339): Facebook group records were kept in Twenty, which log no longer uses.
-Every step in the browser runs inside the account's local hours; --bypass skips that for one run, only when the owner asked (rule 86).
 The account's browser must be open (log inspect start --account <a>, or log facebook host start): a join is a step in it (rule 35).
 ```
 
@@ -1427,7 +1504,7 @@ The account's browser must be open (log inspect start --account <a>, or log face
 Read a Facebook group's newest members as one account, in its open browser, to a file; reading its new posts and comments is retired (#339) MCP tools: `facebookReadGroup`, `facebookReadGroupLive`, `facebookReadMembers`, one per form, with named fields.
 
 ```text
-log facebook read group --account <accountName> --group <group url or id> [--scrolls <n>] [--commentPosts <n>] [--live] [--bypass] [--json]
+log facebook read group --account <accountName> --group <group url or id> [--scrolls <n>] [--commentPosts <n>] [--live] [--json]
 log facebook read group --account <accountName> --group <g> --show [--json]
 Retired (#339): read group; group records were kept in Twenty. read members still works: it writes only files.
 Reads the group's new posts (since its saved cursor) and the comments of the new posts that have some. Only the cursor is saved (rule 65); --show prints it.
@@ -1435,9 +1512,8 @@ Without --live, on a numeric group id, it runs on the direct-API engine first (f
 --scrolls: feed scrolls at most (default 6). --commentPosts: posts whose comments are read at most (default 5; 0 reads none).
 --worker (OpenMagpie's call) is refused here: it became its own command, log facebook poll (its usage).
 --live: each post's comments are switched to Newest first (two clicks, rule 8); without it nothing is clicked and the page's Most relevant comments are read.
-Every step in the browser runs inside the account's local hours (rule 18); --bypass skips that for one run, only when the owner asked (rule 20).
 On the browser path the account's browser must be open (log inspect start --account <a>, or log facebook host start): a read is a step in it (rule 35).
-log facebook read members --account <accountName> --group <group url or id> --count <n> [--secondsPerScroll <s>] [--maxScrolls <n>] [--owners] [--bypass] [--json]
+log facebook read members --account <accountName> --group <group url or id> --count <n> [--secondsPerScroll <s>] [--maxScrolls <n>] [--owners] [--json]
 Reads the group's newest members from its People tab (/groups/<g>/members) in the account's open browser: the page's first 10, then a scroll at a time, each scroll's GroupsCometMembersPageNewMembersSectionRefetchQuery answers (about 10 members each, 2 a scroll). Nothing is clicked (rule 8).
 --count: members to read (1-5000). --secondsPerScroll: the wait before each scroll (default 15; the owner: the time 40 scrolls take is a variable). --maxScrolls: scrolls at most (default twice the plan's, plus 2). It says up front: count N → ~S scrolls, ~M min at Xs per scroll.
 It stops at --count members, when the list ends (has_next_page false) or at --maxScrolls. --owners keeps only owners: a bio naming owner, co-owner, founder, CEO, president, proprietor or self-employed, or a page (a category set).
@@ -1449,11 +1525,10 @@ The members go to ~/.logCli/members/<group>/<run time>.tsv and .json, never to t
 Retired (#339): polling a Facebook group MCP tools: `facebookPoll`, one per form, with named fields.
 
 ```text
-log facebook poll <group url or id> <accountName> [<how long to poll: 30m, 2h>] [--bypass]
+log facebook poll <group url or id> <accountName> [<how long to poll: 30m, 2h>]
 log facebook poll --request <request json>   (OpenMagpie's facebook_group worker: groups.search in, post records out as one JSON line; python/openMagpie/facebookWorker.py calls it)
 Retired (#339): Facebook group records were kept in Twenty, which log no longer uses.
 One poll reads the group once in the account's open browser, posts only, nothing clicked, and prints one JSON line: the posts it saw, as OpenMagpie's records. With a time it polls every 5 minutes until the time is up, a line each.
-Every poll runs inside the account's local hours (rule 18); --bypass skips that, only when the owner asked (rule 20). --request never skips it.
 The account's browser must be open (log inspect start for that account, or log facebook host start): a poll is a step in it (rule 35).
 ```
 
@@ -1462,7 +1537,7 @@ The account's browser must be open (log inspect start for that account, or log f
 Retired (#339): the Marketplace account check MCP tools: `facebookCheck`, one per form, with named fields.
 
 ```text
-log facebook check --account <accountName> [--bypass] [--json]   (in the account's open browser: Marketplace status, each listing's state and clicks in the last 14 days on Selling into the account store, the seller inbox's chats; nothing clicked)
+log facebook check --account <accountName> [--json]   (in the account's open browser: Marketplace status, each listing's state and clicks in the last 14 days on Selling into the account store, the seller inbox's chats; nothing clicked)
 Retired (#339): Marketplace listings were kept in Twenty, which log no longer uses.
 ```
 
@@ -1471,7 +1546,7 @@ Retired (#339): Marketplace listings were kept in Twenty, which log no longer us
 Retired (#339): the Selling scan MCP tools: `facebookScan`, one per form, with named fields.
 
 ```text
-log facebook scan --account <accountName> [--json] [--bypass]
+log facebook scan --account <accountName> [--json]
 Retired (#339): Marketplace listings were kept in Twenty, which log no longer uses.
 ```
 
@@ -1480,7 +1555,7 @@ Retired (#339): Marketplace listings were kept in Twenty, which log no longer us
 Open one Marketplace item page live and classify its status MCP tools: `facebookStatus`, one per form, with named fields.
 
 ```text
-log facebook status <listingId> --account <accountName> [--json] [--bypass]
+log facebook status <listingId> --account <accountName> [--json]
 ```
 
 #### log facebook watch
@@ -1488,7 +1563,7 @@ log facebook status <listingId> --account <accountName> [--json] [--bypass]
 Retired (#339): the listing monitor MCP tools: `facebookWatch`, one per form, with named fields.
 
 ```text
-log facebook watch --account <accountName> [--checks <n>] [--interval <minutes>] [--json] [--bypass]
+log facebook watch --account <accountName> [--checks <n>] [--interval <minutes>] [--json]
 Retired (#339): Marketplace listings were kept in Twenty, which log no longer uses.
 ```
 
@@ -1509,11 +1584,10 @@ The proxy is the socialAccount's `proxy` field in the account store (scheme://us
 Retired (#339): posting a stored listing MCP tools: `facebookPublish`, `facebookPublishLive`, one per form, with named fields.
 
 ```text
-log facebook publish --listing <agencyListingId> [--live] [--json] [--formUrl <url>] [--bypass] [--now]
+log facebook publish --listing <agencyListingId> [--live] [--json] [--formUrl <url>] [--now]
 Retired (#339): Marketplace listings were kept in Twenty, which log no longer uses.
 Dry run unless --live: fills and checks everything, never clicks Publish.
 The listing, its account and the account's proxy all come from the account store.
---bypass skips only the account's waking hours (rule 18); every other gate still runs.
 --now skips only the 10-minute launch gap (rule 24); the 8 launches a day still hold.
 ```
 
@@ -1524,7 +1598,7 @@ Retired (#339): Marketplace campaigns MCP tools: `facebookCampaignFill`, `facebo
 ```text
 log facebook campaign fill --campaign <agencyCampaignId> --from <agencyListingId> --accounts <n>
 log facebook campaign heal --campaign <agencyCampaignId>
-log facebook campaign run  --campaign <agencyCampaignId> [--live] [--bypass]
+log facebook campaign run  --campaign <agencyCampaignId> [--live]
 log facebook campaign show --campaign <agencyCampaignId> [--json]
 Retired (#339): Marketplace listings were kept in Twenty, which log no longer uses.
 ```
@@ -1582,7 +1656,7 @@ Read a run's raw HAR and scripts with offline rea (any platform or browser drive
 ```text
 log capture har <path> [--out <dir>] [--noRea] [--json]
 log capture settle <runCaptureDir>  (what each run starts in the background: rea reads its capture, split per step)
-log capture docs [--noRea]  (every run's requests → docs/platforms/<platform>/, one doc per request, rea reading each one's slice: by the platform's modules where it has a module map, otherwise by the call sites its bundles hold for each request)
+log capture docs [--platform <name>] [--noRea]  (every run's requests → docs/platforms/<platform>/, one doc per request, rea reading its slice: by the platform's modules where it has a module map, else by each request's call sites in its bundles)
 The HAR is the one Playwright writes from the account browser that ran, on any platform and any browser driver. It is copied raw, and rea reads it. No browser opens.
 ```
 
@@ -1662,7 +1736,7 @@ The graph is a projection of log.db; a build can be redone (docs/relateGraph.md)
 
 #### log people
 
-People across platforms: links, suggestions, cards, facts MCP tools: `people`, `peopleShow`, `peopleSuggest`, `peopleLink`, `peopleUnlink`, `peopleFacts`, `peopleFactsExtract`, `peopleFactsRecall`, `peopleBots`, `peopleDifferent`, one per form, with named fields.
+People across platforms: links, suggestions, cards, facts MCP tools: `people`, `peopleShow`, `peopleSuggest`, `peopleLink`, `peopleUnlink`, `peopleFacts`, `peopleFactsExtract`, `peopleFactsRecall`, `peopleHate`, `peopleUnhate`, `peopleHated`, `peopleBots`, `peopleDescribe`, `peopleLabelled`, `peopleDifferent`, one per form, with named fields.
 
 ```text
 log people [--json]
@@ -1675,6 +1749,14 @@ log people facts <who> [--all]
 log people facts extract [--who <w>] [--since <t>] [--limit <n>] [--platform <p>]
 log people facts recall "<q>" [--limit <n>]
 log people bots [--platform <p>] [--json]
+log people hate <who> [--reason "<why>"] [--by <who asked>] [--json]
+log people unhate <who> [--by <who asked>] [--json]
+log people hated [--json]
+log people describe [--limit <n>] [--person <w>] [--threads <n>] [--noLlm] [--again] [--json]
+log people describe <who> [--json]
+log people labelled [<label>...] [--group <name>] [--followsMe] [--notMessaged] [--stale] [--limit <n>] [--json]
+describe: labels each stored bio with the labels in describer.yaml, the local classifier first and the small local LLM only when it is unsure; every saved answer quotes the bio word for word. labelled lists who got which label.
+hate: puts someone on the owner's hate list (people he does not want to deal with), so they leave the waiting, follow-up and reach-out lists and their card says so; their messages are still stored and readable. unhate takes them off, hated shows the list.
 bots: records who each platform itself says is automated (Discord member lists, Slack is_bot), so a bot with an ordinary name leaves the network view; names are never guessed, and a platform with no such flag is skipped and said so.
 <who> is a person id (p_…), a linked person's name, or an identity. An identity is platform:handle or platform:id, e.g. discord:someone, twitter:@someone, twitter:1234567890.
 ```
@@ -1873,7 +1955,7 @@ Hybrid search across every conversation (BM25 keyword + vector meaning, fused wi
 log search "<query>" [--limit <n>] [--fusion <rrf|bayes>] [--platform <p>] [--account <a>] [--with <handle>] [--after <YYYY-MM-DD>] [--kind <k>] [--server <s>] [--channel <c>] [--full] [--json]
 log search index [--platform <twitter|discord>] [--account <a>] [--saved] [--rebuild]   (embeds only new or changed chunks, --rebuild all; --saved indexes what log.db holds, else reads every DM and group through the platform's engine first)
 log search bench [--rounds <n>]   (times realistic queries on the built index, cold and warm, and prints p50, p95 and p99 beside a plain linear scan)
-Hybrid search across every conversation: BM25 keyword ranking (bm25s) and meaning ranking (verso-db HNSW over local all-MiniLM-L6-v2 embeddings) run in parallel and are fused with reciprocal rank fusion. Each hit names where it was said (DM, group or channel), when, and its matching lines.
+Hybrid search across every conversation: BM25 keyword ranking (SQLite FTS5) and meaning ranking (cosine over local all-MiniLM-L6-v2 embeddings), both read from the chunk rows in log.db, run in parallel and are fused with reciprocal rank fusion. Each hit names where it was said (DM, group or channel), when, and its matching lines.
 ```
 
 #### log index
@@ -1955,12 +2037,13 @@ Reading balances spends nothing (rule 41). Topping up is the owner's: never done
 
 #### log governor
 
-Read every platform account's governor count, and put one back to 0 when the owner says so, recorded in log.db MCP tools: `governorShow`, `governorReset`, one per form, with named fields.
+Read every platform account's governor count, and put one back to 0 when the owner says so, recorded in log.db MCP tools: `governorShow`, `governorReset`, `governorResetLaunches`, one per form, with named fields.
 
 ```text
 log governor show [--platform <p>] [--json]
 log governor reset --platform <p> --account <accountName|all> --by <who> [--reason <text>] [--json]
-Every platform account's governor counts what it sent X, Discord, Slack, Instagram, Reddit, LinkedIn or Facebook today: requests (500 a day), writes and this hour's requests. show reads them. reset puts an account's requests, writes and hour count back to 0, only when the owner says so (rule 168): the count is written back, read again to prove it holds, and the reset is a row in log.db's ledger (kind governorReset) with who said it and what the count was. A cooldown after a block is kept: nothing resumes on a blocked account until the owner says so (rule 94), and the platform's own answer still decides (rule 73).
+log governor resetLaunches --account <accountName|all> --by <who> [--platform <p>] [--reason <text>] [--json]
+resetLaunches clears an account's browser launch budget (at least 10 minutes between launches, 8 a day) so its browser opens again at once: launches count from now, written as a launchReset row in log.db's ledger; nothing is deleted. Every platform account's governor counts what it sent X, Discord, Slack, Instagram, Reddit, LinkedIn or Facebook today: requests (500 a day), writes and this hour's requests. show reads them. reset puts an account's requests, writes and hour count back to 0, only when the owner says so (rule 168): the count is written back, read again to prove it holds, and the reset is a row in log.db's ledger (kind governorReset) with who said it and what the count was. A cooldown after a block is kept: nothing resumes on a blocked account until the owner says so (rule 94), and the platform's own answer still decides (rule 73).
 ```
 
 #### log sessions
@@ -2329,6 +2412,32 @@ log discord channels --account <accountName> --server <name> [--json]
 Lists one server's channels by category, each with its kind (text, announcement, forum, media, voice, stage), its tags and when its last message came, on the direct-API engine (no browser). One request. Sends nothing. A text or announcement channel is read with log discord read and the channel "<server> #<channel>"; a forum or media channel holds posts, listed with log discord posts.
 ```
 
+#### log discord away
+
+Set the away switch and the server rooms it may answer in, sending nothing MCP tools: `discordAwayOn`, `discordAwayOff`, `discordAwayStatus`, `discordAwayLook`, `discordAwayAdd`, `discordAwayRemove`, one per form, with named fields.
+
+```text
+log discord away on --account <accountName> --by <who> [--json]
+log discord away off --account <accountName> --by <who> [--json]
+log discord away status --account <accountName> [--json]
+log discord away add --account <accountName> --server <name> [--channel <name>] --by <who> [--json]
+log discord away look --account <accountName> [--json]
+log discord away remove --account <accountName> --server <name> [--channel <name>] --by <who> [--json]
+away is the owner's switch for answering in server channels while he is not there, and the list of rooms it may answer in. on and off set the switch. add lists one channel of a server, or the whole server when no channel is named; remove takes it off the list. status shows the switch and the rooms by name. look reads each listed room once and shows who answered the owner there and which questions are still open, with how old each is and what others already said to them; a whole server is read as its most recently active text channels. Nothing is sent by any of these. add and look read from Discord on the direct-API engine (no browser): add reads the account's servers and that server's channels once to find the room, look reads each listed room's latest messages. on, off, status and remove read and write only log's own record.
+```
+
+#### log discord room
+
+Sit in a server's voice channel with the microphone off and save what is said; a dry run unless --live MCP tools: `discordRoomJoin`, `discordRoomJoinLive`, `discordRoomLeave`, `discordRoomLeaveLive`, `discordRoomStatus`, one per form, with named fields.
+
+```text
+log discord room join --account <accountName> --server <name> --room <name> [--approvedBy <who>] [--live] [--json]
+log discord room join --account <accountName> --chat <name> [--approvedBy <who>] [--live] [--json]
+log discord room leave --account <accountName> [--approvedBy <who>] [--live] [--json]
+log discord room status --account <accountName> [--json]
+room is a server's voice channel or stage (--server and --room), or a call running in a DM or group chat (--chat). A call is joined only when someone else started it and this watch saw it start: log never starts or rings a call, and it leaves when the call ends. join sits in it with the microphone off and saves each stretch of speech as its own audio file, named by who spoke; nothing is said or played. Each stretch is turned into text by AssemblyAI as it lands, by the watch that holds the room, and kept with the file. leave walks out. status shows the room, who is in it and what each person said. join and leave are a dry run unless --live, which needs --approvedBy (rule 8). The room is joined on the account's one live Discord connection, the one log discord watch holds, so the watch has to be running; join finds the server and its voice channel by name on the direct-API engine (no browser). Any refusal stops it and nothing is retried (rule 94).
+```
+
 #### log discord posts
 
 List the posts in a Discord forum (or a channel's threads) with each one's opening message, on the direct-API engine, sending nothing MCP tools: `discordPosts`, one per form, with named fields.
@@ -2374,7 +2483,7 @@ log discord send --account <accountName> (--channel <id|name> | --userId <id>) -
 Sends one message to a DM, a group DM (by its id or its name, from log discord chats) or a server channel (by its id), on the direct-API engine (no browser). Each message is typed first, as Discord's own app does: the typing signal (POST channels/<id>/typing, so the chat shows the account typing) goes out, then the account waits as long as the text takes to type, sending the signal again every 8 s, before the message. A typing signal Discord refuses or doesn't answer stops it before the message, nothing retried (rule 94).
 --brief says the message hands someone a task, not a casual reply: the gate reads it as a brief instead of the owner's chat voice (rule 162), asking SubQ whether it says clearly what to do, why, what done looks like and by when, kindly, and how to ask when stuck, with the attached files read beside it. The sameness, AI artifact and scrambler checks still run.
 --file attaches files (a guide, a spreadsheet) to the last message, uploaded through the account's own session: only files under OUTBOX or ~/.logCli, at most 10 MB each, refused before anything is sent otherwise (fileRefused).
-A draft written on several lines goes out one message per line, wherever it is sent (the owner, 2026-10-28: stop sending as one). A one-line draft is split the way the owner writes in that chat, from his own messages there (log voice index): how many he sends in a row and how many words each runs to, cut at the draft's own line breaks or punctuation, else the nearest space, and sent with his usual gap between them; a chat where he mostly sends one gets one. --asOne always sends one. Without --live it is a dry run and Discord is not contacted. --live sends it, only when the owner asked, and needs --approvedBy (rule 8). Discord's answer decides: a message id is sent, none is a drop. The account's governor counts it as a write. Before anything is sent, dry run or --live, the copy is read for what AI chat interfaces leave in text (rule 111): hidden characters, odd spaces or pasted Claude HTML refuse it with aiArtifacts, and the reading is printed and kept in --json. --overGate sends it over the voice gate's refusal when the owner said to send that exact message: the gate's SubQ read is skipped and the AI artifact check still runs (rule 152). A link to an X post (x.com or twitter.com) is sent as fixupx.com, so Discord embeds the post with its video (the owner, 2026-11-13).
+A draft written on several lines goes out one message per line, wherever it is sent (the owner, 2026-10-28: stop sending as one). A one-line draft is split the way the owner writes in that chat, from his own messages there (log voice index): how many he sends in a row and how many words each runs to, cut at the draft's own line breaks or punctuation, else the nearest space, and sent with his usual gap between them; a chat where he mostly sends one gets one. --asOne always sends one. Without --live it is a dry run and Discord is not contacted. --live sends it, only when the owner asked, and needs --approvedBy (rule 8). Discord's answer decides: a message id is sent, none is a drop. The account's governor counts it as a write. Before anything is sent, dry run or --live, the copy is read for what AI chat interfaces leave in text (rule 111): hidden characters, odd spaces or pasted Claude HTML refuse it with aiArtifacts, and the reading is printed and kept in --json. --overGate sends it over the voice gate's refusal when the owner said to send that exact message: the gate's SubQ read is skipped and the AI artifact check still runs (rule 152). --replyTo <message id> sends the first message as a Discord reply to that message, the way clicking Reply does, so a server channel answer needs no <@id> tag; the gate answers that message's author. A link to an X post (x.com or twitter.com) is sent as fixupx.com, so Discord embeds the post with its video (the owner, 2026-11-13).
 ```
 
 #### log discord delete
@@ -2669,6 +2778,17 @@ log instagram watch --account <accountName> [--seconds <s>] [--inbox] [--json]
 Opens Instagram's own realtime connection on the direct-API engine (vendor/instagrapi, MQTT to edge-mqtt.facebook.com, subscribed to the DM sync, no browser) and prints each DM the moment Instagram pushes it, nothing polled. --seconds stops after that long (at least 5), otherwise it runs until stopped. --inbox hands each new message from someone else to the inbox hook, which puts it in front of the agent with what to do next (rule 123). Sends nothing.
 ```
 
+#### log instagram post
+
+Post one video as an Instagram Reel on the direct-API engine, with no browser; a dry run unless --live MCP tools: `instagramPost`, `instagramPostLive`, one per form, with named fields.
+
+```text
+log instagram post --account <accountName> --video <path> --caption "<caption>" [--cover <image.jpg>] [--tag <handle> ...] [--aiLabel] [--approvedBy <who>] [--live] [--json]
+Posts one video as an Instagram Reel on the direct-API engine (vendor/instagrapi clip_upload, no browser): upload_settings, the video to rupload_igvideo, the cover through photo_rupload, then media/configure_to_clips with the caption and the people tagged. Without --cover a frame one second in is cut as the cover.
+A dry run unless --live, which needs --approvedBy (rule 8). Instagram's answer decides: the configured media's code is the Reel, https://www.instagram.com/reel/<code>/, and anything else stops the run with nothing retried (rule 94).
+The caption takes at most 2200 characters, 30 hashtags and 20 @mentions; --tag takes at most 20 handles (repeat it, or separate with commas). --aiLabel is refused: the vendored instagrapi has no per-post AI label, so log will not post a Reel the owner wanted labelled without it.
+```
+
 #### log instagram react
 
 React to a Instagram message with an emoji, on the direct-API engine; a dry run unless --live MCP tools: `instagramReact`, `instagramReactLive`, one per form, with named fields.
@@ -2767,6 +2887,56 @@ Export video JSON MCP tools: `tiktokScrape`, `tiktokScrapeLive`, one per form, w
 ```text
 log tiktok scrape --account <name> (--query <text> --live | --url <link>) [--mode <mode>] [--limit <1-100>] [--pages <1-10>] [--output <file>] [--resume] [--json]
 Exports details from the open browser or a video link. Modes: broad, profiles, competitor.
+```
+
+#### log youtube session
+
+Check that YouTube still accepts an account's saved session, on the direct-API engine, sending nothing; the answer goes to the account's row MCP tools: `youtubeSessionCheck`, one per form, with named fields.
+
+```text
+log youtube session check --account <accountName> [--json]
+Checks that YouTube still accepts the account's saved session, on the direct-API engine (youtubeApi: curl_cffi and YouTube Studio's own calls, no browser): GET studio.youtube.com/ for the channel and the signed-in user, then creator/get_creator_channels signed with SAPISIDHASH. Sends nothing.
+YouTube's own answer decides. The result goes to socialAccounts.sessionState, and refreshed cookies are merged back into the row.
+```
+
+#### log youtube post
+
+Publish one video to YouTube through the account's own browser, so Studio makes the BotGuard-signed calls; a dry run unless --live MCP tools: `youtubePost`, `youtubePostLive`, one per form, with named fields.
+
+```text
+log youtube post --account <accountName> --video <path> --title "<title>" [--description "<text>"] [--visibility private] [--short] [--madeForKids no] --alteredContent [--channel <channelId>] [--approvedBy <who>] [--live] [--now] [--json]
+Publishes one video to YouTube through the account's own browser (the youtubePublish flow), so YouTube Studio's own page makes the BotGuard-signed upload/createvideo and video_manager/metadata_update calls that the cookie engine can't make. Recorded from a real upload (inspect 20261203T192353): Select files hands over the video, the title and description are typed, made for kids No, altered content "Yes, AI was used", Next, Next, Next, Private, Save. The cookie engine (log youtube session check, cookies save) still signs its own reads with SAPISIDHASH.
+On --live it first checks the session on the direct-API engine (loggedIn), then opens the account's browser for the flow. A dry run unless --live, which needs --approvedBy (rule 8). YouTube's answer decides: upload/createvideo must answer a videoId and the Save metadata_update must answer UPDATE_SUCCESS, and anything else stops the run with nothing retried (rules 73, 94). The browser publish only does what was recorded: --visibility private (the default; unlisted and public are not recorded), the account's default channel, and a normal video (not a Short); any other value is refused (rule 29). --alteredContent is required, because the recording discloses AI ("Yes, AI was used"); a "No, AI wasn't used" publish is not recorded. --madeForKids takes only no. --channel refuses when the browser opens Studio on another channel. --tags is refused: Studio's tags call is not recorded. --now skips the 10-minute launch gap (rule 35).
+```
+
+#### log youtube delete
+
+Delete one of the account's own YouTube videos for good through the account's own browser, checked on YouTube's video/delete answer; a dry run unless --live MCP tools: `youtubeDelete`, `youtubeDeleteLive`, one per form, with named fields.
+
+```text
+log youtube delete --account <accountName> --id <videoId> [--approvedBy <who>] [--live] [--now] [--json]
+Deletes one of the account's own videos for good, through the account's own browser (the youtubeDelete flow), recorded from a real delete (inspect 20261203T205029): the video's Studio edit page, Options, Delete, then in "Permanently delete this video?" Tab to the "I understand" checkbox and Space to tick it, then Delete forever. There is no undo.
+On --live it first checks the session on the direct-API engine (loggedIn), then opens the account's browser for the flow. A dry run unless --live, which needs --approvedBy (rule 8). YouTube's answer decides: video/delete must answer success true, and anything else stops the run with nothing retried (rules 73, 94). --id is the 11-character video id (watch?v=<id>, or the id in its Studio link). --now skips the 10-minute launch gap (rule 35).
+```
+
+#### log youtube cookies
+
+Add or refresh a YouTube account: every cookie from a studio.youtube.com request copied as cURL, checked against YouTube Studio Terminal only: reads a studio.youtube.com request copied as cURL off the clipboard after a Clack prompt and checks it with YouTube Studio before saving. Run `log youtube cookies save --account <accountName>` in a terminal.
+
+```text
+log youtube cookies save --account <accountName> [--name <label>]
+Saves a YouTube account's session to the account store: every cookie of one studio.youtube.com request copied as cURL from Chrome's DevTools, read off the clipboard after a Clack prompt, never passed as a flag or printed. The clipboard is cleared after it is read.
+They are checked first: the direct-API engine reads studio.youtube.com/ and creator/get_creator_channels with them (signed with SAPISIDHASH), and only cookies YouTube accepts are saved, with the channel they open. An account the store doesn't have yet gets a new YOUTUBE socialAccounts row (rule 13); one it has gets its cookies replaced. log sessions signIn --platform youtube --route cookies runs the same prompt.
+```
+
+#### log fiverr session
+
+Check that Fiverr still accepts an account's saved session, on the direct-API engine, sending nothing; the answer goes to the account's row MCP tools: `fiverrSessionCheck`, one per form, with named fields.
+
+```text
+log fiverr session check --account <accountName> [--json]
+Checks that Fiverr still accepts the account's saved session, on the direct-API engine (no client vendored yet, no browser). Sends nothing.
+Fiverr's own answer decides. The result goes to socialAccounts.sessionState, and refreshed cookies are merged back into the row.
 ```
 
 <!-- surface:end -->

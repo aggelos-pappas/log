@@ -7,6 +7,7 @@ export const GRAPH_FILE_PREFIX = 'graph-'
 export const GRAPH_FILE_SUFFIX = '.rl'
 
 export const KEPT_SNAPSHOTS = 3
+export const READ_RETRY_MS = 250
 
 export const WRITE_BATCH = 1000
 

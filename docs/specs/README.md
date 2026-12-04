@@ -4,7 +4,7 @@ title: "Specs"
 
 # Specs
 
-What log-cli must do, in order by domain: 57 domains, 685 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
+What log-cli must do, in order by domain: 60 domains, 697 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
 
 ## [Command shape](./commandShape.md)
 
@@ -61,6 +61,7 @@ The log MCP server is how every agent works with log-cli: it carries the owner's
 - **REQ-MCP-20** report draws a report from log's block catalog in every host, inline where the host can and as markdown where it can't
 - **REQ-MCP-27** log's MCP App views draw in Hermes Desktop through one vendored host card (`::logapp`)
 - **REQ-MCP-29** The relationship state machine is a Hermes GenUI block, drawn with log's own machine
+- **REQ-MCP-31** People are GenUI blocks: one person, a list of people, and who to reach out to
 - **REQ-MCP-22** Guides are scoped by capability and platform, fit every host, and say "the owner"
 - **REQ-MCP-23** Every result carries its code, platform and capability
 - **REQ-MCP-24** Both servers serve revision 2026-07-28 statelessly beside the older revisions
@@ -167,6 +168,7 @@ The agent hooks put log-cli's state in front of the agent (Claude Code or Codex)
 - **REQ-HOOKS-33** A typo-heavy prompt or one about building log names no play
 - **REQ-HOOKS-34** An unchanged block is said once per session
 - **REQ-HOOKS-35** A reply in a chat arrives with the thread it answers
+- **REQ-HOOKS-24** A browser's page state and Stop block reach only the session that drives it
 
 ## [Inspect rule one](./inspectRuleOne.md)
 
@@ -286,11 +288,8 @@ Before an account's browser loads anything, it goes through one gate: a headed l
 
 ## [Launch budget](./launchBudget.md)
 
-Before a run opens an account's browser, `prepareRun` checks when it may open: only inside the account's local waking hours, at most 8 launches a local day and at least 10 minutes apart. `--bypass` skips the hours only, `--now` skips the gap only, and only the owner resets the count, with `log facebook account resetOpens`. Rules 18, 20, 24, 30 and 37.
+Before a run opens an account's browser, `prepareRun` checks when it may open: at most 8 launches a local day and at least 10 minutes apart. `--now` skips the gap only, and only the owner resets the count, with `log facebook account resetOpens`. Rules 24, 30 and 37.
 
-- **REQ-LAUNCH-01** No run outside the account's waking hours
-- **REQ-LAUNCH-02** The account's own hours replace the default
-- **REQ-LAUNCH-03** --bypass skips the waking hours and nothing else
 - **REQ-LAUNCH-04** At most 8 launches a local day
 - **REQ-LAUNCH-05** Launches are at least 10 minutes apart
 - **REQ-LAUNCH-06** A launch counts once it passed the self-check
@@ -331,7 +330,6 @@ Every account runs one lifecycle machine (`lifecycleMachine`, XState) that holds
 - **REQ-LIFE-03** The browser opens at most twice a local day
 - **REQ-LIFE-04** An action runs in the open browser
 - **REQ-LIFE-05** Every close is logged with its reason
-- **REQ-LIFE-06** The end of the active hours closes the browser until morning
 - **REQ-LIFE-07** Shutdown and a lost account close the browser
 - **REQ-LIFE-08** A restriction or a ban closes the browser
 - **REQ-LIFE-09** A crash is logged and the browser is opened again
@@ -518,6 +516,8 @@ Every message log sends as the owner passes the voice gate first (`log voice`, M
 - **REQ-VOICE-34** Not an AI tell comes from the detector trained on him
 - **REQ-VOICE-35** The chat is found however its id is written, and a first message is only one with nothing between them
 - **REQ-VOICE-36** His own sent words are never an AI tell
+- **REQ-VOICE-37** A server channel send is gated against the channel as it is now
+- **REQ-VOICE-38** A server channel answer is short, new and knows its age
 
 ## [AI tells and watermark](./aiTells.md)
 
@@ -574,6 +574,8 @@ X Chat is X's encrypted DM inbox, separate from the old DM API. log reads it onl
 - **REQ-XCHAT-11** twikit sends in X Chat the way X Chat's own app does
 - **REQ-XCHAT-12** A dm can go to an X Chat group
 - **REQ-XCHAT-13** Everyone in the inbox list is named
+- **REQ-XCHAT-14** A dm X refuses on the old route goes through X Chat, starting the chat when there is none
+- **REQ-XCHAT-15** A dm with a video or picture goes through X Chat as an attachment
 
 ## [X live](./xLive.md)
 
@@ -619,14 +621,14 @@ A new platform is made whole with one command, `log new platform <name>` (MCP `n
 
 ## [Conversation search](./search.md)
 
-Finding context in conversations is a search, never reading every thread. `log search "<query>"` (MCP `search`) runs keyword and meaning search together over every conversation log has read, fused into one ranking, with filters for platform, account, person and day. `log search index` reads the conversations and keeps the indexes on disk; `log search bench` times it. Rule 89 (with rule 88 for X Chat, decrypted with the saved PIN).
+Finding context in conversations is a search, never reading every thread. `log search "<query>"` (MCP `search`) runs keyword and meaning search together over every conversation log has read, fused into one ranking, with filters for platform, account, person and day. `log search index` reads the conversations and keeps the index in log.db, one row per chunk; `log search bench` times it. Rule 89 (with rule 88 for X Chat, decrypted with the saved PIN).
 
 - **REQ-SEARCH-01** Keyword and meaning search run together and are fused
 - **REQ-SEARCH-02** Reciprocal rank fusion scores each hit by its ranks
 - **REQ-SEARCH-03** The filters keep only matching chunks
 - **REQ-SEARCH-04** The embeddings are local all-MiniLM-L6-v2
 - **REQ-SEARCH-05** The index reads every conversation through the platform's engine
-- **REQ-SEARCH-06** The indexes survive restarts
+- **REQ-SEARCH-06** The index is rows in log.db
 - **REQ-SEARCH-07** An update embeds only what changed
 - **REQ-SEARCH-08** The bench prints p50, p95 and p99, cold and warm, beside a linear scan
 - **REQ-SEARCH-09** Search fuses keyword, meaning and relationship as evidence
@@ -690,6 +692,7 @@ One person often has several identities: a Discord account, an X account, an Ins
 - **REQ-PEOPLE-06** One card across every platform of a person
 - **REQ-PEOPLE-07** The hook and the graph see a person, not one identity
 - **REQ-PEOPLE-08** Vetoes, merge re-checks, accounts together, and SubQ on the review band
+- **REQ-PEOPLE-09** The hate list keeps people the owner won't deal with out of his lists
 
 ## [Person facts](./personFacts.md)
 
@@ -701,6 +704,11 @@ log keeps lasting facts about the people the owner talks to: their job, where th
 - **REQ-FACTS-04** Two tiers over new lines only
 - **REQ-FACTS-05** Promises the owner made are checked before a draft goes out
 - **REQ-FACTS-06** Projected into Relate's agent-memory model, recalled with evidence
+
+## [Profile describer](./personDescribe.md)
+
+log can label the people in your network from their bios: who runs a software product, who runs an agency, who is learning, or whatever kinds of people *you* are looking for. Different owners look for different people, so the labels are not in the code: they live in `describer.yaml` in the log home, written in plain words, and changing them takes effect on the next run. Everything runs on your own CPU with two small local models and nothing is sent anywhere. Every saved label carries the words from the bio that show it, copied word for word.
+
 
 ## [Local accounts](./localAccounts.md)
 
@@ -859,6 +867,15 @@ log knows its own version, hears about a newer release at most once a day withou
 - **REQ-UPDATE-08** The README lists every release in order, with its models
 - **REQ-UPDATE-09** Every merge to main that passed CI is a nightly, and an install picks its track
 
+## [Fiverr](./fiverr.md)
+
+What `log new platform fiverr` made, and what the platform's code must keep doing as it grows. Rules 83, 117 and 123.
+
+- **REQ-FIVERR-01** The account is found on its own platform's row and gated
+- **REQ-FIVERR-02** The engine runs the account through the shared platform kit
+- **REQ-FIVERR-03** Fiverr's own answer is what gets recorded
+- **REQ-FIVERR-04** The platform is wired into the CLI and the direct-API routes
+
 ## [Instagram](./instagram.md)
 
 What `log new platform instagram` made, and what the platform's code must keep doing as it grows. Rules 83, 117 and 123.
@@ -871,6 +888,7 @@ What `log new platform instagram` made, and what the platform's code must keep d
 - **REQ-INSTAGRAM-07** Sending goes through instagrapi, a dry run unless --live
 - **REQ-INSTAGRAM-08** New DMs are pushed by Instagram's realtime connection to the inbox hook
 - **REQ-INSTAGRAM-09** One continuous session per account, never a cold start per call
+- **REQ-INSTAGRAM-10** A video is posted as a Reel through instagrapi, a dry run unless --live
 - **REQ-INSTAGRAM-04** The platform is wired into the CLI and the direct-API routes
 
 ## [Marketplace copy versions](./marketplaceCopy.md)
@@ -975,3 +993,12 @@ TikTok account sessions and recorded browser video search. Rules 83, 117 and 123
 - **REQ-TIKTOK-02** The engine runs the account through the shared platform kit
 - **REQ-TIKTOK-03** TikTok's own answer is what gets recorded
 - **REQ-TIKTOK-04** The platform is wired into the CLI and the direct-API routes
+
+## [YouTube](./youtube.md)
+
+What `log new platform youtube` made, and what the platform's code must keep doing as it grows. Rules 83, 117 and 123.
+
+- **REQ-YOUTUBE-01** The account is found on its own platform's row and gated
+- **REQ-YOUTUBE-02** The engine runs the account through the shared platform kit
+- **REQ-YOUTUBE-03** YouTube's own answer is what gets recorded
+- **REQ-YOUTUBE-04** The platform is wired into the CLI and the direct-API routes

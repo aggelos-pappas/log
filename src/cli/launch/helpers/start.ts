@@ -12,6 +12,7 @@ const COOKIE_HINTS: Partial<Record<Platform, string>> = {
   twitter: "paste its auth_token, ct0 and twid cookies from a browser signed in to x.com",
   linkedin: "paste its li_at and JSESSIONID cookies from a browser signed in to linkedin.com",
   slack: "paste its d cookie (xoxd-…) from a browser signed in to app.slack.com",
+  youtube: "copy a studio.youtube.com request as cURL from a browser signed in to YouTube Studio",
 };
 
 export function signInRouteOf(platform: Platform): SignInRoute {

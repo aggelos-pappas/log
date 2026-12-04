@@ -68,7 +68,7 @@ flowchart LR
 | The library | `vendor/fbk` (one surface per family) | `vendor/twikit` (one `Client`, 114 calls) |
 | The engine | `python/directApi/engine.py`: reads the session's login state first, then calls one surface | `python/twitterApi/engine.py`, run inside the account's one session host (`python/twitterApi/host.py`, rule 105): one call at a time, sends 4 to 11 s apart and reads 0.8 to 2.5 s apart (rules 104, 110), the session checked first, then one twikit call |
 | Per account | `~/.logCli/fbk/<account>`: governor and token cache | `~/.logCli/twitter/<account>`: governor, `engine.lock`, the session host (`host.json`, `host.lock`), the transaction key (`clientTransaction.json`, 3 hours); refreshed cookies merged back into the account row |
-| The gate | `directGate` (session, proxy in the home country, active hours) | `twitterGate`: platform TWITTER, not deactivated, `auth_token` and `ct0` saved. No proxy. |
+| The gate | `directGate` (session, proxy in the home country) | `twitterGate`: platform TWITTER, not deactivated, `auth_token` and `ct0` saved. No proxy. |
 | The result | `socialAccounts.sessionState` | The same field (`loggedIn`, `loggedOut` for 401/32, `restricted` for 226) |
 | Declared in | `DIRECT_ROUTES`, `commandEngine` | The same, with the engine kind `directApiOnly`: X has no browser path |
 

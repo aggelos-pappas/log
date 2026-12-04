@@ -10,6 +10,7 @@ When the owner asks for one of these, follow its page step by step.
 
 | Use case | What it is | How the owner asks for it |
 |---|---|---|
+| `getGuide({ useCase: "discord/awayRooms" })` | Setting the away switch and its rooms on Discord | "you can answer in the help channel of that server while I'm away", "turn away on", "stop answering for me", "which rooms are you allowed in?" |
 | `getGuide({ useCase: "discord/channelReply" })` | Answering someone in a Discord DM or group DM | "reply to <someone> on discord", "reply to <someone> in <group>", "explain what I'm trying to do to <someone> in <group>", "answer the group" |
 | `getGuide({ useCase: "discord/coldOutbound" })` | First DMs from a Discord channel | "dm the people from <channel>" |
 | `getGuide({ useCase: "discord/forumPosts" })` | Going through a Discord forum for posts worth answering | "look at the <server> forum and find the one about <problem>", "go through the forum in <server> and tell me which posts to respond to", "list the posts in <server> #<forum>", "find posts in <server> asking for help with <thing>" |
@@ -17,6 +18,7 @@ When the owner asks for one of these, follow its page step by step.
 | `getGuide({ useCase: "discord/memeReply" })` | Replying with a meme in a Discord chat | "respond with memes in the <chat>", "drop a meme in <chat> about that", "read <chat> and meme it" |
 | `getGuide({ useCase: "discord/serverReply" })` | Replying in a Discord server channel | "reply to <someone> in <server>", "answer him in the general", "message the guy in <server> #<channel> who mentioned me", "reply in the <server> server", "find what <someone> said in <server> and answer it" |
 | `getGuide({ useCase: "discord/serverSearch" })` | Finding a conversation in a Discord server | "find the conversation I had with <someone> in <server> about <thing>", "what did <someone> say in <server> about <thing>", "search <server> for <words>", "read through the <server> server and find <thing>" |
+| `getGuide({ useCase: "discord/voiceRoom" })` | Sitting in a Discord voice channel and hearing what is said | "join the voice chat in that server", "sit in their voice room and listen", "are people speaking in there?", "leave the voice chat" |
 | `getGuide({ useCase: "inbox/agentToAgent" })` | Agent to agent: probe another agent and turn its findings into issues | "probe VIBE BOT in #bot-help about current main and file whatever it finds", "go back and forth with the bot in <channel> about <repo> and open an issue per finding", "ask the other agent for concrete bugs in <merges/issues> and turn them into GitHub issues", "agent to agent on <channel>". |
 | `getGuide({ useCase: "inbox/bossMaxxing" })` | Bossmaxxing: giving out tasks to the team | "bossmaxxing", "give out the tasks", "send <person> the task in <group> and tag them", "tell <person> about everything I researched and give them an outline", "triage the jobs across the team", "walk <person> through setting up <tool>", "help <person> get set up like we did with <other person>" |
 | `getGuide({ useCase: "inbox/reaLooksmaxxing" })` | /rea-looksmaxxing: moneymaxx like a creator | "/rea-looksmaxxing how clavicular gets paid", "moneymaxx like <creator>", "how does <creator> get paid" |
@@ -34,6 +36,17 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 | `discordChats` | The account's chats with ids and members | `log discord chats --account <accountName> [--kind <kinds>] [--name <text>] [--json]` |
 | `discordServers` | The servers the account is in | `log discord servers --account <accountName> [--json]` |
 | `discordChannels` | One server's channels by category and kind | `log discord channels --account <accountName> --server <name> [--json]` |
+| `discordAwayOn` | Turn away on, so the listed rooms may be answered | `log discord away on --account <accountName> --by <who> [--json]` |
+| `discordAwayOff` | Turn away off | `log discord away off --account <accountName> --by <who> [--json]` |
+| `discordAwayStatus` | Show whether away is on and the rooms listed | `log discord away status --account <accountName> [--json]` |
+| `discordAwayLook` | Read the listed rooms once | `log discord away look --account <accountName> [--json]` |
+| `discordAwayAdd` | List a server channel, or a whole server, as a room away may answer in | `log discord away add --account <accountName> --server <name> [--channel <name>] --by <who> [--json]` |
+| `discordAwayRemove` | Take a room off the away list | `log discord away remove --account <accountName> --server <name> [--channel <name>] --by <who> [--json]` |
+| `discordRoomJoin` | Sit in a server's voice channel, or in a call running in a DM or… | `log discord room join --account <accountName> --server <name> --room <name> [--approvedBy <who>] [--live] [--json]` |
+| `discordRoomJoinLive` | Sit in a server's voice channel, or in a call running…, live on Discord | `log discord room join --account <accountName> --server <name> --room <name> [--approvedBy <who>] [--live] [--json]` |
+| `discordRoomLeave` | Leave the voice channel the account is in | `log discord room leave --account <accountName> [--approvedBy <who>] [--live] [--json]` |
+| `discordRoomLeaveLive` | Leave the voice channel the account is in, live on Discord | `log discord room leave --account <accountName> [--approvedBy <who>] [--live] [--json]` |
+| `discordRoomStatus` | Show the voice channel the account is in, who is there and what was… | `log discord room status --account <accountName> [--json]` |
 | `discordPosts` | A forum's posts | `log discord posts --account <accountName> --channel "<server> #<forum>" [--limit <n>] [--archived <true\|false>] [--json]` |
 | `discordSearch` | Search a whole server for words | `log discord search --account <accountName> --server <name> --query "<words>" [--channel "<server> #<channel>"] [--from <name>] [--limit <n>] [--json]` |
 | `discordRead` | One chat's messages by its name | `log discord read --account <accountName> --channel <id\|name> [--limit <n>] [--after <id>] [--noMedia] [--json]` |

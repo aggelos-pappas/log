@@ -17,11 +17,10 @@ export * from "./helpers/index.ts";
 export const POLL_EVERY_MS = 5 * 60_000;
 
 export const POLL_USAGE = [
-  "Usage: log facebook poll <group url or id> <accountName> [<how long to poll: 30m, 2h>] [--bypass]",
+  "Usage: log facebook poll <group url or id> <accountName> [<how long to poll: 30m, 2h>]",
   "       log facebook poll --request <request json>   (OpenMagpie's facebook_group worker: groups.search in, post records out as one JSON line; python/openMagpie/facebookWorker.py calls it)",
   "Retired (#339): Facebook group records were kept in Twenty, which log no longer uses.",
   "One poll reads the group once in the account's open browser, posts only, nothing clicked, and prints one JSON line: the posts it saw, as OpenMagpie's records. With a time it polls every 5 minutes until the time is up, a line each.",
-  "Every poll runs inside the account's local hours (rule 18); --bypass skips that, only when the owner asked (rule 20). --request never skips it.",
   "The account's browser must be open (log inspect start for that account, or log facebook host start): a poll is a step in it (rule 35).",
 ].join("\n");
 
@@ -29,9 +28,9 @@ export const pollDeps = { sleep: (ms: number) => new Promise<void>((resolve) => 
 
 type GroupError = { group_id: string; code: string; error: string };
 
-async function pollOnce(context: CommandContext, account: FacebookAccount, group: Group, ref: GroupRef, limit: number, terms: string[], bypass: boolean): Promise<{ records: WorkerRecord[]; error: GroupError | null }> {
+async function pollOnce(context: CommandContext, account: FacebookAccount, group: Group, ref: GroupRef, limit: number, terms: string[]): Promise<{ records: WorkerRecord[]; error: GroupError | null }> {
   const groupId = group.facebookGroupId ?? ref.key;
-  const read = await readInBrowser(context, account, group, ref, { scrolls: scrollsFor(limit), commentPosts: 0, live: false, bypass });
+  const read = await readInBrowser(context, account, group, ref, { scrolls: scrollsFor(limit), commentPosts: 0, live: false });
   if (!read.ok) return { records: [], error: { group_id: groupId, code: workerCodeOf(read.code), error: read.detail } };
   const records = recordsOf(read.output.seen, terms, limit);
   const problem = read.output.problem;
@@ -77,7 +76,7 @@ async function pollRequest(context: CommandContext, text: string): Promise<Comma
         continue;
       }
       const group = await ensureGroup(context.accounts, account.id, ref.group);
-      const polled = await pollOnce(context, account, group, ref.group, request.limit, request.terms, false);
+      const polled = await pollOnce(context, account, group, ref.group, request.limit, request.terms);
       results.push(...polled.records);
       if (polled.error) errors.push(polled.error);
     } catch (error) {
@@ -107,7 +106,7 @@ export async function runPoll(context: CommandContext, argv: string[]): Promise<
     let lastCode = 0;
     for (;;) {
       polls++;
-      const polled = await pollOnce(context, account, group, ref.group, WORKER_DEFAULT_LIMIT, [], parsed.bypass);
+      const polled = await pollOnce(context, account, group, ref.group, WORKER_DEFAULT_LIMIT, []);
       const answer: WorkerAnswer =
         !polled.records.length && polled.error ? { ok: false, code: polled.error.code, error: polled.error.error } : { ok: true, result: { results: polled.records, errors: polled.error ? [polled.error] : [] }, new_cookies: [] };
       lastCode = answer.ok ? 0 : 1;
@@ -131,6 +130,6 @@ export const pollCommand: Command = {
   effect: "browser",
   input: POLL_INPUT,
   summary: "Retired (#339): polling a Facebook group",
-  args: "<group> <account> [<how long to poll>] [--bypass] | --request <json>",
+  args: "<group> <account> [<how long to poll>] | --request <json>",
   run: runPoll,
 };

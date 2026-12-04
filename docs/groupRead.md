@@ -69,11 +69,11 @@ The recorded flows `groupPostComments` and `groupPostDialog` stay as they are. T
 ## The command
 
 ```
-log facebook read group --account <a> --group <url|id> [--scrolls <n>] [--commentPosts <n>] [--live] [--bypass] [--json]
+log facebook read group --account <a> --group <url|id> [--scrolls <n>] [--commentPosts <n>] [--live] [--json]
 ```
 
 - `--show` prints the group's stored read cursor instead of reading (`src/cli/read`).
-- It refuses without the account's open browser (`groupBrowserNotOpen`) and outside its active hours.
+- It refuses without the account's open browser (`groupBrowserNotOpen`).
 - MCP tools: `facebookReadGroup` and `facebookReadGroupLive`. It's a long run, so watch its live log.
 
 ## What was stored

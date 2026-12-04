@@ -28,6 +28,7 @@ export type StateScope =
   | 'pushQuiet'
   | 'harnessOff'
   | 'inboxIgnore'
+  | 'discordAway'
   | 'inboxLabels'
   | 'pipelineTeach'
   | 'hermesView'

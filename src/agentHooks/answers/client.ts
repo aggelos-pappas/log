@@ -6,7 +6,7 @@ import type { AgentHook, HookEvent } from '../registry/types'
 import { sessionIdOf } from '../sessionOffsets/index'
 import { accountsFingerprint, freshBlock, numbersOut } from '../sessionBlocks/index'
 import type { BlockStore } from '../sessionBlocks/index'
-import { hookReply, parseMemory } from '../pageState/index'
+import { pageStateTurn } from '../pageState/client'
 import { readOpenBrowsers } from '../../browser/inspect/index'
 import { diskFree, servedRunsBytes, storageVerdict } from '../../browser/runStore/index'
 import { agentNotice, refreshInBackground } from '../../release/check/index'
@@ -147,16 +147,8 @@ export function xLiveAnswer(event: HookEvent, raw: string): HookAnswer {
 }
 
 export function pageStateAnswer(event: HookEvent, raw: string): HookAnswer {
-  let input: { stop_hook_active?: boolean } = {}
-  try {
-    input = JSON.parse(raw || '{}')
-  } catch {}
-  const memoryPath = process.env.LOG_HOOK_MEMORY || join(process.env.USERPROFILE ?? process.env.HOME ?? '.', '.logCli', 'runs', 'inspect', 'hookState.json')
-  const kept = getState<unknown>('hookMemory', memoryPath, { legacyFile: memoryPath })
-  const memory = parseMemory(kept ? JSON.stringify(kept.body) : '')
-  const result = hookReply(event, readOpenBrowsers(), memory, input.stop_hook_active === true)
-  putState('hookMemory', memoryPath, result.memory)
-  return result.output ? { output: result.output as Record<string, unknown> } : {}
+  const output = pageStateTurn(event, raw)
+  return output ? { output } : {}
 }
 
 export function inboxAnswer(event: HookEvent, raw: string, repo: string): HookAnswer {

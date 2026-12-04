@@ -14,7 +14,7 @@ import type { PassChat, PassOptions, PassReport, PassStage, PassTick } from './t
 import { backlogOf, cursorOf, deferredOf, headOf, saveCursor, saveDeferred, sliceOf } from './helpers/queue'
 import { markChatOffset, screenChat } from './helpers/facts'
 import { correctionBook } from './helpers/corrections'
-import { SearchStage } from './helpers/search'
+import { SearchStage, searchPathOf } from './helpers/search'
 import { VoiceStage } from './helpers/voice'
 import { conversationsOf } from './helpers/stream'
 import { signedInAccounts } from './helpers/accounts'
@@ -38,7 +38,7 @@ export async function runIndexPass(handle: Database, options: IndexPassOptions =
   const screenable = Boolean(options.screener) || (env[SCREEN_SETTING] !== 'off' && Boolean(modelDir) && existsSync(modelDir!))
   const embedder = (options.embedder ?? (() => localEmbedder()))()
   let screener: Screener | null = null
-  const search = new SearchStage(embedder)
+  const search = new SearchStage(embedder, searchPathOf(handle))
   const voice = new VoiceStage(embedder)
   const stageOn = (stage: PassStage): boolean => !options.only || options.only === stage
   const report: PassReport = { chats: 0, queued: 0, embedded: 0, voiced: 0, screened: 0, decided: 0, ms: [], throughSeq: 0, head: 0, backlog: 0, stages: { search: 0, voice: 0, facts: 0 }, waiting: '' }

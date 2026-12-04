@@ -87,14 +87,12 @@ export const lifecycleMachine = setup({
     setLocation: need<LifecycleActorInputs['setLocation']>('setLocation'),
     warmupActivity: need<LifecycleActorInputs['warmupActivity']>('warmupActivity'),
     watchCheck: need<LifecycleActorInputs['watchCheck']>('watchCheck'),
-    act: need<LifecycleActorInputs['act']>('act'),
-    waitForActiveHours: need<LifecycleActorInputs['waitForActiveHours']>('waitForActiveHours')
+    act: need<LifecycleActorInputs['act']>('act')
   },
   guards: {
     ok,
     isIssue,
     canRetry,
-    endOfDay: (_, o: StepOutcome) => o.kind === 'ok' && o.endOfDay === true,
     opensLeft: ({ context }) => context.browser.opensToday < OPENS_PER_DAY,
     browserOpen: ({ context }) => context.browser.open,
     browserClosed: ({ context }) => !context.browser.open,
@@ -255,11 +253,6 @@ export const lifecycleMachine = setup({
                     src: 'warmupActivity',
                     input: ({ context }) => ({ accountId: context.accountId, activity: nextWarmupActivity(context) as WarmupActivity, live: context.liveActions }),
                     onDone: [
-                      {
-                        guard: { type: 'endOfDay', params: ({ event }) => event.output },
-                        target: '#lifecycle.onboarding.overnight',
-                        actions: 'markActivity'
-                      },
                       { guard: { type: 'ok', params: ({ event }) => event.output }, target: '#lifecycle.onboarding.warming.gap', actions: 'markActivity' },
                       { guard: { type: 'isIssue', params: ({ event }) => event.output }, target: '#lifecycle.issue', actions: 'recordIssue' },
                       { guard: { type: 'canRetry', params: ({ event }) => event.output }, target: 'waitRetry', actions: 'recordError' },
@@ -281,25 +274,10 @@ export const lifecycleMachine = setup({
                 src: 'watchCheck',
                 input: ({ context }) => ({ accountId: context.accountId }),
                 onDone: [
-                  { guard: { type: 'endOfDay', params: ({ event }) => event.output }, target: '#lifecycle.onboarding.overnight' },
                   { guard: { type: 'ok', params: ({ event }) => event.output }, target: 'pick' },
                   { guard: { type: 'isIssue', params: ({ event }) => event.output }, target: '#lifecycle.issue', actions: 'recordIssue' },
                   { target: '#lifecycle.stuck', actions: 'recordError' }
                 ],
-                onError: { target: '#lifecycle.stuck' }
-              }
-            }
-          }
-        },
-        overnight: {
-          initial: 'close',
-          states: {
-            close: closing('endOfActiveHours', 'rest'),
-            rest: {
-              invoke: {
-                src: 'waitForActiveHours',
-                input: ({ context }) => ({ accountId: context.accountId }),
-                onDone: { target: '#lifecycle.onboarding.opening', actions: 'newDay' },
                 onError: { target: '#lifecycle.stuck' }
               }
             }
@@ -349,7 +327,6 @@ export const lifecycleMachine = setup({
                 src: 'watchCheck',
                 input: ({ context }) => ({ accountId: context.accountId }),
                 onDone: [
-                  { guard: { type: 'endOfDay', params: ({ event }) => event.output }, target: '#lifecycle.host.overnight' },
                   { guard: { type: 'ok', params: ({ event }) => event.output }, target: '#lifecycle.host.watching', actions: assign({ retried: false }) },
                   { guard: { type: 'isIssue', params: ({ event }) => event.output }, target: '#lifecycle.issue', actions: 'recordIssue' },
                   {
@@ -387,20 +364,6 @@ export const lifecycleMachine = setup({
             trail: [...context.trail, 'close:crash']
           })),
           always: { target: 'opening' }
-        },
-        overnight: {
-          initial: 'close',
-          states: {
-            close: closing('endOfActiveHours', 'rest'),
-            rest: {
-              invoke: {
-                src: 'waitForActiveHours',
-                input: ({ context }) => ({ accountId: context.accountId }),
-                onDone: { target: '#lifecycle.host.opening', actions: 'newDay' },
-                onError: { target: '#lifecycle.stuck' }
-              }
-            }
-          }
         }
       }
     },

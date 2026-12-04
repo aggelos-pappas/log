@@ -136,7 +136,6 @@ export function collectAccounts(accounts: readonly FacebookAccount[]): MemoryArt
       `Lifecycle state: ${a.lifecycleState ?? 'not set'}`,
       `Session state: ${a.sessionState ?? 'not checked'}${a.sessionCheckedAt ? ` (${a.sessionCheckedAt})` : ''}`,
       `Proxy: ${a.proxy ? 'attached' : 'none'}${a.proxyExitCountry ? `, exit country ${a.proxyExitCountry}` : ''}${a.proxyCheckedAt ? `, checked ${a.proxyCheckedAt}` : ''}`,
-      `Active hours: ${a.activeHoursStart ?? 8}:00-${a.activeHoursEnd ?? 22}:00 local`,
       `Profile name: ${a.profileName ?? 'not set'}`,
       `Profile set: ${a.profileSetAt ?? 'no'}`,
       `Marketplace location set: ${a.marketplaceLocationAt ?? 'no'}`,

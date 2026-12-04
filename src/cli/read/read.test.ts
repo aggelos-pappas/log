@@ -39,7 +39,7 @@ async function run(argv: string[], replies: InspectStepResult[] = [], store = ma
 
 describe("parseReadArgs", () => {
   test("takes group, --account, --group, --scrolls, --commentPosts, --live, --show", () => {
-    expect(parseReadArgs(["group", "--account", "a", "--group", "1"])).toEqual({ ok: true, target: "group", account: "a", group: "1", scrolls: DEFAULT_SCROLLS, commentPosts: DEFAULT_COMMENT_POSTS, live: false, show: false, bypass: false, json: false });
+    expect(parseReadArgs(["group", "--account", "a", "--group", "1"])).toEqual({ ok: true, target: "group", account: "a", group: "1", scrolls: DEFAULT_SCROLLS, commentPosts: DEFAULT_COMMENT_POSTS, live: false, show: false, json: false });
     expect(parseReadArgs(["group", "--scrolls", "2", "--commentPosts", "0"])).toMatchObject({ ok: true, scrolls: 2, commentPosts: 0 });
     expect(parseReadArgs(["group", "--scrolls", "x"])).toMatchObject({ ok: false });
     expect(parseReadArgs(["group", "--live", "--show"])).toMatchObject({ ok: false });
@@ -47,8 +47,8 @@ describe("parseReadArgs", () => {
   });
 
   test("members takes --count, --secondsPerScroll (default 15), --maxScrolls, --owners, and refuses the group read's flags", () => {
-    expect(parseReadArgs(["members", "--account", "a", "--group", "g", "--count", "30"])).toEqual({ ok: true, target: "members", account: "a", group: "g", count: 30, secondsPerScroll: 15, maxScrolls: null, owners: false, bypass: false, json: false });
-    expect(parseReadArgs(["members", "--count", "30", "--secondsPerScroll", "10", "--maxScrolls", "4", "--owners", "--bypass"])).toMatchObject({ ok: true, secondsPerScroll: 10, maxScrolls: 4, owners: true, bypass: true });
+    expect(parseReadArgs(["members", "--account", "a", "--group", "g", "--count", "30"])).toEqual({ ok: true, target: "members", account: "a", group: "g", count: 30, secondsPerScroll: 15, maxScrolls: null, owners: false, json: false });
+    expect(parseReadArgs(["members", "--count", "30", "--secondsPerScroll", "10", "--maxScrolls", "4", "--owners"])).toMatchObject({ ok: true, secondsPerScroll: 10, maxScrolls: 4, owners: true });
     expect(parseReadArgs(["members", "--count", "0"])).toMatchObject({ ok: false });
     expect(parseReadArgs(["members", "--count", "30", "--secondsPerScroll", "x"])).toMatchObject({ ok: false });
     expect(parseReadArgs(["members", "--count", "30", "--live"])).toMatchObject({ ok: false, error: "--live is for read group, not read members" });
@@ -61,7 +61,7 @@ describe("log facebook read members", () => {
     process.env.LOG_MEMBERS_DIR = mkdtempSync(join(tmpdir(), "logReadMembers"));
     writeCurrentInspect({ account: "galwayOne", runDir: "/runs/inspect/galwayOne", commandsPath: "/c", repliesPath: "/r", startedAt: "2026-10-22T10:00:00.000Z" });
     const replies = [step(membersGoto()), step(membersScroll(scrollOneHar)), step(membersScroll(scrollTwoHar))];
-    const { code, out, err, sent } = await run(["facebook", "read", "members", "--account", "galwayOne", "--group", "junkremovalwinners", "--count", "30", "--secondsPerScroll", "0", "--bypass"], replies);
+    const { code, out, err, sent } = await run(["facebook", "read", "members", "--account", "galwayOne", "--group", "junkremovalwinners", "--count", "30", "--secondsPerScroll", "0"], replies);
     expect(code).toBe(0);
     expect(sent).toEqual([{ action: "goto", args: ["https://www.facebook.com/groups/junkremovalwinners/members"] }, { action: "scroll", args: [] }, { action: "scroll", args: [] }]);
     expect(err).toContain("count 30 → ~1 scrolls, ~0 min at 0s per scroll");
@@ -74,7 +74,7 @@ describe("log facebook read members", () => {
   test("--owners keeps only owners; --json gives them", async () => {
     process.env.LOG_MEMBERS_DIR = mkdtempSync(join(tmpdir(), "logReadMembers"));
     writeCurrentInspect({ account: "galwayOne", runDir: "/runs/inspect/galwayOne", commandsPath: "/c", repliesPath: "/r", startedAt: "2026-10-22T10:00:00.000Z" });
-    const { code, out } = await run(["facebook", "read", "members", "--account", "galwayOne", "--group", "junkremovalwinners", "--count", "10", "--owners", "--bypass", "--json"], [step(membersGoto())]);
+    const { code, out } = await run(["facebook", "read", "members", "--account", "galwayOne", "--group", "junkremovalwinners", "--count", "10", "--owners", "--json"], [step(membersGoto())]);
     expect(code).toBe(0);
     const json = JSON.parse(out);
     expect(json.owners).toBe(true);
@@ -84,7 +84,7 @@ describe("log facebook read members", () => {
   });
 
   test("never launches a browser: without the account's open one it is refused", async () => {
-    const { code, err, sent } = await run(["facebook", "read", "members", "--account", "galwayOne", "--group", "junkremovalwinners", "--count", "30", "--bypass"]);
+    const { code, err, sent } = await run(["facebook", "read", "members", "--account", "galwayOne", "--group", "junkremovalwinners", "--count", "30"]);
     expect(code).toBe(1);
     expect(err).toContain("groupBrowserNotOpen");
     expect(sent).toEqual([]);
@@ -140,7 +140,7 @@ async function direct(answer: ReturnType<NonNullable<Direct>>, prepare?: (accoun
   const out: string[] = [];
   const err: string[] = [];
   const sent: { action: InspectAction; args: string[] }[] = [];
-  const code = await runCli(["facebook", "read", "group", "--account", "galwayOne", "--group", GROUP, "--bypass"], {
+  const code = await runCli(["facebook", "read", "group", "--account", "galwayOne", "--group", GROUP], {
     accounts: store,
     sendInspect: async (_c: unknown, action: InspectAction, args: string[]) => { sent.push({ action, args }); return null; },
     out: (l) => out.push(l),

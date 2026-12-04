@@ -21,9 +21,9 @@ flowchart LR
   e_reverseChud --> api
   p_reddit -->|"browser: the any-platform commands"| b_reddit["Reddit's browser path: no proxy: this machine's own exit, the profile's timezone follows it (rule 84)"]
   b_reddit --> drivers
-  p_discord["Discord (DISCORD): 14 commands of its own"]
+  p_discord["Discord (DISCORD): 16 commands of its own"]
   accounts --> p_discord
-  p_discord -->|"direct API: discord session, discord secrets, discord chats, discord servers, discord channels, discord posts, discord search, discord read, discord watch, discord send, discord delete, discord friend, discord react, discord voice"| e_endcord["endcord (vendor/endcord): the saved session, a governor per account"]
+  p_discord -->|"direct API: discord session, discord secrets, discord chats, discord servers, discord channels, discord away, discord room, discord posts, discord search, discord read, discord watch, discord send, discord delete, discord friend, discord react, discord voice"| e_endcord["endcord (vendor/endcord): the saved session, a governor per account"]
   e_endcord --> api
   p_discord -->|"browser: the any-platform commands"| b_discord["Discord's browser path: no proxy: this machine's own exit, the profile's timezone follows it (rule 84)"]
   b_discord --> drivers
@@ -39,9 +39,9 @@ flowchart LR
   e_gabrielSlack --> api
   p_slack -->|"browser: the any-platform commands"| b_slack["Slack's browser path: no proxy: this machine's own exit, the profile's timezone follows it (rule 84)"]
   b_slack --> drivers
-  p_instagram["Instagram (INSTAGRAM): 6 commands of its own"]
+  p_instagram["Instagram (INSTAGRAM): 7 commands of its own"]
   accounts --> p_instagram
-  p_instagram -->|"direct API: instagram session, instagram dms, instagram send, instagram watch, instagram react, instagram voice"| e_instagrapi["instagrapi (vendor/instagrapi): the saved session, a governor per account"]
+  p_instagram -->|"direct API: instagram session, instagram dms, instagram send, instagram watch, instagram post, instagram react, instagram voice"| e_instagrapi["instagrapi (vendor/instagrapi): the saved session, a governor per account"]
   e_instagrapi --> api
   p_instagram -->|"browser: the any-platform commands"| b_instagram["Instagram's browser path: no proxy: this machine's own exit, the profile's timezone follows it (rule 84)"]
   b_instagram --> drivers
@@ -55,6 +55,22 @@ flowchart LR
   e_tiktokApi__curl_cffi__TikTok_Studio_calls_ --> api
   p_tiktok -->|"browser: the any-platform commands"| b_tiktok["TikTok's browser path: no proxy: this machine's own exit, the profile's timezone follows it (rule 84)"]
   b_tiktok --> drivers
+  p_youtube["YouTube (YOUTUBE): 4 commands of its own"]
+  accounts --> p_youtube
+  p_youtube -->|"direct API: youtube session, youtube post, youtube delete, youtube cookies"| e_youtubeApi__curl_cffi__YouTube_Studio_calls_["youtubeApi (curl_cffi, YouTube Studio calls)"]
+  e_youtubeApi__curl_cffi__YouTube_Studio_calls_ --> api
+  p_youtube -->|"direct API: youtube session, youtube post, youtube delete, youtube cookies"| e_youtubeApi__curl_cffi__for_the_session_check__then_the_youtubeDelete_browser_flow["youtubeApi (curl_cffi) for the session check, then the youtubeDelete browser flow"]
+  e_youtubeApi__curl_cffi__for_the_session_check__then_the_youtubeDelete_browser_flow --> api
+  p_youtube -->|"direct API: youtube session, youtube post, youtube delete, youtube cookies"| e_youtubeApi__curl_cffi__for_the_session_check__then_the_youtubePublish_browser_flow["youtubeApi (curl_cffi) for the session check, then the youtubePublish browser flow"]
+  e_youtubeApi__curl_cffi__for_the_session_check__then_the_youtubePublish_browser_flow --> api
+  p_youtube -->|"browser: the any-platform commands"| b_youtube["YouTube's browser path: no proxy: this machine's own exit, the profile's timezone follows it (rule 84)"]
+  b_youtube --> drivers
+  p_fiverr["Fiverr (FIVERR): 1 command of its own"]
+  accounts --> p_fiverr
+  p_fiverr -->|"direct API: fiverr session"| e_no_client_vendored_yet["no client vendored yet"]
+  e_no_client_vendored_yet --> api
+  p_fiverr -->|"browser: the any-platform commands"| b_fiverr["Fiverr's browser path: no proxy: this machine's own exit, the profile's timezone follows it (rule 84)"]
+  b_fiverr --> drivers
   anyB["Any platform with a browser path: inspect, flow, #lt;platform#gt; warmup"]
   anyB --> b_facebook
   anyB --> b_reddit
@@ -63,6 +79,8 @@ flowchart LR
   anyB --> b_slack
   anyB --> b_instagram
   anyB --> b_tiktok
+  anyB --> b_youtube
+  anyB --> b_fiverr
   anyN["Any platform, no browser: launch, setup, console, credentials, adsPower, localAccount, accounts, proxy, errors, graph, capture, router, runs, storage, version, update, models, relate, people, network, timing, tool, inbox, harness, media, browsers, browser, report, job, voice, search, index, facts, memory, runtime, memelord, treg, balance, governor, sessions, chats, messages, watchers, voiceNotes, clone, transcribe, new, saidBy"]
   anyN -.-> accounts
   newP["log new platform name: one more platform, wired whole (rule 83)"] -.-> accounts

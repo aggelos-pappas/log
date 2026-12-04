@@ -8,7 +8,7 @@ import { fetchModels, liveModelsDeps } from '../../../models/store/index'
 import { refreshHarnesses } from '../../harnesses/index'
 import type { PostInstallDeps, StepResult } from '../types'
 
-export const PYTHON_VENDORS = ['-r', 'vendor/twikit/requirements.txt', '-r', 'vendor/tiktokScraper/requirements.txt', './vendor/fbk', './vendor/endcord', './vendor/openLinkedinApi', './vendor/instagrapi', 'brotli', 'pycurl', 'cryptography>=42', 'gliner2[local]==2.2.0', ...pipSpecs()]
+export const PYTHON_VENDORS = ['-r', 'vendor/twikit/requirements.txt', '-r', 'vendor/tiktokScraper/requirements.txt', './vendor/fbk', './vendor/endcord', 'dave-py>=1.1.0', 'soundcard>=0.4.6', './vendor/openLinkedinApi', './vendor/instagrapi', 'brotli', 'pycurl', 'cryptography>=42', 'gliner2[local]==2.2.0', ...pipSpecs()]
 
 const STEP_MS = 10 * 60 * 1000
 
@@ -140,7 +140,7 @@ export function livePostInstallDeps(log: (line: string) => void = () => {}): Pos
     migrations,
     relateGraph,
     skills,
-    models: () => fetchModels(LOCAL_MODELS, liveModelsDeps(log)),
+    models: () => fetchModels(LOCAL_MODELS.filter((m) => !m.optional), liveModelsDeps(log)),
     harnesses: (root) => refreshHarnesses(root),
     log,
   }

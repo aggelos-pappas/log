@@ -308,6 +308,24 @@
     ],
     "action": "Run log models --fetch for the facts model and log update so gliner2 is installed in LOG_PYTHON, then run log people facts extract again."
   },
+  "describerUnavailable": {
+    "layer": "tool",
+    "meaning": "The profile describer could not run: the classifier (GLiNER2 in LOG_PYTHON) or llama-server with the describe model did not start or answer. Answers saved before it stopped are kept.",
+    "retryable": true,
+    "raisedIn": [
+      "cli/people"
+    ],
+    "action": "Run log models --fetch for the facts, describe and llamaCpp models, then run log people describe again; it carries on where it stopped. --noLlm runs the classifier alone."
+  },
+  "describerConfigInvalid": {
+    "layer": "tool",
+    "meaning": "describer.yaml in the log home is not a valid describer config (labels, extract, sureAbove, threads, llm, groups), so nothing was described.",
+    "retryable": false,
+    "raisedIn": [
+      "cli/people"
+    ],
+    "action": "Fix the line the refusal names in describer.yaml, or delete the file so log writes the starting labels again."
+  },
   "factDeciderUnavailable": {
     "layer": "tool",
     "meaning": "The fact decider (tier 2, the model named by LOG_FACTS_DECIDER) has no key or is not wired, so the marked messages stay queued and no fact was written.",
@@ -346,19 +364,61 @@
   },
   "visibilityInvalid": {
     "layer": "tool",
-    "meaning": "log tiktok post was given a --visibility it doesn't know: it is everyone, friends or onlyMe.",
+    "meaning": "A post command was given a --visibility it doesn't know: log tiktok post takes everyone, friends or onlyMe, log youtube post private, unlisted or public.",
     "retryable": false,
     "raisedIn": [
-      "cli/tiktok"
+      "cli/tiktok",
+      "cli/youtube",
+      "python/youtubeApi"
     ],
-    "action": "Give --visibility everyone, friends or onlyMe, or leave it out for everyone."
+    "action": "Give one of the visibilities its usage lists, or leave it out for the default."
+  },
+  "youtubeFieldNotRecorded": {
+    "layer": "tool",
+    "meaning": "log youtube post was asked to set something no recording of YouTube Studio holds yet (--tags, or --madeForKids other than no), so log doesn't guess the call.",
+    "retryable": false,
+    "raisedIn": [
+      "cli/youtube"
+    ],
+    "action": "Leave the flag out, or record that Studio step with log inspect first so the call can be built from it (rule 29)."
+  },
+  "youtubeMetadataInvalid": {
+    "layer": "tool",
+    "meaning": "The title, description or channel id given to log youtube post breaks a rule YouTube checks: an empty or over-100-character title, a description over 5000 characters, a < or >, or a channel id not in the UC form.",
+    "retryable": false,
+    "raisedIn": [
+      "cli/youtube"
+    ],
+    "action": "Fix the field the detail names and run it again."
+  },
+  "youtubeRequestUnusable": {
+    "layer": "tool",
+    "meaning": "log youtube cookies save found no studio.youtube.com request copied as cURL on the clipboard, or one missing YouTube's sign-in cookies (SAPISID, the __Secure-1P and 3P APISID, SID, HSID, SSID, APISID, LOGIN_INFO).",
+    "retryable": true,
+    "raisedIn": [
+      "cli/youtube"
+    ],
+    "action": "In Chrome signed in to studio.youtube.com, copy a studio.youtube.com request as cURL from DevTools (Network) and run it again."
+  },
+  "youtubeCookiesRefused": {
+    "layer": "account",
+    "meaning": "YouTube Studio didn't accept the copied cookies: its page had no signed-in channel, or creator/get_creator_channels refused them. Nothing was saved.",
+    "retryable": true,
+    "raisedIn": [
+      "cli/youtube"
+    ],
+    "publish": "blocked",
+    "monitor": "blocked",
+    "action": "Sign in to studio.youtube.com in Chrome, copy a fresh request as cURL and save again, or sign in with log sessions signIn --platform youtube."
   },
   "captionTooLong": {
     "layer": "tool",
-    "meaning": "The caption given to log tiktok post is over the 2200 characters TikTok takes.",
+    "meaning": "The caption given to a post command is over the 2200 characters the platform takes.",
     "retryable": false,
     "raisedIn": [
-      "cli/tiktok"
+      "cli/tiktok",
+      "cli/instagram",
+      "python/instagramApi"
     ],
     "action": "Shorten the caption to 2200 characters or fewer."
   },
@@ -368,37 +428,123 @@
     "retryable": false,
     "raisedIn": [
       "cli/tiktok",
-      "tiktokApi/engine"
+      "tiktokApi/engine",
+      "cli/instagram",
+      "python/instagramApi",
+      "cli/youtube"
     ],
     "action": "Give the path of an existing MP4 or MOV."
   },
   "videoTypeUnsupported": {
     "layer": "tool",
-    "meaning": "The file given to log tiktok post isn't an MP4 or MOV.",
+    "meaning": "The video given to a post command isn't an MP4 or MOV.",
     "retryable": false,
     "raisedIn": [
-      "cli/tiktok"
+      "cli/tiktok",
+      "cli/instagram",
+      "python/instagramApi",
+      "cli/youtube"
     ],
     "action": "Export the video as MP4 (H.264) and post that."
+  },
+  "hashtagsTooMany": {
+    "layer": "tool",
+    "meaning": "The caption given to a post command has more than the 30 hashtags the platform takes.",
+    "retryable": false,
+    "raisedIn": [
+      "cli/instagram",
+      "python/instagramApi"
+    ],
+    "action": "Keep 30 hashtags or fewer in the caption."
+  },
+  "tagsTooMany": {
+    "layer": "tool",
+    "meaning": "A post command was given more than the 20 people the platform lets one post tag, or a caption with more than 20 @mentions.",
+    "retryable": false,
+    "raisedIn": [
+      "cli/instagram",
+      "python/instagramApi"
+    ],
+    "action": "Tag 20 people or fewer with --tag, and keep 20 @mentions or fewer in the caption."
+  },
+  "tagInvalid": {
+    "layer": "tool",
+    "meaning": "A --tag given to a post command isn't a handle (letters, numbers, dots and underscores, at most 30).",
+    "retryable": false,
+    "raisedIn": [
+      "cli/instagram",
+      "python/instagramApi"
+    ],
+    "action": "Give each person by their handle, with or without the @."
+  },
+  "coverMissing": {
+    "layer": "tool",
+    "meaning": "The cover named by --cover is not a file on this machine.",
+    "retryable": false,
+    "raisedIn": [
+      "cli/instagram",
+      "python/instagramApi"
+    ],
+    "action": "Give the path of an existing JPEG, or leave --cover out for a frame one second in."
+  },
+  "coverTypeUnsupported": {
+    "layer": "tool",
+    "meaning": "The cover given to a post command isn't a JPEG.",
+    "retryable": false,
+    "raisedIn": [
+      "cli/instagram",
+      "python/instagramApi"
+    ],
+    "action": "Export the cover as a .jpg and give that."
+  },
+  "coverNotMade": {
+    "layer": "runtime",
+    "meaning": "log instagram post was given no --cover and could not cut a frame from the video with ffmpeg (imageio-ffmpeg). Nothing was posted.",
+    "retryable": false,
+    "raisedIn": [
+      "python/instagramApi"
+    ],
+    "action": "Give a JPEG with --cover, or install imageio-ffmpeg for the Python log runs."
+  },
+  "aiLabelUnsupported": {
+    "layer": "tool",
+    "meaning": "A post command was asked for the platform's AI label, which its vendored client cannot set: the client sends no per-post AI-info field and log has no recording of the one the platform's app sends. Nothing was posted.",
+    "retryable": false,
+    "raisedIn": [
+      "cli/instagram",
+      "python/instagramApi"
+    ],
+    "action": "Post without --aiLabel only if the owner agrees to no label; wiring the label needs a recording of the app's configure call first (rule 29)."
+  },
+  "reelRefused": {
+    "layer": "runtime",
+    "meaning": "Instagram refused the Reel at upload or configure (instagrapi's clip_upload raised, or its answer named no media). Nothing was retried.",
+    "retryable": false,
+    "raisedIn": [
+      "python/instagramApi"
+    ],
+    "action": "Read Instagram's answer in the detail. Nothing more goes out on that account until the owner says so (rule 94)."
   },
   "videoTooLarge": {
     "layer": "tool",
     "meaning": "The video is over the 4 GB TikTok's web upload takes.",
     "retryable": false,
     "raisedIn": [
-      "cli/tiktok"
+      "cli/tiktok",
+      "cli/youtube"
     ],
     "action": "Compress or shorten the video below 4 GB."
   },
   "itemIdInvalid": {
     "layer": "tool",
-    "meaning": "The --id given to log tiktok delete isn't a TikTok post id (the long number in a post's link).",
+    "meaning": "The --id given to log tiktok delete or log youtube delete isn't that platform's id: a TikTok post id (the long number in a post's link) or a YouTube video id (the 11 characters after watch?v=).",
     "retryable": false,
     "raisedIn": [
       "cli/tiktok",
+      "cli/youtube",
       "tiktokApi/engine"
     ],
-    "action": "Take the id from the post link or from log tiktok stats."
+    "action": "Take the id from the post or video link, or from log tiktok stats."
   },
   "notificationQueryInvalid": {
     "layer": "twitter",
@@ -1108,18 +1254,6 @@
     "monitor": "blocked",
     "action": "Run `log proxy check --account <id>`; if it keeps leaving the country, `log proxy assign` it a new session."
   },
-  "outsideActiveHours": {
-    "layer": "account",
-    "meaning": "It is outside the account's local waking hours (08:00-22:00 in its home timezone unless activeHoursStart/End say otherwise). Nothing opened. The detail has the local time and when the window opens.",
-    "retryable": true,
-    "raisedIn": [
-      "browser/run",
-      "cli/watch"
-    ],
-    "publish": "blocked",
-    "monitor": "blocked",
-    "action": "Run it inside the window in the detail, or change activeHoursStart/activeHoursEnd on the socialAccount in the account store."
-  },
   "xSessionHostDown": {
     "layer": "account",
     "meaning": "The account's one X session (its engine host, rule 105) didn't start or didn't answer, so the call was not sent and no second session was opened.",
@@ -1197,6 +1331,28 @@
     "publish": "blocked",
     "monitor": "blocked",
     "action": "Rewrite the draft in the owner's words from what the refusal names, then send it again. In the X queue the item is held: put the rewrite back with `twitterQueueEdit`."
+  },
+  "channelAnswerTooLong": {
+    "layer": "account",
+    "meaning": "The answer to a Discord server channel runs to more lines than a person sends there. Each line goes out as its own message, only the first is the reply to theirs, and other people's messages land between the rest. Nothing was sent.",
+    "retryable": true,
+    "raisedIn": [
+      "discord/chat"
+    ],
+    "publish": "blocked",
+    "monitor": "blocked",
+    "action": "Say it in two lines or fewer and send it again."
+  },
+  "channelAnswerRepeats": {
+    "layer": "account",
+    "meaning": "Most of the answer to a Discord server channel was already said to that person there by someone else after they asked. The refusal lists who said what. Nothing was sent.",
+    "retryable": true,
+    "raisedIn": [
+      "discord/chat"
+    ],
+    "publish": "blocked",
+    "monitor": "blocked",
+    "action": "Add what nobody has said yet, or leave it and release the claim."
   },
   "sameAsSent": {
     "layer": "account",
@@ -2485,6 +2641,24 @@
     ],
     "action": "Tell the owner: the caller must pass accountId in the session config."
   },
+  "camouwolfNotFound": {
+    "layer": "browser",
+    "meaning": "The account runs on Camouwolf and no Camouwolf build was found at LOG_CAMOUWOLF_PATH or installed for this machine.",
+    "retryable": false,
+    "raisedIn": [
+      "python/browserDriver"
+    ],
+    "action": "Run `camouwolf fetch` where a build exists for this machine, or set LOG_CAMOUWOLF_PATH to a camouwolf executable."
+  },
+  "camouwolfProfileMissing": {
+    "layer": "browser",
+    "meaning": "A Camouwolf session was asked for without the account's id, so it has no profile folder of its own.",
+    "retryable": false,
+    "raisedIn": [
+      "python/browserDriver"
+    ],
+    "action": "Tell the owner: the caller must pass accountId in the session config."
+  },
   "browserDriverUnknown": {
     "layer": "browser",
     "meaning": "The account's browserDriver, or LOG_BROWSER_DRIVER, names a browser log does not drive.",
@@ -3064,15 +3238,6 @@
       "mcp/server"
     ],
     "action": "Call it again with confirmLive: true only when the owner asked for this live run (rule 8)."
-  },
-  "bypassNotConfirmed": {
-    "layer": "tool",
-    "meaning": "bypass (a run outside the account's waking hours) was given without confirmBypass: true, so nothing ran.",
-    "retryable": false,
-    "raisedIn": [
-      "mcp/server"
-    ],
-    "action": "Pass confirmBypass: true only when the owner asked for a run outside the hours (rule 86)."
   },
   "approvalRequired": {
     "layer": "tool",

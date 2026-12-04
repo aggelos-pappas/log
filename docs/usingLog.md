@@ -29,7 +29,6 @@ Every account keeps its own:
 
 - **daily limits** on how much it writes
 - **pacing** between actions, so nothing goes out back to back
-- **waking hours** in its home timezone, outside which it won't run
 
 If an account is refused, the message names an error code. `log errors` says what it means and what to do.
 

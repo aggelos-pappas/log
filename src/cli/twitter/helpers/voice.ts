@@ -402,7 +402,12 @@ export const voiceCommand: Command = {
     const guide = readGuide();
     if (!guide) return refuse("voice", "voiceGuideMissing", `the owner's writing guide isn't at ${guidePath()}`);
     try {
-      const chat = timedSync("voice.resolveChat", () => resolveVoiceChat(context, asked, to));
+      let chat = timedSync("voice.resolveChat", () => resolveVoiceChat(context, asked, to));
+      if (/\s#\S/.test(asked) && chat === asked && !matchChat(chatsOf(loadConversations()), asked).ok) {
+        if (!text.trim() && !options.length) return refuse("voice", "textMissing", `"${asked}" is a server channel: log.db holds only mentions and replies from it, so it has no grounding pack. Read it with discordRead, then gate with --to <the person>, --context <what they said> and --text <the draft>`);
+        context.err(`voice: "${asked}" is a server channel, which voice can't find by name, so the draft is gated for @${to.replace(/^@/, "")} against the context given`);
+        chat = "";
+      }
       if (options.length) return await gradeOptions(context, { to, said, chat, options, guide, ...(parsed.flags["spoken"] === true ? { spoken: true } : {}), json: parsed.flags["json"] === true });
       let evidence: VoiceEvidence | undefined;
       let card: ConversationCard | null = null;
@@ -460,7 +465,7 @@ export async function rankedContext(platform: string, account: string, who: { co
   return (picked.includes(latest) || top < 2 ? picked : [...picked.slice(0, top - 1), latest]).sort((a, b) => a.at.localeCompare(b.at));
 }
 
-export type GateDraft = { to: string; text: string; said: string; guide: string; evidence?: VoiceEvidence; ranked?: RankedMoment[]; spoken?: boolean; room?: Room; card?: ConversationCard | null; publicReply?: boolean; leaveOut?: { id?: string; reply: string }; skipEverywhere?: boolean; hisHere?: readonly string[] };
+export type GateDraft = { to: string; text: string; said: string; guide: string; evidence?: VoiceEvidence; ranked?: RankedMoment[]; spoken?: boolean; room?: Room; card?: ConversationCard | null; publicReply?: boolean; leaveOut?: { id?: string; reply: string }; skipEverywhere?: boolean; hisHere?: readonly string[]; ownerWroteHere?: number };
 
 export async function gateReading(context: CommandContext, draft: GateDraft): Promise<GateReading> {
   const [reading] = await gateReadings(context, draft, [draft.text]);
@@ -531,7 +536,7 @@ export async function gateReadings(context: CommandContext, draft: Omit<GateDraf
   const facts = draft.card ? voiceDeps.facts(draft.card) : [];
   const promises = openPromises(facts);
   const repeats = await Promise.all(texts.map((text) => repeatedPromise(text, promises, (batch) => voiceDeps.embedder().embed(batch))));
-  const shared = { to, text: texts[0] ?? "", ...(draft.card?.fromOwner ? { ownerWroteHere: draft.card.fromOwner } : {}), ...(draft.card?.messages ? { messagesHere: draft.card.messages } : {}), ...cardFacts(draft.card, facts), ...(said ? { context: said } : {}), ...(evidence ? { evidence } : {}), ...(everywhere ? { everywhere } : {}), ...(ranked.length ? { conversation: ranked } : {}), ...(draft.spoken ? { spoken: true, howOwnerTalks: voiceDeps.howOwnerTalks() } : {}), ...(draft.publicReply ? { publicReply: true } : {}), ...(draft.room ? { room: draft.room } : {}) };
+  const shared = { to, text: texts[0] ?? "", ...((draft.card?.fromOwner ?? draft.ownerWroteHere) ? { ownerWroteHere: draft.card?.fromOwner ?? draft.ownerWroteHere } : {}), ...(draft.card?.messages ? { messagesHere: draft.card.messages } : {}), ...cardFacts(draft.card, facts), ...(said ? { context: said } : {}), ...(evidence ? { evidence } : {}), ...(everywhere ? { everywhere } : {}), ...(ranked.length ? { conversation: ranked } : {}), ...(draft.spoken ? { spoken: true, howOwnerTalks: voiceDeps.howOwnerTalks() } : {}), ...(draft.publicReply ? { publicReply: true } : {}), ...(draft.room ? { room: draft.room } : {}) };
   const options = texts.map((text, i) => ({ text, ...(locals[i].phrases ? { phrasesNewToOwner: locals[i].phrases!.newPhrasing } : {}), ...(locals[i].scrambler.ran ? { scrambler: { suspicious: locals[i].scrambler.suspicious, kinds: [...new Set(locals[i].scrambler.hits.map((h) => h.kind))] } } : {}) }));
   const readings = await readVoices(shared, options, guide, voiceDeps.decisions());
   const threshold = currentThreshold();
@@ -621,7 +626,9 @@ export function roomKindOf(send: { platform: string; conversationId?: string | n
   return send.conversationId || send.handle || send.userId ? "dm" : "unknown";
 }
 
-type GateSend = { platform: string; account: string; to: string; text: string; conversationId?: string | null; handle?: string | null; userId?: string | null; said?: string; spoken?: boolean; room?: Room; readRoom?: () => Room | undefined; brief?: boolean; files?: readonly string[]; followUp?: boolean; publicReply?: boolean };
+export type HeldMessage = { id?: string; fromMe: boolean; text: string; time: string; senderId?: string };
+
+type GateSend = { platform: string; account: string; to: string; text: string; conversationId?: string | null; handle?: string | null; userId?: string | null; said?: string; spoken?: boolean; room?: Room; readRoom?: () => Room | undefined; brief?: boolean; files?: readonly string[]; followUp?: boolean; publicReply?: boolean; held?: readonly HeldMessage[]; lastId?: string | null };
 
 export function gateSend(context: CommandContext, send: GateSend): Promise<{ ok: true; line: string } | { ok: false; refused: string }> {
   return timed("voice.gate", async (span) => {
@@ -644,34 +651,34 @@ export function alreadyAnswered(messages: readonly { fromMe?: boolean; time?: st
 }
 
 async function gateSendNow(context: CommandContext, send: GateSend): Promise<{ ok: true; line: string } | { ok: false; refused: string }> {
-  const answered = send.followUp ? null : alreadyAnswered(saidOnly(chatContextOf(send.platform, send.account, { conversationId: send.conversationId ?? null, handle: send.handle ?? null, userId: send.userId ?? null }).messages));
+  const answered = send.followUp ? null : alreadyAnswered(saidOnly(send.held ?? chatContextOf(send.platform, send.account, { conversationId: send.conversationId ?? null, handle: send.handle ?? null, userId: send.userId ?? null }).messages));
   if (answered) return { ok: false, refused: `>>> ALREADY ANSWERED in ${send.to}: the owner's message "${answered.text.slice(0, 120)}" went out at ${answered.at} and they haven't written since, so this one wasn't sent. Another session or an earlier send already answered them: read the chat (inboxActions { chat }) and send only what the owner asks for on top of it; when he asked for a follow-up on top of it, send again with followUp.` };
   const same = timedSync("voice.sameness", () => gateDeps.same({ platform: send.platform, account: send.account, to: send.to, text: send.text }));
   if (!same.ok) return { ok: false, refused: same.refused };
   if (send.brief) return gateBrief(send);
-  const lastId = lastMessageIdOf(send.platform, send.account, { conversationId: send.conversationId ?? null, handle: send.handle ?? null, userId: send.userId ?? null });
+  const lastId = send.held ? send.lastId ?? null : lastMessageIdOf(send.platform, send.account, { conversationId: send.conversationId ?? null, handle: send.handle ?? null, userId: send.userId ?? null });
   const cached = verdictFor(send.text, lastId);
   if (cached?.pass) return { ok: true, line: `voice gate: this exact text passed at ${cached.at} (score ${cached.score.toFixed(2)}, needs ${cached.threshold.toFixed(2)}) and the chat's last message is still the same, so that verdict stands` };
-  if (cached) return { ok: false, refused: [`>>> VOICE GATE FAILED for ${send.to}, nothing was sent: this exact text failed at ${cached.at} (score ${cached.score.toFixed(2)}, needs ${cached.threshold.toFixed(2)}) and nobody has written since, so that verdict stands; send a passing option or rewrite it:`, ...rewriteSteps({ to: send.to })].join("\n") };
+  if (cached) return { ok: false, refused: [`>>> VOICE GATE FAILED for ${send.to}, nothing was sent: this exact text failed at ${cached.at} (score ${cached.score.toFixed(2)}, needs ${cached.threshold.toFixed(2)}) and nobody has written since, so that verdict stands; send a passing option or rewrite it:`, ...rewriteSteps({ to: send.to, channel: !!send.held })].join("\n") };
   const prior = recentPass(send.text);
-  if (prior && send.conversationId && !incomingSince(send.platform, send.account, send.conversationId, prior.at).length) return { ok: true, line: `voice gate: this exact text passed at ${prior.at} (voice ${prior.voice.toFixed(2)}) and nobody has written in the chat since, so SubQ wasn't asked again` };
+  if (prior && !send.held && send.conversationId && !incomingSince(send.platform, send.account, send.conversationId, prior.at).length) return { ok: true, line: `voice gate: this exact text passed at ${prior.at} (voice ${prior.voice.toFixed(2)}) and nobody has written in the chat since, so SubQ wasn't asked again` };
   const guide = readGuide();
   if (!guide) return { ok: false, refused: `>>> VOICE GATE: the owner's writing guide isn't at ${guidePath()}, so nothing is sent until it is back` };
   const handle = send.handle || (send.userId ? personOf(send.platform, send.account, String(send.userId)) : null);
   const who = { conversationId: send.conversationId ?? null, handle, userId: send.userId ?? null };
-  const held = timedSync("voice.chatContext", () => saidOnly(chatContextOf(send.platform, send.account, who).messages));
+  const held: readonly HeldMessage[] = send.held ? saidOnly(send.held) : timedSync("voice.chatContext", () => saidOnly(chatContextOf(send.platform, send.account, who).messages));
   const said = send.said ?? momentAnswered(held);
   const room = send.room ?? timedSync("voice.room", () => send.readRoom?.()) ?? roomOf(send.to, roomKindOf(send), held.map((m) => ({ from: m.fromMe ? "the owner" : String(m.senderId ?? "them"), fromMe: !!m.fromMe, at: String(m.time ?? "") })));
-  const card = timedSync("voice.card", () => cardOrNull(send.platform, send.account, who));
-  const ranked = await timed("voice.rankedContext", () => rankedContext(send.platform, send.account, who, [said, send.text].filter((t) => t.trim()).join("\n"))).catch(() => []);
-  const evidence = await timed("voice.evidence", () => chatEvidence(context, said, { platform: send.platform, conversationId: send.conversationId, userId: send.userId, handle }, send.text));
-  const reading = await timed("voice.reading", () => gateReading(context, { to: handle || send.to, text: send.text, said, guide, ranked, card, hisHere: held.filter((m) => m.fromMe).map((m) => m.text), ...(evidence ? { evidence } : {}), ...(send.spoken ? { spoken: true } : {}), ...(send.publicReply ? { publicReply: true } : {}), room }));
+  const card = send.held ? null : timedSync("voice.card", () => cardOrNull(send.platform, send.account, who));
+  const ranked = send.held ? [] : await timed("voice.rankedContext", () => rankedContext(send.platform, send.account, who, [said, send.text].filter((t) => t.trim()).join("\n"))).catch(() => []);
+  const evidence = send.held ? undefined : await timed("voice.evidence", () => chatEvidence(context, said, { platform: send.platform, conversationId: send.conversationId, userId: send.userId, handle }, send.text));
+  const reading = await timed("voice.reading", () => gateReading(context, { to: handle || send.to, text: send.text, said, guide, ranked, card, hisHere: held.filter((m) => m.fromMe).map((m) => m.text), ...(send.held ? { ownerWroteHere: held.filter((m) => m.fromMe).length } : {}), ...(evidence ? { evidence } : {}), ...(send.spoken ? { spoken: true } : {}), ...(send.publicReply ? { publicReply: true } : {}), ...(send.held ? {} : { room }) }));
   recordVerdict(send.text, lastId, { pass: reading.pass, score: reading.score?.score ?? 0, threshold: reading.score?.threshold ?? 0, voice: reading.voice });
   if (reading.pass) {
     recordPass(send.text, send.to, reading.voice);
     return { ok: true, line: `voice gate: passed for ${handle ? `@${handle}` : send.to} (voice ${reading.voice.toFixed(2)})` };
   }
-  return { ok: false, refused: [`>>> VOICE GATE FAILED for ${handle ? `@${handle}` : send.to}, nothing was sent; rewrite it in the owner's words and send again:`, ...failedParts(reading).map((p) => `  - ${p}`), ...rewriteSteps({ to: handle || send.to, said })].join("\n") };
+  return { ok: false, refused: [`>>> VOICE GATE FAILED for ${handle ? `@${handle}` : send.to}, nothing was sent; rewrite it in the owner's words and send again:`, ...failedParts(reading).map((p) => `  - ${p}`), ...rewriteSteps({ to: handle || send.to, said, channel: !!send.held })].join("\n") };
 }
 
 export async function gateBrief(send: { platform: string; account: string; to: string; text: string; conversationId?: string | null; handle?: string | null; userId?: string | null; room?: Room; readRoom?: () => Room | undefined; files?: readonly string[] }): Promise<{ ok: true; line: string } | { ok: false; refused: string }> {
@@ -694,8 +701,14 @@ export function sameAsSent(send: { platform: string; account: string; to: string
   return { ok: false, refused: [`>>> SAME AS ANOTHER SEND, nothing was sent to ${send.to}: ${samenessLine(reading)}`, ...rewriteSteps({ to: send.to })].join("\n") };
 }
 
-export function rewriteSteps(send: { to: string; said?: string }): string[] {
+export function rewriteSteps(send: { to: string; said?: string; channel?: boolean }): string[] {
   const about = (send.said ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
+  if (send.channel) return [
+    "Before you rewrite it, look, don't guess (rule 158):",
+    "  1. Read the channel again with `discordRead` { channel: \"<server> #<channel>\", limit: 30, noMedia: true }: a server channel moves fast, and log.db holds only mentions and replies from it.",
+    `  2. Gate the rewrite against what the person said in that read: \`voice\` { to: "${send.to}", context: "<their messages from the read>", text: "<draft>" }, never with the channel, which voice can't find by name.`,
+    "  3. Answer only what they said that is still open, in one or two short lines in his words, unlike anything else sent today. If they have moved on, leave it.",
+  ];
   return [
     "Before you rewrite it, look, don't guess (rule 158):",
     `  1. \`voice\` { to: "${send.to}", with: "${send.to}"${about ? `, context: "${about}"` : ""} } with no text: this chat's conversation card (what they said that is still open, what the owner already asked and said there) and his real replies in this chat.`,

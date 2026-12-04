@@ -7,14 +7,14 @@ import type { ProfileActOutput, ProfileActorInputs, ProfileNameOutput, ProfileOu
 import { fetchProxyUrl, markProfileSet } from "../../platformKit/socialAccount/index.ts";
 import { createInspector, formatTraceLine } from "../../observability/trace/index.ts";
 import { openAccount, withNote, withRun } from "../live/index.ts";
-import { BYPASS_FLAG, FACEBOOK_ACCOUNT_FLAG } from "../live/index.ts";
+import { FACEBOOK_ACCOUNT_FLAG } from "../live/index.ts";
 import { JSON_FLAG, parseArgs, parserSpecOf, refuseError, refuseInput } from "../runner/helpers/index.ts";
 import type { Command, CommandInput } from "../runner/types.ts";
 import { renderProfile, summarizeProfile } from "./helpers/index.ts";
 
 export * from "./helpers/index.ts";
 
-export const PROFILE_USAGE = "Usage: log facebook profile setup --account <accountName> [--live] [--bypass] [--json]";
+export const PROFILE_USAGE = "Usage: log facebook profile setup --account <accountName> [--live] [--json]";
 
 export const PROFILE_INPUT: CommandInput = {
   forms: [
@@ -22,7 +22,7 @@ export const PROFILE_INPUT: CommandInput = {
       words: ["setup"],
       summary: "Set a Facebook account's profile picture and cover photo from its account record (a dry run unless live)",
       positionals: [],
-      flags: [FACEBOOK_ACCOUNT_FLAG, { name: "live", kind: "boolean", live: true, description: "Upload them on Facebook, only when the owner asked (rule 8)" }, BYPASS_FLAG, JSON_FLAG],
+      flags: [FACEBOOK_ACCOUNT_FLAG, { name: "live", kind: "boolean", live: true, description: "Upload them on Facebook, only when the owner asked (rule 8)" }, JSON_FLAG],
     },
   ],
 };
@@ -35,13 +35,13 @@ export const profileCommand: Command = {
   effect: "browser",
   input: PROFILE_INPUT,
   summary: "Set an account's profile picture and cover photo from its account record (dry run unless --live, rule 35)",
-  args: "setup --account <name> [--live] [--bypass] [--json]",
+  args: "setup --account <name> [--live] [--json]",
   async run(context, argv) {
     const parsed = parseArgs(argv, parserSpecOf(PROFILE_INPUT));
     if (!parsed.ok) return refuseInput("facebook profile", parsed.error, PROFILE_USAGE);
     if (parsed.positionals[0] !== "setup" || parsed.positionals.length > 1) return { code: 1, error: "inputInvalid", stderr: `log facebook profile: expected "setup"\n${PROFILE_USAGE}` };
     const live = Boolean(parsed.flags["live"]);
-    const opened = await openAccount(context, "profile", PROFILE_USAGE, parsed.flags["account"], "run", Boolean(parsed.flags["bypass"]));
+    const opened = await openAccount(context, "profile", PROFILE_USAGE, parsed.flags["account"], "run");
     if (!("run" in opened)) return opened;
     const { account, run } = opened;
     const runDir = run.captureDir ? dirname(run.captureDir) : null;

@@ -27,7 +27,7 @@ from logHome import log_home
 
 PLATFORM = "instagram"
 LIBRARY = "vendor/instagrapi"
-WRITES: tuple[str, ...] = ("send", "react", "voice")
+WRITES: tuple[str, ...] = ("send", "react", "voice", "post")
 SESSION_COOKIES = ("sessionid",)
 TRANSPORT = "curl"
 INBOX_SEARCH = 100
@@ -625,6 +625,41 @@ async def react(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]
     return missing_session(cookies) or await asyncio.to_thread(locked, react_sync, cookies, thread_id, item_id, emoji, spec.get("remove") is True)
 
 
+def post_sync(cookies: dict[str, str], video: Path, caption: str, cover: Path | None, tags: list[str]) -> dict[str, Any]:
+    import tempfile
+
+    from instagramApi import reel
+
+    client, answer = signed_in(cookies)
+    if not client:
+        return answer
+    with tempfile.TemporaryDirectory(prefix="instagramReel") as folder:
+        try:
+            thumbnail = cover or reel.cover_from(video, Path(folder))
+        except Exception as error:
+            return {"ok": False, "code": "coverNotMade", "detail": f"no cover was given and none could be cut from the video: {str(error)[:200]}", "loginState": "loggedIn"}
+        try:
+            posted = reel.upload(client, video, caption, thumbnail, tags)
+        except Exception as error:
+            refusal = refused(error)
+            if refusal:
+                return refusal
+            return {"ok": False, "code": "reelRefused", "detail": f"Instagram refused the Reel ({type(error).__name__}): {str(error)[:300]}", "loginState": "loggedIn"}
+    if not posted["mediaCode"]:
+        return {"ok": False, "code": "reelRefused", "detail": "Instagram configured the Reel but its answer named no media code", "loginState": "loggedIn", "mediaId": posted["mediaId"]}
+    return {**answer, "event": "posted", "mode": "reel", **posted, "tags": [reel.handle_of(t) for t in tags]}
+
+
+async def post(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]:
+    from instagramApi import reel
+
+    video = Path(str(spec.get("video") or ""))
+    caption = str(spec.get("caption") or "")
+    cover = Path(str(spec["cover"])) if spec.get("cover") else None
+    tags = [str(t) for t in (spec.get("tags") or [])]
+    return reel.refusal_of(video, caption, cover, tags, spec.get("aiLabel") is True) or missing_session(cookies) or await asyncio.to_thread(locked, post_sync, cookies, video, caption, cover, tags)
+
+
 async def watch(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]:
     seconds = int(spec.get("seconds") or 0)
     seconds = 0 if seconds <= 0 else max(5, min(seconds, 86400))
@@ -634,7 +669,7 @@ async def watch(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]
     return missing_session(cookies) or await asyncio.to_thread(watch_sync, cookies, seconds, LIVE_TARGET.get())
 
 
-ACTIONS = {"ping": ping, "inbox": inbox, "thread": thread, "send": send, "react": react, "voice": voice, "watch": watch}
+ACTIONS = {"ping": ping, "inbox": inbox, "thread": thread, "send": send, "react": react, "voice": voice, "watch": watch, "post": post}
 
 
 def main() -> int:

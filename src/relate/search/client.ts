@@ -1,6 +1,4 @@
-import { existsSync } from 'node:fs'
-import { join } from 'node:path'
-import { localEmbedder, openIndex, search, searchRoot } from '../../search/conversations/index'
+import { conversationsDbPath, indexedChunks, localEmbedder, openIndex, search } from '../../search/conversations/index'
 import type { Chunk, Embedder, SearchHit } from '../../search/conversations/index'
 import { defaultDbPath } from '../../storage/schema/index'
 import { chatIdOf } from '../../storage/platform/helpers/ids'
@@ -10,7 +8,7 @@ import type { ConnectedSearch } from './types'
 
 export interface ConnectedSearchDeps {
   dbPath?: string
-  indexDir?: string
+  indexPath?: string
   embedder?: () => Embedder
   budgetMs?: number
 }
@@ -32,16 +30,18 @@ export function renderSearched(hits: readonly SearchHit[]): string {
 async function within<T>(work: Promise<T>, ms: number): Promise<T | null> {
   let timer: ReturnType<typeof setTimeout> | undefined
   const late = new Promise<null>((done) => { timer = setTimeout(() => done(null), ms) })
+  const started = performance.now()
   try {
-    return await Promise.race([work, late])
+    const done = await Promise.race([work, late])
+    return performance.now() - started > ms ? null : done
   } finally {
     clearTimeout(timer)
   }
 }
 
 export async function connectedSearch(prompt: string, deps: ConnectedSearchDeps = {}): Promise<ConnectedSearch | null> {
-  const dir = deps.indexDir ?? join(searchRoot(), 'conversations')
-  if (!existsSync(join(dir, 'chunks.json'))) return null
+  const dir = deps.indexPath ?? conversationsDbPath()
+  if (!indexedChunks(dir)) return null
   const graph = await graphPriorFor(prompt, deps.dbPath ?? defaultDbPath())
   if (!graph) return null
   const started = performance.now()

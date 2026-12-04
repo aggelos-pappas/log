@@ -6,6 +6,8 @@ import type { AppCsp } from "./meta.ts";
 import { readReportResource, REPORT_RESOURCE_DESCRIPTION } from "./report/client.ts";
 import { MACHINE_TOOL, MAP_TOOL, REPORT_TOOL, REPORT_URI, REPORT_VIEW_META_KEY } from "./report/types.ts";
 import { SIGN_IN_TOOL } from "./signIn/types.ts";
+import { readBlocksResource } from "./blocks/client.ts";
+import { BLOCKS_DESCRIPTION, BLOCKS_TOOL, BLOCKS_URI, OVERVIEW_TOOL } from "./blocks/types.ts";
 
 export const VIEW_META_KEY = REPORT_VIEW_META_KEY;
 export const CARD_MAX_PRIMARY_ACTIONS = 1;
@@ -69,6 +71,19 @@ export const CARDS: AppCard[] = [
     uiOnly: true,
     csp: () => ({ connectDomains: [], resourceDomains: [] }),
     read: () => readReportResource() as Promise<CardResource>,
+  },
+  {
+    uri: BLOCKS_URI,
+    name: "Blocks",
+    description: BLOCKS_DESCRIPTION,
+    tools: [BLOCKS_TOOL, OVERVIEW_TOOL],
+    asks: "Draw GenUI blocks in the chat: checklists, timelines, calendars, tiles, flows, steps, forms and kpis; or the log overview card of which accounts are signed in and which are in cooldown.",
+    prompts: ["show me the log overview of my accounts", "show the log overview card of signed in accounts", "show these steps as a checklist block", "draw a timeline and calendar of blocks"],
+    invoking: "Drawing the blocks",
+    invoked: "Blocks drawn",
+    uiOnly: true,
+    csp: () => ({ connectDomains: [], resourceDomains: [] }),
+    read: () => readBlocksResource() as Promise<CardResource>,
   },
 ];
 

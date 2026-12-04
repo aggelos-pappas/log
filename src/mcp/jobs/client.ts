@@ -1,5 +1,6 @@
 import type { Database } from "bun:sqlite";
 import { AsyncLocalStorage } from "node:async_hooks";
+import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -92,9 +93,28 @@ export function startJob(fields: Pick<JobRecord, "tool" | "argv" | "account" | "
   return record;
 }
 
-export function appendProgress(id: string, line: JobProgressLine): void {
-  const handle = db();
-  inWrite(handle, () => handle.prepare("INSERT INTO jobLines (jobId, n, at, source, line) VALUES (?, (SELECT COALESCE(MAX(n), -1) + 1 FROM jobLines WHERE jobId = ?), ?, ?, ?)").run(id, id, line.at, line.source, line.line));
+const heldLines: { id: string; line: JobProgressLine }[] = [];
+
+export const isBusy = (error: unknown): boolean => /database is locked|SQLITE_BUSY/i.test(error instanceof Error ? `${error.message} ${(error as { code?: string }).code ?? ""}` : String(error));
+
+function writeHeld(handle: Database): void {
+  inWrite(handle, () => {
+    const insert = handle.prepare("INSERT INTO jobLines (jobId, n, at, source, line) VALUES (?, (SELECT COALESCE(MAX(n), -1) + 1 FROM jobLines WHERE jobId = ?), ?, ?, ?)");
+    for (const held of heldLines) insert.run(held.id, held.id, held.line.at, held.line.source, held.line.line);
+  });
+  heldLines.length = 0;
+}
+
+export function appendProgress(id: string, line: JobProgressLine, handle: Database = db()): void {
+  heldLines.push({ id, line });
+  try {
+    writeHeld(handle);
+  } catch (error) {
+    if (!isBusy(error)) {
+      heldLines.length = 0;
+      throw error;
+    }
+  }
 }
 
 export function readProgress(id: string): JobProgressLine[] {
@@ -104,6 +124,14 @@ export function readProgress(id: string): JobProgressLine[] {
 
 export function finishJob(id: string, status: Exclude<JobStatus, "running" | "lost">, result: Record<string, unknown>, text: string, now = new Date()): void {
   const handle = db();
+  for (let tries = 0; heldLines.length && tries < 6; tries++) {
+    try {
+      writeHeld(handle);
+    } catch (error) {
+      if (!isBusy(error)) break;
+      Bun.sleepSync(500);
+    }
+  }
   inWrite(handle, () => handle.prepare("UPDATE jobs SET status = ?, result = ?, text = ?, endedAt = ? WHERE id = ?").run(status, JSON.stringify(result), text, now.toISOString(), id));
 }
 
@@ -116,8 +144,35 @@ export function pidAlive(pid: number): boolean {
   }
 }
 
+export function pidReusedByThisProcess(record: Pick<JobRecord, "pid" | "startedAt">, pid = process.pid, processStartedMs = Date.now() - process.uptime() * 1000): boolean {
+  return record.pid === pid && Date.parse(record.startedAt) < processStartedMs - 1000;
+}
+
+const PROCESS_START_KEPT_MS = 60_000;
+const processStarts = new Map<number, { at: number; startedMs: number | null }>();
+
+export function processStartedMs(pid: number, now = Date.now()): number | null {
+  const kept = processStarts.get(pid);
+  if (kept && now - kept.at < PROCESS_START_KEPT_MS) return kept.startedMs;
+  const run = process.platform === "win32"
+    ? spawnSync("powershell", ["-NoProfile", "-NonInteractive", "-Command", `(Get-Process -Id ${Math.trunc(pid)}).StartTime.ToUniversalTime().ToString('o')`], { encoding: "utf8", windowsHide: true, timeout: 8000 })
+    : spawnSync("ps", ["-o", "lstart=", "-p", String(Math.trunc(pid))], { encoding: "utf8", windowsHide: true, timeout: 8000 });
+  const parsed = run.status === 0 ? Date.parse(String(run.stdout).trim()) : Number.NaN;
+  const startedMs = Number.isFinite(parsed) ? parsed : null;
+  processStarts.set(pid, { at: now, startedMs });
+  return startedMs;
+}
+
+export function pidReused(record: Pick<JobRecord, "pid" | "startedAt">, startedMs: (pid: number) => number | null = processStartedMs): boolean {
+  if (pidReusedByThisProcess(record)) return true;
+  const started = record.pid === process.pid ? null : startedMs(record.pid);
+  return started !== null && started > Date.parse(record.startedAt) + 5000;
+}
+
 export function statusOf(record: JobRecord, alive: (pid: number) => boolean = pidAlive): JobStatus {
-  return record.status === "running" && !alive(record.pid) ? "lost" : record.status;
+  if (record.status !== "running") return record.status;
+  if (!alive(record.pid)) return "lost";
+  return (alive === pidAlive ? pidReused(record) : pidReusedByThisProcess(record)) ? "lost" : "running";
 }
 
 export function listJobs(): JobRecord[] {

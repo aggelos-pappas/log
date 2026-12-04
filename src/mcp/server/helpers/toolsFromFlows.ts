@@ -27,11 +27,9 @@ function flowToolOf(flow: FlowDefinition, live: boolean, options: ToolOptions): 
     account: { type: "string", description: "The account (`logSearch` finds the tool that lists the platform's accounts)" },
   };
   for (const p of flow.params) properties[p.name] = { type: "string", description: `${p.description}${p.kind === "file" ? " (a URL or a local path)" : ""}` };
-  properties.bypass = { type: "boolean", description: `Skip the waking-hours gate only (${cite(35)}), when the owner asked` };
   properties.now = { type: "boolean", description: `Skip the 10-minute launch gap only (${cite(35)})` };
   properties.proxyMs = { type: "integer", description: `This run's proxy speed limit to ${place}, in ms (default 2500, ${cite(35)})` };
   if (live) properties.confirmLive = { type: "boolean", description: "Set true only when the owner asked for this live run" };
-  properties.confirmBypass = { type: "boolean", description: `Set true with bypass, only when the owner asked for a run outside the account's hours (${cite(35)})` };
   properties.waitMs = WAIT_MS;
   if (flowActsAsOwner(flow, live)) properties.playHandle = PLAY_HANDLE;
   const title = titleOf(flow.summary, live, place);
@@ -79,7 +77,6 @@ export function flowRunInput(flow: FlowDefinition, input: Record<string, unknown
       name: flow.name,
       account: input?.account,
       ...(flow.params.length ? { set } : {}),
-      ...(input?.bypass === true ? { bypass: true } : {}),
       ...(input?.now === true ? { now: true } : {}),
       ...(typeof input?.proxyMs === "number" ? { proxyMs: input.proxyMs } : {}),
     },
@@ -97,7 +94,7 @@ export function flowArgv(flow: FlowDefinition, input: Record<string, unknown> | 
     if (typeof value !== "string" || !value) return { ok: false, message: `${name} needs ${p.name}` };
     argv.push("--set", `${p.name}=${value}`);
   }
-  for (const flag of ["bypass", "now"]) if (input?.[flag] === true) argv.push(`--${flag}`);
+  if (input?.now === true) argv.push("--now");
   if (live) argv.push("--live");
   if (typeof input?.proxyMs === "number") argv.push("--proxyMs", String(input.proxyMs));
   return { ok: true, argv, live };

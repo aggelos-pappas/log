@@ -36,6 +36,7 @@ const SAMPLES: Readonly<Record<string, string>> = {
   tweet: "https://x.com/fakeBird/status/1900000000000000001",
   url: "https://www.reddit.com/r/fakeSub/comments/abc123/a_post/",
   userId: "1234567",
+  replyTo: "1234567890123456789",
   cursor: "2",
   message: "1234567890123456789",
   text: "sounds good to me",
@@ -105,7 +106,7 @@ function minimalInput(form: InputForm, platform: string): Record<string, unknown
 function twentyFixture() {
   const store = marketplaceFixture();
   for (const platform of ["twitter", "discord", "slack", "instagram", "reddit", "linkedin"]) {
-    store.rows.socialAccounts!.push({ id: accountOf(platform), accountName: accountOf(platform), platform: platform.toUpperCase(), cookies: {}, proxy: null, activeHoursStart: 0, activeHoursEnd: 24 });
+    store.rows.socialAccounts!.push({ id: accountOf(platform), accountName: accountOf(platform), platform: platform.toUpperCase(), cookies: {}, proxy: null });
   }
   return store;
 }
@@ -275,7 +276,7 @@ describe("every form tool, driven through its command's own run", () => {
     const live = toolsFromCommands(COMMANDS).filter((t) => t.name.endsWith("Live"));
     const entries = commandTools(COMMANDS).filter((t) => t.live && t.form);
     const approving = entries.filter((t) => t.form!.flags.some((f) => f.approval));
-    expect(approving.length).toBe(32);
+    expect(approving.length).toBe(35);
     for (const entry of approving) {
       const schema = live.find((t) => t.name === entry.tool)!.inputSchema as { required: string[] };
       expect(schema.required).toContain("approvedBy");

@@ -1,10 +1,11 @@
 import type { Database } from 'bun:sqlite'
 import { db, handleOfIdentity, isBareId, namedLabel, UNNAMED } from '../store/index'
-import { placeNameOf, serverKindsSql } from '../../storage/platform/index'
+import { chatIdOf, placeNameOf, serverKindsSql } from '../../storage/platform/index'
 import { MIN_MIRROR_CHARS, NOT_SAID, REACTION, RECENT_PER_CHAT } from './types'
 import type { LastWord, LastWordMessage, LastWordQuery, PersonChat } from './types'
 
 import { personKeyOf, xPartiesOf } from '../../twitter/dm/person/client'
+import { hatedKeyOf, hatedKeys } from '../../people/hated/client'
 
 export { personKeyOf }
 
@@ -60,13 +61,14 @@ interface Row {
   at: string
   fromOwner: number
   senderUserId: string
+  senderPlatform: string
   senderLabel: string | null
   text: string
   files: number
 }
 
 const ONE_CHAT_SQL = `
-SELECT c.platform, c.account, c.kind, c.name, c.conversationId, m.seq, m.sentAtMs AS ms, m.sentAt AS at, m.fromOwner, m.senderUserId,
+SELECT c.platform, c.account, c.kind, c.name, c.conversationId, m.seq, m.sentAtMs AS ms, m.sentAt AS at, m.fromOwner, m.senderUserId, m.senderPlatform,
   COALESCE(i.handle, m.senderLabel) AS senderLabel, m.text,
   (SELECT COUNT(*) FROM attachments a WHERE a.messageKey = m.messageKey) AS files
 FROM chats c
@@ -75,7 +77,7 @@ LEFT JOIN identities i ON i.platform = m.senderPlatform AND i.userId = m.senderU
 WHERE c.kind IN ('dm', 'group') AND c.platform = ?1 AND c.account = ?2 AND c.conversationId IN (SELECT value FROM json_each(?4))`
 
 const RECENT_SQL = `
-SELECT c.platform, c.account, c.kind, c.name, c.conversationId, m.seq, m.sentAtMs AS ms, m.sentAt AS at, m.fromOwner, m.senderUserId,
+SELECT c.platform, c.account, c.kind, c.name, c.conversationId, m.seq, m.sentAtMs AS ms, m.sentAt AS at, m.fromOwner, m.senderUserId, m.senderPlatform,
   COALESCE(i.handle, m.senderLabel) AS senderLabel, m.text,
   (SELECT COUNT(*) FROM attachments a WHERE a.messageKey = m.messageKey) AS files
 FROM (
@@ -131,15 +133,40 @@ export function chatsOf(query: LastWordQuery = {}, on: Database = db(), perChat:
     const others = new Set(group.filter((r) => !r.fromOwner).map((r) => r.senderUserId))
     const kind: 'dm' | 'group' = group.some((r) => r.kind === 'group') || others.size > 1 ? 'group' : 'dm'
     const conversationIds = [...new Set(group.map((r) => r.conversationId))]
-    const messages = group.map((r) => ({ conversationId: r.conversationId, seq: r.seq, ms: r.ms, at: r.at, fromOwner: r.fromOwner === 1, senderUserId: r.senderUserId, senderLabel: r.senderLabel, text: r.text ?? '', files: r.files }))
+    const messages = group.map((r) => ({ conversationId: r.conversationId, seq: r.seq, ms: r.ms, at: r.at, fromOwner: r.fromOwner === 1, senderUserId: r.senderUserId, senderPlatform: r.senderPlatform, senderLabel: r.senderLabel, text: r.text ?? '', files: r.files }))
     const quick = labelOf(kind, group, namer.quick)
     return { platform, account, kind, storedAsGroup: group.some((r) => r.kind === 'group'), with: quick, personKey: personKeyOf(group[0].conversationId), conversationIds, messages, named: () => (quick === UNNAMED ? labelOf(kind, group, namer.thorough) : quick) }
   })
 }
 
+export function withHated(chat: { platform: string; kind: LastWord['kind']; conversationIds: readonly string[] }, messages: readonly LastWordMessage[], hated: ReadonlySet<string>, members: readonly { platform: string; userId: string }[] = []): boolean {
+  if (!hated.size) return false
+  const platform = messages.find((m) => m.senderPlatform)?.senderPlatform ?? chat.platform
+  const isHated = (m: LastWordMessage): boolean => hated.has(hatedKeyOf(m.senderPlatform ?? platform, m.senderUserId))
+  const theirs = messages.filter((m) => !m.fromOwner)
+  if (chat.kind !== 'dm') {
+    const last = [...theirs].sort(inOrder).at(-1)
+    return Boolean(last && isHated(last))
+  }
+  if (theirs.some(isHated) || members.some((m) => hated.has(hatedKeyOf(m.platform, m.userId)))) return true
+  return chat.conversationIds.flatMap((id) => xPartiesOf(id)).some((id) => hated.has(hatedKeyOf(platform, id)))
+}
+
+function membersOf(on: Database, chat: { platform: string; account: string; conversationIds: readonly string[] }): { platform: string; userId: string }[] {
+  const rooms = chat.conversationIds.map((id) => chatIdOf(chat.platform, chat.account, id))
+  if (!rooms.length) return []
+  try {
+    return on.prepare(`SELECT platform, userId FROM memberships WHERE roomId IN (${rooms.map(() => '?').join(',')})`).all(...rooms) as { platform: string; userId: string }[]
+  } catch {
+    return []
+  }
+}
+
 export function lastWordOf(query: LastWordQuery = {}, on: Database = db()): LastWord[] {
   const words: LastWord[] = []
+  const hated = hatedKeys(on)
   for (const chat of chatsOf(query, on)) {
+    if (withHated(chat, chat.messages, hated, hated.size && chat.kind === 'dm' ? membersOf(on, chat) : [])) continue
     const word = lastWordOfMessages(chat, chat.messages)
     if (!word) continue
     words.push(word.with === UNNAMED && (word.waiting || word.followUp) ? { ...word, with: chat.named() } : word)
@@ -156,7 +183,7 @@ export function waitingOf(words: readonly LastWord[]): { waiting: LastWord[]; fo
 }
 
 const channelSql = () => `
-SELECT c.platform, c.account, c.kind, c.name, c.conversationId, m.seq, m.sentAtMs AS ms, m.sentAt AS at, m.fromOwner, m.senderUserId,
+SELECT c.platform, c.account, c.kind, c.name, c.conversationId, m.seq, m.sentAtMs AS ms, m.sentAt AS at, m.fromOwner, m.senderUserId, m.senderPlatform,
   COALESCE(i.handle, m.senderLabel) AS senderLabel, m.text,
   (SELECT COUNT(*) FROM attachments a WHERE a.messageKey = m.messageKey) AS files
 FROM (
@@ -176,11 +203,13 @@ export function channelWordsOf(query: LastWordQuery = {}, on: Database = db(), p
     chats.set(key, [...(chats.get(key) ?? []), r])
   }
   const words: LastWord[] = []
+  const hated = hatedKeys(on)
   for (const group of chats.values()) {
     if (!group.some((r) => r.fromOwner === 1)) continue
     const { platform, account, conversationId } = group[0]
     const name = namerFor(platform, account, on, false)
-    const messages = group.map((r) => ({ conversationId: r.conversationId, seq: r.seq, ms: r.ms, at: r.at, fromOwner: r.fromOwner === 1, senderUserId: r.senderUserId, senderLabel: r.senderLabel, text: r.text ?? '', files: r.files }))
+    const messages = group.map((r) => ({ conversationId: r.conversationId, seq: r.seq, ms: r.ms, at: r.at, fromOwner: r.fromOwner === 1, senderUserId: r.senderUserId, senderPlatform: r.senderPlatform, senderLabel: r.senderLabel, text: r.text ?? '', files: r.files }))
+    if (withHated({ platform, kind: 'channel', conversationIds: [conversationId] }, messages, hated)) continue
     const theirs = saidOnly(messages).filter((m) => !m.fromOwner).at(-1)
     const place = placeNameOf(on, platform, account, conversationId) ?? group[0].name ?? conversationId
     const word = lastWordOfMessages({ platform, account, kind: 'channel', with: theirs ? name(theirs.senderLabel, theirs.senderUserId) : UNNAMED, conversationIds: [conversationId], place }, messages)

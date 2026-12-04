@@ -64,3 +64,11 @@ export function identityNotLinkedEvent(a: IdentityRef, b: IdentityRef, by: strin
   const [x, y] = [a, b].sort((p, q) => `${p.platform}:${p.userId}`.localeCompare(`${q.platform}:${q.userId}`))
   return peopleEvent('identityNotLinked', '', [x.platform, x.userId, y.platform, y.userId], { a: x, b: y, by }, at, 'owner')
 }
+
+export function personHatedEvent(identity: IdentityRef, personId: string | null, reason: string | null, by: string, at: string): EventInsert {
+  return peopleEvent('personHated', personId ?? '', [identity.platform, identity.userId, reason ?? ''], { platform: identity.platform, userId: identity.userId, personId, reason, by }, at, 'owner')
+}
+
+export function personUnhatedEvent(identity: IdentityRef, personId: string | null, by: string, at: string): EventInsert {
+  return peopleEvent('personUnhated', personId ?? '', [identity.platform, identity.userId], { platform: identity.platform, userId: identity.userId, personId, by }, at, 'owner')
+}
