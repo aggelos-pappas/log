@@ -12,6 +12,8 @@ import { labelOf, matchChat, normalizedName, withSavedNames } from "../../discor
 const withChannels = (account: string) => (chats: DiscordChat[], said: string) => matchChat(withSavedNames(chats, savedChatNames("discord", account)), said);
 import { closestNamed } from "../../inbox/nameHints/index.ts";
 import { embeddableXLinks } from "../../discord/chat/embed/index.ts";
+import { CHANNEL_GATE_READ, channelGateOf } from "../../discord/chat/channelGate/index.ts";
+import type { ChannelMessage } from "../../discord/chat/channelGate/index.ts";
 import { addPending, incomingSince, interruptedLines, watchLogMark } from "../../inbox/watch/index.ts";
 import { ownOrAttach } from "../../inbox/relay/index.ts";
 import { enqueueAttachments, mediaByPath, mediaLine } from "../../media/describer/index.ts";
@@ -801,8 +803,16 @@ export const discordSendCommand: Command = {
             const same = gateDeps.same({ platform: "discord", account: account.accountName, to: shown, text });
             if (!same.ok) return { ok: false, code: "sameAsSent", detail: same.refused };
             context.err(`${account.accountName}: --overGate: the owner said to send this message over the voice gate, so its read is skipped; the AI artifact check passed (rule 152)`);
+          } else if (kind === "channel") {
+            const live = direct(account, { action: "read", channel: target, limit: CHANNEL_GATE_READ, saveAudio: false, saveImages: false } as never).answer as { ok: boolean; code?: string; detail?: string; messages?: ChannelMessage[] };
+            if (!live.ok) return { ok: false, code: (live.code ?? "platformError") as never, detail: `reading ${shown} from Discord before gating: ${live.detail ?? ""}` };
+            const read = channelGateOf(text, live.messages ?? [], shown);
+            context.err(`${account.accountName}: gated against ${shown} read live from Discord just now (${(live.messages ?? []).length} message(s)), ${read.tagged ? `answering ${read.to}` : "no tagged person found in it, so against the room"}`);
+            const voiced = await gateDeps.gate(context, { platform: "discord", account: account.accountName, to: read.to, text: read.text, conversationId: target, said: read.said, held: read.held, lastId: read.lastId, room: roomFromRead(shown, kind, live), ...(parsed.flags["followUp"] === true ? { followUp: true } : {}) });
+            if (!voiced.ok) return { ok: false, code: "voiceGateFailed", detail: voiced.refused };
+            context.err(voiced.line);
           } else {
-            const roomSource = kind === "channel" ? null : await readSourceFor("discord", account.accountName, target, chatMessageCount("discord", account.accountName, target), 20);
+            const roomSource = await readSourceFor("discord", account.accountName, target, chatMessageCount("discord", account.accountName, target), 20);
             const voiced = await gateDeps.gate(context, { platform: "discord", account: account.accountName, to: shown, text, conversationId: target, ...(parsed.flags["followUp"] === true ? { followUp: true } : {}), ...(parsed.flags["brief"] === true ? { brief: true, files: files.paths } : {}), readRoom: () => (roomSource?.from === "db" || chatCurrent ? roomFromRead(shown, kind, { ok: true, messages: chatMessages("discord", account.accountName, target, 20) }) : roomFromRead(shown, kind, direct(account, { action: "read", channel: target, limit: 20, saveAudio: false, saveImages: false } as never).answer)) });
             if (!voiced.ok) return { ok: false, code: "voiceGateFailed", detail: voiced.refused };
             context.err(voiced.line);
