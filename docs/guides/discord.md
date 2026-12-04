@@ -10,6 +10,7 @@ When the owner asks for one of these, follow its page step by step.
 
 | Use case | What it is | How the owner asks for it |
 |---|---|---|
+| `getGuide({ useCase: "discord/awayRooms" })` | Setting the away switch and its rooms on Discord | "you can answer in the help channel of that server while I'm away", "turn away on", "stop answering for me", "which rooms are you allowed in?" |
 | `getGuide({ useCase: "discord/channelReply" })` | Answering someone in a Discord DM or group DM | "reply to <someone> on discord", "reply to <someone> in <group>", "explain what I'm trying to do to <someone> in <group>", "answer the group" |
 | `getGuide({ useCase: "discord/coldOutbound" })` | First DMs from a Discord channel | "dm the people from <channel>" |
 | `getGuide({ useCase: "discord/forumPosts" })` | Going through a Discord forum for posts worth answering | "look at the <server> forum and find the one about <problem>", "go through the forum in <server> and tell me which posts to respond to", "list the posts in <server> #<forum>", "find posts in <server> asking for help with <thing>" |
@@ -34,6 +35,12 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 | `discordChats` | The account's chats with ids and members | `log discord chats --account <accountName> [--kind <kinds>] [--name <text>] [--json]` |
 | `discordServers` | The servers the account is in | `log discord servers --account <accountName> [--json]` |
 | `discordChannels` | One server's channels by category and kind | `log discord channels --account <accountName> --server <name> [--json]` |
+| `discordAwayOn` | Turn away on, so the listed rooms may be answered | `log discord away on --account <accountName> --by <who> [--json]` |
+| `discordAwayOff` | Turn away off | `log discord away off --account <accountName> --by <who> [--json]` |
+| `discordAwayStatus` | Show whether away is on and the rooms listed | `log discord away status --account <accountName> [--json]` |
+| `discordAwayLook` | Read the listed rooms once | `log discord away look --account <accountName> [--json]` |
+| `discordAwayAdd` | List a server channel, or a whole server, as a room away may answer in | `log discord away add --account <accountName> --server <name> [--channel <name>] --by <who> [--json]` |
+| `discordAwayRemove` | Take a room off the away list | `log discord away remove --account <accountName> --server <name> [--channel <name>] --by <who> [--json]` |
 | `discordPosts` | A forum's posts | `log discord posts --account <accountName> --channel "<server> #<forum>" [--limit <n>] [--archived <true\|false>] [--json]` |
 | `discordSearch` | Search a whole server for words | `log discord search --account <accountName> --server <name> --query "<words>" [--channel "<server> #<channel>"] [--from <name>] [--limit <n>] [--json]` |
 | `discordRead` | One chat's messages by its name | `log discord read --account <accountName> --channel <id\|name> [--limit <n>] [--after <id>] [--noMedia] [--json]` |

@@ -40,7 +40,7 @@ function sameWord(a: string, b: string): boolean {
 export function channelHabitsOf(text: string, messages: readonly ChannelMessage[], replyTo: string | null, now: Date = new Date()): ChannelHabits {
   const mention = MENTION.exec(text)
   const body = mention ? text.slice(mention[0].length) : text
-  const lines = body.split('\n').filter((l) => l.trim()).length
+  const lines = text.split('\n').filter((l) => l.trim()).length
   const said = messages.filter((m) => String(m.text ?? '').trim() && !m.bot)
   const target = replyTo ? said.find((m) => String(m.id ?? '') === replyTo && !m.fromMe) : mention ? [...said].reverse().find((m) => m.fromId === mention[1] && !m.fromMe) : undefined
   const askedAt = target?.at ? String(target.at) : null
@@ -48,7 +48,7 @@ export function channelHabitsOf(text: string, messages: readonly ChannelMessage[
   const ageHours = Number.isFinite(asked) ? Math.max(0, (now.getTime() - asked) / 3600000) : null
   const theirIds = new Set(target ? said.filter((m) => m.fromId === target.fromId).map((m) => String(m.id ?? '')).filter(Boolean) : [])
   const toSomeoneElse = (m: ChannelMessage): boolean => {
-    if (m.replyTo) return !theirIds.has(String(m.replyTo))
+    if (m.replyTo && !theirIds.has(String(m.replyTo))) return true
     const tagged = [...String(m.text ?? '').matchAll(/<@!?(\d{15,22})>/g)].map((t) => t[1])
     return tagged.length > 0 && !tagged.includes(String(target?.fromId ?? ''))
   }
