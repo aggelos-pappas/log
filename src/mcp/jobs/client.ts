@@ -116,8 +116,12 @@ export function pidAlive(pid: number): boolean {
   }
 }
 
+export function pidReusedByThisProcess(record: Pick<JobRecord, "pid" | "startedAt">, pid = process.pid, processStartedMs = Date.now() - process.uptime() * 1000): boolean {
+  return record.pid === pid && Date.parse(record.startedAt) < processStartedMs - 1000;
+}
+
 export function statusOf(record: JobRecord, alive: (pid: number) => boolean = pidAlive): JobStatus {
-  return record.status === "running" && !alive(record.pid) ? "lost" : record.status;
+  return record.status === "running" && (!alive(record.pid) || pidReusedByThisProcess(record)) ? "lost" : record.status;
 }
 
 export function listJobs(): JobRecord[] {
