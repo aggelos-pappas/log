@@ -168,6 +168,7 @@ The agent hooks put log-cli's state in front of the agent (Claude Code or Codex)
 - **REQ-HOOKS-33** A typo-heavy prompt or one about building log names no play
 - **REQ-HOOKS-34** An unchanged block is said once per session
 - **REQ-HOOKS-35** A reply in a chat arrives with the thread it answers
+- **REQ-HOOKS-24** A browser's page state and Stop block reach only the session that drives it
 
 ## [Inspect rule one](./inspectRuleOne.md)
 

@@ -2,7 +2,7 @@ import type { StepExchange } from '../../subq/stepReading/types'
 import type { BrowserDriverName } from '../driver/types'
 
 export const INSPECT_ACTIONS = [
-  'goto', 'snapshot', 'click', 'type', 'press', 'solve', 'upload', 'signIn', 'code', 'back', 'wait', 'stop',
+  'goto', 'snapshot', 'click', 'clickEach', 'type', 'press', 'solve', 'upload', 'signIn', 'code', 'back', 'wait', 'stop',
   'pin',
   'clickRole', 'fillRole', 'uploadRole', 'waitRole', 'rowMenu',
   'highlight',

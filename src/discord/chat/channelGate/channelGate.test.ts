@@ -32,6 +32,16 @@ describe('how a person answers in a server channel', () => {
     expect(channelHabitsOf('install nodejs', earlier, '100', NOW).repeats).toEqual([])
   })
 
+  test('what was said to someone else does not count as an answer to them', () => {
+    const room: ChannelMessage[] = [
+      ROOM[0],
+      { id: '200', at: '2026-12-04T09:31:00+00:00', from: 'third', fromId: '4', text: 'my service is stuck' },
+      { id: '201', at: '2026-12-04T09:32:00+00:00', from: 'helper', fromId: '2', replyTo: '200', text: 'restart the service immediately' },
+      { id: '202', at: '2026-12-04T09:33:00+00:00', from: 'other', fromId: '3', text: '<@444444444444444444> restart the service immediately' },
+    ]
+    expect(channelHabitsOf('restart the service immediately', room, '100', NOW).repeats).toEqual([])
+  })
+
   test('the age of their message is known, and six hours or more is late', () => {
     expect(channelHabitsOf('ok', ROOM, '100', NOW).ageHours).toBe(0.5)
     expect(channelHabitsOf('ok', ROOM, '100', NOW).late).toBe(false)
