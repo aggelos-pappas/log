@@ -37,8 +37,8 @@ Say: **"go on docs/useCases/discord/voiceRoom.md for <account>, <server>, <room>
 - **Only the room the owner named.** Joining is a live action people in the room can see: the account shows up in the voice channel. Join only when he asked for that room.
 - **The microphone stays off.** This play never speaks. Speaking in a room is a separate thing the owner asks for.
 - **One connection.** The room is joined on the account's one live Discord connection, the one the watcher holds (rule 105). With no watcher running the join answers that, and nothing else is opened in its place.
-- **What is kept.** Each stretch of speech is a small audio file in the account's private folder under `~/.logCli`, named by time and speaker. Nothing is uploaded anywhere.
-- **Words cost money.** The files are not turned into text by joining. `transcribeFile` { path } does that for one file through AssemblyAI, only when the owner said to spend on it (rule 41).
+- **What is kept.** Each stretch of speech is a small audio file in the account's private folder under `~/.logCli`, named by time and speaker, with its text in log.db. The audio goes to AssemblyAI to be turned into text and nowhere else.
+- **Words are on by default.** Each stretch of speech is turned into text through AssemblyAI as it lands, and `discordRoomStatus` shows who said what. A stretch with no words in it shows as not text.
 - **A refusal stops it.** If Discord does not give the room, or the voice connection closes, the answer says so and nothing is retried (rule 94).
 - **An empty room is an answer.** If nobody is there, say so and leave; do not sit in an empty room.
 
