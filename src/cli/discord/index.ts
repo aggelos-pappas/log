@@ -361,6 +361,7 @@ export const DISCORD_WATCH_INPUT: CommandInput = {
 
 export function watchLine(event: Record<string, unknown>): string {
   if (event.kind === "voiceSaid") return `${event.at ?? ""} voice room "${event.server ?? ""} ${event.room ?? ""}" · ${event.from ?? "unknown"}, ${event.seconds ?? 0} s: ${event.ok ? String(event.text ?? "") || "(no words)" : `not turned into text: ${event.detail ?? ""}`}`;
+  if (event.kind === "voiceCall") return `${event.at ?? ""} call ${event.state === "ringing" ? "ringing the account" : String(event.state ?? "")} in "${event.chat ?? "a chat with no saved name"}"${event.people ? `, ${event.people} in it` : ""}`;
   if (event.kind === "voiceHeard") return `${event.at ?? ""} voice room "${event.server ?? ""} ${event.room ?? ""}" · ${event.from ?? "unknown"} spoke for ${event.seconds ?? 0} s`;
   if (event.kind !== "message") return `${event.at ?? ""} ${String(event.kind)}: ${event.detail ?? ""}`;
   const text = String(event.text ?? "").replace(/\s+/g, " ").slice(0, 400);
@@ -456,6 +457,7 @@ export const discordWatchCommand: Command = {
               return;
             }
             if (event.kind === "message" && !event.fromMe && event.channelId && event.fromId) clearTyping({ platform: "discord", account: account.accountName, conversationId: String(event.channelId) }, String(event.fromId));
+            if (event.kind === "voiceCall") event.chat = savedChatNames("discord", account.accountName).find((c) => c.id === String(event.chatId))?.name ?? null;
             emit(event);
             if (event.kind === "voiceHeard") void sayHeard(event, (said) => {
               emit(said);
