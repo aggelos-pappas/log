@@ -61,7 +61,7 @@ describe("console operations on the runtime", () => {
   test("accountBrowser saves the account's browser in its own row, lists every driver, and refuses one log does not drive", async () => {
     const id = connectionIdOf("twitter", "fakeBird");
     const before = (await runConsoleOperation("connectionsList", {})) as ConnectionsView;
-    expect(before.browsers.map((choice) => choice.name)).toEqual(["camoufox", "adsPower", "brave"]);
+    expect(before.browsers.map((choice) => choice.name)).toEqual(["camoufox", "adsPower", "brave", "camouwolf"]);
     expect(before.accounts.find((account) => account.id === id)?.browser).toBe("camoufox");
     const after = (await runConsoleOperation("accountBrowser", { accountId: id, browser: "brave" })) as ConnectionsView;
     expect(after.accounts.find((account) => account.id === id)?.browser).toBe("brave");

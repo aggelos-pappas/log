@@ -178,6 +178,9 @@ flowchart TB
     c_youtubeDelete["delete"]
     c_youtubeCookies["cookies"]
   end
+  subgraph g_fiverr["Fiverr"]
+    c_fiverrSession["session"]
+  end
   cli --> c_launch
   c_launch -.- terminal
   cli --> c_setup
@@ -506,6 +509,8 @@ flowchart TB
   mcp --> c_youtubeDelete
   cli --> c_youtubeCookies
   c_youtubeCookies -.- terminal
+  cli --> c_fiverrSession
+  mcp --> c_fiverrSession
   f_deletePost["facebookFlowDeletePost: flow run deletePost"]
   mcp --> f_deletePost
   f_deletePost --> c_flow

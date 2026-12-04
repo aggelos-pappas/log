@@ -3,7 +3,7 @@ import type { BrowserDriverName } from '../driver/types'
 import type { FacebookAccount, PlaywrightCookie } from '../../platformKit/socialAccount/index'
 import type { AccountStore } from '../../accounts/store/index'
 
-export const MOVE_TARGETS = ['camoufox', 'brave'] as const satisfies readonly BrowserDriverName[]
+export const MOVE_TARGETS = ['camoufox', 'brave', 'camouwolf'] as const satisfies readonly BrowserDriverName[]
 export type MoveTarget = (typeof MOVE_TARGETS)[number]
 
 export type MoveSession = { cookies: PlaywrightCookie[]; origins: unknown[] }

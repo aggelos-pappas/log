@@ -1,4 +1,4 @@
-export const BROWSER_DRIVERS = ['camoufox', 'adsPower', 'brave'] as const
+export const BROWSER_DRIVERS = ['camoufox', 'adsPower', 'brave', 'camouwolf'] as const
 export type BrowserDriverName = (typeof BROWSER_DRIVERS)[number]
 export const DEFAULT_BROWSER_DRIVER: BrowserDriverName = 'camoufox'
 

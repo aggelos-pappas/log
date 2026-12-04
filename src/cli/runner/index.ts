@@ -74,6 +74,7 @@ import { saidByCommand } from "../saidBy/index.ts";
 import { tiktokDeleteCommand, tiktokPostCommand, tiktokSessionCommand, tiktokStatsCommand } from "../tiktok/index.ts";
 import { tiktokSearchCommand, tiktokScrapeCommand } from "../tiktok/index.ts";
 import { youtubeCookiesCommand, youtubeDeleteCommand, youtubePostCommand, youtubeSessionCommand } from "../youtube/index.ts";
+import { fiverrSessionCommand } from "../fiverr/index.ts";
 
 export * from "./helpers/index.ts";
 export { ALIASES, createContext, defaultSendInspect, runFast, takeProxyMs } from "./client.ts";
@@ -231,6 +232,7 @@ export const COMMANDS: Command[] = [
   youtubePostCommand,
   youtubeDeleteCommand,
   youtubeCookiesCommand,
+  fiverrSessionCommand,
 ];
 
 export async function runCli(argv: string[], context?: Partial<CommandContext>): Promise<number> {

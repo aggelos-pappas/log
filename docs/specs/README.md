@@ -4,7 +4,7 @@ title: "Specs"
 
 # Specs
 
-What log-cli must do, in order by domain: 59 domains, 691 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
+What log-cli must do, in order by domain: 60 domains, 695 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
 
 ## [Command shape](./commandShape.md)
 
@@ -864,6 +864,15 @@ log knows its own version, hears about a newer release at most once a day withou
 - **REQ-UPDATE-07** Install and update run one after-install routine, at one release
 - **REQ-UPDATE-08** The README lists every release in order, with its models
 - **REQ-UPDATE-09** Every merge to main that passed CI is a nightly, and an install picks its track
+
+## [Fiverr](./fiverr.md)
+
+What `log new platform fiverr` made, and what the platform's code must keep doing as it grows. Rules 83, 117 and 123.
+
+- **REQ-FIVERR-01** The account is found on its own platform's row and gated
+- **REQ-FIVERR-02** The engine runs the account through the shared platform kit
+- **REQ-FIVERR-03** Fiverr's own answer is what gets recorded
+- **REQ-FIVERR-04** The platform is wired into the CLI and the direct-API routes
 
 ## [Instagram](./instagram.md)
 

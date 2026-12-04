@@ -12,7 +12,7 @@ export function commandWordOfKey(key: string, platform: string): string {
   return rest[0].toLowerCase() + rest.slice(1);
 }
 
-export const PLATFORMS = ["facebook", "twitter", "reddit", "discord", "linkedin", "slack", "instagram", "tiktok", "youtube"] as const;
+export const PLATFORMS = ["facebook", "twitter", "reddit", "discord", "linkedin", "slack", "instagram", "tiktok", "youtube", "fiverr"] as const;
 export type Platform = (typeof PLATFORMS)[number];
 
 export const PLATFORM_LABELS: Readonly<Record<Platform, string>> = {
@@ -25,6 +25,7 @@ export const PLATFORM_LABELS: Readonly<Record<Platform, string>> = {
   instagram: "Instagram",
   tiktok: "TikTok",
   youtube: "YouTube",
+  fiverr: "Fiverr",
 };
 
 export interface PlatformSite {
@@ -46,6 +47,7 @@ export const PLATFORM_SITES: Readonly<Record<Platform, PlatformSite>> = {
   instagram: { accountPlatform: "INSTAGRAM", domain: ".instagram.com", hosts: ["instagram.com", "www.instagram.com"], home: "https://www.instagram.com/", proxy: "none", browser: true },
   tiktok: { accountPlatform: "TIKTOK", domain: ".tiktok.com", hosts: ["www.tiktok.com", "tiktok.com"], home: "https://www.tiktok.com/", proxy: "none", browser: true },
   youtube: { accountPlatform: "YOUTUBE", domain: ".youtube.com", hosts: ["youtube.com", "studio.youtube.com", "upload.youtube.com", "accounts.google.com"], home: "https://studio.youtube.com/", proxy: "none", browser: true },
+  fiverr: { accountPlatform: "FIVERR", domain: ".fiverr.com", hosts: ["fiverr.com"], home: "https://www.fiverr.com/", proxy: "none", browser: true },
 };
 
 export function knownPlatformOfAccount(account: { platform?: string | null }): Platform | null {

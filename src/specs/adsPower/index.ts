@@ -43,7 +43,7 @@ export const adsPower = {
     ],
     'REQ-ADSPOWER-03': [
       { kind: 'symbol', file: driverClient, name: 'driverNameOf' },
-      { kind: 'value', file: driverTypes, name: 'BROWSER_DRIVERS', equals: ['camoufox', 'adsPower', 'brave'] },
+      { kind: 'value', file: driverTypes, name: 'BROWSER_DRIVERS', equals: ['camoufox', 'adsPower', 'brave', 'camouwolf'] },
       { kind: 'value', file: driverTypes, name: 'DEFAULT_BROWSER_DRIVER', equals: 'camoufox' },
       { kind: 'value', file: driverTypes, name: 'BROWSER_DRIVER_ENV', equals: 'LOG_BROWSER_DRIVER' },
     ],

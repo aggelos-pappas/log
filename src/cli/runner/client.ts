@@ -18,6 +18,7 @@ import { runSlackEngine, runSlackEngineLive } from "../../slack/account/session/
 import { runInstagramEngine, runInstagramEngineLive } from "../../instagram/account/session/index.ts";
 import { runTiktokEngine } from "../../tiktok/account/session/index.ts";
 import { runYoutubeEngine } from "../../youtube/account/session/index.ts";
+import { runFiverrEngine } from "../../fiverr/account/session/index.ts";
 
 export const ALIASES: Record<string, string> = {
   firefoxCapture: "capture",
@@ -63,6 +64,7 @@ export function createContext(overrides: Partial<CommandContext> = {}): CommandC
     directInstagramLive: overrides.directInstagramLive ?? runInstagramEngineLive,
     directTiktok: overrides.directTiktok ?? runTiktokEngine,
     directYoutube: overrides.directYoutube ?? runYoutubeEngine,
+    directFiverr: overrides.directFiverr ?? runFiverrEngine,
   };
 }
 

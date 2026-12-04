@@ -65,6 +65,12 @@ flowchart LR
   e_youtubeApi__curl_cffi__for_the_session_check__then_the_youtubePublish_browser_flow --> api
   p_youtube -->|"browser: the any-platform commands"| b_youtube["YouTube's browser path: no proxy: this machine's own exit, the profile's timezone follows it (rule 84)"]
   b_youtube --> drivers
+  p_fiverr["Fiverr (FIVERR): 1 command of its own"]
+  accounts --> p_fiverr
+  p_fiverr -->|"direct API: fiverr session"| e_no_client_vendored_yet["no client vendored yet"]
+  e_no_client_vendored_yet --> api
+  p_fiverr -->|"browser: the any-platform commands"| b_fiverr["Fiverr's browser path: no proxy: this machine's own exit, the profile's timezone follows it (rule 84)"]
+  b_fiverr --> drivers
   anyB["Any platform with a browser path: inspect, flow, #lt;platform#gt; warmup"]
   anyB --> b_facebook
   anyB --> b_reddit
@@ -74,6 +80,7 @@ flowchart LR
   anyB --> b_instagram
   anyB --> b_tiktok
   anyB --> b_youtube
+  anyB --> b_fiverr
   anyN["Any platform, no browser: launch, setup, console, credentials, adsPower, localAccount, accounts, proxy, errors, graph, capture, router, runs, storage, version, update, models, relate, people, network, timing, tool, inbox, harness, media, browsers, browser, report, job, voice, search, index, facts, memory, runtime, memelord, treg, balance, governor, sessions, chats, messages, watchers, voiceNotes, clone, transcribe, new, saidBy"]
   anyN -.-> accounts
   newP["log new platform name: one more platform, wired whole (rule 83)"] -.-> accounts

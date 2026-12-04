@@ -1,0 +1,41 @@
+{
+  "platform": "fiverr",
+  "pages": [
+    {
+      "name": "login",
+      "signals": {
+        "url": "https://www.fiverr.com/login",
+        "heading": "Sign in to your account",
+        "text": "Sign in to your account. Email or username. Password. Forgot password?",
+        "password": true,
+        "code": false,
+        "width": 1280,
+        "height": 800,
+        "historyLength": 1
+      },
+      "expect": {
+        "state": "fiverrLogin",
+        "blocked": false,
+        "inputAllowed": true
+      }
+    },
+    {
+      "name": "signedIn",
+      "signals": {
+        "url": "https://www.fiverr.com/seller_dashboard",
+        "heading": "Dashboard",
+        "text": "Earned in December. Active orders.",
+        "password": false,
+        "code": false,
+        "width": 1280,
+        "height": 800,
+        "historyLength": 1
+      },
+      "expect": {
+        "state": "unknown",
+        "blocked": false,
+        "inputAllowed": false
+      }
+    }
+  ]
+}

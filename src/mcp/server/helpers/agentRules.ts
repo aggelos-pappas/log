@@ -205,6 +205,7 @@ const SOURCE_COMMAND_RULES: Readonly<Record<string, number[]>> = {
   youtubePost: [8, 29, 31, 35, 63, 64, 73, 94],
   youtubeDelete: [8, 29, 31, 35, 63, 64, 73, 94],
   youtubeCookies: [13, 21, 63, 64, 73, 83],
+  fiverrSession: [13, 63, 64, 73, 83],
 };
 
 const CONSOLIDATED_RULES: Readonly<Record<number, number | null>> = {
