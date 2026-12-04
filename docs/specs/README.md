@@ -517,6 +517,7 @@ Every message log sends as the owner passes the voice gate first (`log voice`, M
 - **REQ-VOICE-35** The chat is found however its id is written, and a first message is only one with nothing between them
 - **REQ-VOICE-36** His own sent words are never an AI tell
 - **REQ-VOICE-37** A server channel send is gated against the channel as it is now
+- **REQ-VOICE-38** A server channel answer is short, new and knows its age
 
 ## [AI tells and watermark](./aiTells.md)
 

@@ -1332,6 +1332,28 @@
     "monitor": "blocked",
     "action": "Rewrite the draft in the owner's words from what the refusal names, then send it again. In the X queue the item is held: put the rewrite back with `twitterQueueEdit`."
   },
+  "channelAnswerTooLong": {
+    "layer": "account",
+    "meaning": "The answer to a Discord server channel runs to more lines than a person sends there. Each line goes out as its own message, only the first is the reply to theirs, and other people's messages land between the rest. Nothing was sent.",
+    "retryable": true,
+    "raisedIn": [
+      "discord/chat"
+    ],
+    "publish": "blocked",
+    "monitor": "blocked",
+    "action": "Say it in two lines or fewer and send it again."
+  },
+  "channelAnswerRepeats": {
+    "layer": "account",
+    "meaning": "Most of the answer to a Discord server channel was already said to that person there by someone else after they asked. The refusal lists who said what. Nothing was sent.",
+    "retryable": true,
+    "raisedIn": [
+      "discord/chat"
+    ],
+    "publish": "blocked",
+    "monitor": "blocked",
+    "action": "Add what nobody has said yet, or leave it and release the claim."
+  },
   "sameAsSent": {
     "layer": "account",
     "meaning": "The message repeats another one the account sent: half or more of its word pairs (links left out) are already in a message sent to someone else in the last 24 hours, or in another item of the same queue (rule 157). The voice gate reads each message alone, so a run of near-copies with a different first line passed it. Nothing was sent.",
