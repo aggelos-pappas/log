@@ -28,8 +28,9 @@ Say: **"go on docs/useCases/discord/awayRooms.md for <account>"**. The agent rea
 | 1 | Show the switch and the rooms listed now | `discordAwayStatus` { account } | the rooms by name, and whether away is on |
 | 2 | List each room the owner named, a channel of a server or the whole server | `discordAwayAdd` { account, server, channel, by: "<owner>" } | the room is on the list by its name |
 | 3 | Take off any room the owner no longer wants | `discordAwayRemove` { account, server, channel, by: "<owner>" } | the room is gone from the list |
-| 4 | Turn away on or off as the owner said | `discordAwayOn` { account, by: "<owner>" } | the switch reads as he asked |
-| 5 | Tell the owner the switch and the rooms by name | the reply to the owner | the owner knows where log may answer for him |
+| 4 | Turn away on when the owner said to answer for him | `discordAwayOn` { account, by: "<owner>" } | status says away is on |
+| 5 | Turn away off when the owner said to stop | `discordAwayOff` { account, by: "<owner>" } | status says away is off |
+| 6 | Tell the owner the switch and the rooms by name | the reply to the owner | the owner knows where log may answer for him |
 
 ## What to keep in mind
 
@@ -37,7 +38,7 @@ Say: **"go on docs/useCases/discord/awayRooms.md for <account>"**. The agent rea
 - **Off means off.** `discordAwayOff` { account, by } stops it at once; the list is kept for next time.
 - **A whole server** is listed by leaving the channel out. Prefer one channel unless the owner said the server.
 - **Looking through the rooms.** `discordAwayLook` { account } reads each listed room once and gives back who answered the owner there and which questions are still open, with how old each is and what others already said. Answer the people who answered him first. Then at most one open question per look, and only one he can really help with from what he has said before: skip chatter, and skip a question someone already answered well.
-- **A look every 20 minutes is enough.** Where the agent can follow a timer it runs the look on each tick; elsewhere it runs it when it is next woken. A refused read stops the look, and nothing is retried.
+- **A look every 20 minutes is enough.** Where the agent can follow a timer it runs the look on each tick; elsewhere it runs it when it is next woken. A refused read, a 429 or a challenge stops the look and every later look on that account: the timer is not armed again, nothing is retried, and looks start again only when the owner says to go on (rule 94).
 - **Answering still follows the server reply play**: one person at a time, as a Discord reply, voice-checked, two lines at most, never an offer in a channel. See [Replying in a Discord server channel](../log-discord-server-reply/SKILL.md).
 
 ## Related

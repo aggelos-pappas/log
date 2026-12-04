@@ -56,6 +56,20 @@ describe('a look through a room', () => {
     expect(open[1].ageMinutes).toBe(40)
   })
 
+  test('an answer to their second question leaves their first one open', () => {
+    const two = [
+      { id: '1', at: '2026-12-04T11:00:00+00:00', from: 'asker', fromId: '111111111111111111', text: 'how do you deploy this?' },
+      { id: '2', at: '2026-12-04T11:10:00+00:00', from: 'asker', fromId: '111111111111111111', text: 'which host is cheapest?' },
+      { id: '3', at: '2026-12-04T11:12:00+00:00', from: 'me', fromId: '999999999999999999', fromMe: true, replyTo: '2', text: 'a small vps' },
+    ]
+    expect(awayLookOf(two, NOW).openings.map((m) => m.id)).toEqual(['1'])
+  })
+
+  test('a reply that came before the owner sent a picture is not new', () => {
+    const pic = [...ROOM, { id: '9', at: '2026-12-04T11:40:00+00:00', from: 'me', fromId: '999999999999999999', fromMe: true, text: '' }]
+    expect(awayLookOf(pic, NOW).toYou).toEqual([])
+  })
+
   test('a question the owner already answered is not open', () => {
     const answered = [...ROOM, { id: '8', at: '2026-12-04T11:30:00+00:00', from: 'me', fromId: '999999999999999999', fromMe: true, replyTo: '6', text: 'try a static one' }]
     expect(awayLookOf(answered, NOW).openings.map((m) => m.id)).toEqual(['1'])

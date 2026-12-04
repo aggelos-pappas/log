@@ -14,7 +14,7 @@ export const DISCORD_AWAY_USAGE = [
   "       log discord away add --account <accountName> --server <name> [--channel <name>] --by <who> [--json]",
   "       log discord away look --account <accountName> [--json]",
   "       log discord away remove --account <accountName> --server <name> [--channel <name>] --by <who> [--json]",
-  "away is the owner's switch for answering in server channels while he is not there, and the list of rooms it may answer in. on and off set the switch. add lists one channel of a server, or the whole server when no channel is named; remove takes it off the list. status shows the switch and the rooms by name. look reads each listed room once and shows who answered the owner there and which questions are still open, with how old each is and what others already said to them; a whole server is read as its most recently active text channels. Nothing is sent by any of these: add reads the server's channels once on the direct-API engine (no browser) to find the room, the rest read and write only log's own record.",
+  "away is the owner's switch for answering in server channels while he is not there, and the list of rooms it may answer in. on and off set the switch. add lists one channel of a server, or the whole server when no channel is named; remove takes it off the list. status shows the switch and the rooms by name. look reads each listed room once and shows who answered the owner there and which questions are still open, with how old each is and what others already said to them; a whole server is read as its most recently active text channels. Nothing is sent by any of these. add and look read from Discord on the direct-API engine (no browser): add reads the account's servers and that server's channels once to find the room, look reads each listed room's latest messages. on, off, status and remove read and write only log's own record.",
 ].join("\n");
 
 const ACCOUNT: FlagSpec = { name: "account", kind: "string", required: true, description: "The DISCORD socialAccount's accountName (its handle)" };
@@ -79,19 +79,22 @@ export const discordAwayCommand: Command = {
         const state = awayOf(name);
         if (!state.rooms.length) return shown(name, json);
         const looks: RoomLook[] = [];
+        const read = new Set<string>();
         for (const room of state.rooms) {
           const channels: { id: string; name: string }[] = [];
           if (room.channelId) channels.push({ id: room.channelId, name: room.channel ?? room.channelId });
           else {
             const listed = start.direct(start.account, { action: "channels", server: room.serverId });
-            if (!listed.answer.ok) return { code: 1, stdout: `log discord away: ${name}: reading ${room.server}'s channels: ${listed.answer.code}: ${listed.answer.detail ?? ""}. Stopped here; nothing is retried.` };
+            if (!listed.answer.ok) return { code: 1, stdout: `log discord away: ${name}: reading ${room.server}'s channels: ${listed.answer.code}: ${listed.answer.detail ?? ""}. Stopped here; nothing is retried, and no further look runs on this account until the owner says to go on.` };
             const active = ((listed.answer.channels as ChannelRow[] | undefined) ?? []).filter((c) => ANSWERABLE.has(c.kind) && c.lastMessageAt).sort((a, b) => String(b.lastMessageAt).localeCompare(String(a.lastMessageAt)));
             channels.push(...active.slice(0, AWAY_SERVER_CHANNELS));
           }
           for (const channel of channels) {
-            const read = start.direct(start.account, { action: "read", channel: channel.id, limit: AWAY_LOOK_READ, saveAudio: false, saveImages: false } as never).answer as { ok: boolean; code?: string; detail?: string; messages?: ChannelMessage[] };
-            if (!read.ok) return { code: 1, stdout: `log discord away: ${name}: reading ${room.server} #${channel.name}: ${read.code}: ${read.detail ?? ""}. Stopped here; nothing is retried.` };
-            looks.push({ room: `${room.server} #${channel.name}`, channelId: channel.id, ...awayLookOf(read.messages ?? []) });
+            if (read.has(channel.id)) continue;
+            read.add(channel.id);
+            const heard = start.direct(start.account, { action: "read", channel: channel.id, limit: AWAY_LOOK_READ, saveAudio: false, saveImages: false } as never).answer as { ok: boolean; code?: string; detail?: string; messages?: ChannelMessage[] };
+            if (!heard.ok) return { code: 1, stdout: `log discord away: ${name}: reading ${room.server} #${channel.name}: ${heard.code}: ${heard.detail ?? ""}. Stopped here; nothing is retried, and no further look runs on this account until the owner says to go on.` };
+            looks.push({ room: `${room.server} #${channel.name}`, channelId: channel.id, ...awayLookOf(heard.messages ?? []) });
           }
         }
         if (json) return { code: 0, stdout: JSON.stringify({ platform: "discord", account: name, away: state.on !== null, rooms: looks }, null, 2) };
@@ -99,7 +102,10 @@ export const discordAwayCommand: Command = {
         for (const one of looks) {
           lines.push(`  "${one.room}": ${one.toYou.length} answered the owner, ${one.openings.length} open question(s)`);
           for (const m of one.toYou) lines.push(`    to the owner, ${m.ageMinutes} min ago, ${m.from} · ${m.id}: ${m.text.replace(/\s+/g, " ").slice(0, 200)}`);
-          for (const m of one.openings) lines.push(`    open, ${m.ageMinutes} min ago, ${m.from}${m.talkedBefore ? " (talked before)" : ""} · ${m.id}: ${m.text.replace(/\s+/g, " ").slice(0, 200)}${m.answers.length ? ` · ${m.answers.length} answer(s) from ${[...new Set(m.answers.map((a) => a.from))].join(", ")}` : " · nobody answered"}`);
+          for (const m of one.openings) {
+            lines.push(`    open, ${m.ageMinutes} min ago, ${m.from}${m.talkedBefore ? " (talked before)" : ""} · ${m.id}: ${m.text.replace(/\s+/g, " ").slice(0, 200)}${m.answers.length ? ` · ${m.answers.length} answer(s) from ${[...new Set(m.answers.map((a) => a.from))].join(", ")}` : " · nobody answered"}`);
+            for (const a of m.answers) lines.push(`      ${a.from}: ${a.text.replace(/\s+/g, " ").slice(0, 200)}`);
+          }
         }
         return { code: 0, stdout: lines.join("\n") };
       }

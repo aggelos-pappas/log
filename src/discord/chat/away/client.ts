@@ -64,8 +64,13 @@ export function awayLookOf(messages: readonly ChannelMessage[], now: Date = new 
   const at = (m: ChannelMessage) => String(m.at ?? '')
   const mine = said.filter((m) => m.fromMe)
   const myIds = new Set(mine.map((m) => String(m.id)))
-  const myLast = mine.length ? at(mine[mine.length - 1]) : ''
+  const myLast = messages.filter((m) => m.fromMe && m.id).map(at).sort().pop() ?? ''
+  const asks = (m: ChannelMessage) => !m.fromMe && !!m.fromId && !m.replyTo && ASKS.test(String(m.text ?? '').trim())
   const idsOf = (fromId: string) => new Set(said.filter((m) => m.fromId === fromId).map((m) => String(m.id)))
+  const idsOfAsk = (m: ChannelMessage) => {
+    const next = said.find((o) => o.fromId === m.fromId && at(o) > at(m) && asks(o))
+    return new Set(said.filter((o) => o.fromId === m.fromId && at(o) >= at(m) && (!next || at(o) < at(next))).map((o) => String(o.id)))
+  }
   const toYou = said.filter((m) => !m.fromMe && m.replyTo && myIds.has(String(m.replyTo)) && at(m) > myLast).map((m) => heardOf(m, now.getTime()))
   const cutoff = now.getTime() - AWAY_OPEN_HOURS * 3600000
   const openings: AwayOpening[] = []
@@ -75,11 +80,12 @@ export function awayLookOf(messages: readonly ChannelMessage[], now: Date = new 
     if (!ASKS.test(text) || [...text.matchAll(TAG)].length) continue
     const asked = Date.parse(at(m))
     if (!Number.isFinite(asked) || asked < cutoff) continue
-    const theirs = idsOf(String(m.fromId))
+    const theirs = idsOfAsk(m)
+    const everything = idsOf(String(m.fromId))
     const later = said.filter((o) => at(o) > at(m))
     if (later.some((o) => o.fromMe && ((o.replyTo && theirs.has(String(o.replyTo))) || String(o.text ?? '').includes(`<@${m.fromId}>`)))) continue
     const answers = later.filter((o) => !o.fromMe && o.fromId !== m.fromId && ((o.replyTo && theirs.has(String(o.replyTo))) || String(o.text ?? '').includes(`<@${m.fromId}>`))).map((o) => ({ from: String(o.from ?? 'someone'), text: String(o.text ?? '') }))
-    const talkedBefore = mine.some((o) => (o.replyTo && theirs.has(String(o.replyTo))) || String(o.text ?? '').includes(`<@${m.fromId}>`))
+    const talkedBefore = mine.some((o) => (o.replyTo && everything.has(String(o.replyTo))) || String(o.text ?? '').includes(`<@${m.fromId}>`))
     openings.push({ ...heardOf(m, now.getTime()), answers, talkedBefore })
   }
   return { toYou, openings }

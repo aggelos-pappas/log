@@ -15,6 +15,7 @@ describe('how a person answers in a server channel', () => {
     expect(channelHabitsOf('one\ntwo\nthree', ROOM, '100', NOW).tooLong).toBe(true)
     expect(channelHabitsOf('one\ntwo', ROOM, '100', NOW).tooLong).toBe(false)
     expect(channelHabitsOf('<@1> one\n\ntwo', ROOM, null, NOW).lines).toBe(2)
+    expect(channelHabitsOf('<@111111111111111111>\none\ntwo', ROOM, null, NOW).tooLong).toBe(true)
   })
 
   test('an answer that says what others already told them repeats, and names who said it', () => {
