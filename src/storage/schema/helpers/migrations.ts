@@ -165,6 +165,11 @@ export const PERSON_DESCRIPTION_TABLES: readonly string[] = [
   'CREATE INDEX IF NOT EXISTS personDescriptionsByUser ON personDescriptions (platform, userId)',
 ]
 
+export const HATED_PEOPLE_TABLES: readonly string[] = [
+  'CREATE TABLE IF NOT EXISTS hatedPeople (platform TEXT NOT NULL, userId TEXT NOT NULL, personId TEXT, reason TEXT, addedBy TEXT NOT NULL, addedAt TEXT NOT NULL, eventId TEXT NOT NULL, PRIMARY KEY (platform, userId)) WITHOUT ROWID',
+  'CREATE INDEX IF NOT EXISTS hatedPeopleByPerson ON hatedPeople (personId)',
+]
+
 export const MEMORY_TABLES: readonly string[] = [
   'CREATE TABLE IF NOT EXISTS kbArticles (key TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT NOT NULL, body TEXT NOT NULL, source TEXT NOT NULL, tags TEXT NOT NULL, author TEXT NOT NULL, contentHash TEXT NOT NULL, syncedAt TEXT NOT NULL) WITHOUT ROWID',
   'CREATE INDEX IF NOT EXISTS kbArticlesByKind ON kbArticles (kind)',
@@ -472,6 +477,14 @@ export const MIGRATIONS: readonly Migration[] = [
     creates: ['personDescriptions', 'personDescriptionsByRole', 'personDescriptionsByUser'],
     apply(handle) {
       for (const statement of PERSON_DESCRIPTION_TABLES) handle.exec(statement)
+    },
+  },
+  {
+    version: 35,
+    name: 'hatedPeople',
+    creates: ['hatedPeople', 'hatedPeopleByPerson'],
+    apply(handle) {
+      for (const statement of HATED_PEOPLE_TABLES) handle.exec(statement)
     },
   },
 ]

@@ -8,6 +8,8 @@ import { OVERVIEW_DEPS, overviewBlocks } from "./helpers/index.ts";
 import type { OverviewDeps } from "./helpers/index.ts";
 import { blocksText } from "./helpers/text.ts";
 import { fillThreads } from "../../../people/threadFill/index.ts";
+import { hatedNames, withoutHatedCards } from "../../../people/hated/index.ts";
+import { db } from "../../../inbox/store/index.ts";
 import { BLOCK_TYPE_NAMES, BLOCKS_DESCRIPTION, BLOCKS_OUTPUT_SCHEMA, BLOCKS_LIMITS, BLOCKS_TOOL, BLOCKS_URI, OVERVIEW_TOOL } from "./types.ts";
 import type { BlocksPayload, BlocksRefusal } from "./types.ts";
 
@@ -91,15 +93,24 @@ export function blocksResult(payload: BlocksPayload, ui: boolean): CallToolResul
   return { content: [{ type: "text", text: `${blocksText(payload.blocks, payload.title, payload.subtitle)}${notes}` }], structuredContent: { ...payload } };
 }
 
+function hatedNamesNow(): Set<string> {
+  try {
+    return hatedNames(db());
+  } catch {
+    return new Set();
+  }
+}
+
 export async function runShowBlocks(input: unknown, ui: boolean): Promise<CallToolResult> {
   const given = (input ?? {}) as Record<string, unknown>;
   if (!Array.isArray(given.blocks)) return refused("blocksInvalid", ["blocks: send a list of blocks, each with a type"]);
   if (given.blocks.length > BLOCKS_LIMITS.blocks) return refused("blocksTooLarge", [`blocks: at most ${BLOCKS_LIMITS.blocks}, got ${given.blocks.length}`]);
   if (JSON.stringify(given.blocks).length > BLOCKS_LIMITS.json) return refused("blocksTooLarge", [`blocks: at most ${BLOCKS_LIMITS.json} characters of JSON`]);
   const filled = fillThreads(given.blocks);
-  const read = (await loadBlocksServer()).readLogBlocks(filled.blocks);
+  const wanted = withoutHatedCards(filled.blocks, hatedNamesNow());
+  const read = (await loadBlocksServer()).readLogBlocks(wanted.blocks);
   const blocks = read.blocks;
-  const dropped = [...filled.dropped, ...read.dropped];
+  const dropped = [...filled.dropped, ...wanted.dropped, ...read.dropped];
   if (!blocks.length) return refused("blocksEmpty", ["no block could be drawn", ...dropped.map((d) => `${d.path}: ${d.why}`)]);
   return blocksResult({ title: line(given.title, BLOCKS_LIMITS.title), subtitle: line(given.subtitle, 200), blocks, dropped }, ui);
 }

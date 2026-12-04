@@ -15,6 +15,10 @@ const cli = 'src/cli/people/index.ts'
 const graph = 'src/relate/graph/client.ts'
 const project = 'src/relate/graph/helpers/project.ts'
 const answers = 'src/agentHooks/answers/client.ts'
+const hated = 'src/people/hated/client.ts'
+const hatedTypes = 'src/people/hated/types.ts'
+const lastWord = 'src/inbox/lastWord/client.ts'
+const blocks = 'src/mcp/apps/blocks/client.ts'
 
 const anchors: RequirementAnchors = {
   'REQ-PEOPLE-01': [
@@ -82,12 +86,27 @@ const anchors: RequirementAnchors = {
     { kind: 'uses', file: cli, name: 'linkReport' },
     { kind: 'value', file: types, name: 'REVIEW_SURE', equals: 0.8 },
   ],
+  'REQ-PEOPLE-09': [
+    { kind: 'symbol', file: events, name: 'personHatedEvent' },
+    { kind: 'symbol', file: events, name: 'personUnhatedEvent' },
+    { kind: 'string', file: storage, includes: 'INSERT INTO hatedPeople' },
+    { kind: 'string', file: migrations, includes: 'CREATE TABLE IF NOT EXISTS hatedPeople' },
+    { kind: 'symbol', file: hated, name: 'hatePerson' },
+    { kind: 'symbol', file: hated, name: 'unhatePerson' },
+    { kind: 'symbol', file: hated, name: 'hatedKeys' },
+    { kind: 'symbol', file: hated, name: 'withoutHatedCards' },
+    { kind: 'value', file: hatedTypes, name: 'HATED_REASON_CHARS', equals: 280 },
+    { kind: 'symbol', file: lastWord, name: 'withHated' },
+    { kind: 'uses', file: blocks, name: 'withoutHatedCards' },
+    { kind: 'uses', file: card, name: 'hatedMarkOf' },
+    { kind: 'uses', file: cli, name: 'hatePerson' },
+  ],
 }
 
 export const people = {
   description: "One person across platforms: links as events, Fellegi-Sunter suggestions, the person card, and the hook and graph seeing a person",
   specPath: 'docs/specs/people.md',
-  codePaths: [client, types, match, evidence, review, card, events, storage, migrations, cli, graph, project, answers],
+  codePaths: [client, types, match, evidence, review, card, events, storage, migrations, cli, graph, project, answers, hated, hatedTypes, lastWord, blocks],
   anchors,
   rubrics: {
     'REQ-PEOPLE-01': noul('Does log people link append personNamed and identityLinked events (unlink identityUnlinked, different identityNotLinked) through insertEventRow, do deriveInternal write persons, identityLinks and identityNotLinked from them, are those tables in DERIVED_TABLES and the fingerprint, and does an unlink only set revokedAt?'),
@@ -98,6 +117,7 @@ export const people = {
     'REQ-PEOPLE-06': noul('Does personCardOf cover every linked identity, treat a chat as one-to-one when no other sender wrote twice or the two wrote ONE_TO_ONE_SHARE of it, leave out chats on an account log runs for that person, dedupe repeated lines, show empty lines as [attachment], flag chats never read from the start, and keep CARD_LINES lines in time order tagged by platform?'),
     'REQ-PEOPLE-08': noul('Are pairs with different real names or with identities on one platform that talk in the same chat vetoed, are links already made re-checked, are accounts suggested together grouped as one person, and does --check ask SubQ about the review band in at most two steps without linking anything?'),
     'REQ-PEOPLE-07': noul('Does relateAnswer add cardsNamedIn cards (by any linked handle or a word of the name, at most PEOPLE_IN_PROMPT), does the projection set personId and personNames on linked identities, and does findPeople group by person, expand to every identity of the person and match by name?'),
+    'REQ-PEOPLE-09': noul('Does log people hate append a personHated event per identity of the person (unhate personUnhated for each of theirs on the list) through insertEventRow, does deriveInternal write hatedPeople only from them, is hatedPeople created by migration 35, in DERIVED_TABLES and the fingerprint and moved by rekeyIdentity, do lastWordOf and channelWordsOf skip chats with a listed person (and every identity linked to them), does showBlocks drop their reachOut cards and say so, and does their person card say they are on the list?'),
     unspecifiedBehavior: noul('Does any people code send anything off the machine other than the --check review and the person-facts tier 2 to SubQ, or write a link without the owner\'s approval?'),
   },
   assertions: {
@@ -109,6 +129,7 @@ export const people = {
     'REQ-PEOPLE-06': MET,
     'REQ-PEOPLE-07': MET,
     'REQ-PEOPLE-08': MET,
+    'REQ-PEOPLE-09': MET,
     unspecifiedBehavior: NOT_VIOLATED,
   },
 }

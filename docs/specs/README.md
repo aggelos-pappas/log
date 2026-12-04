@@ -4,7 +4,7 @@ title: "Specs"
 
 # Specs
 
-What log-cli must do, in order by domain: 59 domains, 689 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
+What log-cli must do, in order by domain: 59 domains, 690 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
 
 ## [Command shape](./commandShape.md)
 
@@ -689,6 +689,7 @@ One person often has several identities: a Discord account, an X account, an Ins
 - **REQ-PEOPLE-06** One card across every platform of a person
 - **REQ-PEOPLE-07** The hook and the graph see a person, not one identity
 - **REQ-PEOPLE-08** Vetoes, merge re-checks, accounts together, and SubQ on the review band
+- **REQ-PEOPLE-09** The hate list keeps people the owner won't deal with out of his lists
 
 ## [Person facts](./personFacts.md)
 

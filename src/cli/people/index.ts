@@ -1,5 +1,7 @@
 import { cardFor, linkIdentities, linkReport, listPeople, markNotLinked, reviewBand, unlinkIdentity } from "../../people/index.ts";
 import { backfillBots, botBackfillText, defaultBotSources } from "../../people/bots/index.ts";
+import { hatePerson, hatedPeople, unhatePerson } from "../../people/hated/index.ts";
+import type { HatedPerson } from "../../people/hated/index.ts";
 import type { Cluster, LinkReport, Recheck, Suggestion } from "../../people/index.ts";
 import { localEmbedder } from "../../search/conversations/index.ts";
 import { DEFAULT_DECIDER, factDecider, factLine, factsAbout, gliner2Screener, percentile, promiseLines, resolveWho as whoOf } from "../../people/index.ts";
@@ -27,15 +29,23 @@ export const PEOPLE_USAGE = [
   "       log people facts extract [--who <w>] [--since <t>] [--limit <n>] [--platform <p>]",
   "       log people facts recall \"<q>\" [--limit <n>]",
   "       log people bots [--platform <p>] [--json]",
+  "       log people hate <who> [--reason \"<why>\"] [--by <who asked>] [--json]",
+  "       log people unhate <who> [--by <who asked>] [--json]",
+  "       log people hated [--json]",
   "       log people describe [--limit <n>] [--person <w>] [--threads <n>] [--noLlm] [--again] [--json]",
   "       log people describe <who> [--json]",
   "       log people labelled [<label>...] [--group <name>] [--followsMe] [--notMessaged] [--stale] [--limit <n>] [--json]",
   "describe: labels each stored bio with the labels in describer.yaml, the local classifier first and the small local LLM only when it is unsure; every saved answer quotes the bio word for word. labelled lists who got which label.",
+  "hate: puts someone on the owner's hate list (people he does not want to deal with), so they leave the waiting, follow-up and reach-out lists and their card says so; their messages are still stored and readable. unhate takes them off, hated shows the list.",
   "bots: records who each platform itself says is automated (Discord member lists, Slack is_bot), so a bot with an ordinary name leaves the network view; names are never guessed, and a platform with no such flag is skipped and said so.",
   "<who> is a person id (p_…), a linked person's name, or an identity. An identity is platform:handle or platform:id, e.g. discord:someone, twitter:@someone, twitter:1234567890.",
 ].join("\n");
 
 const APPROVED = { name: "approvedBy", kind: "string", description: "The owner's own words saying yes to this, quoted" } as const;
+
+const WHO = { name: "who", kind: "string", required: true, description: "A person id, a linked person's name, or platform:handle" } as const;
+
+const ASKED_BY = { name: "by", kind: "string", description: "Who asked, default the owner" } as const;
 
 export const PEOPLE_INPUT: CommandInput = {
   forms: [
@@ -47,6 +57,9 @@ export const PEOPLE_INPUT: CommandInput = {
     { words: ["facts"], summary: "Someone's lasting facts (job, promises, money owed) with date and source", positionals: [{ name: "who", kind: "string", required: true, description: "A person id, a linked person's name, or platform:handle" }], flags: [{ name: "all", kind: "boolean", description: "Also the replaced ones" }, JSON_FLAG] },
     { words: ["facts", "extract"], effect: "write", summary: "Find facts in new DM lines and record them as events (sends nothing)", positionals: [], flags: [{ name: "who", kind: "string", description: "Only this person" }, { name: "since", kind: "string", description: "Only lines since this time" }, { name: "limit", kind: "integer", min: 1, max: 200, description: "How many recent DMs, default 20" }, { name: "platform", kind: "string", description: "One platform" }, JSON_FLAG] },
     { words: ["facts", "recall"], summary: "Recall current facts by meaning, with evidence", positionals: [{ name: "question", kind: "string", required: true, description: "What to recall" }], flags: [{ name: "limit", kind: "integer", min: 1, max: 50, description: "How many, default 5" }, JSON_FLAG] },
+    { words: ["hate"], effect: "write", summary: "Put a person on the owner's hate list: they leave the waiting and reach-out lists and their card says so (appended to log.db as events; nothing is sent)", positionals: [WHO], flags: [{ name: "reason", kind: "string", description: "Why, in the owner's words" }, ASKED_BY, JSON_FLAG] },
+    { words: ["unhate"], effect: "write", summary: "Take a person off the owner's hate list, so they show in the waiting and reach-out lists again", positionals: [WHO], flags: [ASKED_BY, JSON_FLAG] },
+    { words: ["hated"], summary: "The owner's hate list: who is on it, since when and why", positionals: [], flags: [JSON_FLAG] },
     { words: ["bots"], effect: "write", summary: "Record who each platform itself says is automated, so a bot with an ordinary name leaves the network view", positionals: [], flags: [{ name: "platform", kind: "string", description: "Only this platform (discord, slack, x, instagram, linkedin)" }, JSON_FLAG] },
     { words: ["describe"], effect: "write", summary: "Label stored bios with the describer.yaml labels on this machine: the local classifier, then the small local LLM only when unsure, each answer quoting the bio (sends nothing)", positionals: [{ name: "who", kind: "string", description: "Show one person's labels instead: a person id, a linked person's name, or platform:handle" }], flags: [{ name: "limit", kind: "integer", min: 1, max: 50000, description: "How many bios to describe, default 200" }, { name: "person", kind: "string", description: "Only this person's bios" }, { name: "threads", kind: "integer", min: 1, max: 64, description: "CPU threads, default from describer.yaml (4)" }, { name: "noLlm", kind: "boolean", description: "Classifier only: an unsure bio is saved as unknown" }, { name: "again", kind: "boolean", description: "Describe bios that already have an answer for this config" }, JSON_FLAG] },
     { words: ["labelled"], summary: "People by describer label, with the quote from their bio; filter by follows you or no DM yet", positionals: [{ name: "labels", kind: "rest", description: "Labels from describer.yaml; none means every label" }], flags: [{ name: "group", kind: "string", description: "A named group of labels from describer.yaml" }, { name: "followsMe", kind: "boolean", description: "Only people who follow the owner" }, { name: "notMessaged", kind: "boolean", description: "Only people with no DM with the owner in log.db" }, { name: "stale", kind: "boolean", description: "Also answers made with an older describer.yaml" }, { name: "limit", kind: "integer", min: 1, max: 1000, description: "How many, default 50" }, JSON_FLAG] },
@@ -57,6 +70,10 @@ export const PEOPLE_INPUT: CommandInput = {
 const label = (i: { platform: string; handle: string | null; userId: string; name: string | null }): string => `${i.platform}:${i.handle ? `@${i.handle}` : i.userId}${i.name ? ` (${i.name})` : ""}`;
 
 const ref = (i: { platform: string; userId: string }): string => `${i.platform}:${i.userId}`;
+
+export function hatedLine(p: HatedPerson): string {
+  return `  ${p.name ?? "(no name)"}${p.personId ? ` (${p.personId})` : ""}: ${p.identities.map(label).join(", ")}; since ${p.addedAt.slice(0, 10)}${p.reason ? `; ${p.reason}` : ""}`;
+}
 
 export function suggestionLines(list: readonly Suggestion[]): string[] {
   return list.flatMap((s, n) => [
@@ -127,7 +144,7 @@ export const peopleCommand: Command = {
   effect: "read",
   input: PEOPLE_INPUT,
   summary: "People across platforms: links, suggestions, cards, facts",
-  args: "[show <who>|facts <who>|facts extract|facts recall <q>|describe [<who>]|labelled [<label>...]|suggest|link <identity>...|unlink <identity>|different <a> <b>] [--json]",
+  args: "[show <who>|hate <who>|unhate <who>|hated|facts <who>|facts extract|facts recall <q>|describe [<who>]|labelled [<label>...]|suggest|link <identity>...|unlink <identity>|different <a> <b>] [--json]",
   async run(_context, argv) {
     const parsed = parseArgs(argv, parserSpecOf(PEOPLE_INPUT));
     if (!parsed.ok) return refuseInput("people", parsed.error, PEOPLE_USAGE);
@@ -198,6 +215,22 @@ export const peopleCommand: Command = {
       if (json) return { code: 0, stdout: JSON.stringify({ personId: who.personId, identities: who.identities, facts }, null, 2) };
       if (!facts.length) return { code: 0, stdout: `log people facts: no lasting facts about ${rest[0]} yet. log people facts extract --who ${rest[0]} reads their chats for them.` };
       return { code: 0, stdout: [`log people facts: ${rest[0]}, ${facts.length} fact${facts.length === 1 ? "" : "s"}, newest first`, ...facts.map((f) => `  ${factLine(f)}\n    source: "${f.quote.slice(0, 160)}" (${f.source?.sentAt.slice(0, 16).replace("T", " ") ?? "?"})`), ...promiseLines(facts)].join("\n") };
+    }
+    if (sub === "hated" && rest.length === 0) {
+      const people = hatedPeople(handle);
+      if (json) return { code: 0, stdout: JSON.stringify({ people }, null, 2) };
+      return { code: 0, stdout: people.length ? [`log people hated: ${people.length} on the hate list, left out of the waiting, follow-up and reach-out lists:`, ...people.map(hatedLine)].join("\n") : "log people hated: nobody is on the hate list." };
+    }
+    if ((sub === "hate" || sub === "unhate") && rest.length === 1) {
+      const who = whoOf(handle, rest[0]);
+      if (!who.ok) return refuseInput("people", who.problem, PEOPLE_USAGE);
+      const by = typeof parsed.flags["by"] === "string" && (parsed.flags["by"] as string).trim() ? (parsed.flags["by"] as string).trim() : "owner";
+      const now = _context.now ? _context.now() : new Date();
+      const result = sub === "hate" ? hatePerson(handle, who, by, { reason: typeof parsed.flags["reason"] === "string" ? (parsed.flags["reason"] as string) : null, now }) : unhatePerson(handle, who, by, now);
+      if (json) return { code: 0, stdout: JSON.stringify({ ...result, people: hatedPeople(handle) }, null, 2) };
+      const names = [...result.changed, ...result.already].map(label).join(", ");
+      if (sub === "hate") return { code: 0, stdout: result.changed.length ? `log people hate: ${names} is on the hate list now, so they are left out of the waiting, follow-up and reach-out lists and their card says so. Their messages are still stored. log people unhate ${rest[0]} takes them off.` : `log people hate: ${names} was already on the hate list; nothing changed.` };
+      return { code: 0, stdout: result.changed.length ? `log people unhate: ${result.changed.map(label).join(", ")} is off the hate list and shows in the waiting, follow-up and reach-out lists again.` : `log people unhate: ${rest[0]} isn't on the hate list; nothing changed.` };
     }
     if (sub === "bots" && rest.length === 0) {
       const asked = typeof parsed.flags["platform"] === "string" ? (parsed.flags["platform"] as string).toLowerCase().replace(/^x$|^twitter$/, "x") : null;
@@ -279,6 +312,6 @@ export const peopleCommand: Command = {
         return { code: 0, stdout: json ? JSON.stringify(result, null, 2) : `log people different: ${rest[0]} and ${rest[1]} are recorded as different people and won't be suggested again.` };
       }
     }
-    return refuseInput("people", "say show <who>, facts <who>, facts extract, facts recall <question>, suggest, link <identity> <identity>..., unlink <identity> or different <a> <b>", PEOPLE_USAGE);
+    return refuseInput("people", "say show <who>, hate <who>, unhate <who>, hated, facts <who>, facts extract, facts recall <question>, suggest, link <identity> <identity>..., unlink <identity> or different <a> <b>", PEOPLE_USAGE);
   },
 };
