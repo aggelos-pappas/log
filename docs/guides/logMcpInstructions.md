@@ -58,6 +58,7 @@ With no prompt hook, getGuide({ ask }) routes the owner's words to the one that 
 | `getGuide({ useCase: "people/bots" })` | Bots |
 | `getGuide({ useCase: "people/describe" })` | Describing people from their bios |
 | `getGuide({ useCase: "people/facts" })` | Person facts |
+| `getGuide({ useCase: "people/hateList" })` | The hate list |
 | `getGuide({ useCase: "reddit/contributorMaxxing" })` | Contributor maxxing: builders by what they share |
 | `getGuide({ useCase: "slack/dmReply" })` | Reading and answering a Slack DM |
 | `getGuide({ useCase: "tiktok/post" })` | Posting a video on TikTok, and deleting it |

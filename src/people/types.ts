@@ -215,6 +215,7 @@ export interface PersonCard {
   onTheirAccounts: number
   last: CardLine[]
   facts: FactRow[]
+  hated: { reason: string | null; addedAt: string } | null
   throughSeq: number
   text: string
 }

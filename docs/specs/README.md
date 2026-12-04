@@ -690,6 +690,7 @@ One person often has several identities: a Discord account, an X account, an Ins
 - **REQ-PEOPLE-06** One card across every platform of a person
 - **REQ-PEOPLE-07** The hook and the graph see a person, not one identity
 - **REQ-PEOPLE-08** Vetoes, merge re-checks, accounts together, and SubQ on the review band
+- **REQ-PEOPLE-09** The hate list keeps people the owner won't deal with out of his lists
 
 ## [Person facts](./personFacts.md)
 

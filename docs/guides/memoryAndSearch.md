@@ -20,6 +20,7 @@ When the owner asks for one of these, follow its page step by step.
 | `getGuide({ useCase: "people/bots" })` | Bots | "there are bots in my network", "why is MEE6 a person". |
 | `getGuide({ useCase: "people/describe" })` | Describing people from their bios | "who in my network runs a business", "describe my followers", "who follows me that I haven't messaged and runs an agency". |
 | `getGuide({ useCase: "people/facts" })` | Person facts | "what did I promise them", "what do I know about them". |
+| `getGuide({ useCase: "people/hateList" })` | The hate list | "add him to my hate list", "I hate this guy", "I don't want to deal with them any more", "take her off the hate list", "who's on my hate list" |
 | `getGuide({ useCase: "twitter/affiliateMarketing" })` | Affiliate marketing through your DMs | "answer the people asking about <tool> in my dms with my affiliate link", "turn the dms about <tool> into affiliate money", "follow up everyone who asked about the tool", "get me onto <company>'s affiliate program and book the call". |
 | `getGuide({ useCase: "twitter/collabMaxxing" })` | Collab maxxing: turn open conversations into collabs | "position a collab first then be like just a few quid so i can make a video about it", "start network maxxing and collab maxxing and trying to see what hes doing get him to reveal it all", "follow up on <someone> and the other people, small commitment from deals, not just new people but already open convos", "respond with the collabmaxxing", "selling the outcome", "let him name it", "check in with <someone> whats good there he is keen but isnt liquid", "just be nice to them there the poor people", "ask <someone> if i could become a contributor", "look on my twitter for missed opportunities". |
 | `getGuide({ useCase: "twitter/dmInbox" })` | Reading the DM inbox: who is waiting on you | "who is waiting on me", "check my x dms", "go through my twitter inbox and tell me who needs a reply", "who am I waiting on in my dms". |
@@ -48,6 +49,9 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 | `peopleFacts` | Someone's lasting facts | `log people facts <who> [--all]` |
 | `peopleFactsExtract` | Find facts in new DM lines and record them as events | `log people facts extract [--who <w>] [--since <t>] [--limit <n>] [--platform <p>]` |
 | `peopleFactsRecall` | Recall current facts by meaning, with evidence | `log people facts recall "<q>" [--limit <n>]` |
+| `peopleHate` | Put a person on the owner's hate list | `log people hate <who> [--reason "<why>"] [--by <who asked>] [--json]` |
+| `peopleUnhate` | Take a person off the owner's hate list, so they show in the waiting… | `log people unhate <who> [--by <who asked>] [--json]` |
+| `peopleHated` | The owner's hate list | `log people hated [--json]` |
 | `peopleBots` | Record who each platform itself says is automated, so a bot with an… | `log people bots [--platform <p>] [--json]` |
 | `peopleDescribe` | Label stored bios with the describer.yaml labels on this machine | `log people describe [--limit <n>] [--person <w>] [--threads <n>] [--noLlm] [--again] [--json]` |
 | `peopleLabelled` | People by describer label, with the quote from their bio | `log people labelled [<label>...] [--group <name>] [--followsMe] [--notMessaged] [--stale] [--limit <n>] [--json]` |

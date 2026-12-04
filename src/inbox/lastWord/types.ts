@@ -13,6 +13,7 @@ export interface LastWordMessage {
   at: string
   fromOwner: boolean
   senderUserId: string
+  senderPlatform?: string
   senderLabel: string | null
   text: string
   files: number

@@ -349,6 +349,14 @@
       "summary": "Person facts"
     },
     {
+      "name": "log-people-hate-list",
+      "description": "The hate list. A log play (docs/useCases/people/hateList.md): Some people asked the owner for work and never paid, or he simply doesn't want to deal with them any more. The hate list keeps them out of every list that asks him to act: who is waiting on him, who opened his message without answering, and the reach-out cards. Their messages are still stored and readable, and their person card says they are on the list. It covers every account linked to the same person. Taking someone off brings them back.",
+      "files": [
+        "SKILL.md"
+      ],
+      "summary": "The hate list"
+    },
+    {
       "name": "log-reddit-contributor-maxxing",
       "description": "Contributor maxxing: builders by what they share. A log play (docs/useCases/reddit/contributorMaxxing.md): Find talented people who are into the same things as the owner, through the GitHub repos they post on Reddit. Read a subreddit's last few days through the owner's Reddit account, keep the posts that link to GitHub, and rank them. It reads only. It posts, votes and messages nothing.",
       "files": [
