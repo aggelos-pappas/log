@@ -373,7 +373,7 @@ def send_refusal(status: int, said: str) -> dict[str, Any]:
     return {**refusal_of(status, said.encode(), "the message"), "code": "rateLimited" if status == 429 else "sendRefused"}
 
 
-def send_of(token: str, channel: str, text: str, paths: list[str] | None = None, sleep: Any = time.sleep, heard: Any = None) -> dict[str, Any]:
+def send_of(token: str, channel: str, text: str, paths: list[str] | None = None, sleep: Any = time.sleep, heard: Any = None, reply_to: str | None = None) -> dict[str, Any]:
     client, failed = open_client(token)
     if failed:
         return failed
@@ -397,7 +397,7 @@ def send_of(token: str, channel: str, text: str, paths: list[str] | None = None,
         refused = typed(client, target, content, sleep, heard)
         if refused:
             return refused
-    sent = client.send_message(target, content, attachments=(files + documents) or None)
+    sent = client.send_message(target, content, reply_id=reply_to or None, reply_channel_id=target if reply_to else None, attachments=(files + documents) or None)
     if not sent:
         status, body = getattr(client, "last_answer", None) or (None, None)
         said = (body.decode("utf-8", "replace") if isinstance(body, bytes) else str(body or "")).strip()[:300]
@@ -606,7 +606,10 @@ async def send(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]:
     paths = [str(p) for p in spec.get("files") or []]
     hold = spec.get("holdIf") if isinstance(spec.get("holdIf"), dict) else None
     heard = heard_in(str(hold.get("log") or ""), int(hold.get("offset") or 0), str(hold.get("chat") or channel)) if hold and hold.get("log") else None
-    return await asyncio.to_thread(send_of, token, channel, text, paths, time.sleep, heard)
+    reply_to = str(spec.get("replyTo") or "").strip()
+    if reply_to and not reply_to.isdigit():
+        return {"ok": False, "code": "sendInvalid", "detail": "replyTo must be a Discord message id"}
+    return await asyncio.to_thread(send_of, token, channel, text, paths, time.sleep, heard, reply_to or None)
 
 
 def delete_of(token: str, channel: str, message: str) -> dict[str, Any]:

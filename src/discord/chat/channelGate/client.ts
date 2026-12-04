@@ -7,11 +7,13 @@ function heldOf(message: ChannelMessage): ChannelHeld {
   return { ...(message.id ? { id: String(message.id) } : {}), fromMe: !!message.fromMe, text: String(message.text ?? ''), time: String(message.at ?? ''), senderId: String(message.from ?? 'someone') }
 }
 
-export function channelGateOf(text: string, messages: readonly ChannelMessage[], room: string): ChannelGate {
+export function channelGateOf(text: string, messages: readonly ChannelMessage[], room: string, replyTo: string | null = null): ChannelGate {
   const said = messages.filter((m) => String(m.text ?? '').trim() && !m.bot)
   const lastId = messages.length ? String(messages[messages.length - 1].id ?? '') || null : null
-  const tag = MENTION.exec(text)
-  const body = tag ? text.slice(tag[0].length) : text
+  const mention = MENTION.exec(text)
+  const repliedTo = replyTo ? messages.find((m) => String(m.id ?? '') === replyTo && !m.fromMe) : undefined
+  const tag = repliedTo?.fromId ? [mention?.[0] ?? '', String(repliedTo.fromId)] : mention
+  const body = mention ? text.slice(mention[0].length) : text
   const theirs = tag ? said.filter((m) => m.fromId === tag[1] && !m.fromMe) : []
   if (!tag || !theirs.length) {
     const others = said.filter((m) => !m.fromMe)
