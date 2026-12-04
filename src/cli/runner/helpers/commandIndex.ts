@@ -111,6 +111,7 @@ export const COMMAND_INDEX: CommandIndexEntry[] = [
   { name: "servers", platform: "discord", module: "src/cli/discord/index.ts", exportName: "discordServersCommand" },
   { name: "channels", platform: "discord", module: "src/cli/discord/index.ts", exportName: "discordChannelsCommand" },
   { name: "away", platform: "discord", module: "src/cli/discord/index.ts", exportName: "discordAwayCommand" },
+  { name: "room", platform: "discord", module: "src/cli/discord/index.ts", exportName: "discordRoomCommand" },
   { name: "posts", platform: "discord", module: "src/cli/discord/index.ts", exportName: "discordPostsCommand" },
   { name: "search", platform: "discord", module: "src/cli/discord/index.ts", exportName: "discordSearchCommand" },
   { name: "read", platform: "discord", module: "src/cli/discord/index.ts", exportName: "discordReadCommand", longRunning: true },

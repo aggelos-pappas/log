@@ -77,6 +77,14 @@
       "summary": "Finding a conversation in a Discord server"
     },
     {
+      "name": "log-discord-voice-room",
+      "description": "Sitting in a Discord voice channel and hearing what is said. A log play (docs/useCases/discord/voiceRoom.md): The owner names a server's voice channel. log joins it with the microphone off, stays there, and saves each stretch of speech as its own audio file with who spoke. Nothing is said, played or typed. It is for getting to know a room before the owner speaks there himself.",
+      "files": [
+        "SKILL.md"
+      ],
+      "summary": "Sitting in a Discord voice channel and hearing what is said"
+    },
+    {
       "name": "log-facebook-groups",
       "description": "Listening to local Facebook groups. A log play (docs/useCases/facebook/groups.md): The same accounts can join the local groups in their town and hear when someone asks for what the business sells (\"anyone know someone who can take away an old sofa?\"). This page shows the parts.",
       "files": [

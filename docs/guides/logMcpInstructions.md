@@ -24,6 +24,7 @@ With no prompt hook, getGuide({ ask }) routes the owner's words to the one that 
 | `getGuide({ useCase: "discord/memeReply" })` | Replying with a meme in a Discord chat |
 | `getGuide({ useCase: "discord/serverReply" })` | Replying in a Discord server channel |
 | `getGuide({ useCase: "discord/serverSearch" })` | Finding a conversation in a Discord server |
+| `getGuide({ useCase: "discord/voiceRoom" })` | Sitting in a Discord voice channel and hearing what is said |
 | `getGuide({ useCase: "facebook/groups" })` | Listening to local Facebook groups |
 | `getGuide({ useCase: "facebook/marketplaceListings" })` | From accounts to live Marketplace listings |
 | `getGuide({ useCase: "inbox/agentToAgent" })` | Agent to agent: probe another agent and turn its findings into issues |

@@ -38,6 +38,7 @@ class BrowserGateway:
         self.launched = launched
         self.session_factory = session_factory
         self.events: queue.Queue[dict[str, Any]] = queue.Queue()
+        self.outbox: queue.Queue[dict[str, Any]] = queue.Queue()
         self.ready = threading.Event()
         self.state = 1
         self.my_id: str | None = None
@@ -62,6 +63,17 @@ class BrowserGateway:
             return self.events.get_nowait()
         except queue.Empty:
             return None
+
+    def send(self, payload: dict[str, Any]) -> None:
+        self.outbox.put(payload)
+
+    async def send_waiting(self, ws: Any) -> None:
+        while True:
+            try:
+                payload = self.outbox.get_nowait()
+            except queue.Empty:
+                return
+            await ws.send_str(json.dumps(payload, separators=(",", ":")))
 
     def dead(self) -> bool:
         return self.close_code in DEAD_CLOSES
@@ -96,8 +108,10 @@ class BrowserGateway:
             beat: asyncio.Task[None] | None = None
             try:
                 while not self.stopping:
+                    if self.ready.is_set():
+                        await self.send_waiting(ws)
                     try:
-                        frame, _ = await ws.recv(timeout=1.0)
+                        frame, _ = await ws.recv(timeout=0.5 if self.ready.is_set() else 1.0)
                     except WebSocketTimeout:
                         continue
                     except Exception as error:
@@ -152,6 +166,8 @@ class BrowserGateway:
             self.ready.set()
         elif kind == "MESSAGE_CREATE":
             self.events.put({"op": "MESSAGE_CREATE", "d": flat_message(d)})
+        elif kind in ("VOICE_STATE_UPDATE", "VOICE_SERVER_UPDATE"):
+            self.events.put({"op": kind, "d": d})
         elif kind == "TYPING_START":
             self.events.put({"op": "TYPING_START", "d": {"channel_id": d.get("channel_id"), "user_id": d.get("user_id"), "guild_id": d.get("guild_id"), "timestamp": d.get("timestamp")}})
         return beat

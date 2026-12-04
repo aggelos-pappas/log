@@ -1240,3 +1240,4 @@ function stopped(prompts: SecretPrompts) {
   return refuseInput("discord secrets", "cancelled, nothing saved");
 }
 export { discordAwayCommand, DISCORD_AWAY_INPUT, DISCORD_AWAY_USAGE } from "./away/index.ts";
+export { discordRoomCommand, DISCORD_ROOM_INPUT, DISCORD_ROOM_USAGE } from "./room/index.ts";

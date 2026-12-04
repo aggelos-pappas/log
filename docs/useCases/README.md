@@ -47,6 +47,7 @@ What log-cli is built to do, one page each, by platform. Each page gives the ide
 | Discord | [Answering someone in a Discord DM or group DM](discord/channelReply.md) | answers what someone said to the account in a Discord DM or group DM, gated and sent after the owner's yes |
 | Discord | [Replying in a Discord server channel](discord/serverReply.md) | answers a mention, a reply or a question in a channel of a server the owner is part of |
 | Discord | [Setting the away switch and its rooms on Discord](discord/awayRooms.md) | picks the server channels log may answer in while the owner is away, and turns that on or off |
+| Discord | [Sitting in a Discord voice channel and hearing what is said](discord/voiceRoom.md) | joins a server's voice channel with the microphone off and saves what each person says |
 | Discord | [First DMs from a Discord channel](discord/coldOutbound.md) | messages the people who talked to the owner in a channel, one gated DM each, and sends a friend request when Discord won't open the DM |
 | Discord | [Finding a conversation in a Discord server](discord/serverSearch.md) | finds what someone said in a server with Discord's own search, then reads around it, sends nothing |
 | Discord | [Going through a Discord forum for posts worth answering](discord/forumPosts.md) | lists a server forum's posts and says which are worth answering and why, sends nothing |
