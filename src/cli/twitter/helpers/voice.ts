@@ -670,9 +670,9 @@ async function gateSendNow(context: CommandContext, send: GateSend): Promise<{ o
   const said = send.said ?? momentAnswered(held);
   const room = send.room ?? timedSync("voice.room", () => send.readRoom?.()) ?? roomOf(send.to, roomKindOf(send), held.map((m) => ({ from: m.fromMe ? "the owner" : String(m.senderId ?? "them"), fromMe: !!m.fromMe, at: String(m.time ?? "") })));
   const card = send.held ? null : timedSync("voice.card", () => cardOrNull(send.platform, send.account, who));
-  const ranked = send.held ? held.slice(-RANKED_CONTEXT).map((m) => ({ from: m.fromMe ? "the owner" : String(m.senderId ?? "them"), text: m.text, at: m.time })) : await timed("voice.rankedContext", () => rankedContext(send.platform, send.account, who, [said, send.text].filter((t) => t.trim()).join("\n"))).catch(() => []);
+  const ranked = send.held ? [] : await timed("voice.rankedContext", () => rankedContext(send.platform, send.account, who, [said, send.text].filter((t) => t.trim()).join("\n"))).catch(() => []);
   const evidence = send.held ? undefined : await timed("voice.evidence", () => chatEvidence(context, said, { platform: send.platform, conversationId: send.conversationId, userId: send.userId, handle }, send.text));
-  const reading = await timed("voice.reading", () => gateReading(context, { to: handle || send.to, text: send.text, said, guide, ranked, card, hisHere: held.filter((m) => m.fromMe).map((m) => m.text), ...(evidence ? { evidence } : {}), ...(send.spoken ? { spoken: true } : {}), ...(send.publicReply ? { publicReply: true } : {}), room }));
+  const reading = await timed("voice.reading", () => gateReading(context, { to: handle || send.to, text: send.text, said, guide, ranked, card, hisHere: send.held ? [] : held.filter((m) => m.fromMe).map((m) => m.text), ...(evidence ? { evidence } : {}), ...(send.spoken ? { spoken: true } : {}), ...(send.publicReply ? { publicReply: true } : {}), ...(send.held ? {} : { room }) }));
   recordVerdict(send.text, lastId, { pass: reading.pass, score: reading.score?.score ?? 0, threshold: reading.score?.threshold ?? 0, voice: reading.voice });
   if (reading.pass) {
     recordPass(send.text, send.to, reading.voice);
