@@ -24,7 +24,7 @@ Checked by: code and SubQ
 
 ### REQ-HOOKS-03: SessionStart and every prompt say where every open browser is
 
-At session start (startup, resume, clear, compact) and with every prompt, the page-state hook puts every open browser's account, step, page and known state into the agent's context.
+At session start (startup, resume, clear, compact) and with every prompt, the page-state hook puts every open browser's account, step, page and known state into the agent's context. A browser another session drives is left out (REQ-HOOKS-24).
 
 Checked by: code and SubQ
 
@@ -36,7 +36,7 @@ Checked by: code and SubQ
 
 ### REQ-HOOKS-05: Stop holds the turn while a browser sits on a state log-cli resolves itself
 
-The Stop hook blocks the end of the turn while an open browser sits on a known state log-cli resolves itself, or a failed step, or an inspect goal not yet met. It never blocks on a state only a person can clear, and never twice on the same unchanged states.
+The Stop hook blocks the end of the turn while an open browser sits on a known state log-cli resolves itself, or a failed step, or an inspect goal not yet met. It never blocks on a state only a person can clear, never twice on the same unchanged states, and only in the session that drives that browser (REQ-HOOKS-24).
 
 Checked by: code and SubQ
 
@@ -230,3 +230,9 @@ Checked by: code and SubQ
 When a new message in the pending read replies to another one (Discord's reply, Slack's thread), the conversation block adds the thread it belongs to (`replyLines` in `src/inbox/pending/client.ts`): the parent chain up to the root, read from log.db's `messages` by `replyToKey` (`replyChainOf`), plus the earlier replies to the same parent, oldest first, the last `THREAD_TURNS` turns, each cut at `THREAD_CHARS`, the owner's turns named as the owner and the message it answers marked. Lines the block already shows are not repeated; when only those, it names the one it answers. No platform is read; a parent the .db doesn't hold is said as incomplete context with the read tool to use. Other people's turns pass the judge.
 
 Checked by: code and SubQ
+
+### REQ-HOOKS-24: A browser's page state and Stop block reach only the session that drives it
+
+`pageStateTurn` in `src/agentHooks/pageState/client.ts`, which both the hook service (`pageStateAnswer`) and `scripts/hooks/pageState.ts` run, records the session that drives each open browser: the session whose `inspectStart`, `inspectDo`, `inspectDoLive` or `inspectGoal` call names that account (`drivingCallOf`), the last such call winning. `sessionScope` keeps only the browsers that session drives plus browsers no session has claimed, and `hookReply` blocks Stop only on browsers the session drives. A browser no session has claimed shows as a line but never blocks. The hook memory is kept per session, and a closed browser's driver is dropped.
+
+Checked by: code

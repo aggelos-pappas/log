@@ -53,16 +53,36 @@ export function goalNotesOf(browsers: BrowserAt[]): GoalNote[] {
   return notes;
 }
 
-export function hookReply(event: HookEvent, browsers: BrowserAt[], memory: HookMemory, stopHookActive = false): HookReply {
+const DRIVING_TOOL = /(^|__)inspect(Start|Do|DoLive|Goal)$/;
+
+export function drivingCallOf(raw: string, browsers: BrowserAt[]): string | null {
+  try {
+    const input = JSON.parse(raw || "{}") as { tool_name?: unknown; tool_input?: { account?: unknown } };
+    if (typeof input.tool_name !== "string" || !DRIVING_TOOL.test(input.tool_name)) return null;
+    const named = input.tool_input?.account;
+    if (typeof named === "string" && named.trim()) return named.trim();
+    return browsers.length === 1 ? browsers[0].account : null;
+  } catch {
+    return null;
+  }
+}
+
+export function sessionScope(browsers: BrowserAt[], drivers: Record<string, string>, session: string): { visible: BrowserAt[]; driving: Set<string> } {
+  const visible = browsers.filter((b) => !drivers[b.account] || drivers[b.account] === session);
+  return { visible, driving: new Set(visible.filter((b) => drivers[b.account] === session).map((b) => b.account)) };
+}
+
+export function hookReply(event: HookEvent, browsers: BrowserAt[], memory: HookMemory, stopHookActive = false, driving: Set<string> | null = null): HookReply {
   const findings = browsers.map(findingOf);
   const goals = goalNotesOf(browsers);
+  const blocks = (account: string) => driving === null || driving.has(account);
   const seen = { ...memory.seen };
   for (const f of findings) seen[f.account] = f.mark;
   for (const g of goals) seen[`${g.account}#goal`] = g.mark;
 
   if (event === "Stop") {
-    const open = findings.filter((f) => f.resolvable);
-    const goalsOpen = goals.filter((g) => g.blocks);
+    const open = findings.filter((f) => f.resolvable && blocks(f.account));
+    const goalsOpen = goals.filter((g) => g.blocks && blocks(g.account));
     if (!open.length && !goalsOpen.length) return { output: null, memory: { seen, stopBlocked: null } };
     const marks = [...open.map((f) => `${f.account}=${f.mark}`), ...goalsOpen.map((g) => g.mark)].join(",");
     if (stopHookActive && memory.stopBlocked === marks) return { output: null, memory: { seen, stopBlocked: marks } };
