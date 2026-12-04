@@ -24,7 +24,7 @@ import { ownerDrivenOf } from "../../browser/viewer/inputMode.ts";
 export const INSPECT_USAGE = [
   "Usage: log inspect start --account <accountName> [--goal <text>] [--url <the platform's own page>] [--now] [--noIdleMouse] [--detach] [--window <w>] [--ownerDriven]   (one session per account; --detach runs it as its own process, returning once it is open)",
   "       log inspect map [<runDir>] [--all]  (the recorded steps as states and transitions: flow.md, machine.json; default the latest run; --all collates every run)",
-  "       log inspect do <goto <url>|snapshot|back|wait [s]|click <ref>|type <ref> <text>|press <key>|upload <ref> <file>|highlight <role> <name>|solve|signIn|code|pin|stop> [--live] [--goal <text>] [--timeout <s>] [--json] [--account <accountName>]   (--account picks the session when more than one is open; every step's internal API calls are read, and a step no known state names is read by SubQ against the goal, rule 73)",
+  "       log inspect do <goto <url>|snapshot|back|wait [s]|click <ref>|clickEach <refs>|type <ref> <text>|press <key>|upload <ref> <file>|highlight <role> <name>|solve|signIn|code|pin|stop> [--live] [--goal <text>] [--timeout <s>] [--json] [--account <accountName>]   (--account picks among open sessions; every step's API calls are read, and SubQ reads a step no known state names against the goal, rule 73)",
   "       log inspect read <stepFolder> --account <accountName> [--goal <text>] [--json]   (read a recorded step again: its internal API calls, the page and the earlier steps, by SubQ when no known state names it)",
   "       log inspect goal [--set <text>] [--account <accountName>] [--json]   (the session's goal, whether a step's reading says it is reached, and its P.E.E. findings: what went wrong, the evidence, why, and how it was fixed; rule 73)",
   "       log inspect finding --step <step> --point <text> --explain <text> [--evidence <text>] [--account <accountName>]   (a step that went wrong: Point, the issue in one sentence; Evidence, quoted from the step's reading, plus your own; Explain, why the evidence shows it and what caused it)",
@@ -32,6 +32,7 @@ export const INSPECT_USAGE = [
   "       log inspect sessions   (the open sessions)",
 ].join("\n");
 
+const AGENT_FIND_MS = 3000;
 const LOG_BIN = fileURLToPath(new URL("../../../bin/log.ts", import.meta.url));
 
 export function hasMessengerPin(loginPath: string | null): boolean {
@@ -107,7 +108,7 @@ export const INSPECT_INPUT: CommandInput = {
       summary: "Send one step to the open browser; it returns the snapshot (element refs), requests and rea's reading",
       positionals: [
         { name: "action", kind: "enum", required: true, values: INSPECT_ACTIONS, description: "The step" },
-        { name: "values", kind: "rest", description: "The step's values in order, each whole: goto [url], wait [s], click [ref], type [ref, text], press [key], upload [ref, file], highlight [role, name]" },
+        { name: "values", kind: "rest", description: "Values in order, each whole: goto [url], wait [s], click [ref], clickEach [refs], type [ref, text], press [key], upload [ref, file], highlight [role, name]" },
       ],
       flags: [
         { name: "live", kind: "boolean", live: true, description: `Needed for ${LIVE_ACTIONS.join(", ")}: they act on the platform, only when the owner asked (rule 8)` },
@@ -273,7 +274,7 @@ export const inspectCommand: Command = {
         return { code: 1, stderr: `log inspect: ${open.length} sessions are open (${open.map((s) => s.account).join(", ")}): add --account <name>` };
       }
       const timeout = numberOf(parsed, "timeout") ?? 120;
-      const reply = await context.sendInspect(current, action.action, action.args, timeout * 1000);
+      const reply = await context.sendInspect(current, action.action, action.args, timeout * 1000, undefined, { findMs: AGENT_FIND_MS });
       if (!reply) return { code: 1, stderr: `log inspect: no reply from the session in ${timeout} s (is it still open? ${current.runDir})` };
       const goal = typeof parsed.flags["goal"] === "string" ? parsed.flags["goal"] : current.goal ?? null;
       const since = typeof parsed.flags["goal"] === "string" ? stepBefore(current.runDir, reply.folder ? basename(reply.folder) : null) : current.goalSince ?? null;

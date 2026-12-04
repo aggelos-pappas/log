@@ -22,6 +22,7 @@ It works on every platform with a browser path (Facebook, Reddit). Every run pas
 | --- | --- | --- |
 | `goto <url>`, `snapshot`, `back`, `wait [s]` | no | Move around or look. |
 | `click <ref>`, `type <ref> <text>`, `press <key>`, `upload <ref> <file>` | yes | One action on the element the snapshot gave that ref. |
+| `clickEach <ref> <ref> …` | yes | Clicks each ref in order as one step (one recording), with the human mouse and a short pause between clicks: for ticking several boxes on one form. |
 | `solve` | yes | Reads the site's text captcha, sends it to an image solver, then types and sends the answer (`solve.json`). |
 | `signIn`, `code` | yes | Types the email, password and authenticator code from the run's private login file. |
 | `clickRole`, `fillRole`, `uploadRole`, `waitRole` | yes | The flow runner's steps: an element found by role and accessible name, plus `expect` (the request that confirms it worked). |
@@ -29,7 +30,8 @@ It works on every platform with a browser path (Facebook, Reddit). Every run pas
 
 Details:
 
-- A step settles when the network has been quiet for 1.5 s (up to 15 s, longer while an `expect` is pending).
+- A step settles when the network has been quiet for 1.5 s (up to 15 s, longer while an `expect` is pending). A step that sent nothing at all and expects nothing ends after 0.4 s.
+- A step that looks for an element by role and name gives up after 3 s when an agent sends it through `log inspect do`; flows keep 15 s, or set their own `findMs`.
 - Typed values are hidden in snapshots.
 - A HAR over rea's 32 MB limit gets a copy without static file bodies for rea; the raw HAR is kept.
 - `--now` skips only the 10-minute gap between launches.

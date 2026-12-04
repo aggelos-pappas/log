@@ -33,6 +33,7 @@ IDLE_SECONDS = 30 * 60
 QUIET_MS = 1500
 NO_WORK_GRACE_MS = 400
 SETTLE_MAX_MS = 15_000
+FIND_MS = 15_000
 REA_MAX_BYTES = 33_554_432
 def log(message: str) -> None:
     proxyGate.log(message)
@@ -520,7 +521,8 @@ class Inspector:
             return False
         return controlMatch.pick(candidates, role, name).get("code") != "controlMissing"
 
-    async def by_role(self, role: str, name: str, timeout_ms: int = 15_000, within: str | None = None):
+    async def by_role(self, role: str, name: str, timeout_ms: int | None = None, within: str | None = None):
+        timeout_ms = timeout_ms if timeout_ms is not None else int(self.opts.get("findMs") or FIND_MS)
         deadline = time.monotonic() + timeout_ms / 1000
         within = within if within is not None else (self.opts.get("within") or None)
         while True:
@@ -575,7 +577,7 @@ class Inspector:
                     self.extra["already"] = f'{already[0]} "{already[1]}"'
                     log(f'  {args[0]} "{args[1]}" not needed: {already[0]} "{already[1]}" shows')
                     return
-                await self.mouse.click(await self.by_role(args[0], args[1], int(self.opts.get("findMs") or 15_000)))
+                await self.mouse.click(await self.by_role(args[0], args[1]))
             return await self.step("clickRole", f'{args[0]} "{args[1]}"', click_role, expect, expect_ms)
         if action == "fillRole" and len(args) >= 3:
             async def fill_role() -> None:
@@ -835,6 +837,14 @@ class Inspector:
             return await self.step("wait", f"{seconds:g}s", lambda: asyncio.sleep(seconds))
         if action == "click" and args:
             return await self.step("click", args[0], lambda: self.mouse.click(page.locator(f"aria-ref={args[0]}")))
+        if action == "clickEach" and args:
+            async def click_each() -> None:
+                for index, ref in enumerate(args):
+                    if index:
+                        await asyncio.sleep(random.uniform(0.25, 0.6))
+                    await self.mouse.click(page.locator(f"aria-ref={ref}"))
+                    log(f"  clicked {ref} ({index + 1} of {len(args)})")
+            return await self.step("clickEach", " ".join(args), click_each)
         if action == "highlight" and len(args) >= 2:
             async def highlight() -> None:
                 box = await (await self.by_role(args[0], args[1])).bounding_box()
