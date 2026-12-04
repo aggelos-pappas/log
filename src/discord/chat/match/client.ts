@@ -39,7 +39,7 @@ function typoOf(said: string[], names: string[]): boolean {
 function scoreOf(said: string[], chat: DiscordChat): { score: number; how: 'exact' | 'words' | 'prefix' | 'typo' } | null {
   const names = namesOf(chat).map((n) => normalizedName(n)).filter(Boolean)
   const phrase = said.join(' ')
-  const own = chat.kind === 'dm' || chat.name?.trim() || chat.aliases?.length ? names : []
+  const own = [...(chat.name?.trim() ? [chat.name] : []), ...(chat.kind === 'dm' ? chat.members : []), ...(chat.aliases ?? [])].map((n) => normalizedName(n)).filter(Boolean)
   if (own.some((n) => n === phrase)) return { score: 4, how: 'exact' }
   if (names.some((n) => n === phrase)) return { score: 3, how: 'exact' }
   const pool = new Set(names.flatMap((n) => n.split(' ')))
