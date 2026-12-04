@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { matchChat, normalizedName, withSavedChannels } from './index'
+import { matchChat, normalizedName, withSavedNames } from './index'
 import type { DiscordChat } from './index'
 
 describe('a server channel log.db holds but the kept list does not', () => {
@@ -13,7 +13,7 @@ describe('a server channel log.db holds but the kept list does not', () => {
     { id: '1000000000000000103', kind: 'channel', name: 'lobby', serverId: '7100000000000000009' },
   ]
   test('matches by its own name and by "<server> #<channel>", taking the server name from the kept list', () => {
-    const chats = withSavedChannels(kept, saved)
+    const chats = withSavedNames(kept, saved)
     expect(chats.filter((c) => c.id === '1000000000000000101')).toHaveLength(1)
     const bare = matchChat(chats, 'Hendrvxx')
     expect(bare.ok && bare.chat.id).toBe('1000000000000000102')
@@ -22,6 +22,19 @@ describe('a server channel log.db holds but the kept list does not', () => {
     expect(full.ok && full.chat.server).toBe('Scraping Enthusiasts')
     const unknownServer = matchChat(chats, 'lobby')
     expect(unknownServer.ok && unknownServer.label).toBe('lobby')
+  })
+})
+
+describe('a DM the kept list names by username, saved in log.db under its display name', () => {
+  const kept: DiscordChat[] = [{ id: '1000000000000000201', kind: 'dm', name: null, members: ['quiet_hammer_99'] }]
+  const saved = [{ id: '1000000000000000201', kind: 'dm', name: 'Sledge Hammer', serverId: null }]
+  test('matches by the display name and keeps the username label', () => {
+    const chats = withSavedNames(kept, saved)
+    expect(chats).toHaveLength(1)
+    const hit = matchChat(chats, 'sledge hammer')
+    expect(hit.ok && hit.chat.id).toBe('1000000000000000201')
+    expect(hit.ok && hit.label).toBe('quiet_hammer_99')
+    expect(matchChat(chats, 'quiet_hammer_99').ok).toBe(true)
   })
 })
 

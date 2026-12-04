@@ -3,6 +3,7 @@ export interface DiscordChat {
   kind: string
   name: string | null
   members: string[]
+  aliases?: string[]
   server?: string | null
   serverId?: string | null
 }
