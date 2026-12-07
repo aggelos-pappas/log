@@ -1,0 +1,40 @@
+{
+  "platform": "reddit",
+  "post": {
+    "id": "demopost",
+    "subreddit": "demoHeat",
+    "title": "Frostline heat pump defrost in freezing rain",
+    "author": "demoPoster",
+    "created": 1795694400,
+    "score": 41,
+    "comments": 2,
+    "permalink": "https://www.reddit.com/r/demoHeat/comments/demopost/frostline/",
+    "url": "https://www.tiktok.com/@demoCreator/video/7410000000000000001",
+    "text": "Sharing this clip because my Frostline outdoor unit still rattles during defrost.",
+    "links": [
+      "https://www.tiktok.com/@demoCreator/video/7410000000000000001"
+    ]
+  },
+  "comments": [
+    {
+      "id": "t1_democ",
+      "author": "demoReader",
+      "created": 1795698000,
+      "depth": 0,
+      "parentId": null,
+      "score": 3,
+      "permalink": "https://www.reddit.com/r/demoHeat/comments/demopost/frostline/democ/",
+      "text": "Did you check when it rattles?"
+    },
+    {
+      "id": "t1_demor",
+      "author": "demoReply",
+      "created": 1795701600,
+      "depth": 1,
+      "parentId": "t1_democ",
+      "score": 128,
+      "permalink": "https://www.reddit.com/r/demoHeat/comments/demopost/frostline/demor/",
+      "text": "My Frostline heat pump still rattled during defrost until I cleared ice around the drain."
+    }
+  ]
+}

@@ -1,0 +1,588 @@
+{
+  "schemaVersion": "1.0",
+  "topic": "heat pump defrost",
+  "window": {
+    "from": "2026-11-20",
+    "to": "2026-11-30",
+    "timezone": "UTC"
+  },
+  "outcome": "evidenceFound",
+  "coverage": {
+    "observations": [
+      {
+        "input": "docs/examples/research/reddit.json",
+        "platform": "reddit",
+        "level": "items",
+        "count": 1,
+        "state": "observed",
+        "reason": "Saved thread or bounded listing"
+      },
+      {
+        "input": "docs/examples/research/reddit.json",
+        "platform": "reddit",
+        "level": "comments",
+        "scopeId": "reddit:post:demopost",
+        "count": 1,
+        "state": "observed",
+        "reason": "Saved thread reaches the reported total"
+      },
+      {
+        "input": "docs/examples/research/reddit.json",
+        "platform": "reddit",
+        "level": "replies",
+        "scopeId": "reddit:post:demopost",
+        "count": 1,
+        "state": "observed",
+        "reason": "Saved thread reaches the reported total"
+      },
+      {
+        "input": "docs/examples/research/tiktokLegacy.json",
+        "platform": "tiktok",
+        "level": "items",
+        "count": 2,
+        "state": "observed",
+        "reason": "Saved discovery and extraction status"
+      },
+      {
+        "input": "docs/examples/research/tiktokLegacy.json",
+        "platform": "tiktok",
+        "level": "comments",
+        "scopeId": "tiktok:video:7410000000000000001",
+        "count": 0,
+        "state": "unknown",
+        "reason": "Export contains no comment payload"
+      },
+      {
+        "input": "docs/examples/research/tiktokLegacy.json",
+        "platform": "tiktok",
+        "level": "replies",
+        "scopeId": "tiktok:video:7410000000000000001",
+        "count": 0,
+        "state": "unknown",
+        "reason": "Export does not establish full reply coverage"
+      },
+      {
+        "input": "docs/examples/research/tiktokLegacy.json",
+        "platform": "tiktok",
+        "level": "comments",
+        "scopeId": "tiktok:video:7410000000000000002",
+        "count": 0,
+        "state": "unknown",
+        "reason": "Export contains no comment payload"
+      },
+      {
+        "input": "docs/examples/research/tiktokLegacy.json",
+        "platform": "tiktok",
+        "level": "replies",
+        "scopeId": "tiktok:video:7410000000000000002",
+        "count": 0,
+        "state": "unknown",
+        "reason": "Export does not establish full reply coverage"
+      },
+      {
+        "input": "docs/examples/research/tiktokPartial.json",
+        "platform": "tiktok",
+        "level": "items",
+        "count": 1,
+        "state": "partial",
+        "reason": "Discovery or extraction stopped within the requested scope"
+      },
+      {
+        "input": "docs/examples/research/tiktokPartial.json",
+        "platform": "tiktok",
+        "level": "comments",
+        "scopeId": "tiktok:video:7410000000000000001",
+        "count": 1,
+        "state": "partial",
+        "reason": "Comment extraction did not establish completeness"
+      },
+      {
+        "input": "docs/examples/research/tiktokPartial.json",
+        "platform": "tiktok",
+        "level": "replies",
+        "scopeId": "tiktok:video:7410000000000000001",
+        "count": 0,
+        "state": "partial",
+        "reason": "Replies depend on reaching the end of competitor extraction"
+      },
+      {
+        "input": "docs/examples/research/tiktokResumed.json",
+        "platform": "tiktok",
+        "level": "items",
+        "count": 1,
+        "state": "partial",
+        "reason": "Discovery or extraction stopped within the requested scope"
+      },
+      {
+        "input": "docs/examples/research/tiktokResumed.json",
+        "platform": "tiktok",
+        "level": "comments",
+        "scopeId": "tiktok:video:7410000000000000001",
+        "count": 2,
+        "state": "observed",
+        "reason": "Comment phase was observed"
+      },
+      {
+        "input": "docs/examples/research/tiktokResumed.json",
+        "platform": "tiktok",
+        "level": "replies",
+        "scopeId": "tiktok:video:7410000000000000001",
+        "count": 1,
+        "state": "partial",
+        "reason": "Replies depend on reaching the end of competitor extraction"
+      },
+      {
+        "input": "docs/examples/research/tiktokProfiles.json",
+        "platform": "tiktok",
+        "level": "items",
+        "count": 1,
+        "state": "observed",
+        "reason": "Saved discovery and extraction status"
+      },
+      {
+        "input": "docs/examples/research/tiktokProfiles.json",
+        "platform": "tiktok",
+        "level": "comments",
+        "scopeId": "tiktok:video:7410000000000000001",
+        "count": 0,
+        "state": "unavailable",
+        "reason": "Export contains no comment payload"
+      },
+      {
+        "input": "docs/examples/research/tiktokProfiles.json",
+        "platform": "tiktok",
+        "level": "replies",
+        "scopeId": "tiktok:video:7410000000000000001",
+        "count": 0,
+        "state": "unavailable",
+        "reason": "Export does not establish full reply coverage"
+      },
+      {
+        "input": "docs/examples/research/tiktokProfiles.json",
+        "platform": "tiktok",
+        "level": "items",
+        "scopeId": "tiktok:video:7410000000000000001",
+        "count": 1,
+        "state": "observed",
+        "reason": "Bounded creator profile expansion"
+      },
+      {
+        "input": "docs/examples/research/tiktokProfiles.json",
+        "platform": "tiktok",
+        "level": "comments",
+        "scopeId": "tiktok:video:7410000000000000003",
+        "count": 0,
+        "state": "unavailable",
+        "reason": "Creator profile expansion saves videos only"
+      },
+      {
+        "input": "docs/examples/research/tiktokProfiles.json",
+        "platform": "tiktok",
+        "level": "replies",
+        "scopeId": "tiktok:video:7410000000000000003",
+        "count": 0,
+        "state": "unavailable",
+        "reason": "Creator profile expansion saves videos only"
+      }
+    ],
+    "uniqueEvidence": 9,
+    "rankedEvidence": 8
+  },
+  "stories": [
+    {
+      "storyId": "story:tiktok:video:7410000000000000001",
+      "label": "Frostline heat pump defrost in freezing rain",
+      "score": 0.9317424242424243,
+      "originatingItemIds": [
+        "tiktok:video:7410000000000000001"
+      ],
+      "reach": {
+        "reportedTiktokViews": 3200
+      },
+      "sourceDiversity": {
+        "platforms": [
+          "reddit",
+          "tiktok"
+        ],
+        "communities": [
+          "demoHeat"
+        ]
+      },
+      "independentCorroboration": {
+        "candidateAuthorGroups": [
+          [
+            "tiktok:video:7410000000000000001"
+          ]
+        ],
+        "confirmed": false
+      },
+      "representativeIds": [
+        "tiktok:video:7410000000000000001",
+        "reddit:post:demopost",
+        "reddit:comment:demor",
+        "tiktok:comment:7420000000000000001",
+        "tiktok:comment:7420000000000000002"
+      ],
+      "evidence": [
+        {
+          "citationId": "reddit:comment:demor",
+          "nativeId": "t1_demor",
+          "rootId": "reddit:post:demopost",
+          "parentId": "reddit:comment:democ",
+          "kind": "reply",
+          "url": "https://www.reddit.com/r/demoHeat/comments/demopost/frostline/demor/",
+          "date": "2026-11-26T14:00:00.000Z",
+          "text": "My Frostline heat pump still rattled during defrost until I cleared ice around the drain.",
+          "author": "demoReply",
+          "community": "demoHeat",
+          "engagement": {
+            "score": 128
+          },
+          "platform": "reddit",
+          "links": [],
+          "entities": [],
+          "provenance": [
+            {
+              "input": "docs/examples/research/reddit.json",
+              "discovery": "thread"
+            }
+          ],
+          "shares": [],
+          "scoring": {
+            "directRelevance": 1,
+            "contextRelevance": 1,
+            "relevance": 1,
+            "recency": 0.5984848484848485,
+            "rawEngagement": 4.859812404361672,
+            "normalizedEngagement": 1,
+            "cohort": "reddit:audience",
+            "total": 0.9317424242424243
+          }
+        },
+        {
+          "citationId": "tiktok:comment:7420000000000000001",
+          "nativeId": "7420000000000000001",
+          "rootId": "tiktok:video:7410000000000000001",
+          "parentId": "tiktok:video:7410000000000000001",
+          "kind": "comment",
+          "text": "My Frostline heat pump stopped rattling after the defrost update.",
+          "url": "https://www.tiktok.com/@demoCreator/video/7410000000000000001?comment_id=7420000000000000001",
+          "date": "2026-11-26T14:00:00.000Z",
+          "author": "demoViewer",
+          "engagement": {
+            "likes": 23,
+            "replies": 3
+          },
+          "platform": "tiktok",
+          "links": [],
+          "entities": [],
+          "provenance": [
+            {
+              "input": "docs/examples/research/tiktokPartial.json",
+              "mode": "competitor",
+              "query": "heat pump defrost",
+              "queryType": "text",
+              "discovery": "query"
+            },
+            {
+              "input": "docs/examples/research/tiktokResumed.json",
+              "mode": "competitor",
+              "query": "heat pump defrost",
+              "queryType": "text",
+              "discovery": "query"
+            }
+          ],
+          "shares": [],
+          "scoring": {
+            "directRelevance": 1,
+            "contextRelevance": 1,
+            "relevance": 1,
+            "recency": 0.5984848484848485,
+            "rawEngagement": 2.819701936502335,
+            "normalizedEngagement": 1,
+            "cohort": "tiktok:audience",
+            "total": 0.9317424242424243
+          }
+        },
+        {
+          "citationId": "tiktok:comment:7420000000000000002",
+          "nativeId": "7420000000000000002",
+          "rootId": "tiktok:video:7410000000000000001",
+          "parentId": "tiktok:comment:7420000000000000001",
+          "kind": "reply",
+          "text": "The defrost noise returns on my Frostline heat pump when the drain freezes.",
+          "url": "https://www.tiktok.com/@demoCreator/video/7410000000000000001?comment_id=7420000000000000002",
+          "date": "2026-11-27T14:00:00.000Z",
+          "author": "demoNestedViewer",
+          "engagement": {
+            "likes": 16,
+            "replies": 0
+          },
+          "platform": "tiktok",
+          "links": [],
+          "entities": [],
+          "provenance": [
+            {
+              "input": "docs/examples/research/tiktokResumed.json",
+              "mode": "competitor",
+              "query": "heat pump defrost",
+              "queryType": "text",
+              "discovery": "query"
+            }
+          ],
+          "shares": [],
+          "scoring": {
+            "directRelevance": 1,
+            "contextRelevance": 1,
+            "relevance": 1,
+            "recency": 0.6893939393939394,
+            "rawEngagement": 2.266570675244973,
+            "normalizedEngagement": 0.8038334285986671,
+            "cohort": "tiktok:audience",
+            "total": 0.9315036439848631
+          }
+        },
+        {
+          "citationId": "reddit:post:demopost",
+          "nativeId": "demopost",
+          "rootId": "reddit:post:demopost",
+          "kind": "post",
+          "url": "https://www.reddit.com/r/demoHeat/comments/demopost/frostline/",
+          "title": "Frostline heat pump defrost in freezing rain",
+          "text": "Sharing this clip because my Frostline outdoor unit still rattles during defrost.",
+          "date": "2026-11-26T12:00:00.000Z",
+          "author": "demoPoster",
+          "community": "demoHeat",
+          "engagement": {
+            "score": 41,
+            "comments": 2
+          },
+          "links": [
+            "https://www.tiktok.com/@demoCreator/video/7410000000000000001"
+          ],
+          "platform": "reddit",
+          "entities": [],
+          "provenance": [
+            {
+              "input": "docs/examples/research/reddit.json",
+              "discovery": "thread"
+            }
+          ],
+          "shares": [
+            "tiktok:video:7410000000000000001"
+          ],
+          "scoring": {
+            "directRelevance": 1,
+            "contextRelevance": 1,
+            "relevance": 1,
+            "recency": 0.5909090909090909,
+            "rawEngagement": 2.9459524193987905,
+            "normalizedEngagement": 1,
+            "cohort": "reddit:origin",
+            "total": 0.9304545454545454
+          }
+        },
+        {
+          "citationId": "tiktok:video:7410000000000000001",
+          "nativeId": "7410000000000000001",
+          "rootId": "tiktok:video:7410000000000000001",
+          "kind": "video",
+          "url": "https://www.tiktok.com/@demoCreator/video/7410000000000000001",
+          "text": "Heat pump defrost: Frostline outdoor units switched to a longer cycle during freezing rain.",
+          "date": "2026-11-25T12:00:00.000Z",
+          "author": "demoCreator",
+          "engagement": {
+            "views": 3200,
+            "likes": 160,
+            "comments": 9
+          },
+          "entities": [],
+          "platform": "tiktok",
+          "links": [],
+          "provenance": [
+            {
+              "input": "docs/examples/research/tiktokLegacy.json",
+              "query": "heat pump defrost",
+              "queryType": "text",
+              "discovery": "query"
+            },
+            {
+              "input": "docs/examples/research/tiktokPartial.json",
+              "mode": "competitor",
+              "query": "heat pump defrost",
+              "queryType": "text",
+              "discovery": "query"
+            },
+            {
+              "input": "docs/examples/research/tiktokResumed.json",
+              "mode": "competitor",
+              "query": "heat pump defrost",
+              "queryType": "text",
+              "discovery": "query"
+            },
+            {
+              "input": "docs/examples/research/tiktokProfiles.json",
+              "mode": "profiles",
+              "query": "heat pump defrost",
+              "queryType": "text",
+              "discovery": "query"
+            }
+          ],
+          "shares": [],
+          "scoring": {
+            "directRelevance": 1,
+            "contextRelevance": 1,
+            "relevance": 1,
+            "recency": 0.5,
+            "rawEngagement": 4.775503362984033,
+            "normalizedEngagement": 1,
+            "cohort": "tiktok:origin",
+            "total": 0.9149999999999999
+          }
+        },
+        {
+          "citationId": "tiktok:comment:7420000000000000003",
+          "nativeId": "7420000000000000003",
+          "rootId": "tiktok:video:7410000000000000001",
+          "parentId": "tiktok:video:7410000000000000001",
+          "kind": "comment",
+          "text": "Has anyone checked the Frostline drain?",
+          "url": "https://www.tiktok.com/@demoCreator/video/7410000000000000001?comment_id=7420000000000000003",
+          "date": "2026-11-27T15:00:00.000Z",
+          "author": "demoSecondViewer",
+          "engagement": {
+            "likes": 2,
+            "replies": 2
+          },
+          "platform": "tiktok",
+          "links": [],
+          "entities": [],
+          "provenance": [
+            {
+              "input": "docs/examples/research/tiktokResumed.json",
+              "mode": "competitor",
+              "query": "heat pump defrost",
+              "queryType": "text",
+              "discovery": "query"
+            }
+          ],
+          "shares": [],
+          "scoring": {
+            "directRelevance": 0,
+            "contextRelevance": 1,
+            "relevance": 0.6,
+            "recency": 0.6931818181818182,
+            "rawEngagement": 1.09861228866811,
+            "normalizedEngagement": 0.38962000715255396,
+            "cohort": "tiktok:audience",
+            "total": 0.5990105096631134
+          }
+        },
+        {
+          "citationId": "reddit:comment:democ",
+          "nativeId": "t1_democ",
+          "rootId": "reddit:post:demopost",
+          "parentId": "reddit:post:demopost",
+          "kind": "comment",
+          "url": "https://www.reddit.com/r/demoHeat/comments/demopost/frostline/democ/",
+          "date": "2026-11-26T13:00:00.000Z",
+          "text": "Did you check when it rattles?",
+          "author": "demoReader",
+          "community": "demoHeat",
+          "engagement": {
+            "score": 3
+          },
+          "platform": "reddit",
+          "links": [],
+          "entities": [],
+          "provenance": [
+            {
+              "input": "docs/examples/research/reddit.json",
+              "discovery": "thread"
+            }
+          ],
+          "shares": [],
+          "scoring": {
+            "directRelevance": 0,
+            "contextRelevance": 1,
+            "relevance": 0.6,
+            "recency": 0.5946969696969697,
+            "rawEngagement": 1.3862943611198906,
+            "normalizedEngagement": 0.28525676420672,
+            "cohort": "reddit:audience",
+            "total": 0.5739190259850224
+          }
+        }
+      ]
+    },
+    {
+      "storyId": "story:tiktok:video:7410000000000000003",
+      "label": "Frostline heat pump defrost: a drain guard keeps ice away from the outlet.",
+      "score": 0.8903744098783593,
+      "originatingItemIds": [
+        "tiktok:video:7410000000000000003"
+      ],
+      "reach": {
+        "reportedTiktokViews": 800
+      },
+      "sourceDiversity": {
+        "platforms": [
+          "tiktok"
+        ],
+        "communities": []
+      },
+      "independentCorroboration": {
+        "candidateAuthorGroups": [
+          [
+            "tiktok:video:7410000000000000003"
+          ]
+        ],
+        "confirmed": false
+      },
+      "representativeIds": [
+        "tiktok:video:7410000000000000003"
+      ],
+      "evidence": [
+        {
+          "citationId": "tiktok:video:7410000000000000003",
+          "nativeId": "7410000000000000003",
+          "rootId": "tiktok:video:7410000000000000003",
+          "kind": "video",
+          "url": "https://www.tiktok.com/@demoCreator/video/7410000000000000003",
+          "text": "Frostline heat pump defrost: a drain guard keeps ice away from the outlet.",
+          "date": "2026-11-25T12:00:00.000Z",
+          "author": "demoCreator",
+          "engagement": {
+            "views": 800,
+            "likes": 40,
+            "comments": 0
+          },
+          "entities": [],
+          "platform": "tiktok",
+          "links": [],
+          "provenance": [
+            {
+              "input": "docs/examples/research/tiktokProfiles.json",
+              "mode": "profiles",
+              "query": "heat pump defrost",
+              "queryType": "text",
+              "discovery": "creatorProfile",
+              "seedId": "tiktok:video:7410000000000000001"
+            }
+          ],
+          "shares": [],
+          "scoring": {
+            "directRelevance": 1,
+            "contextRelevance": 0,
+            "relevance": 1,
+            "recency": 0.5,
+            "rawEngagement": 3.3055085074670156,
+            "normalizedEngagement": 0.6921801234794918,
+            "cohort": "tiktok:origin",
+            "total": 0.8903744098783593
+          }
+        }
+      ]
+    }
+  ]
+}
