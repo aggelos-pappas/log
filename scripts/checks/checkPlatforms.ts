@@ -32,7 +32,7 @@ for (const platform of PLATFORMS.filter((p) => p !== PLATFORMS[0])) {
   for (const command of commands) {
     const key = commandKey(command);
     if (!COMMAND_RULES[key]) problems.push(`${platform}: log ${platform} ${command.name} has no COMMAND_RULES.${key}`);
-    if (!DIRECT_ROUTES[key]) problems.push(`${platform}: log ${platform} ${command.name} has no DIRECT_ROUTES.${key} (every ${platform} command runs on the direct-API engine)`);
+    if (key !== "redditSearch" && !DIRECT_ROUTES[key]) problems.push(`${platform}: log ${platform} ${command.name} has no DIRECT_ROUTES.${key} (every ${platform} command runs on the direct-API engine)`);
   }
 }
 

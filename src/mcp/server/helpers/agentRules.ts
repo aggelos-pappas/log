@@ -146,6 +146,7 @@ const SOURCE_COMMAND_RULES: Readonly<Record<string, number[]>> = {
   graph: [6, 25],
   new: [1, 2, 63, 64, 83],
   redditSession: [13, 63, 64, 73, 83],
+  redditSearch: [8, 19, 26, 29, 35, 63, 73, 94],
   redditRead: [8, 53, 63, 64, 73, 94, 110],
   redditPost: [8, 10, 41, 63, 64, 73, 94],
   redditReply: [8, 10, 41, 63, 64, 73, 94],

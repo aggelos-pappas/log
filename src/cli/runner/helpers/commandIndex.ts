@@ -102,6 +102,7 @@ export const COMMAND_INDEX: CommandIndexEntry[] = [
   { name: "new", platform: "any", module: "src/cli/new/index.ts", exportName: "newCommand" },
   { name: "session", platform: "reddit", module: "src/cli/reddit/index.ts", exportName: "redditSessionCommand" },
   { name: "read", platform: "reddit", module: "src/cli/reddit/index.ts", exportName: "redditReadCommand", longRunning: true },
+  { name: "search", platform: "reddit", module: "src/cli/reddit/index.ts", exportName: "redditSearchCommand", longRunning: true },
   { name: "post", platform: "reddit", module: "src/cli/reddit/index.ts", exportName: "redditPostCommand" },
   { name: "reply", platform: "reddit", module: "src/cli/reddit/index.ts", exportName: "redditReplyCommand" },
   { name: "vote", platform: "reddit", module: "src/cli/reddit/index.ts", exportName: "redditVoteCommand" },

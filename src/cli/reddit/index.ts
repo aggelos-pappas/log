@@ -522,3 +522,4 @@ export const redditVoteCommand = redditWriteCommand({
     return `voted ${voted?.direction ?? "?"} on ${voted?.target ?? "?"}`;
   },
 });
+export { redditSearchCommand } from "./search.ts";

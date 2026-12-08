@@ -434,6 +434,13 @@ class Inspector:
 
     async def activateSearchField(self, field: Any):
         page = self.page
+        if page.url.split("/")[2] == "www.reddit.com":
+            scoped = field.and_(page.get_by_role("search").get_by_role("textbox"))
+            if await scoped.count() != 1 or not await scoped.is_editable():
+                raise RuntimeError("Reddit search field unavailable")
+            await scoped.click(timeout=5000)
+            await scoped.and_(page.locator(":focus")).wait_for(timeout=5000)
+            return scoped
         search = page.get_by_role("searchbox", name="Search", exact=True).or_(
             page.get_by_role("textbox", name="Search", exact=True)
         ).or_(page.get_by_role("combobox", name="Search", exact=True))

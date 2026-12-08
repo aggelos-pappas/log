@@ -111,6 +111,7 @@ flowchart TB
   subgraph g_reddit["Reddit"]
     c_redditSession["session"]
     c_redditRead["read"]
+    c_redditSearch["search"]
     c_redditPost["post"]
     c_redditReply["reply"]
     c_redditVote["vote"]
@@ -381,6 +382,9 @@ flowchart TB
   cli --> c_redditRead
   mcp --> c_redditRead
   c_redditRead --> live
+  cli --> c_redditSearch
+  mcp --> c_redditSearch
+  c_redditSearch --> live
   cli --> c_redditPost
   mcp --> c_redditPost
   cli --> c_redditReply
