@@ -10,7 +10,7 @@ You don't sign in to log itself: your accounts live on your machine, and each on
 log launch
 ```
 
-Pick **Set up log** to tick every platform you want and sign each one in, then [AdsPower](https://www.adspower.com/share/pD25Iu) and the extensions ([setup](install.md#setup)), or **Add an account and sign it in** for one account: the platform, then the account's name. log walks you through the rest: the masked cookie prompt for X, LinkedIn and Slack, the steps for the account's browser on Reddit, Discord and Instagram, and connecting a Facebook account. **Check an account** and **Connect your agent** are in the same menu. The steps below are what it runs, if you'd rather type them.
+Pick **Set up log** to choose your platforms and extensions, or **Add an account and sign it in** to set up one account. X, LinkedIn and Slack use a masked cookie prompt. Reddit, Discord, Instagram and TikTok show the steps to finish signing in from the account's browser. Facebook uses its connect command. **Sign in an account you added**, **Check an account** and **Connect your agent** are in the same menu.
 
 ## 1. Add the account
 
@@ -21,9 +21,9 @@ log localAccount add --platform twitter --account yourhandle
 log localAccount list
 ```
 
-`--platform` is `twitter`, `reddit`, `facebook`, `discord` or `linkedin`. For accounts that run in a browser, also pass the account's browser profile with `--adsPower <profileId>`. Facebook accounts also need `--proxy`, `--home <country code>` and `--city`.
+`--platform` accepts `facebook`, `twitter`, `reddit`, `discord`, `linkedin`, `slack`, `instagram` and `tiktok`. Use the TikTok handle without `@` as the account name. Camoufox is the default browser. If the account has an AdsPower profile, link it with `--adsPower <profileId>`. Facebook accounts also need `--proxy`, `--home <country code>` and `--city`.
 
-X and LinkedIn accounts can skip this step: saving their cookies (below) adds them.
+Saving cookies adds X, LinkedIn and Slack accounts directly.
 
 ## 2. Sign it in
 
@@ -41,15 +41,17 @@ log slack cookies save --account yourname
 
 X asks for `auth_token`, `ct0` and `twid`. LinkedIn asks for `li_at` and `JSESSIONID`, and `--account` is the part after `linkedin.com/in/`. Slack asks for the `d` value. log checks the cookies with the platform before it saves them. They're never shown or passed as flags.
 
-### Reddit and Discord: sign in once in the account's browser
+### Reddit, Discord, Instagram and TikTok browser sign-in
 
 Open the account's own browser, sign in by hand, then stop it. The session is saved when it stops.
 
 ```bash
-log inspect start --account yourname
+log inspect start --account yourname --window visible --noIdleMouse
 # sign in in the window that opens
 log inspect do stop --account yourname
 ```
+
+If Reddit opens a Google sign-in window or tab, finish signing in there and return to Reddit before stopping inspect.
 
 ### Facebook: connect
 
@@ -65,7 +67,7 @@ This opens the account's browser through its proxy and signs in. If the platform
 log twitter session check --account yourhandle
 ```
 
-Each platform has the same check: `log reddit session check`, `log discord session check`, `log linkedin session check`. It sends nothing. The answer is `loggedIn`, `loggedOut` or `restricted`. If it says `loggedOut`, sign in again.
+For TikTok, run `log tiktok session check --account yourhandle` after closing the sign-in recording with `log inspect do stop`. Reddit, Discord, LinkedIn, Slack and Instagram also use `log <platform> session check`. Facebook checks its session when it connects. If the check reports `loggedOut`, sign in again.
 
 ## Many accounts
 

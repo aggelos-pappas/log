@@ -114,6 +114,7 @@ function formUsage(command: Command, form: InputForm): string[] {
 }
 
 export const NOTES: Readonly<Record<string, string[]>> = {
+  researchAnalyzeEvidence: ['Start collection with getGuide({ useCase: "research/citedBrief" }). The result ranks stories and carries citations and coverage for the host synthesis.'],
   facebookConnect: [`Runs --noPrompt: saved cookies that work end it at once; otherwise it signs in by itself from the account's saved email, password and 2FA secret (the local accounts file) (${cite(21)}), and anything it can't handle waits for the owner in the visible window (up to --wait seconds, default 600). Progress streams to the live log.`],
   inspectStart: ["Opens the account's browser as its own process (detach: true) and returns once the gate and self-check passed. It stays open until `inspectDo` with action stop (or 30 idle minutes)."],
   inspectDo: ["Sends one step to the open session and returns its snapshot (element refs), requests and rea reading. Steps that act on the platform (click, type, press, solve, signIn, code, pin…) are `inspectDoLive`."],

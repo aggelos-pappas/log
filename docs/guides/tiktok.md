@@ -10,6 +10,7 @@ When the owner asks for one of these, follow its page step by step.
 
 | Use case | What it is | How the owner asks for it |
 |---|---|---|
+| `getGuide({ useCase: "research/citedBrief" })` | Gather and analyze TikTok and Reddit evidence | "research this", "gather and analyze", "search Reddit and TikTok", "search TikTok for 10 videos about UniStudents, find relevant Reddit discussions, and give me a full analysis" |
 | `getGuide({ useCase: "tiktok/post" })` | Posting a video on TikTok, and deleting it | "post this on tiktok", "put the video on tiktok", "post it to tiktok with this caption", "delete that tiktok", "take the tiktok down" |
 | `getGuide({ useCase: "tiktok/videoResearch" })` | Researching public TikTok videos | "find TikTok profiles", "export videos with this hashtag", "search TikTok for this query" |
 
@@ -25,8 +26,8 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 | `tiktokPostLive` | Post one video on TikTok with no browser, live on TikTok | `log tiktok post --account <accountName> --video <path> --caption "<caption>" [--visibility everyone\|friends\|onlyMe] [--approvedBy <who>] [--live] [--json]` |
 | `tiktokDelete` | Delete one of the account's own TikTok posts with no browser | `log tiktok delete --account <accountName> --id <postId> [--approvedBy <who>] [--live] [--json]` |
 | `tiktokDeleteLive` | Delete one of the account's own TikTok posts with no…, live on TikTok | `log tiktok delete --account <accountName> --id <postId> [--approvedBy <who>] [--live] [--json]` |
-| `tiktokScrape` | Export TikTok video details | `log tiktok scrape --account <name> (--query <text> --live \| --url <link>) [--mode <mode>] [--limit <1-100>] [--pages <1-10>] [--output <file>] [--resume] [--json]` |
-| `tiktokScrapeLive` | Export TikTok video details, live on TikTok | `log tiktok scrape --account <name> (--query <text> --live \| --url <link>) [--mode <mode>] [--limit <1-100>] [--pages <1-10>] [--output <file>] [--resume] [--json]` |
+| `tiktokScrape` | Export TikTok video details | `log tiktok scrape --account <name> (--query <text> --live \| --url <link>) [--mode <mode>] [--limit <1-100>] [--pages <1-10>] [--output <file>] [--resume] [--evidence] [--json]` |
+| `tiktokScrapeLive` | Export TikTok video details, live on TikTok | `log tiktok scrape --account <name> (--query <text> --live \| --url <link>) [--mode <mode>] [--limit <1-100>] [--pages <1-10>] [--output <file>] [--resume] [--evidence] [--json]` |
 
 ## The rules these tools fall under
 

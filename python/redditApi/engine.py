@@ -49,6 +49,10 @@ async def subreddits(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str,
     return bridge(spec, cookies, query=str(spec.get("query") or ""), limit=int(spec.get("limit") or 15))
 
 
+async def search(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]:
+    return bridge(spec, cookies, query=str(spec.get("query") or ""), limit=int(spec.get("limit") or 10))
+
+
 async def posts(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]:
     return bridge(spec, cookies, subreddit=str(spec.get("subreddit") or ""), days=float(spec.get("days") or 7), maxPages=int(spec.get("maxPages") or 20))
 
@@ -58,7 +62,7 @@ async def home(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]:
 
 
 async def post(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]:
-    return bridge(spec, cookies, url=str(spec.get("url") or ""), limit=int(spec.get("limit") or 50))
+    return bridge(spec, cookies, url=str(spec.get("url") or ""), limit=int(spec.get("limit") or 50), keepPartial=spec.get("keepPartial") is True)
 
 
 async def create(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]:
@@ -73,7 +77,7 @@ async def vote(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]:
     return bridge(spec, cookies, url=str(spec.get("url") or ""), target=str(spec.get("target") or ""), direction=str(spec.get("direction") or "up"))
 
 
-ACTIONS = {"ping": ping, "subreddits": subreddits, "posts": posts, "home": home, "post": post, "create": create, "reply": reply, "vote": vote}
+ACTIONS = {"ping": ping, "subreddits": subreddits, "search": search, "posts": posts, "home": home, "post": post, "create": create, "reply": reply, "vote": vote}
 
 
 if __name__ == "__main__":

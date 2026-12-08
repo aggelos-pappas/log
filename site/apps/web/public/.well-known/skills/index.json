@@ -341,6 +341,14 @@
       "summary": "Contributor maxxing: builders by what they share"
     },
     {
+      "name": "log-research-cited-brief",
+      "description": "Gather and analyze TikTok and Reddit evidence. A log play (docs/useCases/research/citedBrief.md): How the owner asks for it: \"research this\", \"gather and analyze\", \"search Reddit and TikTok\", \"search TikTok for 10 videos about UniStudents, find relevant Reddit discussions, and give me a full analysis\"",
+      "files": [
+        "SKILL.md"
+      ],
+      "summary": "Gather and analyze TikTok and Reddit evidence"
+    },
+    {
       "name": "log-slack-dm-reply",
       "description": "Reading and answering a Slack DM. A log play (docs/useCases/slack/dmReply.md): Read what someone wrote to the account on Slack and answer it in the owner's voice, on the account's own session, with no browser.",
       "files": [

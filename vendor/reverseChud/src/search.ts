@@ -200,6 +200,28 @@ export class RedditSearchClient {
     );
   }
 
+  async postPermalinks(query: string, limit: number): Promise<{ permalinks: string[]; hasMore: boolean }> {
+    const url = new URL("/search.json", this.#origin);
+    url.searchParams.set("q", normalizeQuery(query));
+    url.searchParams.set("type", "link");
+    url.searchParams.set("sort", "relevance");
+    url.searchParams.set("limit", String(limit));
+    const { html } = await this.#request(url, "application/json", {});
+    const listing = JSON.parse(html);
+    if (listing?.kind !== "Listing" || !Array.isArray(listing.data?.children) ||
+        !(listing.data.after === null || typeof listing.data.after === "string")) {
+      throw new TypeError("Reddit did not return a post search listing");
+    }
+    const found = new Map<string, string>();
+    for (const child of listing.data.children) {
+      const path = child?.data?.permalink;
+      const match = typeof path === "string" && /^\/r\/[\w]+\/comments\/([a-z0-9]+)\/(?:[\w-]+\/?)?$/i.exec(path);
+      if (child?.kind !== "t3" || !match) throw new TypeError("Reddit search returned an unrecognized post");
+      if (!found.has(match[1])) found.set(match[1], new URL(path, this.#origin).href);
+    }
+    return { permalinks: [...found.values()].slice(0, limit), hasMore: Boolean(listing.data.after) || found.size > limit };
+  }
+
   /** Return Reddit's lightweight query and community autocomplete results. */
   async suggest(
     query: string,

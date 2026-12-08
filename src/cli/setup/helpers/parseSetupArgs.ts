@@ -1,8 +1,9 @@
 import { JSON_FLAG, parseArgs, parserSpecOf } from "../../runner/helpers/index.ts";
+import { PLATFORMS } from "../../runner/helpers/platforms.ts";
 import type { CommandInput } from "../../runner/types.ts";
-import { SETUP_EXTENSIONS, SETUP_HARNESSES, START_PLATFORMS } from "../../launch/helpers/index.ts";
+import { SETUP_EXTENSIONS, SETUP_HARNESSES } from "../../launch/helpers/index.ts";
 
-export const SETUP_PLATFORM_IDS: readonly string[] = [...START_PLATFORMS];
+export const SETUP_PLATFORM_IDS: readonly string[] = PLATFORMS;
 export const SETUP_EXTENSION_IDS: readonly string[] = SETUP_EXTENSIONS.map((extension) => extension.id);
 export const SETUP_HARNESS_IDS: readonly string[] = [...SETUP_HARNESSES.map((harness) => harness.id), "none"];
 

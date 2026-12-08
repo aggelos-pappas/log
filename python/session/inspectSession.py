@@ -300,6 +300,7 @@ class Inspector:
         self.opts: dict[str, Any] = {}
         self.page: Any = None
         self.context: Any = None
+        self.secondary_pages: set[Any] = set()
         self.controlLock = asyncio.Lock()
         self.ownerInputAt = 0.0
 
@@ -926,6 +927,12 @@ class Inspector:
 
         page.on("framenavigated", navigated)
 
+    def watch_secondary_page(self, page: Any) -> None:
+        self.watch_navigations(page)
+        if not page.is_closed():
+            self.secondary_pages.add(page)
+            page.on("close", lambda _page: self.secondary_pages.discard(page))
+
     async def serve(self) -> int:
         commands = Path(self.config["commandsPath"])
         replies = Path(self.config["repliesPath"])
@@ -936,11 +943,11 @@ class Inspector:
             self.recorder.attach(self.context)
             self.page = await self.context.new_page()
             self.page.set_default_timeout(30_000)
-            self.mouse = HumanMouse(self.page, log, busy=self.recorder.busy)
+            self.mouse = HumanMouse(self.page, log, busy=self.recorder.busy, idle_allowed=lambda: not self.secondary_pages)
             self.closed = False
             self.page.on("close", lambda _page: setattr(self, "closed", True))
             self.watch_navigations(self.page)
-            self.context.on("page", self.watch_navigations)
+            self.context.on("page", self.watch_secondary_page)
             if self.config.get("idleMouse", True):
                 self.mouse.start_idle()
             else:

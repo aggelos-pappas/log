@@ -67,7 +67,7 @@ log launch --setup
 
 It goes in this order:
 
-1. **Platforms.** Tick the platforms you want with Space, then press Enter. For each one you add the account and sign it in: the masked cookie prompt for X, LinkedIn and Slack, the account's browser on Reddit, Discord and Instagram, and connecting a Facebook account.
+1. **Platforms.** Tick the platforms you want with Space, then press Enter. X, LinkedIn and Slack use a masked cookie prompt. Reddit, Discord, Instagram and TikTok show steps to finish sign-in in the account's browser. Facebook uses its connect command. See [Add your accounts](accounts.md) for the sign-in and session checks.
 2. **Extensions.** Tick the ones you want. Each opens its sign-up page in your browser, then signs in or asks for its key:
 
 | Extension | Sign up | How it connects | Saved as |
@@ -93,7 +93,7 @@ It wires every agent harness installed on this machine, and then prints exactly 
 
 ```bash
 log setup --json --dryRun                         # report the plan, write nothing
-log setup --json --platforms twitter,reddit        # include the sign-ins those platforms need
+log setup --json --platforms twitter,tiktok        # include the sign-ins those platforms need
 log setup --json --extensions memelord            # include an extension's key step
 log setup --json --harnesses none                 # leave agent harnesses alone
 log setup --json --config ./log-setup.json        # the same selection from a file
@@ -112,13 +112,15 @@ git clone https://github.com/matthewdonsemail-lab/log
 cd log
 bun install                      # also installs the git hooks
 uv venv --python 3.12 .venv
-uv pip install --python .venv -r vendor/twikit/requirements.txt ./vendor/fbk ./vendor/endcord './vendor/instagrapi[curl]'
+uv pip install --python .venv -r vendor/twikit/requirements.txt ./vendor/fbk ./vendor/endcord './vendor/instagrapi[curl]' maxminddb 'playwright==1.61.0'
 cp .env.example .env.local       # set LOG_PYTHON to .venv's python
 bun link                         # puts this checkout's log and logMcp on your PATH
 log --help
 ```
 
 Claude Code and Codex opened in the checkout pick up `.mcp.json`, which runs the MCP server from the source. Encrypted X Chat also needs its wheel from `vendor/chatXdk`.
+
+Camoufox uses `maxminddb` to look up the proxy exit country and timezone before launch. The installer pins Playwright 1.61.0 for Camoufox’s `contrast` option and its bundled Node driver. The Playwright 1.62.0 driver failed with `EPERM` while creating its temporary directory on Windows.
 
 ## Related
 

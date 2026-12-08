@@ -58,6 +58,6 @@ Checked by: code and SubQ
 
 ### REQ-TIKTOK-04: The platform is wired into the CLI and the direct-API routes
 
-tiktok is in PLATFORMS and PLATFORM_SITES, its session command is in COMMANDS, and its session route is in DIRECT_ROUTES.
+tiktok is in PLATFORMS and PLATFORM_SITES, its session command is in COMMANDS, and its session route is in DIRECT_ROUTES. Both platform pickers in `log launch` and the platform validation in `log setup` use PLATFORMS. Guided TikTok setup adds the local account, shows the shared browser sign-in steps and reports sign-in as pending. The saved session can then be checked from launch or with `log tiktok session check`.
 
 Checked by: code and SubQ

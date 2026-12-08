@@ -11,6 +11,7 @@ When the owner asks for one of these, follow its page step by step.
 | Use case | What it is | How the owner asks for it |
 |---|---|---|
 | `getGuide({ useCase: "reddit/contributorMaxxing" })` | Contributor maxxing: builders by what they share | "contributormaxxing", "find contributors", "find talented people who are out there who are interested in the same things that we're interested in", "use our reddit to load up gotomarketengineering", "find people who are posting on github inside of that subreddit", "find me all of the best githubs that have been posted in the past 7 days" |
+| `getGuide({ useCase: "research/citedBrief" })` | Gather and analyze TikTok and Reddit evidence | "research this", "gather and analyze", "search Reddit and TikTok", "search TikTok for 10 videos about UniStudents, find relevant Reddit discussions, and give me a full analysis" |
 
 ## The tools in this guide
 
@@ -22,7 +23,8 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 | `redditReadSubreddits` | Find subreddits by words, with their members and what each is about | `log reddit read subreddits --account <accountName> --query <words> [--json]` |
 | `redditReadPosts` | A subreddit's newest posts back a number of days, each with its… | `log reddit read posts --account <accountName> --subreddit <name> [--days <n>] [--linksTo <host>] [--json]` |
 | `redditReadHome` | The account's home feed, one page, each post with its links | `log reddit read home --account <accountName> [--json]` |
-| `redditReadPost` | One post with its comments, each comment with the id a reply takes | `log reddit read post --account <accountName> --url <permalink> [--limit <n>] [--json]` |
+| `redditReadPost` | One post with its comments, each comment with the id a reply takes | `log reddit read post --account <accountName> --url <permalink> [--limit <n>] [--evidence] [--json]` |
+| `redditReadSearch` | Search public Reddit posts by keyword and return matching thread… | `log reddit read search --account <accountName> --query <words> [--limit <n>]` |
 | `redditPost` | Post a text post to a subreddit | `log reddit post --account <accountName> --subreddit <name> --title <title> [--text <markdown>] [--flair <flair>] [--approvedBy <who>] [--live] [--json]` |
 | `redditPostLive` | Post a text post to a subreddit, live on Reddit | `log reddit post --account <accountName> --subreddit <name> --title <title> [--text <markdown>] [--flair <flair>] [--approvedBy <who>] [--live] [--json]` |
 | `redditReply` | Comment on a post or reply to one of its comments | `log reddit reply --account <accountName> --url <post permalink> --text <text> [--comment <t1_id>] [--approvedBy <who>] [--live] [--json]` |

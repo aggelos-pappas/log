@@ -31,6 +31,7 @@ export type StateScope =
   | 'inboxLabels'
   | 'pipelineTeach'
   | 'hermesView'
+  | 'researchEvidence'
   | 'handRolled'
   | 'turnStart'
   | 'browserMove'
