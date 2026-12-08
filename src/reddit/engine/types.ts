@@ -1,4 +1,4 @@
-export type RedditBridgeAction = "ping" | "subreddits" | "search" | "posts" | "home" | "post" | "create" | "reply" | "vote";
+export type RedditBridgeAction = "ping" | "subreddits" | "posts" | "home" | "post" | "create" | "reply" | "vote";
 
 export const REDDIT_BRIDGE_WRITES: readonly RedditBridgeAction[] = ["create", "reply", "vote"];
 

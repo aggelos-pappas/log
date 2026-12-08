@@ -71,7 +71,6 @@ export const REDDIT_READ_USAGE = [
   "       log reddit read posts --account <accountName> --subreddit <name> [--days <n>] [--linksTo <host>] [--json]",
   "       log reddit read home --account <accountName> [--json]",
   "       log reddit read post --account <accountName> --url <permalink> [--limit <n>] [--evidence] [--json]",
-  "       log reddit read search --account <accountName> --query <words> [--limit <n>]",
   "Reads Reddit through the account's direct-API engine (no browser), paced as reads. Sends nothing.",
   "home is the account's home feed, one page. post is one post with its comments (--limit, default 50), each comment with the id log reddit reply takes to answer it.",
   "subreddits finds communities by words. posts reads a subreddit's newest posts back --days (default 7), each with every link in it;",
@@ -120,16 +119,6 @@ export const REDDIT_READ_INPUT: CommandInput = {
         { name: "limit", kind: "integer", min: 1, max: 500, description: "How many comments, default 50, at most 500" },
         { name: "evidence", kind: "boolean", description: "Store the thread privately and return a research evidence reference" },
         JSON_FLAG,
-      ],
-    },
-    {
-      words: ["search"],
-      summary: "Search public Reddit posts by keyword and return matching thread permalinks",
-      positionals: [],
-      flags: [
-        REDDIT_ACCOUNT_FLAG,
-        { name: "query", kind: "string", required: true, description: "Keyword query for Reddit posts" },
-        { name: "limit", kind: "integer", min: 1, max: 25, description: "Maximum thread links from the first search page, default 10" },
       ],
     },
   ],
@@ -199,7 +188,7 @@ export const redditReadCommand: Command = {
     const parsed = parseArgs(argv, parserSpecOf(REDDIT_READ_INPUT));
     if (!parsed.ok) return refuseInput("reddit read", parsed.error, REDDIT_READ_USAGE);
     const form = parsed.positionals[0];
-    if (!["subreddits", "posts", "home", "post", "search"].includes(form ?? "") || parsed.positionals.length > 1) return refuseInput("reddit read", "Choose subreddits, posts, home, post or search", REDDIT_READ_USAGE);
+    if (!["subreddits", "posts", "home", "post"].includes(form ?? "") || parsed.positionals.length > 1) return refuseInput("reddit read", "Choose subreddits, posts, home or post", REDDIT_READ_USAGE);
     const ref = parsed.flags["account"];
     if (typeof ref !== "string") return { code: 1, error: "inputInvalid", stderr: `log reddit read: --account is needed\n${REDDIT_READ_USAGE}` };
     const json = Boolean(parsed.flags["json"]);
@@ -209,23 +198,6 @@ export const redditReadCommand: Command = {
       if (!gate.ok) return refuse("reddit read", gate.code === "accountDeactivated" ? "accountNotUsable" : gate.code, gate.detail);
       if (!context.directReddit) return { code: 1, stderr: "log reddit read: the direct-API engine isn't wired in this context" };
       const now = context.now?.() ?? new Date();
-      if (form === "search") {
-        const query = typeof parsed.flags.query === "string" ? parsed.flags.query.trim() : "";
-        const limit = numberOf(parsed, "limit") ?? 10;
-        if (!query || !Number.isInteger(limit) || limit < 1 || limit > 25) return refuseInput("reddit read search", "Supply a keyword query and a limit of 1–25");
-        context.err("Searching the first page of Reddit posts");
-        const run = context.directReddit(account, { action: "search", query, limit });
-        for (const line of await recordRedditSession(context.accounts, account, run, now)) context.err(line);
-        const { permalinks, hasMore, code, ok } = run.answer;
-        const links = Array.isArray(permalinks) ? permalinks as string[] : [];
-        const complete = ok && hasMore === false;
-        const stopped = ok ? (complete ? "endOfResults" : "firstPageLimit") : code ?? "searchRefused";
-        const saved = saveResearchEvidence({
-          platform: "reddit", query, requestedLimit: limit, collectedAt: now.toISOString(),
-          collected: 0, discovered: links.length, complete, stopped,
-        }, []);
-        return { code: ok ? 0 : 1, stdout: JSON.stringify({ ...saved, permalinks: links }), ...(!ok ? { stderr: stopped } : {}) };
-      }
       if (form === "subreddits") {
         const query = parsed.flags["query"];
         if (typeof query !== "string" || !query.trim()) return { code: 1, error: "inputInvalid", stderr: `log reddit read subreddits: --query is needed\n${REDDIT_READ_USAGE}` };

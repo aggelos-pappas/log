@@ -165,14 +165,6 @@ async function posts(client: RedditClient, request: RedditBridgeRequest, deps: R
   };
 }
 
-async function search(client: RedditClient, request: RedditBridgeRequest): Promise<RedditBridgeAnswer> {
-  const query = request.query?.trim();
-  const limit = request.limit ?? 10;
-  if (!query || !Number.isInteger(limit) || limit < 1 || limit > 25) return { ok: false, code: "queryInvalid", detail: "Supply a keyword query and a limit of 1–25" };
-  const { permalinks, hasMore } = await client.search.postPermalinks(query, limit);
-  return { ok: true, loginState: "loggedIn", permalinks, hasMore };
-}
-
 function epochOf(iso: string | null): number | null {
   const at = Date.parse(iso ?? "");
   return Number.isFinite(at) ? Math.floor(at / 1000) : null;
@@ -276,14 +268,13 @@ export async function runRedditBridge(request: RedditBridgeRequest, deps: Reddit
     const answer =
       request.action === "ping" ? await ping(client)
       : request.action === "subreddits" ? await subreddits(client, request)
-      : request.action === "search" ? await search(client, request)
       : request.action === "posts" ? await posts(client, request, deps)
       : request.action === "home" ? await home(client)
       : request.action === "post" ? await post(client, request)
       : request.action === "create" ? await create(client, request)
       : request.action === "reply" ? await reply(client, request)
       : request.action === "vote" ? await vote(client, request)
-      : { ok: false, code: "actionUnknown", detail: `${String(request.action)} is not one of ping, subreddits, search, posts, home, post, create, reply, vote` };
+      : { ok: false, code: "actionUnknown", detail: `${String(request.action)} is not one of ping, subreddits, posts, home, post, create, reply, vote` };
     const refreshed = refreshedOf(client, request.cookies);
     return Object.keys(refreshed).length ? { ...answer, refreshedCookies: refreshed } : answer;
   } catch (error) {
