@@ -139,6 +139,7 @@ const SOURCE_COMMAND_RULES: Readonly<Record<string, number[]>> = {
   browsers: [29, 35, 54, 55],
   browser: [8, 19, 35, 94, 105],
   report: [134, 154, 160, 178],
+  research: [30, 134, 158, 163, 172],
   job: [10, 26, 35],
   facebookConversations: [34],
   errors: [25],
