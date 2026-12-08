@@ -111,7 +111,8 @@ describe("a play unlocks only the sends it covers", () => {
 
   test("acting as the owner is derived from each tool's effect, with its platform", () => {
     const ungatedOnMain = ["twitterPostLive", "twitterLikeLive", "twitterRepostLive", "twitterFollowLive", "twitterReactLive", "redditPostLive", "redditReplyLive", "discordDeleteLive", "discordReactLive", "discordVoiceLive", "slackReactLive", "slackVoiceLive", "instagramReactLive", "instagramVoiceLive", "facebookFlowPostCommentLive", "facebookFlowProfilePostLive", "facebookFlowProfilePhotoPostLive", "facebookFlowDeletePostLive"];
-    for (const tool of [...PLAY_GATED_ON_MAIN, ...ungatedOnMain]) expect(acting.has(tool)).toBe(true);
+    for (const tool of [...PLAY_GATED_ON_MAIN].filter((tool) => tool !== "redditSearchLive").concat(ungatedOnMain)) expect(acting.has(tool)).toBe(true);
+    expect(acting.has("redditSearchLive")).toBe(false);
     for (const tool of ["twitterDm", "twitterDms", "discordRead", "tregCallLive", "inspectDoLive", "facebookFlowGroupTabsLive", "warmupLive"]) expect(acting.has(tool)).toBe(false);
     expect(platformOfTool("twitterPostLive", COMMANDS, flows)).toBe("twitter");
     expect(platformOfTool("facebookFlowPostCommentLive", COMMANDS, flows)).toBe("facebook");
@@ -157,7 +158,7 @@ describe("a play unlocks only the sends it covers", () => {
   });
 
   test("tools gated on main never run with no play", () => {
-    expect(PLAY_GATED_ON_MAIN.size).toBe(11);
+    expect(PLAY_GATED_ON_MAIN.size).toBe(12);
     const required = playRequiredTools(COMMANDS, flows, pages);
     for (const tool of PLAY_GATED_ON_MAIN) {
       expect(required.has(tool)).toBe(true);
