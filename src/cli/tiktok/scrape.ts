@@ -7,8 +7,9 @@ import { tiktokSearchCommand } from './search'
 import { findTiktokAccount, tiktokGate } from '../../tiktok/account/session/index'
 import { JSON_FLAG, numberOf, parseArgs, parserSpecOf, refuseInput, refuseGated, refuseError } from '../runner/helpers/index'
 import type { Command, CommandInput } from '../runner/types'
+import { saveResearchEvidence } from '../../research/analysis/evidenceStore.ts'
 
-export const TIKTOK_SCRAPE_USAGE = 'Usage: log tiktok scrape --account <name> (--query <text> --live | --url <link>) [--mode <mode>] [--limit <1-100>] [--pages <1-10>] [--output <file>] [--resume] [--json]\nExports details from the open browser or a video link. Modes: broad, profiles, competitor.'
+export const TIKTOK_SCRAPE_USAGE = 'Usage: log tiktok scrape --account <name> (--query <text> --live | --url <link>) [--mode <mode>] [--limit <1-100>] [--pages <1-10>] [--output <file>] [--resume] [--evidence] [--json]\nExports details from the open browser or a video link. Modes: broad, profiles, competitor.'
 export const TIKTOK_SCRAPE_INPUT: CommandInput = { forms: [{ words: [], positionals: [], liveEffect: 'write', summary: 'Export TikTok video details', flags: [
   { name: 'live', kind: 'boolean', live: true, description: 'Authorize browser input' },
   { name: 'account', kind: 'string', required: true, description: 'Saved account' },
@@ -19,10 +20,11 @@ export const TIKTOK_SCRAPE_INPUT: CommandInput = { forms: [{ words: [], position
   { name: 'pages', kind: 'integer', description: 'Search batches' },
   { name: 'output', kind: 'string', description: 'JSON output path' },
   { name: 'resume', kind: 'boolean', description: 'Resume saved links' }, JSON_FLAG,
+  { name: 'evidence', kind: 'boolean', description: 'Keep the export private and return a research evidence reference' },
 ] }] }
 
 export const tiktokScrapeCommand: Command = {
-  name: 'scrape', platform: 'tiktok', effect: 'read', input: TIKTOK_SCRAPE_INPUT, usage: TIKTOK_SCRAPE_USAGE,
+  name: 'scrape', platform: 'tiktok', longRunning: true, effect: 'read', input: TIKTOK_SCRAPE_INPUT, usage: TIKTOK_SCRAPE_USAGE,
   args: '--account <name> (--query <text> --live | --url <video>) [--mode <mode>] [--output <file.json>] [--resume] [--json]',
   summary: 'Export video JSON',
   async run(context, argv) {
@@ -32,6 +34,8 @@ export const tiktokScrapeCommand: Command = {
     const link = String(parsed.flags.url ?? '').trim()
     const output = parsed.flags.output ? String(parsed.flags.output) : null
     const mode = String(parsed.flags.mode ?? 'broad')
+    const evidence = Boolean(parsed.flags.evidence)
+    if (evidence && (output || parsed.flags.resume)) return refuseInput('tiktok scrape', 'Research evidence uses workspace storage')
     if (parsed.flags.resume && !output) return refuseInput('tiktok scrape', '--resume requires --output')
     if (!['broad', 'profiles', 'competitor'].includes(mode)) return refuseInput('tiktok scrape', 'Choose broad, profiles or competitor')
     if (mode === 'profiles' && !query) return refuseInput('tiktok scrape', 'Profile discovery requires a keyword query')
@@ -40,6 +44,17 @@ export const tiktokScrapeCommand: Command = {
     if (limit > 100 || pages > 10) return refuseInput('tiktok scrape', 'Requested count exceeds the discovery limits', TIKTOK_SCRAPE_USAGE)
     if (Boolean(query) === Boolean(link) || parsed.positionals.length || parsed.flags.output === '' || !Number.isSafeInteger(limit) || limit < 1 || !Number.isSafeInteger(pages) || pages < 1) return refuseInput('tiktok scrape', 'Invalid query, URL or collection bounds', TIKTOK_SCRAPE_USAGE)
     if (query && !parsed.flags.resume && !parsed.flags.live) return refuseInput('tiktok scrape', 'Query discovery requires --live')
+    const save = (data: { videos: Record<string, unknown>[]; complete: boolean; stopped: string; failures?: { link: string; error: string; code?: string }[]; discoveredCount?: number; search?: { stopped?: string } | null }, code: number, stderr?: string) => {
+      const saved = saveResearchEvidence({
+        platform: 'tiktok', query: query || link, requestedLimit: query ? limit : 1,
+        collectedAt: (context.now?.() ?? new Date()).toISOString(),
+        collected: new Set(data.videos.map(video => video.id)).size, complete: data.complete, stopped: data.stopped,
+        discovered: data.discoveredCount ?? data.videos.length,
+        discoveryStopped: data.search?.stopped,
+        failures: data.failures?.map(failure => ({ url: failure.link, code: failure.code ?? failure.error })),
+      }, [{ query: query || null, requestedUrl: link || null, mode, ...data }])
+      return { code, stdout: JSON.stringify(saved), stderr }
+    }
     try {
       if (link) videoId(link)
       const account = await findTiktokAccount(context.accounts, String(parsed.flags.account))
@@ -65,7 +80,12 @@ export const tiktokScrapeCommand: Command = {
             args.push('--limit', String(limit))
             args.push('--pages', String(pages))
             const result = await tiktokSearchCommand.run(context, args)
-            if (result.code !== 0) return { refusal: result }
+            if (result.code !== 0) {
+              if (!evidence) return { refusal: result }
+              const partial = result.stdout ? JSON.parse(result.stdout) : {}
+              return { refusal: save({ videos: partial.videos ?? [], complete: false,
+                stopped: partial.stopped ?? result.error ?? 'searchRefused' }, result.code, result.stderr) }
+            }
             const { videos, ...metadata } = JSON.parse(result.stdout ?? '{}')
             search = metadata
             links = videos.slice(0, limit).map((video: { url: string }) => video.url)
@@ -146,7 +166,7 @@ export const tiktokScrapeCommand: Command = {
               }
               if (result.ok) collection.extractedCount += 1
               else {
-                collection.failures.push({ link: url, error: result.error, status: result.status })
+                collection.failures.push({ link: url, error: result.error, status: result.status, ...(evidence ? { code: result.code } : {}) })
                 if (result.stop) {
                   collection.stopped = result.code === 'governorBlocked' || result.code === 'tiktokBlocked' || result.code === 'videoCommentLimitReached'
                     ? result.code : 'engineRefusalOrFailure'
@@ -165,6 +185,7 @@ export const tiktokScrapeCommand: Command = {
           collection.extractionComplete = !collection.failures.length && !collection.pending.length
           collection.complete = collection.extractionComplete && (link ? true : Boolean(search?.complete))
           persist()
+          if (evidence) return save(collection, collection.extractionComplete ? 0 : 1)
           return { code: collection.extractionComplete ? 0 : 1, stdout: JSON.stringify(collection, null, 2) }
         },
       })

@@ -6,13 +6,13 @@ import { userEnvPath } from "../../config/userEnv/index.ts";
 import { connectCommand } from "../live/index.ts";
 import { COMMAND_INDEX } from "../runner/helpers/commandIndex.ts";
 import { buildBrowserCommand } from "../runner/helpers/openBrowser.ts";
-import { PLATFORM_LABELS } from "../runner/helpers/platforms.ts";
+import { PLATFORM_LABELS, PLATFORMS } from "../runner/helpers/platforms.ts";
 import type { Platform } from "../runner/helpers/platforms.ts";
 import type { Command, CommandContext, CommandResult } from "../runner/types.ts";
 import { installOpenCode, opencodeConfigDir } from "../../agentHooks/opencode/index.ts";
 import type { HarnessInstall } from "../../agentHooks/opencode/index.ts";
 import { hermesHome, installHermes } from "../../agentHooks/hermes/index.ts";
-import { agentSetupText, browserSignInSteps, parseLaunchArgs, platformOfAccount, platformOption, setEnvValue, SETUP_EXTENSIONS, SETUP_HARNESSES, setupSummary, shouldPrompt, signInRouteOf, START_ACTIONS, START_PLATFORMS } from "./helpers/index.ts";
+import { agentSetupText, browserSignInSteps, parseLaunchArgs, platformOfAccount, platformOption, setEnvValue, SETUP_EXTENSIONS, SETUP_HARNESSES, setupSummary, shouldPrompt, signInRouteOf, START_ACTIONS } from "./helpers/index.ts";
 import type { LaunchTTY, SetupExtension, SetupHarness, SetupOutcome } from "./helpers/index.ts";
 
 export * from "./helpers/index.ts";
@@ -129,7 +129,12 @@ async function pickAccount(context: CommandContext, message: string, keep: (acco
   return picked === null ? null : accounts[Number(picked)];
 }
 
-export async function signInAccount(context: CommandContext, account: PickedAccount): Promise<{ code: number }> {
+interface AccountSetupResult {
+  code: number;
+  signInPending?: true;
+}
+
+export async function signInAccount(context: CommandContext, account: PickedAccount): Promise<AccountSetupResult> {
   const route = signInRouteOf(account.platform);
   if (route.kind === "cookies") {
     context.out(`Sign in ${account.accountName}: ${route.hint}. The prompt hides what you paste.`);
@@ -146,18 +151,18 @@ export async function signInAccount(context: CommandContext, account: PickedAcco
     if (now === null) return { code: 1 };
     if (now === "no") {
       context.out(`Later: log facebook connect --account ${account.accountName}`);
-      return { code: 0 };
+      return { code: 0, signInPending: true };
     }
     return delegate(connectCommand, context, ["--account", account.accountName]);
   }
   context.out(browserSignInSteps(account.platform, account.accountName));
-  return { code: 0 };
+  return { code: 0, signInPending: true };
 }
 
-async function addAccount(context: CommandContext, preset?: Platform): Promise<{ code: number }> {
-  const platform = preset ?? ((await pick({ message: "Which platform?", options: START_PLATFORMS.map(platformOption) })) as Platform | null);
+async function addAccount(context: CommandContext, preset?: Platform): Promise<AccountSetupResult> {
+  const platform = preset ?? ((await pick({ message: "Which platform?", options: PLATFORMS.map(platformOption) })) as Platform | null);
   if (platform === null) return { code: 1 };
-  const placeholder = platform === "linkedin" ? "the part after linkedin.com/in/" : platform === "twitter" ? "the handle, without @" : "a name you'll know it by";
+  const placeholder = platform === "linkedin" ? "the part after linkedin.com/in/" : platform === "twitter" || platform === "tiktok" ? "the handle, without @" : "a name you'll know it by";
   const name = await ask(`The account's name on ${PLATFORM_LABELS[platform]}`, placeholder);
   if (name === null) return { code: 1 };
   const accountName = name.replace(/^@/, "");
@@ -256,15 +261,18 @@ async function runSetup(context: CommandContext): Promise<CommandResult> {
   const outcomes: SetupOutcome[] = [];
   context.out(`Your settings and keys go in ${launchDeps.envFile()}. Space picks, Enter goes on.`);
   launchDeps.prompts.step("Platforms");
-  const picked = await pickMany({ message: "Which platforms do you want log on?", options: START_PLATFORMS.map(platformOption), required: false });
+  const picked = await pickMany({ message: "Which platforms do you want log on?", options: PLATFORMS.map(platformOption), required: false });
   if (picked === null) return { code: 1 };
-  const platforms = START_PLATFORMS.filter((platform) => picked.includes(platform));
+  const platforms = PLATFORMS.filter((platform) => picked.includes(platform));
   for (const platform of platforms) {
     const label = PLATFORM_LABELS[platform];
     launchDeps.prompts.step(label);
     context.out(`\n${label}: add the account and sign it in.`);
     const added = await addAccount(context, platform);
-    outcomes.push({ label, ok: added.code === 0, detail: added.code === 0 ? "account added and signed in" : "not signed in yet: log launch, Sign in an account you added" });
+    const finishSignIn = "log launch → Sign in an account you added";
+    if (added.code !== 0) outcomes.push({ label, ok: false, detail: `setup failed. To sign in an existing account, use ${finishSignIn}` });
+    else if (added.signInPending) outcomes.push({ label, ok: false, detail: `account added. To finish signing in, use ${finishSignIn}` });
+    else outcomes.push({ label, ok: true, detail: "account added and signed in" });
   }
   launchDeps.prompts.step("Extensions");
   const chosen = await pickMany({
@@ -362,7 +370,7 @@ export async function runLaunch(context: CommandContext, argv: string[]): Promis
       options: [
         { value: "setup", label: "Set up log: pick platforms, sign in, add extensions", hint: "log launch --setup" },
         { value: "add", label: "Add an account and sign it in", hint: "log localAccount add" },
-        { value: "signIn", label: "Sign in an account you added", hint: "log <platform> cookies save" },
+        { value: "signIn", label: "Sign in an account you added" },
         { value: "check", label: "Check an account is still signed in", hint: "log <platform> session check" },
         { value: "agent", label: "Connect your agent (Claude Code, Codex)", hint: "logMcp" },
         { value: "console", label: "Console: this machine's status, accounts, usage, events and settings", hint: "log console" },

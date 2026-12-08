@@ -4,8 +4,6 @@ import type { Platform } from "../../runner/helpers/platforms.ts";
 export const START_ACTIONS = ["setup", "add", "signIn", "check", "agent", "console"] as const;
 export type StartAction = (typeof START_ACTIONS)[number];
 
-export const START_PLATFORMS: readonly Platform[] = ["twitter", "linkedin", "slack", "reddit", "discord", "instagram", "facebook"];
-
 export type SignInRoute = { kind: "cookies"; hint: string } | { kind: "connect" } | { kind: "browser" };
 
 const COOKIE_HINTS: Partial<Record<Platform, string>> = {
@@ -44,10 +42,11 @@ export function platformOption(platform: Platform): { value: string; label: stri
 }
 
 export function browserSignInSteps(platform: Platform, accountName: string): string {
+  const visibleInspectArgs = "--window visible --noIdleMouse";
   return [
     `${PLATFORM_LABELS[platform]} signs in once, in the account's own browser:`,
-    `  1. log inspect start --account ${accountName}`,
-    "  2. Sign in by hand in the window that opens.",
+    `  1. log inspect start --account ${accountName} ${visibleInspectArgs}`,
+    "  2. Sign in by hand in the browser, including any sign-in window or tab it opens.",
     `  3. log inspect do stop --account ${accountName}   (the session is saved when it stops)`,
     `  4. log ${platform} session check --account ${accountName}`,
   ].join("\n");

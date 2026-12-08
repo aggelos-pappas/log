@@ -41,6 +41,10 @@ page's elements with their refs. Everything is kept in order in
 `~/.logCli/runs/inspect/<time>_<a>/steps/NN_<action>/`: `snapshot.yml`,
 `screenshot.png`, `network.har`, `rea.json`.
 
+For manual account sign-in, start with `--window visible --noIdleMouse`
+and complete any sign-in popup in that same browser. When idle movement is
+enabled, inspect pauses it on the original tab while a new tab or popup is open.
+
 ## Reading every step (rule 73)
 
 What each part must do is in the spec, [docs/specs/inspectRuleOne.md](../../docs/specs/inspectRuleOne.md).

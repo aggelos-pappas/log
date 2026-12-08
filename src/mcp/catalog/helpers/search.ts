@@ -41,6 +41,7 @@ const PLATFORM_WORDS = new Set<string>([...PLATFORMS, ...Object.values(PLATFORM_
 
 export function wordsOf(text: string): string[] {
   return text
+    .replace(/\bTikTok\b/gi, "tiktok")
     .replace(/([a-z])([A-Z])/g, "$1 $2")
     .toLowerCase()
     .split(/[^a-z0-9]+/)
@@ -108,6 +109,8 @@ export function searchCatalog(entries: readonly CatalogEntry[], query: string, l
   const words = queryWords(query);
   const docs = entries.map(docOf);
   const platforms = words.map(platformOfWord).filter((p): p is string => p !== null);
+  const researchRequest = words.includes("research") || (words.includes("gather") && words.includes("analyze")) ||
+    (platforms.includes("reddit") && platforms.includes("tiktok") && words.includes("search"));
   const terms = words.filter((w) => !PLATFORM_WORDS.has(w) && !NOT_A_JOB.has(w));
   const who = asksWho(query);
   const rarity = new Map(terms.map((t) => [t, Math.log(1 + docs.length / (1 + docs.filter((d) => termScore(d, t) > 0 || (SYNONYMS[t] ?? []).some((s) => termScore(d, s) > 0)).length))]));
@@ -134,6 +137,11 @@ export function searchCatalog(entries: readonly CatalogEntry[], query: string, l
     .filter((h) => onPlatform(h) && h.score > 0 && (h.matched.length > 0 || terms.length === 0))
     .sort((a, b) => b.matched.length - a.matched.length || Number(Boolean(a.entry.terminalOnly)) - Number(Boolean(b.entry.terminalOnly)) || (who ? Number(b.entry.effect === "read") - Number(a.entry.effect === "read") : 0) || b.score - a.score || a.entry.id.localeCompare(b.entry.id));
   const most = ranked.filter((h) => h.matched.length * 2 >= terms.length);
+  const research = researchRequest && scored.find(hit => hit.entry.id === "research.analyze.evidence");
+  if (research) {
+    const hits = [research, ...most.filter(hit => hit.entry !== research.entry)].slice(0, limit);
+    return { query, verdict: research.missed.length ? "closest" : "strong", hits: byCapability(hits), near: [] };
+  }
   if (!most.length) return { query, verdict: "none", hits: [], near: ranked.slice(0, 3) };
   const strong = terms.length > 0 && most[0].missed.length === 0 && !most[0].entry.terminalOnly;
   return { query, verdict: strong ? "strong" : "closest", hits: byCapability(most.slice(0, limit)), near: [] };

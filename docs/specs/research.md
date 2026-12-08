@@ -1,8 +1,8 @@
 ---
-title: "Offline research analysis"
+title: "Research collection and analysis"
 ---
 
-# Offline research analysis
+# Research collection and analysis
 
 ## REQ-RESEARCH-01: Saved export normalization
 
@@ -27,3 +27,11 @@ bun bin/log.ts research analyze --topic "heat pump defrost" --from 2026-11-20 --
 The example inputs use synthetic excerpts and identifiers. The [example brief](../examples/research/brief.md) follows the [host synthesis skill](../../skills/researchBrief/SKILL.md).
 
 Implementation anchors are [normalization](../../src/research/analysis/normalize.ts), [ranking and grouping](../../src/research/analysis/index.ts), and [CLI](../../src/cli/research/index.ts).
+
+## REQ-RESEARCH-04: MCP collection, private evidence and synthesis
+
+The [cited research play](../useCases/research/citedBrief.md) starts at `logSearch` and `logGet` for `research.analyze.evidence`. The host runs the play's existing MCP tools and follows their job results. Public Reddit keyword search returns bounded thread permalinks through the same account engine and governor as thread reads. It takes the first page of Reddit's relevance-ordered [search listing](https://www.reddit.com/dev/api/#GET_search). The host reads those threads sequentially with the existing Reddit post and comments reader. TikTok uses recorded query discovery and broad extraction through the authorized browser and detail engine.
+
+Evidence mode stores collector exports and metadata in the selected workspace's `log.db`. Its opaque references work in that workspace and carry collection limits, timestamps, stops and failure information. Reddit search also returns the links needed to continue the play. A search result link counts as discovered. A returned thread payload counts as read even when comment collection stops partway through. The TikTok count includes unique video records, with eligible relevant records counted separately. Query result cards retained after a discovery stop can lack a usable date. Partial evidence remains eligible for ranking when it meets the same date and relevance rules.
+
+`researchAnalyzeEvidence` returns structured pages of ranked stories, coverage and story evidence with citation IDs and permalinks. The host checks evidence for support, conflict and independence, then writes the synthesis in chat or on the report surface. Story grouping and lexical scores establish reading order. Synthesis distinguishes observed material, user reports, conflicting claims and unknowns. A source that stopped before producing an evidence reference is reported using the tool's stop status.

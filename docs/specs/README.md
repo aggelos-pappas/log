@@ -926,7 +926,7 @@ Every chat in the owner's inbox carries two fields: `who` the person is to the o
 - **REQ-PIPELINE-09** Unsure chats go to SubQ off the push path, within a daily cap, and the head retrains itself
 - **REQ-PIPELINE-10** A bot needs the bot signal and the teacher, and never a two-way human conversation
 
-## [Offline research analysis](./research.md)
+## [Research collection and analysis](./research.md)
 
 
 

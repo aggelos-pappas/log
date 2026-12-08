@@ -99,10 +99,17 @@ export function analyzeResearch(topic: string, from: string, to: string, exports
       rawEngagement, normalizedEngagement: engagement, cohort, total: 0.75 * match + 0.17 * recency + 0.08 * engagement } };
   }).sort((a, b) => b.scoring.total - a.scoring.total || a.citationId.localeCompare(b.citationId));
   const stories = groupStories(scored, owned, query, shares);
+  const counts = (platform: Evidence["platform"], kind: Evidence["kind"]) => ({
+    collected: [...items.values()].filter(item => item.platform === platform && item.kind === kind).length,
+    relevant: scored.filter(item => item.platform === platform && item.kind === kind).length,
+  });
   return {
     schemaVersion: "1.0", topic, window: { from, to, timezone: "UTC" },
     outcome: stories.length ? "evidenceFound" : "insufficientEvidence",
-    coverage: { observations: exports.flatMap(source => source.coverage), uniqueEvidence: items.size, rankedEvidence: scored.length },
+    coverage: {
+      observations: exports.flatMap(source => source.coverage), uniqueEvidence: items.size, rankedEvidence: scored.length,
+      tiktokVideos: counts("tiktok", "video"), redditPosts: counts("reddit", "post"),
+    },
     stories,
   };
 }

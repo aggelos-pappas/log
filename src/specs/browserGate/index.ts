@@ -6,6 +6,9 @@ const vis = 'python/browser/visibleBrowser.py'
 const device = 'python/device/deviceProfile.py'
 const run = 'src/browser/run/client.ts'
 const home = 'src/platformKit/home/helpers/homeOf.ts'
+const inspect = 'python/session/inspectSession.py'
+const humanMouse = 'python/human/humanMouse.py'
+const launch = 'src/cli/launch/helpers/start.ts'
 
 export const browserGate = {
   description: 'The gate every account browser passes before it loads anything',
@@ -23,6 +26,9 @@ export const browserGate = {
     'src/platformKit/socialAccount/helpers/checkRunnable.ts',
     'src/platformKit/session/client.ts',
     'scripts/checks/checkIdentityGate.ts',
+    inspect,
+    humanMouse,
+    launch,
   ],
   anchors: {
     'REQ-GATE-01': [
@@ -32,6 +38,9 @@ export const browserGate = {
       { kind: 'string', file: gate, includes: 'unguardedLaunch' },
       { kind: 'symbol', file: 'python/browser/browserWindow.py', name: 'WindowKeeper' },
       { kind: 'symbol', file: 'python/browser/browserWindow.py', name: 'keep_hidden' },
+      { kind: 'symbol', file: inspect, name: 'watch_secondary_page' },
+      { kind: 'symbol', file: humanMouse, name: 'HumanMouse' },
+      { kind: 'string', file: launch, includes: '--window visible --noIdleMouse' },
     ],
     'REQ-GATE-02': [
       { kind: 'symbol', file: gate, name: 'ALLOWED_CALLER_KEYS' },

@@ -153,6 +153,6 @@ export const COMMAND_INDEX: CommandIndexEntry[] = [
   { name: "post", platform: "tiktok", module: "src/cli/tiktok/index.ts", exportName: "tiktokPostCommand" },
   { name: "delete", platform: "tiktok", module: "src/cli/tiktok/index.ts", exportName: "tiktokDeleteCommand" },
   { name: "search", platform: "tiktok", module: "src/cli/tiktok/index.ts", exportName: "tiktokSearchCommand", terminalOnly: "requires explicit browser input authorization in the terminal." },
-  { name: "scrape", platform: "tiktok", module: "src/cli/tiktok/index.ts", exportName: "tiktokScrapeCommand" },
-  { name: "research", platform: "any", module: "src/cli/research/index.ts", exportName: "researchCommand", terminalOnly: "reads saved JSON files from paths on the local filesystem." },
+  { name: "scrape", platform: "tiktok", module: "src/cli/tiktok/index.ts", exportName: "tiktokScrapeCommand", longRunning: true },
+  { name: "research", platform: "any", module: "src/cli/research/index.ts", exportName: "researchCommand" },
 ]

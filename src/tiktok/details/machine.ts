@@ -1,7 +1,7 @@
 import { assign, createActor, fromPromise, setup, toPromise } from 'xstate'
 import type { CommandResult } from '../../cli/runner/types'
 
-type Discovery = { links: string[]; search: { complete?: boolean } | null } | { refusal: CommandResult }
+type Discovery = { links: string[]; search: { complete?: boolean; stopped?: string } | null } | { refusal: CommandResult }
 type Scrape = {
   discover: () => Promise<Discovery>
   extract: (discovery: Exclude<Discovery, { refusal: CommandResult }>) => CommandResult | Promise<CommandResult>

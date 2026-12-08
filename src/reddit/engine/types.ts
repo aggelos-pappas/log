@@ -11,6 +11,7 @@ export interface RedditBridgeRequest {
   proxy?: string | null;
   query?: string;
   limit?: number;
+  keepPartial?: boolean;
   subreddit?: string;
   days?: number;
   maxPages?: number;

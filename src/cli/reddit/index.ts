@@ -8,6 +8,7 @@ import { guardSend } from "../../inbox/claims/index.ts";
 import type { SendGuard } from "../../inbox/claims/index.ts";
 import { confirmAnswer, rethrowFailure, runAction } from "../../platformKit/action/index.ts";
 import type { PlatformEngineRun } from "../../platformKit/session/index.ts";
+import { saveResearchEvidence } from "../../research/analysis/evidenceStore.ts";
 
 export const REDDIT_SESSION_USAGE = [
   "Usage: log reddit session check --account <accountName> [--json]",
@@ -69,7 +70,7 @@ export const REDDIT_READ_USAGE = [
   "Usage: log reddit read subreddits --account <accountName> --query <words> [--json]",
   "       log reddit read posts --account <accountName> --subreddit <name> [--days <n>] [--linksTo <host>] [--json]",
   "       log reddit read home --account <accountName> [--json]",
-  "       log reddit read post --account <accountName> --url <permalink> [--limit <n>] [--json]",
+  "       log reddit read post --account <accountName> --url <permalink> [--limit <n>] [--evidence] [--json]",
   "Reads Reddit through the account's direct-API engine (no browser), paced as reads. Sends nothing.",
   "home is the account's home feed, one page. post is one post with its comments (--limit, default 50), each comment with the id log reddit reply takes to answer it.",
   "subreddits finds communities by words. posts reads a subreddit's newest posts back --days (default 7), each with every link in it;",
@@ -116,6 +117,7 @@ export const REDDIT_READ_INPUT: CommandInput = {
         REDDIT_ACCOUNT_FLAG,
         { name: "url", kind: "string", required: true, description: "The post's link (its permalink)" },
         { name: "limit", kind: "integer", min: 1, max: 500, description: "How many comments, default 50, at most 500" },
+        { name: "evidence", kind: "boolean", description: "Store the thread privately and return a research evidence reference" },
         JSON_FLAG,
       ],
     },
@@ -186,7 +188,7 @@ export const redditReadCommand: Command = {
     const parsed = parseArgs(argv, parserSpecOf(REDDIT_READ_INPUT));
     if (!parsed.ok) return refuseInput("reddit read", parsed.error, REDDIT_READ_USAGE);
     const form = parsed.positionals[0];
-    if (!["subreddits", "posts", "home", "post"].includes(form ?? "") || parsed.positionals.length > 1) return { code: 1, stderr: `log reddit read: give subreddits, posts, home or post\n${REDDIT_READ_USAGE}` };
+    if (!["subreddits", "posts", "home", "post"].includes(form ?? "") || parsed.positionals.length > 1) return refuseInput("reddit read", "Choose subreddits, posts, home or post", REDDIT_READ_USAGE);
     const ref = parsed.flags["account"];
     if (typeof ref !== "string") return { code: 1, error: "inputInvalid", stderr: `log reddit read: --account is needed\n${REDDIT_READ_USAGE}` };
     const json = Boolean(parsed.flags["json"]);
@@ -223,9 +225,22 @@ export const redditReadCommand: Command = {
         if (typeof url !== "string" || !url.trim()) return { code: 1, error: "inputInvalid", stderr: `log reddit read post: --url is needed\n${REDDIT_READ_USAGE}` };
         const limit = numberOf(parsed, "limit") ?? 50;
         context.err(`${account.accountName}: reading ${url} and its comments`);
-        const run = context.directReddit(account, { action: "post", url, limit });
+        const evidence = Boolean(parsed.flags.evidence);
+        const run = context.directReddit(account, { action: "post", url, limit, ...(evidence ? { keepPartial: true } : {}) });
         for (const line of await recordRedditSession(context.accounts, account, run, now)) context.err(line);
         const answer = run.answer as typeof run.answer & { post?: RedditPost; comments?: RedditThreadComment[] };
+        if (evidence) {
+          const comments = answer.comments ?? [];
+          const post = answer.post;
+          const complete = Boolean(answer.ok && post && new Set(comments.map(comment => comment.id)).size >= post.comments);
+          const stopped = !answer.ok ? answer.code ?? "threadRefused" : complete ? "threadObserved" : "commentsPartial";
+          const saved = saveResearchEvidence({
+            platform: "reddit", query: "", requestedLimit: 1, commentLimit: limit, collectedAt: now.toISOString(),
+            collected: post ? 1 : 0, threadsRead: post ? 1 : 0, complete, stopped,
+            ...(!answer.ok ? { failures: [{ url, code: stopped }] } : {}),
+          }, post ? [{ platform: "reddit", post, comments, ok: answer.ok, stopped }] : []);
+          return { code: answer.ok && post ? 0 : 1, stdout: JSON.stringify(saved), ...(!answer.ok ? { stderr: stopped } : {}) };
+        }
         if (!answer.ok || !answer.post) return { code: 1, stderr: `log reddit read post: ${answer.code}: ${answer.detail ?? ""}` };
         const comments = answer.comments ?? [];
         if (json) return { code: 0, stdout: JSON.stringify({ platform: "reddit", account: account.accountName, post: answer.post, comments }, null, 2) };

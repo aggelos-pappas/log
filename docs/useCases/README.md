@@ -4,6 +4,7 @@ What log-cli is built to do, one page each, by platform. Each page gives the ide
 
 | Platform | Use case | What it does |
 | --- | --- | --- |
+| Research | [Gather and analyze TikTok and Reddit evidence](research/citedBrief.md) | collects public source material, ranks stories and gives a cited brief with coverage |
 | X | [All X use cases, and the parts they share](twitter/README.md) | start here for anything on X: the queue, the rules, and how to run a page from a fresh context |
 | X | [Recruiting on X with a reply queue](twitter/recruiting.md) | finds people posting that they want work, replies to each in their language, sent slowly after you approve |
 | X | [Replying to everyone posting about one topic](twitter/topicReplies.md) | one reply per person about their own post, backed by facts you can stand behind |

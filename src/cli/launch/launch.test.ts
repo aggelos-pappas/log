@@ -140,7 +140,7 @@ describe("runLaunch: start here", () => {
     const delegated = recordRuns();
     const { context, out } = capture();
     expect((await runLaunch(context, [])).code).toBe(0);
-    expect(offered[1]).toEqual(["twitter", "linkedin", "slack", "reddit", "discord", "instagram", "facebook"]);
+    expect(offered[1]).toEqual(["facebook", "twitter", "reddit", "discord", "linkedin", "slack", "instagram", "tiktok"]);
     expect(delegated).toEqual([["cookies", "save", "--account", "someHandle"]]);
     expect(out.join("\n")).toContain("auth_token, ct0 and twid");
     expect(calls).toEqual(["intro", "select", "select", "text", "outro"]);
@@ -223,7 +223,7 @@ describe("log launch --setup", () => {
     const delegated = recordRuns();
     const { context, out } = capture();
     expect((await runLaunch(context, ["--setup"])).code).toBe(0);
-    expect(offered[0]).toEqual(["twitter", "linkedin", "slack", "reddit", "discord", "instagram", "facebook"]);
+    expect(offered[0]).toEqual(["facebook", "twitter", "reddit", "discord", "linkedin", "slack", "instagram", "tiktok"]);
     expect(offered[1]).toEqual(["treg", "memelord", "inworld", "fishAudio"]);
     expect(delegated).toEqual([["cookies", "save", "--account", "someHandle"]]);
     expect(opened).toEqual(["https://treg.to/?ref=matthewdonse-aebsh", "https://www.memelord.com/sign-up?ref=kfwut9wc", "https://www.memelord.com/settings/developer"]);
