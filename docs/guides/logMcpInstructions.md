@@ -57,7 +57,7 @@ With no prompt hook, getGuide({ ask }) routes the owner's words to the one that 
 | `getGuide({ useCase: "people/bots" })` | Bots |
 | `getGuide({ useCase: "people/facts" })` | Person facts |
 | `getGuide({ useCase: "reddit/contributorMaxxing" })` | Contributor maxxing: builders by what they share |
-| `getGuide({ useCase: "research/citedBrief" })` | Gather and analyze TikTok and Reddit evidence |
+| `getGuide({ useCase: "research/citedBrief" })` | Write a cited research brief from TikTok, Reddit and relevant app reviews |
 | `getGuide({ useCase: "slack/dmReply" })` | Reading and answering a Slack DM |
 | `getGuide({ useCase: "tiktok/post" })` | Posting a video on TikTok, and deleting it |
 | `getGuide({ useCase: "tiktok/videoResearch" })` | Researching public TikTok videos |
@@ -105,7 +105,7 @@ Each tool's description names its guide. Load it with `getGuide({ topic })` befo
 | Topic | What it covers |
 |---|---|
 | `logCatalog` | Finding and running any log command with three tools: logSearch by what you want done, logGet for its inputs and a call that works, logCall to run it |
-| `research` | Gather and analyze Reddit and TikTok evidence with the research/citedBrief use case |
+| `research` | Research a named app across its store reviews, Reddit and TikTok, or collect social evidence for a topic |
 | `accountBrowser` | An account's one browser on any platform: opening it through its gates, inspecting a page step by step, where every open browser is, the live view for signing in, AdsPower profiles and local accounts |
 | `sessions` | Whether each account's saved session still works, from the platform's own answer, with the next step to sign it back in |
 | `flows` | Recorded flows and the warm-up on any platform: a recording turned into steps that run in the account's open browser, each step checked against the call it must cause |

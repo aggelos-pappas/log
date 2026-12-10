@@ -342,11 +342,11 @@
     },
     {
       "name": "log-research-cited-brief",
-      "description": "Gather and analyze TikTok and Reddit evidence. A log play (docs/useCases/research/citedBrief.md): How the owner asks for it: \"research this\", \"gather and analyze\", \"search Reddit and TikTok\", \"search TikTok for 10 videos about , find relevant Reddit discussions, and give me a full analysis\"",
+      "description": "Write a cited research brief from TikTok, Reddit and relevant app reviews. A log play (docs/useCases/research/citedBrief.md): How the owner asks for it: \"research this company\", \"what are people saying about this topic\", \"research this app\", \"research the Moodle app\", \"what are people saying about this app\", \"research this\", \"gather and analyze\", \"search Reddit and TikTok\"",
       "files": [
         "SKILL.md"
       ],
-      "summary": "Gather and analyze TikTok and Reddit evidence"
+      "summary": "Write a cited research brief from TikTok, Reddit and relevant app reviews"
     },
     {
       "name": "log-slack-dm-reply",

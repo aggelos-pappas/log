@@ -1,0 +1,14 @@
+{
+  "name": "unistudents-app-research",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=20"},
+  "scripts": {
+    "research": "node cli.js"
+  },
+  "dependencies": {
+    "app-store-scraper": "0.18.0",
+    "google-play-scraper": "10.1.4"
+  }
+}
