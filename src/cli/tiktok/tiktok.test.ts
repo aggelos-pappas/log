@@ -30,13 +30,13 @@ async function run(argv: string[], engine?: PlatformEngineRun, store = fixture()
   return { code, out: out.join("\n"), err: err.join("\n"), calls, row };
 }
 
-test("query scrape checkpoints links and stops its Camoufox session before extraction", async () => {
+test("query scrape checkpoints links and leaves its Camoufox session open", async () => {
   const folder = mkdtempSync(join(tmpdir(), "tiktokHandoff"));
   const output = join(folder, "videos.json");
   const url = "https://www.tiktok.com/@creator/video/7676887069293153566";
   const previous = process.env.LOG_INSPECT_CURRENT;
   process.env.LOG_INSPECT_CURRENT = join(folder, "current.json");
-  const { writeCurrentInspect } = await import("../../browser/inspect/index.ts");
+  const { readCurrentInspect, writeCurrentInspect } = await import("../../browser/inspect/index.ts");
   const search = spyOn(tiktokSearchCommand, "run").mockImplementation(async () => ({ code: 0, stdout: JSON.stringify({ videos: [{url}] }) }));
   const events: string[] = [];
   try {
@@ -45,19 +45,19 @@ test("query scrape checkpoints links and stops its Camoufox session before extra
     Object.assign(accounts.rows.socialAccounts!.find(r => r.accountName === "tiktokOne")!, { browserDriver: "camoufox" });
     const result = await runCli(["tiktok", "scrape", "--query", "campus", "--live", "--account", "tiktokOne", "--output", output], {
       accounts, err: () => {}, out: () => {},
-      sendInspect: async (session, action) => {
-        expect(session.runDir).toBe(folder);
-        expect(JSON.parse(readFileSync(output, "utf8")).pending).toEqual([url]);
+      sendInspect: async (_session, action) => {
         events.push(action);
         return { ok: true, stopped: true };
       },
       directTiktok: (_account, spec) => {
+        expect(JSON.parse(readFileSync(output, "utf8")).pending).toEqual([url]);
         events.push("extract");
         return { answer: { ok: true, data: { id: spec.videoId } }, refreshed: null };
       },
     });
     expect(result).toBe(0);
-    expect(events).toEqual(["stop", "extract"]);
+    expect(events).toEqual(["extract"]);
+    expect(readCurrentInspect(undefined, "tiktokOne")?.runDir).toBe(folder);
   } finally {
     search.mockRestore();
     if (previous === undefined) delete process.env.LOG_INSPECT_CURRENT;

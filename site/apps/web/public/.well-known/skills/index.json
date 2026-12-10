@@ -342,7 +342,7 @@
     },
     {
       "name": "log-research-cited-brief",
-      "description": "Gather and analyze TikTok and Reddit evidence. A log play (docs/useCases/research/citedBrief.md): How the owner asks for it: \"research this\", \"gather and analyze\", \"search Reddit and TikTok\", \"search TikTok for 10 videos about UniStudents, find relevant Reddit discussions, and give me a full analysis\"",
+      "description": "Gather and analyze TikTok and Reddit evidence. A log play (docs/useCases/research/citedBrief.md): How the owner asks for it: \"research this\", \"gather and analyze\", \"search Reddit and TikTok\", \"search TikTok for 10 videos about , find relevant Reddit discussions, and give me a full analysis\"",
       "files": [
         "SKILL.md"
       ],

@@ -1,5 +1,3 @@
-import { readCurrentInspect } from '../../browser/inspect/index'
-import { browserFor } from '../../browser/driver/index'
 import { readFileSync } from 'node:fs'
 import { fetchDetails, videoId, saveExport } from '../../tiktok/details/index'
 import { runScrape } from '../../tiktok/details/machine'
@@ -62,8 +60,6 @@ export const tiktokScrapeCommand: Command = {
       if (!gate.ok) return refuseGated('tiktok scrape', gate, 'accountNotUsable')
       if (!context.directTiktok) return refuseInput('tiktok scrape', 'The TikTok detail engine is not wired in this context')
       const saved = parsed.flags.resume ? JSON.parse(readFileSync(output!, 'utf8')) : null
-      const discoverySession = query && !parsed.flags.resume && browserFor(account).driver === 'camoufox'
-        ? readCurrentInspect(undefined, account.accountName) : null
       return await runScrape({
         async discover() {
           let search: any = null
@@ -125,14 +121,6 @@ export const tiktokScrapeCommand: Command = {
             if (creator && v.recentVideos && !retryIds.has(String(v.id))) knownCreators.add(creator)
           }
           persist()
-          if (links.length && discoverySession) {
-            try {
-              const reply = await context.sendInspect(discoverySession, 'stop', [], 10_000)
-              context.err(reply?.stopped ? 'Discovery complete. Camoufox acknowledged shutdown; extracting saved links.' : 'Camoufox shutdown was not confirmed; continuing extraction.')
-            } catch (error) {
-              context.err(`Camoufox shutdown failed; continuing extraction: ${error instanceof Error ? error.message : String(error)}`)
-            }
-          }
           for (const [index, url] of links.entries()) {
             if (mode !== 'competitor' && index > 0 && index % 30 === 0) {
               context.err(`${account.accountName}: pausing 30 seconds before video ${index + 1}/${links.length}`)

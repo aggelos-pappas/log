@@ -12,7 +12,7 @@ When the owner asks for one of these, follow its page step by step.
 
 | Use case | What it is | How the owner asks for it |
 |---|---|---|
-| `getGuide({ useCase: "research/citedBrief" })` | Gather and analyze TikTok and Reddit evidence | "research this", "gather and analyze", "search Reddit and TikTok", "search TikTok for 10 videos about UniStudents, find relevant Reddit discussions, and give me a full analysis" |
+| `getGuide({ useCase: "research/citedBrief" })` | Gather and analyze TikTok and Reddit evidence | "research this", "gather and analyze", "search Reddit and TikTok", "search TikTok for 10 videos about , find relevant Reddit discussions, and give me a full analysis" |
 
 ## The tools in this guide
 

@@ -10,7 +10,7 @@ When the owner asks for one of these, follow its page step by step.
 
 | Use case | What it is | How the owner asks for it |
 |---|---|---|
-| `getGuide({ useCase: "research/citedBrief" })` | Gather and analyze TikTok and Reddit evidence | "research this", "gather and analyze", "search Reddit and TikTok", "search TikTok for 10 videos about UniStudents, find relevant Reddit discussions, and give me a full analysis" |
+| `getGuide({ useCase: "research/citedBrief" })` | Gather and analyze TikTok and Reddit evidence | "research this", "gather and analyze", "search Reddit and TikTok", "search TikTok for 10 videos about , find relevant Reddit discussions, and give me a full analysis" |
 | `getGuide({ useCase: "tiktok/post" })` | Posting a video on TikTok, and deleting it | "post this on tiktok", "put the video on tiktok", "post it to tiktok with this caption", "delete that tiktok", "take the tiktok down" |
 | `getGuide({ useCase: "tiktok/videoResearch" })` | Researching public TikTok videos | "find TikTok profiles", "export videos with this hashtag", "search TikTok for this query" |
 

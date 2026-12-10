@@ -32,7 +32,7 @@ For example, after opening the saved account browser, call `tiktokScrapeLive({ a
 
 In profiles mode, `limit` caps seed videos. It does not set a profile count. Report how many distinct creators the export contains.
 
-Use the open account browser. A single canonical URL needs only the internal engine. Search accepts a literal leading hash; it does not guarantee every returned video carries that exact hashtag. Check the extracted hashtags when exact membership matters. Limit is 1–100 videos and pages is 1–10 browser batches. Detail objects preserve the upstream extractor format, including string IDs, nested media and nulls.
+Reuse the open account browser for later queries. Log keeps it open during and after the export. A single canonical URL needs only the internal engine. Search accepts a literal leading hash; it does not guarantee every returned video carries that exact hashtag. Check the extracted hashtags when exact membership matters. Limit is 1–100 videos and pages is 1–10 browser batches. Detail objects preserve the upstream extractor format, including string IDs, nested media and nulls.
 
 No localhost extractor service is needed. Stop on a refusal, checkpoint, cooldown or rate limit. Preserve partial exports and pending links; do not retry through another identity or provider. Raw session evidence stays in the private runtime.
 

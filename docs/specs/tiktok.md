@@ -14,6 +14,8 @@ TikTok account sessions and recorded browser video search. Rules 83, 117 and 123
 
 Checked by: code, schema-preservation checks and live bundled extraction
 
+The [scrape command](../../src/cli/tiktok/scrape.ts) keeps the account browser open during and after detail extraction so later queries can reuse the same session.
+
 Broad mode exports top-level comments. Competitor mode also follows reply cursors and nests normalized replies under each parent. On the 1,001st distinct comment or reply for a video, extraction stops with `videoCommentLimitReached` and retains the first 1,000. A failed comment or reply request retains the video and collected comments and records the link as a failure with incomplete coverage.
 
 Profiles mode requires a query and records the four latest available videos under `recentVideos` on the first seed from each creator. A blank signed creator-posts response is retried once on the same session before the unsigned creator list request. A creator-specific refusal is recorded on the seed. An account refusal still stops extraction.
