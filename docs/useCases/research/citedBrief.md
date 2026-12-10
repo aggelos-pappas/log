@@ -1,6 +1,6 @@
-# Write a cited research brief from TikTok, Reddit and relevant app reviews
+# Write a cited research brief
 
-How the owner asks for it: "research this company", "what are people saying about this topic", "research this app", "research the Moodle app", "what are people saying about this app", "research this", "gather and analyze", "search Reddit and TikTok"
+How the owner asks for it: "research this company", "research this app", "research this topic", "search Reddit and TikTok"
 
 ## The steps
 

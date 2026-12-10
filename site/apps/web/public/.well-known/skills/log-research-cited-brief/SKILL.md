@@ -1,18 +1,18 @@
 ---
 name: log-research-cited-brief
-description: "Write a cited research brief from TikTok, Reddit and relevant app reviews. A log play (docs/useCases/research/citedBrief.md): How the owner asks for it: \"research this company\", \"what are people saying about this topic\", \"research this app\", \"research the Moodle app\", \"what are people saying about this app\", \"research this\", \"gather and analyze\", \"search Reddit and TikTok\""
-when_to_use: "Use when the owner asks for this, in words like: \"research this company\", \"what are people saying about this topic\", \"research this app\", \"research the Moodle app\", \"what are people saying about this app\", \"research this\", \"gather and analyze\", \"search Reddit and TikTok\""
+description: "Write a cited research brief. A log play (docs/useCases/research/citedBrief.md): How the owner asks for it: \"research this company\", \"research this app\", \"research this topic\", \"search Reddit and TikTok\""
+when_to_use: "Use when the owner asks for this, in words like: \"research this company\", \"research this app\", \"research this topic\", \"search Reddit and TikTok\""
 metadata:
-  summary: "Write a cited research brief from TikTok, Reddit and relevant app reviews"
+  summary: "Write a cited research brief"
 ---
 
-# Write a cited research brief from TikTok, Reddit and relevant app reviews
+# Write a cited research brief
 
 This is the log play `research/citedBrief`. Before anything else, call the log MCP tool `getGuide({ useCase: "research/citedBrief" })`: it returns this page and makes it the session's play, so every log tool's answer says which step you are on and a send with no play loaded is refused (rules 157, 158). Then follow the steps in order.
 
 Draft every message from that person's own thread and the owner's real replies (`voice` with no text, `search`), never from memory, and never send two that read alike (`sameAsSent`).
 
-How the owner asks for it: "research this company", "what are people saying about this topic", "research this app", "research the Moodle app", "what are people saying about this app", "research this", "gather and analyze", "search Reddit and TikTok"
+How the owner asks for it: "research this company", "research this app", "research this topic", "search Reddit and TikTok"
 
 ## The steps
 
