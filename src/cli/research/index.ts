@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { collectAppReviews } from "../../research/appReviews/index.ts";
 import { analyzeResearch } from "../../research/analysis/index.ts";
 import { normalizeExport } from "../../research/analysis/normalize.ts";
 import { readResearchEvidence } from "../../research/analysis/evidenceStore.ts";
@@ -9,6 +10,7 @@ import type { Command, CommandInput } from "../runner/types.ts";
 const usage = [
   "Usage: log research analyze --topic <text> --from <YYYY-MM-DD> --to <YYYY-MM-DD> --input <file.json> [--input <file.json>]",
   "       log research analyze evidence --topic <text> --from <YYYY-MM-DD> --to <YYYY-MM-DD> --evidenceRef <id> [--evidenceRef <id>] [--section <stories|coverage|evidence>] [--storyId <id>] [--offset <n>]",
+  "       log research app reviews --topic <app> --from <YYYY-MM-DD> --to <YYYY-MM-DD> --country <cc> --language <ll> [--appStoreId <id>] [--googlePlayId <id>]",
 ].join("\n");
 
 const windowFlags = [
@@ -25,7 +27,7 @@ const input: CommandInput = { forms: [{
     { name: "input", kind: "list", required: true, whole: true, description: "Saved JSON path, repeat for each export" },
   ],
 }, {
-  words: ["analyze", "evidence"], summary: "Research, gather and analyze Reddit and TikTok evidence for a cited synthesis", positionals: [],
+  words: ["analyze", "evidence"], summary: "Analyze App Store, Google Play, Reddit and TikTok research evidence for a cited synthesis", positionals: [],
   flags: [
     ...windowFlags,
     { name: "evidenceRef", kind: "list", required: true, whole: true, description: "Workspace references from the researchBrief use case collectors, including partial results" },
@@ -33,6 +35,18 @@ const input: CommandInput = { forms: [{
     { name: "storyId", kind: "string", description: "Ranked story ID, required for the evidence section" },
     { name: "offset", kind: "integer", min: 0, description: "Use nextOffset to continue reading the current section" },
   ],
+}, {
+  words: ["app", "reviews"], summary: "Collect public App Store and Google Play reviews for a specific app", positionals: [],
+  flags: [
+    { ...windowFlags[0], description: "Verified app name used for the research brief" },
+    { ...windowFlags[1], format: "date" },
+    { ...windowFlags[2], format: "date" },
+    { name: "country", kind: "string", required: true, pattern: "^[a-z]{2}$", description: "Two-letter lowercase storefront country" },
+    { name: "language", kind: "string", required: true, pattern: "^[a-z]{2}$", description: "Two-letter lowercase language" },
+    { name: "appStoreId", kind: "string", pattern: "^[1-9][0-9]*$", description: "Verified numeric ID from the app's App Store listing" },
+    { name: "googlePlayId", kind: "string", pattern: "^[\\w-]+(?:\\.[\\w-]+)+$", description: "Verified Android package ID from the app's Google Play listing" },
+  ],
+  groups: [{ rule: "atLeastOne", names: ["appStoreId", "googlePlayId"] }],
 }] };
 
 function researchPage(
@@ -85,14 +99,31 @@ function researchPage(
 }
 
 export const researchCommand: Command = {
-  name: "research", platform: "any", effect: "read", usage, input,
+  name: "research", platform: "any", effect: "read", usage, input, longRunning: true,
   args: "analyze --topic <text> --from <day> --to <day> --input <file.json>",
-  summary: "Search Reddit and TikTok through the researchBrief workflow and rank collected evidence",
+  summary: "Gather app reviews and social evidence through the researchBrief workflow",
   async run(context, argv) {
-    if (argv[0] !== "analyze") return refuseInput("research", "Expected analyze", usage);
     const parsed = parseArgs(argv, parserSpecOf(input));
-    if (!parsed.ok) return refuseInput("research analyze", parsed.error, usage);
+    if (!parsed.ok) return refuseInput("research", parsed.error, usage);
     const { topic, from, to, input: paths } = parsed.values;
+    if (parsed.positionals.join(" ") === "app reviews") {
+      const { country, language, appStoreId, googlePlayId } = parsed.values;
+      if (typeof topic !== "string" || typeof from !== "string" || typeof to !== "string" ||
+          typeof country !== "string" || typeof language !== "string") {
+        return refuseInput("research app reviews", "Supply the app name, storefront, language and date window", usage);
+      }
+      try {
+        const result = await collectAppReviews({
+          topic, from, to, country, language,
+          appStoreId: typeof appStoreId === "string" ? appStoreId : undefined,
+          googlePlayId: typeof googlePlayId === "string" ? googlePlayId : undefined,
+        }, context.err, context.cancelled);
+        return { code: 0, stdout: JSON.stringify(result) };
+      } catch (error) {
+        return refuseInput("research app reviews", error instanceof Error ? error.message : String(error), usage);
+      }
+    }
+    if (argv[0] !== "analyze") return refuseInput("research", "Expected analyze or app reviews", usage);
     if (parsed.positionals[1] === "evidence") {
       const { evidenceRef, section = "stories", storyId } = parsed.values;
       const offset = numberOf(parsed, "offset") ?? 0;

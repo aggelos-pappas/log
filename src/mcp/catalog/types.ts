@@ -1,4 +1,4 @@
-import type { Command, InputForm, ToolEffect } from "../../cli/runner/types.ts";
+import type { Command, InputForm, ToolEffect, ValueFormat } from "../../cli/runner/types.ts";
 
 export const SEARCH_TOOL = "logSearch";
 export const GET_TOOL = "logGet";
@@ -18,6 +18,7 @@ export interface CatalogInput {
   note: string;
   values: readonly string[];
   positional: boolean;
+  format?: ValueFormat;
 }
 
 export interface CatalogEntry {

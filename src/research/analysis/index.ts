@@ -83,7 +83,10 @@ export function analyzeResearch(topic: string, from: string, to: string, exports
     if (!(ms >= start && ms < end)) return [];
     const direct = relevance(item.citationId);
     const linked = [...(shares.get(item.rootId) ?? []), ...(sharedBy.get(item.rootId) ?? [])];
-    const context = Math.max(0, ...[item.rootId, ...linked].filter(id => id !== item.citationId).map(relevance));
+    const appRelevance = item.kind === "review" ? Math.max(0, ...item.provenance.map(source =>
+      overlap(query, terms(source.query ?? "")) / query.size,
+    )) : 0;
+    const context = Math.max(appRelevance, ...[item.rootId, ...linked].filter(id => id !== item.citationId).map(relevance));
     const audience = item.kind === "reply" || item.kind === "comment";
     const match = Math.max(direct, (audience ? 0.6 : 0.75) * context);
     if (!match || (audience && !owned.get(item.citationId)?.size)) return [];
@@ -109,6 +112,7 @@ export function analyzeResearch(topic: string, from: string, to: string, exports
     coverage: {
       observations: exports.flatMap(source => source.coverage), uniqueEvidence: items.size, rankedEvidence: scored.length,
       tiktokVideos: counts("tiktok", "video"), redditPosts: counts("reddit", "post"),
+      appStoreReviews: counts("appStore", "review"), googlePlayReviews: counts("googlePlay", "review"),
     },
     stories,
   };

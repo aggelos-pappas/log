@@ -1,11 +1,11 @@
 ---
 name: researchbrief
-description: Write a cited research brief from saved Reddit and TikTok evidence.
+description: Write a cited brief for an app, company or other topic using TikTok and Reddit. Add store reviews when a specific app is in scope.
 ---
 
 # Research brief from collected evidence
 
-For MCP, load `getGuide({ useCase: "research/citedBrief" })`. That play collects evidence through saved accounts, then runs the shared analyzer using private workspace references. Check the coverage section and page through the ranked stories and their evidence as needed.
+Load `getGuide({ useCase: "research/citedBrief" })`. Search TikTok and Reddit unless the user narrows the sources. Collect store reviews only for a specific app in scope, after verifying its listings. Analyze the collected workspace references together and report coverage by source.
 
 Run `log research analyze` with the subject, inclusive UTC dates and saved exports. See the [research spec and example](../../docs/specs/research.md).
 

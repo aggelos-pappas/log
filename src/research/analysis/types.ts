@@ -1,5 +1,6 @@
-export type Platform = "reddit" | "tiktok";
-export type Kind = "post" | "video" | "comment" | "reply";
+export type AppStore = "appStore" | "googlePlay";
+export type Platform = "reddit" | "tiktok" | AppStore;
+export type Kind = "post" | "video" | "comment" | "reply" | "review";
 export type CoverageState = "observed" | "observedEmpty" | "partial" | "unavailable" | "unknown";
 
 export interface Provenance {
@@ -24,6 +25,7 @@ export interface Evidence {
   date?: string;
   author?: string;
   authorId?: string;
+  rating?: number;
   community?: string;
   engagement: Record<string, number>;
   entities: string[];

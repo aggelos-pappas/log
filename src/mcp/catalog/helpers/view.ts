@@ -76,7 +76,7 @@ export function renderGet(entry: CatalogEntry): string {
     ...(entry.liveTool ? [`live: ${callLine(entry, inputs, true)}`] : []),
     `cli: ${cliExample(entry, inputs)}`,
     ...(guide ? [`guide: ${guide} before first using it`] : []),
-    ...(entry.id === "research.analyze.evidence" ? ['workflow: getGuide({ useCase: "research/citedBrief" }) for collection, analysis and synthesis'] : []),
+    ...(["research.app.reviews", "research.analyze.evidence"].includes(entry.id) ? ['workflow: getGuide({ useCase: "research/citedBrief" }) for collection, analysis and synthesis'] : []),
     `rules: ${rulesLine(commandKey(entry.command)).replace(/^AGENTS\.md \(log:\/\/agents\): /, "")}`,
     ...helpLines([callLine(entry, inputs), ...(guide ? [guide] : [])]),
   ].join("\n");

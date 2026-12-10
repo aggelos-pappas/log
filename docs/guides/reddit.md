@@ -11,7 +11,7 @@ When the owner asks for one of these, follow its page step by step.
 | Use case | What it is | How the owner asks for it |
 |---|---|---|
 | `getGuide({ useCase: "reddit/contributorMaxxing" })` | Contributor maxxing: builders by what they share | "contributormaxxing", "find contributors", "find talented people who are out there who are interested in the same things that we're interested in", "use our reddit to load up gotomarketengineering", "find people who are posting on github inside of that subreddit", "find me all of the best githubs that have been posted in the past 7 days" |
-| `getGuide({ useCase: "research/citedBrief" })` | Gather and analyze TikTok and Reddit evidence | "research this", "gather and analyze", "search Reddit and TikTok", "search TikTok for 10 videos about , find relevant Reddit discussions, and give me a full analysis" |
+| `getGuide({ useCase: "research/citedBrief" })` | Write a cited research brief | "research this company", "research this app", "research this topic", "search Reddit and TikTok" |
 
 ## The tools in this guide
 

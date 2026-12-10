@@ -191,5 +191,26 @@ export function normalizeExport(value: unknown, input: string): ExportEvidence {
   const data = Object.keys(row(envelope.answer)).length ? row(envelope.answer) : envelope;
   if (data.platform === "reddit" || data.post || Array.isArray(data.posts)) return reddit(data, input);
   if (Array.isArray(data.videos)) return tiktok(data, input);
-  throw Error("Expected a Reddit post/listing or a TikTok video export");
+  if (data.platform === "appStore" || data.platform === "googlePlay") {
+    const appId = nativeId(data.appId);
+    if (!appId || !Array.isArray(data.reviews)) throw Error("Store evidence requires an app ID and review rows");
+    const out = makeExport(input, data.platform);
+    const reviews = rows(data.reviews);
+    out.record("items", reviews.length, data.complete === true ? observed(reviews.length) : reviews.length ? "partial" : "unavailable",
+      str(data.stopReason) ?? "Store collection completeness is unknown");
+    for (const review of reviews) {
+      const id = nativeId(review.id);
+      const text = str(review.text);
+      if (!id || !text) continue;
+      const citationId = `${data.platform}:review:${appId}:${id}`;
+      out.add({
+        citationId, nativeId: id, rootId: citationId, kind: "review", text, title: str(review.title),
+        date: date(review.date), url: str(review.url) ?? str(data.listingUrl),
+        rating: typeof review.score === "number" && review.score >= 1 && review.score <= 5 ? review.score : undefined,
+        engagement: {},
+      }, { discovery: "verifiedAppListing", query: str(data.appName) });
+    }
+    return out;
+  }
+  throw Error("Expected Reddit, TikTok, App Store or Google Play evidence");
 }

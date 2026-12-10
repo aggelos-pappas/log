@@ -15,6 +15,18 @@ interface Collection {
   discoveryStopped?: string;
   commentLimit?: number;
   threadsRead?: number;
+  storefront?: {
+    country: string;
+    language: string;
+    from: string;
+    to: string;
+    listingUrl?: string;
+    listingStatus: string;
+    reviewStatus: string;
+    ratings?: number;
+    ratingAverage?: number;
+    ratingHistogram?: Record<string, number>;
+  };
 }
 
 interface EvidenceBatch {

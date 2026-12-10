@@ -109,6 +109,8 @@ export function searchCatalog(entries: readonly CatalogEntry[], query: string, l
   const words = queryWords(query);
   const docs = entries.map(docOf);
   const platforms = words.map(platformOfWord).filter((p): p is string => p !== null);
+  const appReviewsRequest = words.some(word => word === "review" || word === "reviews") &&
+    words.some(word => word === "app" || word === "store" || word === "play");
   const researchRequest = words.includes("research") || (words.includes("gather") && words.includes("analyze")) ||
     (platforms.includes("reddit") && platforms.includes("tiktok") && words.includes("search"));
   const terms = words.filter((w) => !PLATFORM_WORDS.has(w) && !NOT_A_JOB.has(w));
@@ -137,7 +139,8 @@ export function searchCatalog(entries: readonly CatalogEntry[], query: string, l
     .filter((h) => onPlatform(h) && h.score > 0 && (h.matched.length > 0 || terms.length === 0))
     .sort((a, b) => b.matched.length - a.matched.length || Number(Boolean(a.entry.terminalOnly)) - Number(Boolean(b.entry.terminalOnly)) || (who ? Number(b.entry.effect === "read") - Number(a.entry.effect === "read") : 0) || b.score - a.score || a.entry.id.localeCompare(b.entry.id));
   const most = ranked.filter((h) => h.matched.length * 2 >= terms.length);
-  const research = researchRequest && scored.find(hit => hit.entry.id === "research.analyze.evidence");
+  const researchId = appReviewsRequest ? "research.app.reviews" : researchRequest ? "research.analyze.evidence" : null;
+  const research = researchId && scored.find(hit => hit.entry.id === researchId);
   if (research) {
     const hits = [research, ...most.filter(hit => hit.entry !== research.entry)].slice(0, limit);
     return { query, verdict: research.missed.length ? "closest" : "strong", hits: byCapability(hits), near: [] };

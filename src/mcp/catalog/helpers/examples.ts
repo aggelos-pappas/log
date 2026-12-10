@@ -34,6 +34,10 @@ const BY_NAME: Readonly<Record<string, string>> = {
   workspace: "example",
   list: "exampleList",
   topic: "logMcpInstructions",
+  country: "us",
+  language: "en",
+  appStoreId: "123456789",
+  googlePlayId: "com.example.app",
 };
 
 const PLACEHOLDER = /^<([^>]+)>$/;
@@ -45,6 +49,10 @@ export function exampleValue(input: CatalogInput): unknown {
   if (input.type === "pairs") return { key: "value" };
   if (input.type === "list") return [BY_NAME[input.name] ?? "value"];
   if (input.values.length) return input.values[0];
+  if (input.format === "date") return "2026-11-01";
+  if (input.format === "dateOrSpan") return "7d";
+  if (input.format === "time") return "2026-11-01T09:00:00Z";
+  if (input.format === "jsonObject") return "{}";
   return BY_NAME[input.name] ?? `example${input.name[0].toUpperCase()}${input.name.slice(1)}`;
 }
 
