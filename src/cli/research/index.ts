@@ -4,7 +4,7 @@ import { analyzeResearch } from "../../research/analysis/index.ts";
 import { normalizeExport } from "../../research/analysis/normalize.ts";
 import { readResearchEvidence } from "../../research/analysis/evidenceStore.ts";
 import type { Coverage } from "../../research/analysis/types.ts";
-import { numberOf, parseArgs, parserSpecOf, refuseInput } from "../runner/helpers/index.ts";
+import { numberOf, parseArgs, parserSpecOf, refuseGated, refuseInput } from "../runner/helpers/index.ts";
 import type { Command, CommandInput } from "../runner/types.ts";
 import { readCurrentInspect } from "../../browser/inspect/index.ts";
 import { findTiktokAccount, tiktokGate } from "../../tiktok/account/session/index.ts";
@@ -122,7 +122,7 @@ async function marketCommand(context: Parameters<Command["run"]>[0], form: strin
       async collectTiktok(name, term, count) {
         const account = await findTiktokAccount(context.accounts, name);
         const gate = tiktokGate(account);
-        if (!gate.ok) return { code: 1, stderr: gate.code };
+        if (!gate.ok) return refuseGated("research market run", gate, "accountNotUsable");
         if (!readCurrentInspect(undefined, account.accountName)) {
           const opened = await inspectCommand.run(context, ["start", "--account", account.accountName, "--detach", "--goal", "Collect TikTok market discussion"]);
           if (opened.code !== 0 || context.cancelled?.()) return opened;

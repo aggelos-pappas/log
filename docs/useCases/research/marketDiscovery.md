@@ -25,7 +25,7 @@ log research market plan --country de --sector higherEducation --language de --m
 <!-- stepsDiagram: written by `bun run docs:build` from the steps table below, not edited by hand -->
 ```mermaid
 flowchart TD
-  s0["1. Define the market, workflows and primary window<br/><i>logSearch, logGet, researchMarketPlan, researchMarketRunLive, jobStatus</i>"]
+  s0["1. Define the market, workflows and primary window<br/><i>logSearch, logGet, researchMarketPlan, researchMarketRun, researchMarketRunLive, jobStatus</i>"]
   s1["2. Map higher education and verify platform use<br/><i>Public web research</i>"]
   s2["3. Discover tools on Reddit, the public web and in local app stores<br/><i>redditReadPosts, redditSearchLive, redditReadPost, researchMarketSearch, jobStatus</i>"]
   s3["4. Research each shortlisted tool by name<br/><i>redditSearchLive, redditReadPost, tiktokScrapeLive, researchMarketSearch, jobStatus</i>"]
@@ -41,7 +41,7 @@ flowchart TD
 
 | # | Step | Tool | Done when |
 | --- | --- | --- | --- |
-| 1 | Define the market, workflows and primary window | `logSearch`, `logGet`, `researchMarketPlan`, `researchMarketRunLive`, `jobStatus` | Record the country, languages, UTC dates and source targets. Run discovery or follow the manual steps below. |
+| 1 | Define the market, workflows and primary window | `logSearch`, `logGet`, `researchMarketPlan`, `researchMarketRun`, `researchMarketRunLive`, `jobStatus` | Record the country, languages, UTC dates and source targets. Run discovery or follow the manual steps below. |
 | 2 | Map higher education and verify platform use | Public web research | Read the registry and university service pages. Record the institutions checked, searches and gaps. |
 | 3 | Discover tools on Reddit, the public web and in local app stores | `redditReadPosts`, `redditSearchLive`, `redditReadPost`, `researchMarketSearch`, `jobStatus`, public web search | Search student communities and local workflow terms. Retain named or linked candidates with discovery citations, including web tools and extensions. |
 | 4 | Research each shortlisted tool by name | `redditSearchLive`, `redditReadPost`, `tiktokScrapeLive`, `researchMarketSearch`, `jobStatus` | Search Reddit, TikTok and both storefronts for every shortlisted tool. Record source coverage, including refusals and unavailable sources. |
