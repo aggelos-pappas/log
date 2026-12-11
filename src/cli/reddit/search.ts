@@ -66,7 +66,7 @@ export const redditSearchCommand: Command = {
         let url = browserUrl;
         let document: SearchExchange | undefined;
         if (browserUrl.pathname === "/search/") {
-          document = log.entries.findLast(entry => {
+          document = log.entries.slice().reverse().find(entry => {
             const target = new URL(entry.request.url);
             return target.origin === browserUrl.origin && target.pathname === browserUrl.pathname
               && entry.response.status === 200 && entry.response.content.mimeType?.startsWith("text/html");
