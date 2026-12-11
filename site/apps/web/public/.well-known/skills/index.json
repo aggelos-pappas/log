@@ -349,6 +349,14 @@
       "summary": "Write a cited research brief"
     },
     {
+      "name": "log-research-market-discovery",
+      "description": "Discover a market. A log play (docs/useCases/research/marketDiscovery.md): How the owner asks for it: \"discover the higher education market in a country\", \"map university platforms and student apps\", \"do market research on higher education\"",
+      "files": [
+        "SKILL.md"
+      ],
+      "summary": "Discover a market"
+    },
+    {
       "name": "log-slack-dm-reply",
       "description": "Reading and answering a Slack DM. A log play (docs/useCases/slack/dmReply.md): Read what someone wrote to the account on Slack and answer it in the owner's voice, on the account's own session, with no browser.",
       "files": [

@@ -232,7 +232,7 @@ flowchart LR
   agent["Agent (Claude Code, Codex)"]
   owner["the owner, in a terminal"]
   shell["Bash / PowerShell / Monitor"]
-  mcp["MCP server log: 327 command tools + saved flows"]
+  mcp["MCP server log: 333 command tools + saved flows"]
   bin["bin/log.ts"]
   runCli["runCli: 148 commands (COMMANDS)"]
   live[("~/.logCli/mcp/day.log: the live log")]
@@ -438,7 +438,7 @@ Every command also takes `--proxyMs <ms>` (this run's proxy speed limit, rule 33
 | [`log tiktok delete`](#log-tiktok-delete) | Delete one of the account's own TikTok posts on the direct-API engine, with no browser; a dry run unless --live | `tiktok` first | `--account <accountName>` `--id <postId>` `[--approvedBy <who>]` `[--live]` `[--json]` | direct API only | none | `tiktokDelete`, `tiktokDeleteLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 73, 94, 30, 38, 39, 40, 41 |
 | [`log tiktok search`](#log-tiktok-search) | Search video links and card metadata in the open TikTok browser | `tiktok` first | `[--live]` `--account <name>` `--query <text or #hashtag>` `[--limit <integer>]` `[--pages <integer>]` `[--json]` | browser | none | terminal only: requires explicit browser input authorization in the terminal. | PreToolUse, PostToolUse · n/a | no | 8, 19, 26, 29, 35, 73, 94, 30, 38, 39, 40, 41 |
 | [`log tiktok scrape`](#log-tiktok-scrape) | Export video JSON | `tiktok` first | `[--live]` `--account <name>` `[--query <text>]` `[--url <link>]` `[--mode <mode>]` `[--limit <integer>]` `[--pages <integer>]` `[--output <file>]` `[--resume]` `[--json]` `[--evidence]` | browser | none | `tiktokScrape`, `tiktokScrapeLive` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 8, 19, 26, 29, 35, 73, 94, 30, 38, 39, 40, 41 |
-| [`log research`](#log-research) | Gather app reviews and social evidence through the researchBrief workflow | any (none) | `--topic <text>` `--from <YYYY-MM-DD>` `--to <YYYY-MM-DD>` `--input <file.json,…>` `--evidenceRef <id,…>` `[--section <stories|coverage|evidence>]` `[--storyId <id>]` `[--offset <integer 0..>]` `--country <cc>` `--language <ll>` `[--appStoreId <id>]` `[--googlePlayId <id>]` | none | none | `researchAnalyzeEvidence`, `researchAppReviews` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 30, 134, 158, 163, 172, 30, 38, 39, 40, 41 |
+| [`log research`](#log-research) | Gather app reviews and social evidence through the researchBrief workflow | any (none) | `--topic <text>` `--from <YYYY-MM-DD>` `--to <YYYY-MM-DD>` `--input <file.json,…>` `--evidenceRef <id,…>` `[--section <stories|coverage|evidence>]` `[--storyId <id>]` `[--offset <integer 0..>]` `--country <cc>` `[--language <ll>]` `[--appStoreId <id>]` `[--googlePlayId <id>]` `--sector <text>` `[--marketConfig <jsonObject>]` `[--discussionDays <integer 1..365>]` `[--shortlistLimit <integer 1..3>]` `[--storeResults <integer 0..90>]` `[--tiktokPosts <integer 0..100>]` `[--redditPosts <integer 0..100>]` `[--redditComments <integer 1..50>]` `[--tiktokAccount <name>]` `[--redditAccount <name>]` `[--live]` `--store <appStore|googlePlay>` `--query <text>` `[--limit <integer 1..30>]` `--inventory <json>` `--marketRef <id>` | none | none | `researchAnalyzeEvidence`, `researchAppReviews`, `researchMarketPlan`, `researchMarketRun`, `researchMarketRunLive`, `researchMarketSearch`, `researchMarketSave`, `researchMarketExport` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 30, 134, 158, 163, 172, 30, 38, 39, 40, 41 |
 
 ### Saved flows: MCP tools of their own (rule 31)
 
@@ -2790,12 +2790,18 @@ Exports details from the open browser or a video link. Modes: broad, profiles, c
 
 #### log research
 
-Gather app reviews and social evidence through the researchBrief workflow MCP tools: `researchAnalyzeEvidence`, `researchAppReviews`, one per form, with named fields.
+Gather app reviews and social evidence through the researchBrief workflow MCP tools: `researchAnalyzeEvidence`, `researchAppReviews`, `researchMarketPlan`, `researchMarketRun`, `researchMarketRunLive`, `researchMarketSearch`, `researchMarketSave`, `researchMarketExport`, one per form, with named fields.
 
 ```text
 log research analyze --topic <text> --from <YYYY-MM-DD> --to <YYYY-MM-DD> --input <file.json> [--input <file.json>]
 log research analyze evidence --topic <text> --from <YYYY-MM-DD> --to <YYYY-MM-DD> --evidenceRef <id> [--evidenceRef <id>] [--section <stories|coverage|evidence>] [--storyId <id>] [--offset <n>]
 log research app reviews --topic <app> --from <YYYY-MM-DD> --to <YYYY-MM-DD> --country <cc> --language <ll> [--appStoreId <id>] [--googlePlayId <id>]
+log research market plan --country <cc> --sector <text> [--language <ll>] [--marketConfig <json>]
+log research market run --country <cc> --sector <text> [--language <ll>] [--marketConfig <json>] [--discussionDays <n>] [--shortlistLimit <n>] [--storeResults <n>] [--tiktokPosts <n>] [--redditPosts <n>] [--redditComments <n>] [--tiktokAccount <name>] [--redditAccount <name>] [--live]
+log research market search --store <appStore|googlePlay> --query <text> --country <cc> [--language <ll>] [--limit <n>]
+log research market save --inventory <json>
+log research market export --marketRef <id> [--offset <byte>]
+log research market export full --marketRef <id>
 ```
 
 <!-- surface:end -->

@@ -6,17 +6,38 @@ import { readResearchEvidence } from "../../research/analysis/evidenceStore.ts";
 import type { Coverage } from "../../research/analysis/types.ts";
 import { numberOf, parseArgs, parserSpecOf, refuseInput } from "../runner/helpers/index.ts";
 import type { Command, CommandInput } from "../runner/types.ts";
+import { readCurrentInspect } from "../../browser/inspect/index.ts";
+import { findTiktokAccount, tiktokGate } from "../../tiktok/account/session/index.ts";
+import { defaultMarketStoreLimit, readMarketInventory, readMarketInventoryPage, saveMarketInventory, searchMarketStore } from "../../research/marketDiscovery/index.ts";
+import { marketRunInput, resolveMarketPlan, runMarketDiscovery } from "../../research/marketDiscovery/run.ts";
+import { inspectCommand } from "../inspect/index.ts";
+import { redditReadCommand } from "../reddit/index.ts";
+import { redditSearchCommand } from "../reddit/search.ts";
+import { tiktokScrapeCommand } from "../tiktok/scrape.ts";
 
 const usage = [
   "Usage: log research analyze --topic <text> --from <YYYY-MM-DD> --to <YYYY-MM-DD> --input <file.json> [--input <file.json>]",
   "       log research analyze evidence --topic <text> --from <YYYY-MM-DD> --to <YYYY-MM-DD> --evidenceRef <id> [--evidenceRef <id>] [--section <stories|coverage|evidence>] [--storyId <id>] [--offset <n>]",
   "       log research app reviews --topic <app> --from <YYYY-MM-DD> --to <YYYY-MM-DD> --country <cc> --language <ll> [--appStoreId <id>] [--googlePlayId <id>]",
+  "       log research market plan --country <cc> --sector <text> [--language <ll>] [--marketConfig <json>]",
+  "       log research market run --country <cc> --sector <text> [--language <ll>] [--marketConfig <json>] [--discussionDays <n>] [--shortlistLimit <n>] [--storeResults <n>] [--tiktokPosts <n>] [--redditPosts <n>] [--redditComments <n>] [--tiktokAccount <name>] [--redditAccount <name>] [--live]",
+  "       log research market search --store <appStore|googlePlay> --query <text> --country <cc> [--language <ll>] [--limit <n>]",
+  "       log research market save --inventory <json>",
+  "       log research market export --marketRef <id> [--offset <byte>]",
+  "       log research market export full --marketRef <id>",
 ].join("\n");
 
 const windowFlags = [
   { name: "topic", kind: "string", required: true, description: "Research topic" },
   { name: "from", kind: "string", required: true, description: "First UTC day, inclusive" },
   { name: "to", kind: "string", required: true, description: "Last UTC day, inclusive" },
+] as const;
+const marketCountry = { name: "country", kind: "string", required: true, pattern: "^[a-z]{2}$", description: "Two-letter market country" } as const;
+const marketFlags = [
+  marketCountry,
+  { name: "sector", kind: "string", required: true, description: "Market sector, e.g. higherEducation" },
+  { name: "language", kind: "string", pattern: "^[a-z]{2}$", description: "Two-letter storefront language, default en" },
+  { name: "marketConfig", kind: "string", format: "jsonObject", description: "Optional local queries, terms, communities and institutional citations as JSON" },
 ] as const;
 
 const input: CommandInput = { forms: [{
@@ -47,7 +68,91 @@ const input: CommandInput = { forms: [{
     { name: "googlePlayId", kind: "string", pattern: "^[\\w-]+(?:\\.[\\w-]+)+$", description: "Verified Android package ID from the app's Google Play listing" },
   ],
   groups: [{ rule: "atLeastOne", names: ["appStoreId", "googlePlayId"] }],
+}, {
+  words: ["market", "plan"], summary: "Preview a country and sector discovery plan", positionals: [], flags: marketFlags,
+}, {
+  words: ["market", "run"], summary: "Run market discovery and save a cited inventory with collection coverage", positionals: [], liveEffect: "browser",
+  flags: [
+    ...marketFlags,
+    { name: "discussionDays", kind: "integer", min: 1, max: 365, description: "Primary discussion window ending at run time, default 30 days in UTC" },
+    { name: "shortlistLimit", kind: "integer", min: 1, max: 3, description: "Maximum named tools for cross-source follow-up, default 2" },
+    { name: "storeResults", kind: "integer", min: 0, max: 90, description: "Target of distinct listings per store, default 6" },
+    { name: "tiktokPosts", kind: "integer", min: 0, max: 100, description: "Target of distinct TikTok videos, default 8" },
+    { name: "redditPosts", kind: "integer", min: 0, max: 100, description: "Target of distinct Reddit threads, default 8" },
+    { name: "redditComments", kind: "integer", min: 1, max: 50, description: "Comment limit per Reddit thread, default 10" },
+    { name: "tiktokAccount", kind: "string", description: "Saved TikTok account for a nonzero TikTok target" },
+    { name: "redditAccount", kind: "string", description: "Saved Reddit account for a nonzero Reddit target" },
+    { name: "live", kind: "boolean", live: true, description: "Authorize TikTok and Reddit browser collection" },
+  ],
+}, {
+  words: ["market", "search"], summary: "Discover candidate apps by keyword in a selected storefront", positionals: [],
+  flags: [
+    { name: "store", kind: "enum", values: ["appStore", "googlePlay"], required: true, description: "Storefront to search" },
+    { name: "query", kind: "string", required: true, description: "Search term in the market's language" },
+    marketCountry,
+    { name: "language", kind: "string", pattern: "^[a-z]{2}$", description: "Two-letter storefront language, default en" },
+    { name: "limit", kind: "integer", min: 1, max: 30, description: "Result limit, defaults to 15" },
+  ],
+}, {
+  words: ["market", "save"], summary: "Save a cited market inventory and coverage in the workspace", positionals: [],
+  flags: [{ name: "inventory", kind: "string", required: true, description: "JSON inventory as described in the Market Discovery guide" }],
+}, {
+  words: ["market", "export"], summary: "Read a bounded page of a saved market inventory export", positionals: [],
+  flags: [
+    { name: "marketRef", kind: "string", required: true, description: "Workspace reference returned by market save" },
+    { name: "offset", kind: "integer", min: 0, description: "Byte offset from nextOffset, defaults to 0" },
+  ],
+}, {
+  words: ["market", "export", "full"], summary: "Export a saved market inventory as one JSON document", positionals: [],
+  terminalOnly: "prints the complete JSON document for local redirection.",
+  flags: [{ name: "marketRef", kind: "string", required: true, description: "Workspace reference returned by market save" }],
 }] };
+
+async function marketCommand(context: Parameters<Command["run"]>[0], form: string, values: Record<string, unknown>, limit?: number, offset?: number) {
+  const { store, query, inventory, marketRef } = values;
+  try {
+    let result: unknown;
+    if (form === "market plan") {
+      const request = marketRunInput.parse(values);
+      result = { ...resolveMarketPlan(request), discussionDays: request.discussionDays };
+    } else if (form === "market run") result = await runMarketDiscovery(marketRunInput.parse(values), {
+      progress: context.err,
+      cancelled: context.cancelled,
+      now: context.now,
+      async collectTiktok(name, term, count) {
+        const account = await findTiktokAccount(context.accounts, name);
+        const gate = tiktokGate(account);
+        if (!gate.ok) return { code: 1, stderr: gate.code };
+        if (!readCurrentInspect(undefined, account.accountName)) {
+          const opened = await inspectCommand.run(context, ["start", "--account", account.accountName, "--detach", "--goal", "Collect TikTok market discussion"]);
+          if (opened.code !== 0 || context.cancelled?.()) return opened;
+        }
+        return tiktokScrapeCommand.run(context, ["--account", account.accountName, "--query", term, "--mode", "broad",
+          "--limit", String(count), "--pages", "10", "--live", "--evidence", "--json"]);
+      },
+      async searchReddit(account, term, count) {
+        return redditSearchCommand.run(context, ["--account", account, "--query", term, "--limit", String(count), "--live", "--json"]);
+      },
+      async readReddit(account, url, count) {
+        return redditReadCommand.run(context, ["post", "--account", account, "--url", url, "--limit", String(count), "--evidence", "--json"]);
+      },
+      async listReddit(account, subreddit, days) {
+        return redditReadCommand.run(context, ["posts", "--account", account, "--subreddit", subreddit, "--days", String(days), "--json"]);
+      },
+    });
+    else if (form === "market search" && (store === "appStore" || store === "googlePlay") && typeof query === "string") {
+      if (typeof values.country !== "string") throw Error("Supply a storefront country");
+      const language = typeof values.language === "string" ? values.language : "en";
+      result = await searchMarketStore(store, query, limit ?? defaultMarketStoreLimit, context.err, context.cancelled, { country: values.country, language });
+    } else if (form === "market save" && typeof inventory === "string") result = saveMarketInventory(inventory);
+    else if (form === "market export" && typeof marketRef === "string") result = readMarketInventoryPage(marketRef, offset ?? 0);
+    else if (form === "market export full" && typeof marketRef === "string") result = readMarketInventory(marketRef);
+    else throw Error("Supply a supported market command and its required inputs");
+    return { code: 0, stdout: JSON.stringify(result) };
+  } catch (error) {
+    return refuseInput(form, error instanceof Error ? error.message : String(error), usage);
+  }
+}
 
 function researchPage(
   topic: string, from: string, to: string, refs: string[], section: string, offset: number, storyId?: string,
@@ -105,6 +210,9 @@ export const researchCommand: Command = {
   async run(context, argv) {
     const parsed = parseArgs(argv, parserSpecOf(input));
     if (!parsed.ok) return refuseInput("research", parsed.error, usage);
+    if (parsed.positionals[0] === "market") {
+      return marketCommand(context, parsed.positionals.join(" "), parsed.values, numberOf(parsed, "limit"), numberOf(parsed, "offset"));
+    }
     const { topic, from, to, input: paths } = parsed.values;
     if (parsed.positionals.join(" ") === "app reviews") {
       const { country, language, appStoreId, googlePlayId } = parsed.values;

@@ -2,7 +2,7 @@ import { collectReviewWindow } from './review-window.js';
 import { collectAppleReviewPages } from './apple-review-pages.js';
 
 const job = JSON.parse(process.argv[2]);
-const { store, operation, country, language, appId, since, maxPages } = job;
+const { store, operation, country, language, query, appId, since, maxPages } = job;
 const limit = job.limit ?? Infinity;
 const apple = store === 'appStore' || store === 'app-store';
 const requestOptions = apple ? { timeout: 12000 } : { timeout: { request: 12000 }, retry: { limit: 0 } };
@@ -18,7 +18,26 @@ try {
   let data;
   let source;
   let coverage;
-  if (operation === 'listing') {
+  if (operation === 'search') {
+    const results = await scraper.search({ ...localized, term: query, num: limit, ...(apple ? { idsOnly: true } : {}) });
+    const rows = requireArray(results).slice(0, limit);
+    coverage = { stopReason: rows.length >= limit ? 'result_limit' : 'query_returned' };
+    if (apple && rows.length) {
+      try {
+        const { default: common } = await import('app-store-scraper/lib/common.js');
+        const details = await common.lookup(rows, 'id', country, locale, requestOptions);
+        const byId = new Map(requireArray(details).map(row => [String(row.id), row]));
+        data = rows.map((id, index) => ({ ...listing(byId.get(String(id)) ?? { id }), position: index + 1 }));
+        if (data.some(row => !row.title || !row.developer)) coverage = { ...coverage, stopReason: 'listing_details_partial', error: 'Some search IDs did not return listing details' };
+      } catch (error) {
+        data = rows.map((id, index) => ({ ...listing({ id }), position: index + 1 }));
+        const code = httpStatus(error);
+        coverage = { ...coverage, stopReason: refusalStatus(code) ?? 'listing_lookup_failed', httpStatus: code, error: 'Store listing lookup failed' };
+      }
+    } else {
+      data = rows.map((row, index) => ({ ...listing(row), position: index + 1 }));
+    }
+  } else if (operation === 'listing') {
     const app = await scraper.app({ ...localized, ...id });
     const ratingDetails = apple ? await appleRatings(scraper, app.id) : null;
     data = listing(app);
@@ -190,7 +209,7 @@ function listing(row) {
   return {
     appId: String(id), title: row.title ?? null, developer: row.developer ?? null,
     score: row.score ?? null, ratings: (apple ? row.reviews : row.ratings) ?? null,
-    summary: row.summary ?? null,
+    summary: operation === 'search' ? (row.summary ?? row.description ?? '').slice(0, 280) || null : row.summary ?? null,
     genreId: row.genreId ?? null,
     primaryGenreId: row.primaryGenreId ?? null,
     ...(operation === 'listing' ? {

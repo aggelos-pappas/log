@@ -24,3 +24,5 @@ To call the collector from another ES module, import `researchApp` from `researc
 ## App research in Log
 
 Log runs the vendor worker through `researchAppReviews` in its [cited research workflow](../../docs/useCases/research/citedBrief.md). The worker preserves collected reviews and stops the affected store on HTTP 401, 403 or 429 without trying another store endpoint.
+
+The worker's bounded keyword search for [Market Discovery](../../docs/useCases/research/marketDiscovery.md) adapts the [UniStudents market research worker and Spain config](https://github.com/UniStudents/social-media-playground/tree/ec926b246e5ebc52eb5249f89087f52bfe8e6c7c/unistudents-market-research). Apple search adds names and publishers via a batch lookup in the same storefront and retains the original ID, position and link if a listing is unavailable. Google Play supplies names and publishers from the search results when present.

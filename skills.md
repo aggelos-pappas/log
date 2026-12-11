@@ -9,6 +9,7 @@ skill in the same commit.
 | --- | --- |
 | [`logCli`](skills/logCli/SKILL.md) | Run the CLI: seed data, live Camoufox checks, the XState monitor |
 | [`researchBrief`](skills/researchBrief/SKILL.md) | Research an app across its store reviews, TikTok and Reddit, and write a cited brief from the evidence |
+| [`marketDiscovery`](skills/marketDiscovery/SKILL.md) | Discover platforms and apps for a country and sector, then export a cited market inventory |
 | [`commitLog`](skills/commitLog/SKILL.md) | Write the private day-log entry (`~/.logCli/devlog/`) every commit needs, from the AST summary the hook generates |
 | [`captureRule`](skills/captureRule/SKILL.md) | Turn a rule from the owner into a hard line in `AGENTS.md`, plus its check |
 | [`discordServers`](skills/discordServers/SKILL.md) | Know what a Discord server holds (channels, forums, posts, threads) and read each live with its own tool |
