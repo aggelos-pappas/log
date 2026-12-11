@@ -68,7 +68,7 @@ export const redditSessionCommand: Command = {
 
 export const REDDIT_READ_USAGE = [
   "Usage: log reddit read subreddits --account <accountName> --query <words> [--json]",
-  "       log reddit read posts --account <accountName> --subreddit <name> [--days <n>] [--linksTo <host>] [--json]",
+  "       log reddit read posts --account <accountName> --subreddit <name> [--days <n>] [--linksTo <host>] [--evidence] [--json]",
   "       log reddit read home --account <accountName> [--json]",
   "       log reddit read post --account <accountName> --url <permalink> [--limit <n>] [--evidence] [--json]",
   "Reads Reddit through the account's direct-API engine (no browser), paced as reads. Sends nothing.",
@@ -100,6 +100,7 @@ export const REDDIT_READ_INPUT: CommandInput = {
         { name: "subreddit", kind: "string", required: true, description: "The subreddit, with or without r/" },
         { name: "days", kind: "number", max: 365, description: "How many days back, default 7, at most 365" },
         { name: "linksTo", kind: "string", description: "Keep only posts linking to this host (github.com), ranked by score then comments" },
+        { name: "evidence", kind: "boolean", description: "Save the listing as a research evidence batch and return its reference" },
         JSON_FLAG,
       ],
     },
@@ -183,7 +184,7 @@ export const redditReadCommand: Command = {
   effect: "read",
   input: REDDIT_READ_INPUT,
   summary: "Find subreddits, and read a subreddit's newest posts with their links, through the account's direct-API engine",
-  args: "subreddits --account <a> --query <words> | posts --account <a> --subreddit <name> [--days <n>] [--linksTo <host>] [--json]",
+  args: "subreddits --account <a> --query <words> | posts --account <a> --subreddit <name> [--days <n>] [--linksTo <host>] [--evidence] [--json]",
   async run(context, argv) {
     const parsed = parseArgs(argv, parserSpecOf(REDDIT_READ_INPUT));
     if (!parsed.ok) return refuseInput("reddit read", parsed.error, REDDIT_READ_USAGE);
@@ -263,6 +264,7 @@ export const redditReadCommand: Command = {
       if (days <= 0) return { code: 1, stderr: "log reddit read posts: --days is a number of days, 1 to 365" };
       const linksTo = parsed.flags["linksTo"];
       const host = typeof linksTo === "string" && linksTo.trim() ? linksTo.trim() : undefined;
+      const evidence = Boolean(parsed.flags["evidence"]);
       context.err(`${account.accountName}: reading r/${subreddit}'s newest posts back ${days} days`);
       const run = context.directReddit(account, { action: "posts", subreddit, days });
       for (const line of await recordRedditSession(context.accounts, account, run, now)) context.err(line);
@@ -271,12 +273,36 @@ export const redditReadCommand: Command = {
       const all = answer.posts ?? [];
       const ranked = host ? rankLinking(all, host) : all;
       const stopped = answer.stoppedBy ? `stopped by ${answer.stoppedBy.code}: ${answer.stoppedBy.detail}; what was read is kept` : undefined;
-      if (json) return { code: 0, stdout: JSON.stringify({ platform: "reddit", account: account.accountName, subreddit, days, linksTo: host ?? null, read: all.length, pages: answer.pages, complete: answer.complete, stopped: stopped ?? null, posts: ranked }, null, 2) };
       const head = `r/${subreddit}, last ${days} days: ${all.length} posts read in ${answer.pages} pages${host ? `, ${ranked.length} linking to ${host}` : ""}${answer.complete ? "" : " (not complete)"}`;
       const lines = ranked.map((post) => {
         const shown = "matched" in post ? (post as RedditPost & { matched: string[] }).matched : post.links;
         return [`  ${post.score} pts, ${post.comments} comments, ${day(post.created)}, u/${post.author}: ${post.title}`, `    ${post.permalink}`, ...shown.map((link) => `    ${link}`)].join("\n");
       });
+      if (evidence) {
+        const saved = saveResearchEvidence({
+          platform: "reddit",
+          query: subreddit,
+          requestedLimit: 0,
+          collectedAt: now.toISOString(),
+          collected: all.length,
+          stopped: stopped ?? "",
+          complete: Boolean(answer.complete),
+          commentLimit: 0,
+          threadsRead: 0,
+          discovered: all.length,
+        }, [{
+          platform: "reddit",
+          subreddit,
+          days,
+          linksTo: host ?? null,
+          complete: Boolean(answer.complete),
+          stopped: stopped ?? null,
+          posts: all,
+        }]);
+        if (json) return { code: 0, stdout: JSON.stringify({ platform: "reddit", account: account.accountName, subreddit, days, linksTo: host ?? null, read: all.length, pages: answer.pages, complete: answer.complete, stopped: stopped ?? null, evidenceRef: saved.evidenceRef, posts: ranked }, null, 2) };
+        return { code: 0, stdout: [head, ...(stopped ? [stopped] : []), `evidence: ${saved.evidenceRef}`, ...lines].join("\n") };
+      }
+      if (json) return { code: 0, stdout: JSON.stringify({ platform: "reddit", account: account.accountName, subreddit, days, linksTo: host ?? null, read: all.length, pages: answer.pages, complete: answer.complete, stopped: stopped ?? null, posts: ranked }, null, 2) };
       return { code: 0, stdout: [head, ...(stopped ? [stopped] : []), ...lines].join("\n") };
     } catch (error) {
       return refuseError("reddit read", error);

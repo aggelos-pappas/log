@@ -47,6 +47,7 @@ type Dependencies = {
   searchReddit: (account: string, query: string, limit: number) => Promise<Result>;
   readReddit: (account: string, url: string, limit: number) => Promise<Result>;
   listReddit?: (account: string, subreddit: string, days: number) => Promise<Result>;
+  readSubreddit?: (account: string, subreddit: string, days: number) => Promise<Result>;
   progress: (line: string) => void;
   cancelled?: () => boolean;
   now?: () => Date;
@@ -130,6 +131,41 @@ export async function runMarketDiscovery(request: Request, deps: Dependencies) {
       }
     }
     return batch.collection;
+  };
+  const wholeSubreddits = new Map<string, z.infer<typeof communityPosts>>();
+  const wholeSubredditBudget = 5;
+  let wholeSubredditDownloads = 0;
+  const loadWholeSubreddit = async (account: string, community: string, keepEvidence: boolean): Promise<z.infer<typeof communityPosts> | null> => {
+    const key = community.toLowerCase();
+    const cached = wholeSubreddits.get(key);
+    if (cached) return cached;
+    if (!deps.readSubreddit) return null;
+    if (wholeSubredditDownloads >= wholeSubredditBudget) {
+      observe("reddit", `r/${community} full listing`, "unavailable", "Whole-subreddit download budget reached; the listing was not downloaded.");
+      return null;
+    }
+    const result = await deps.readSubreddit(account, community, 365);
+    if (result.code !== 0) {
+      observe("reddit", `r/${community} full listing`, "stopped", collectionFailure(result, "Full subreddit download failed."));
+      return null;
+    }
+    let found: z.infer<typeof communityPosts>;
+    try {
+      found = communityPosts.parse(JSON.parse(result.stdout ?? "{}"));
+    } catch {
+      observe("reddit", `r/${community} full listing`, "stopped", "Full subreddit download returned an unreadable listing.");
+      return null;
+    }
+    if (found.stopped) {
+      observe("reddit", `r/${community} full listing`, "stopped", `${found.posts.length} posts observed before the download stopped.`);
+      return null;
+    }
+    wholeSubreddits.set(key, found);
+    wholeSubredditDownloads += 1;
+    if (keepEvidence) remember(result);
+    observe("reddit", `r/${community} full listing`, found.complete ? "collected" : "partial",
+      `${found.posts.length} posts downloaded through the direct-API engine (no browser), 365-day window.`);
+    return found;
   };
   const discover = () => discoverDiscussionTools([...discussionEvidence.values()], plan, fromUtc, toUtc);
   const runStage = (source: Source, work: () => Promise<void>) => fromPromise(async () => {
@@ -229,22 +265,32 @@ export async function runMarketDiscovery(request: Request, deps: Dependencies) {
           if (result.code !== 0) { observe("reddit", scope, "stopped", collectionFailure(result, "Search failed.")); return; }
           const results = posts.parse(JSON.parse(result.stdout ?? "{}")).posts;
           if (!(await readThreads(results, scope))) return;
-          if (deps.listReddit && active() && socialCounts.reddit < redditPosts && communities.size < 2) {
+          if ((deps.readSubreddit || deps.listReddit) && active() && socialCounts.reddit < redditPosts && communities.size < 2) {
             const community = discover().qualified.find(({ item }) =>
               item.platform === "reddit" && item.community && /^[a-z0-9_]{2,30}$/i.test(item.community) && !communities.has(item.community.toLowerCase()))?.item.community;
             if (community) {
               communities.add(community.toLowerCase());
               const label = `r/${community} listing after a qualifying discussion`;
-              const listing = await deps.listReddit(redditAccount, community, request.discussionDays);
-              if (listing.code !== 0) { observe("reddit", label, "stopped", collectionFailure(listing, "Community listing failed.")); return; }
-              const found = communityPosts.parse(JSON.parse(listing.stdout ?? "{}"));
-              if (found.stopped) {
-                observe("reddit", label, "stopped", `${found.posts.length} listing candidates observed. ${found.stopped}`);
-                return;
+              if (deps.readSubreddit) {
+                const found = await loadWholeSubreddit(redditAccount, community, true);
+                if (!found) return;
+                observe("reddit", label, found.complete ? "collected" : "partial",
+                  `${found.posts.length} posts in the whole 365-day listing; at most five selected for thread reads.`);
+                if (!(await readThreads(found.posts.slice(0, 5), label))) return;
+              } else {
+                const listingDep = deps.listReddit;
+                if (!listingDep) return;
+                const listing = await listingDep(redditAccount, community, request.discussionDays);
+                if (listing.code !== 0) { observe("reddit", label, "stopped", collectionFailure(listing, "Community listing failed.")); return; }
+                const found = communityPosts.parse(JSON.parse(listing.stdout ?? "{}"));
+                if (found.stopped) {
+                  observe("reddit", label, "stopped", `${found.posts.length} listing candidates observed. ${found.stopped}`);
+                  return;
+                }
+                observe("reddit", label, found.complete ? "collected" : "partial",
+                  `${found.posts.length} listing candidates observed in the ${request.discussionDays}-day scope; at most five selected for thread reads.`);
+                if (!(await readThreads(found.posts.slice(0, 5), label))) return;
               }
-              observe("reddit", label, found.complete ? "collected" : "partial",
-                `${found.posts.length} listing candidates observed in the ${request.discussionDays}-day scope; at most five selected for thread reads.`);
-              if (!(await readThreads(found.posts.slice(0, 5), label))) return;
             }
           }
         }
@@ -360,9 +406,26 @@ export async function runMarketDiscovery(request: Request, deps: Dependencies) {
       const term = item.name.replace(/["\\]/g, " ").trim();
       const context = item.evidence.find(entry => entry.institution)?.institution ?? region;
       const queries = [{ query: `"${term}"`, scope: "sitewide" },
-        { query: `${term} ${context}`, scope: "sitewideRelated" },
-        ...namedCommunities.map(community => ({ query: `subreddit:${community} ${term}`, scope: `r/${community}` }))];
+        { query: `${term} ${context}`, scope: "sitewideRelated" }];
       const candidates = new Map<string, z.infer<typeof posts>["posts"][number]>();
+      for (const community of namedCommunities) {
+        if (!active()) return false;
+        if (!deps.readSubreddit) {
+          queries.push({ query: `subreddit:${community} ${term}`, scope: `r/${community}` });
+          continue;
+        }
+        const found = await loadWholeSubreddit(redditAccount!, community, true);
+        if (!found) continue;
+        const needle = discussionWords(term);
+        const matches = found.posts.filter(post => needle && discussionWords(`${post.title ?? ""} ${post.text ?? ""}`).includes(needle));
+        for (const row of matches.slice(0, 10)) {
+          candidates.set(row.id, row);
+          redditSearchHits.push({ tool: item.name, scope: `r/${community}`, query: term, postId: row.id, url: row.permalink,
+            title: row.title?.slice(0, 280) ?? "" });
+        }
+        observe("reddit", `Named: ${item.name} (r/${community})`, matches.length ? "partial" : "collected",
+          `${found.posts.length} posts in the whole subreddit listing; ${matches.length} mention ${item.name}.`);
+      }
       for (const { query, scope } of queries) {
         if (!active()) return false;
         const label = `Named: ${item.name} (${scope})`;
@@ -409,7 +472,7 @@ export async function runMarketDiscovery(request: Request, deps: Dependencies) {
   deps.progress("Market Discovery: saving the inventory and named follow-up coverage");
   const summary = `Discovery gathered ${products.size} storefront candidates, ${discussionProducts.length} Reddit tool leads, and ${discoveryReddit}/${redditPosts} Reddit threads. Named follow-up on ${shortlist.length} tools captured ${socialCounts.tiktok}/${tiktokPosts} TikTok videos and ${socialCounts.reddit - discoveryReddit} additional Reddit thread reads for ${topic} in ${region}.`;
   const inventory: MarketInventoryInput = {
-    market: { country, sector, language }, summary, items: itemsToSave, coverage, shortlist: shortlist.map(item => item.name), redditSearchHits,
+    market: { country, sector, language }, summary, items: itemsToSave, coverage, shortlist: shortlist.map(item => item.name), redditSearchHits: redditSearchHits.slice(0, 750),
     searchRefs: searches.map(search => search.searchRef), discussionRefs: [...discussionRefs], discussionPosts,
     discussionScope: { fromUtc, toUtc, requestedDays: request.discussionDays, languages: plan.languages,
       productTerms: plan.productTerms, workflowTerms: plan.workflowTerms },

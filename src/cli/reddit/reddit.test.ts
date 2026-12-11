@@ -8,6 +8,8 @@ import type { PlatformEngineRun } from "../../platformKit/session/index.ts";
 import { REDDIT_PLATFORM } from "../../reddit/account/session/index.ts";
 import { runCli } from "../runner/index.ts";
 import { gateDeps } from "../twitter/helpers/voice.ts";
+import { readResearchEvidence } from "../../research/analysis/evidenceStore.ts";
+import { deleteState } from "../../storage/state/index.ts";
 import { SPAWNS_PROCESS_MS } from "../../../scripts/tests/timeouts.ts";
 
 function fixture() {
@@ -82,6 +84,38 @@ describe("log reddit session check", () => {
     expect(unapproved.code).toBe(1);
     expect(unapproved.err).toContain("notApproved");
     expect(unapproved.calls).toEqual([]);
+  });
+});
+
+describe("log reddit read posts --evidence", () => {
+  test("saves the whole listing as a research evidence batch and returns its reference", async () => {
+    const engine = {
+      answer: {
+        ok: true, loginState: "loggedIn", subreddit: "testuniversity", days: 365, since: 0, pages: 1, complete: true,
+        posts: [{
+          id: "abc123", subreddit: "testuniversity", title: "Canvas Student timetable",
+          author: "u/someone", created: 1700000000, score: 3, comments: 1, flair: null,
+          permalink: "https://www.reddit.com/r/testuniversity/comments/abc123/title/",
+          url: "https://www.reddit.com/r/testuniversity/comments/abc123/title/",
+          text: "Use Canvas Student for grades and timetable in Germany", links: [],
+        }],
+      },
+      refreshed: null,
+    } as unknown as PlatformEngineRun;
+    const r = await run(["reddit", "read", "posts", "--account", "redditOne", "--subreddit", "testuniversity", "--days", "365", "--evidence", "--json"], engine);
+    expect(r.code).toBe(0);
+    const payload = JSON.parse(r.out);
+    expect(payload.evidenceRef).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
+    expect(payload.posts).toHaveLength(1);
+    try {
+      const batch = readResearchEvidence(payload.evidenceRef);
+      expect(batch.collection.platform).toBe("reddit");
+      expect(batch.collection.complete).toBe(true);
+      expect(batch.exports).toHaveLength(1);
+      expect((batch.exports[0] as { posts: unknown[] }).posts).toHaveLength(1);
+    } finally {
+      deleteState("researchEvidence", payload.evidenceRef);
+    }
   });
 });
 
