@@ -23,6 +23,11 @@ const SHAPED: Readonly<Record<string, string>> = {
   posts: "8-15",
   reader: "fakeHarness",
   to: "0.2.2",
+  country: "pl",
+  language: "en",
+  appStoreId: "1234567",
+  googlePlayId: "com.example.app",
+  marketConfig: "{}",
 };
 
 function sample(spec: FlagSpec | PositionalSpec): unknown {
@@ -43,11 +48,11 @@ function sample(spec: FlagSpec | PositionalSpec): unknown {
     case "list":
       return [SHAPED[spec.name] ?? "first item", SHAPED[spec.name] ?? "second item"];
     default:
-      if (SHAPED[spec.name]) return SHAPED[spec.name];
       if (flag.format === "date") return "2026-11-01";
       if (flag.format === "time") return "2026-11-01T09:00:00Z";
       if (flag.format === "dateOrSpan") return "7d";
-      if (flag.format === "jsonObject") return '{"query":"two words"}';
+      if (flag.format === "jsonObject") return SHAPED[spec.name] ?? '{"query":"two words"}';
+      if (SHAPED[spec.name]) return SHAPED[spec.name];
       return `${spec.name} with "quotes" = and spaces`;
   }
 }
