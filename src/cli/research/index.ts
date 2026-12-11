@@ -139,6 +139,9 @@ async function marketCommand(context: Parameters<Command["run"]>[0], form: strin
       async listReddit(account, subreddit, days) {
         return redditReadCommand.run(context, ["posts", "--account", account, "--subreddit", subreddit, "--days", String(days), "--json"]);
       },
+      async readSubreddit(account, subreddit, days) {
+        return redditReadCommand.run(context, ["posts", "--account", account, "--subreddit", subreddit, "--days", String(days), "--evidence", "--json"]);
+      },
     });
     else if (form === "market search" && (store === "appStore" || store === "googlePlay") && typeof query === "string") {
       if (typeof values.country !== "string") throw Error("Supply a storefront country");

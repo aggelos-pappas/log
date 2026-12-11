@@ -22,7 +22,7 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 |---|---|---|
 | `redditSessionCheck` | Check that Reddit still accepts one account's saved session, sending… | `log reddit session check --account <accountName> [--json]` |
 | `redditReadSubreddits` | Find subreddits by words, with their members and what each is about | `log reddit read subreddits --account <accountName> --query <words> [--json]` |
-| `redditReadPosts` | A subreddit's newest posts back a number of days, each with its… | `log reddit read posts --account <accountName> --subreddit <name> [--days <n>] [--linksTo <host>] [--json]` |
+| `redditReadPosts` | A subreddit's newest posts back a number of days, each with its… | `log reddit read posts --account <accountName> --subreddit <name> [--days <n>] [--linksTo <host>] [--evidence] [--json]` |
 | `redditReadHome` | The account's home feed, one page, each post with its links | `log reddit read home --account <accountName> [--json]` |
 | `redditReadPost` | One post with its comments, each comment with the id a reply takes | `log reddit read post --account <accountName> --url <permalink> [--limit <n>] [--evidence] [--json]` |
 | `redditSearch` | Search Reddit posts globally | `log reddit search --account <name> --query <text> [--absolute] [--limit <1-100>] --live [--json]` |

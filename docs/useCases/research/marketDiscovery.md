@@ -10,7 +10,7 @@ log research market run --country <cc> --sector higherEducation --language <ll> 
 
 In MCP, discover `research.market.run` through the catalog and use its live form with explicit confirmation and the saved accounts. Set the TikTok and Reddit targets to zero for a public-only run. `storeResults` targets distinct listings per storefront, `tiktokPosts` targets captured videos, and `redditPosts` targets full thread reads. `redditComments` sets the comment limit per thread. A target of zero skips the source. Account gates, available results and collection limits can stop a source before its target.
 
-The command collects Reddit and storefront discovery first, then researches the named shortlist. It prioritizes supplied institutional citations and Reddit-derived leads ahead of remaining storefront candidates. The shortlist defaults to two tools. TikTok video targets apply only to named follow-up. Reddit discovery and up to two named thread reads per tool are recorded separately.
+The command collects Reddit and storefront discovery first, then researches the named shortlist. It prioritizes supplied institutional citations and Reddit-derived leads ahead of remaining storefront candidates. The shortlist defaults to two tools. TikTok video targets apply only to named follow-up. Reddit discovery and up to two named thread reads per tool are recorded separately. When a qualifying discussion reveals a subreddit, the run downloads that subreddit's 365-day listing through the direct-API engine (no browser) and keeps it as evidence; named follow-up downloads relevant subreddits' listings once, up to a five-listing budget, and filters each for the tool instead of a scoped browser search. The listing is the whole one the engine returns; a partial listing is kept and reported.
 
 ## Configure a country
 
@@ -28,7 +28,7 @@ flowchart TD
   s0["1. Define the market, workflows and primary window<br/><i>logSearch, logGet, researchMarketPlan, researchMarketRun, researchMarketRunLive, jobStatus</i>"]
   s1["2. Map higher education and verify platform use<br/><i>Public web research</i>"]
   s2["3. Discover tools on Reddit, the public web and in local app stores<br/><i>redditReadPosts, redditSearchLive, redditReadPost, researchMarketSearch, jobStatus</i>"]
-  s3["4. Research each shortlisted tool by name<br/><i>redditSearchLive, redditReadPost, tiktokScrapeLive, researchMarketSearch, jobStatus</i>"]
+  s3["4. Research each shortlisted tool by name<br/><i>redditSearchLive, redditReadPosts, redditReadPost, tiktokScrapeLive, researchMarketSearch, jobStatus</i>"]
   s4["5. Reconcile and save a cited inventory<br/><i>researchMarketSave, jobStatus</i>"]
   s5["6. Export and validate the discovery dataset<br/><i>researchMarketExport, jobStatus</i>"]
   s0 --> s1
@@ -44,7 +44,7 @@ flowchart TD
 | 1 | Define the market, workflows and primary window | `logSearch`, `logGet`, `researchMarketPlan`, `researchMarketRun`, `researchMarketRunLive`, `jobStatus` | Record the country, languages, UTC dates and source targets. Run discovery or follow the manual steps below. |
 | 2 | Map higher education and verify platform use | Public web research | Read the registry and university service pages. Record the institutions checked, searches and gaps. |
 | 3 | Discover tools on Reddit, the public web and in local app stores | `redditReadPosts`, `redditSearchLive`, `redditReadPost`, `researchMarketSearch`, `jobStatus`, public web search | Search student communities and local workflow terms. Retain named or linked candidates with discovery citations, including web tools and extensions. |
-| 4 | Research each shortlisted tool by name | `redditSearchLive`, `redditReadPost`, `tiktokScrapeLive`, `researchMarketSearch`, `jobStatus` | Search Reddit, TikTok and both storefronts for every shortlisted tool. Record source coverage, including refusals and unavailable sources. |
+| 4 | Research each shortlisted tool by name | `redditSearchLive`, `redditReadPosts`, `redditReadPost`, `tiktokScrapeLive`, `researchMarketSearch`, `jobStatus` | Search Reddit, TikTok and both storefronts for every shortlisted tool. Download matched subreddits whole through the direct API (up to the run's five-listing budget) instead of searching them in the browser. Record source coverage, including refusals and unavailable sources. |
 | 5 | Reconcile and save a cited inventory | `researchMarketSave`, `jobStatus` | Keep each verified match or unresolved lead with its URL, evidence and workflow. Record sitewide and community coverage, retrieved details and partial reads. |
 | 6 | Export and validate the discovery dataset | `researchMarketExport`, `jobStatus` | Verify unique records, source references, dates, and coverage gaps. Use a separate analysis run to investigate a selected subject. |
 
@@ -60,13 +60,23 @@ Use public web search as an independent discovery source. Combine the country or
 
 Start Reddit discovery with verified campus and broader student communities from the market configuration. Use direct sitewide and local workflow queries. Keep a tool only when it is named or linked in a usable source.
 
-In Step 4, search Reddit sitewide for the tool name in double quotes, such as `"Canvas Student"`, to prioritize direct mentions. Keep a separate unquoted sitewide search with university or country context for related hits. Then search the same name unquoted in every relevant subreddit in the run's community list, such as `subreddit:UniversityCommunity Canvas Student`. Include configured communities and communities that surfaced qualifying discussions. Keep related hits with their query and scope in `redditSearchHits`. Verify direct mentions in the post or replies before citing a hit as evidence about the tool. Deduplicate across queries and read up to two distinct threads per tool in the one-command run. Follow platform stops.
+In Step 4, search Reddit sitewide for the tool name in double quotes, such as `"Canvas Student"`, to prioritize direct mentions. Keep a separate unquoted sitewide search with university or country context for related hits. Then download the relevant subreddits in the run's community list — configured communities and communities that surfaced qualifying discussions — whole through the direct-API engine (no browser), up to the run's five-listing budget, and keep the posts that mention the tool. Only when the direct-API listing path is unavailable fall back to a scoped browser search such as `subreddit:UniversityCommunity Canvas Student`; past the budget, record a coverage gap instead of starting a browser search. Keep related hits with their query and scope in `redditSearchHits`. Verify direct mentions in the post or replies before citing a hit as evidence about the tool. Deduplicate across queries and read up to two distinct threads per tool in the one-command run. Follow platform stops.
 
 Use the exact tool name, aliases and institution or country as useful context for other named follow-up. On Reddit look for reports, problems and workarounds. On TikTok look for named demos and tutorials, or student experiences. Keep promotional claims attributed to their source.
 
 Deduplicate by post or video ID and read the full details available within the scope, including threads whose listings show zero comments. Log samples dated candidates from the configured communities before sitewide search fills the remaining discovery budget. The full thread must pass the same country and workflow screen. Keep original-language text and reply relationships in the private evidence batches. The one-command export indexes screened discussions with `postedUtc`, `productTerms`, `taskTermMatch` and their evidence references. Keep the permalink for a reply when it supplies the tool name or link. Record incomplete comment trees and misses in coverage. Follow platform gates and preserve partial results for follow-up.
 
 Verify a website or browser extension against the publisher's public page, the extension directory entry or a university guide when available. Keep both the product URL and the discussion that surfaced it. If identity or availability remains uncertain, leave it as a lead with the relevant evidence.
+
+### Reading a matched subreddit whole
+
+When a specific subreddit fits the match, do not search it through the browser. Download the listing with the account's direct-API engine:
+
+```text
+log reddit read posts --account <accountName> --subreddit <name> --days 365 --json
+```
+
+Add `--evidence` to save the listing as a research evidence batch and return its reference. `log reddit read subreddits` only finds communities by words; `posts` is the form that reads a subreddit's posts. The one-command market run applies this automatically: after a qualifying discussion reveals a subreddit, it downloads that subreddit's 365-day listing and keeps it as evidence, and named follow-up downloads relevant subreddits' listings once, up to the run's five-listing whole-subreddit budget, then filters each for the tool instead of running a `subreddit:` browser search. The listing is the whole one the engine returns; a partial listing is kept and reported. A stopped download records what was read and ends that source; nothing is retried through another identity.
 
 ### Inventory JSON
 
