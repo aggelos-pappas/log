@@ -25,7 +25,7 @@ function nextPostsPage(entry: SearchExchange, home: string, query: string): stri
   return pages[0]?.href;
 }
 
-const input: CommandInput = { forms: [{ words: [], positionals: [], summary: "Search Reddit globally for posts in display order", flags: [
+const input: CommandInput = { forms: [{ words: [], positionals: [], summary: "Search Reddit posts globally", flags: [
   { name: "account", kind: "string", required: true, description: "Saved Reddit account" },
   { name: "query", kind: "string", required: true, description: "One global post search query" },
   { name: "absolute", kind: "boolean", description: "Wrap the query in double quotes for a phrase search" },
@@ -37,7 +37,7 @@ export const redditSearchCommand: Command = {
   platform: "reddit", name: "search", effect: "read", input, usage,
   longRunning: true,
   args: "--account <name> --query <text> [--absolute] [--limit <n>] --live [--json]",
-  summary: "Search Reddit globally in the signed-in browser and load Posts up to the limit",
+  summary: "Search Reddit posts up to the limit",
   async run(context, argv) {
     const parsed = parseArgs(argv, parserSpecOf(input));
     if (!parsed.ok) return refuseInput("reddit search", parsed.error, usage);
