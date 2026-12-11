@@ -71,6 +71,13 @@ describe("the gate lists come from each command, keyed by command key", () => {
     }))).toEqual([
       { words: ["analyze"], terminalOnly: true },
       { words: ["analyze", "evidence"], terminalOnly: false },
+      { words: ["app", "reviews"], terminalOnly: false },
+      { words: ["market", "plan"], terminalOnly: false },
+      { words: ["market", "run"], terminalOnly: false },
+      { words: ["market", "search"], terminalOnly: false },
+      { words: ["market", "save"], terminalOnly: false },
+      { words: ["market", "export"], terminalOnly: false },
+      { words: ["market", "export", "full"], terminalOnly: true },
     ]);
     expect(noPromptByKey(COMMANDS)).toEqual({ facebookConnect: "--noPrompt" });
     const long = longRunningKeys(COMMANDS);
