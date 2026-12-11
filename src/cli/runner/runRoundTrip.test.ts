@@ -50,10 +50,11 @@ const SAMPLES: Readonly<Record<string, string>> = {
   watch: "4-25",
   posts: "8-15",
   to: "0.2.2",
-  country: "us",
+  country: "pl",
   language: "en",
-  appStoreId: "123456789",
+  appStoreId: "1234567",
   googlePlayId: "com.example.app",
+  marketConfig: "{}",
 };
 
 function alone(form: InputForm, base: Record<string, unknown>, name: string): Record<string, unknown> {
@@ -68,7 +69,8 @@ function sampleString(spec: FlagSpec | PositionalSpec, platform: string): string
   if (format === "dateOrSpan") return "7d";
   if (format === "time") return "2026-11-01T09:00:00Z";
   if (format === "jsonObject") return "{}";
-  return SAMPLES[spec.name] ?? `sample${spec.name[0].toUpperCase()}${spec.name.slice(1)}`;
+  if (SAMPLES[spec.name]) return SAMPLES[spec.name];
+  return `sample${spec.name[0].toUpperCase()}${spec.name.slice(1)}`;
 }
 
 function sampleValue(spec: FlagSpec | PositionalSpec, platform: string): unknown {

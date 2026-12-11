@@ -1,4 +1,5 @@
 import type { CatalogEntry, CatalogInput } from "../types.ts";
+import type { FlagSpec } from "../../../cli/runner/types.ts";
 
 const BY_NAME: Readonly<Record<string, string>> = {
   account: "yourAccount",
@@ -42,7 +43,14 @@ const BY_NAME: Readonly<Record<string, string>> = {
 
 const PLACEHOLDER = /^<([^>]+)>$/;
 
-export function exampleValue(input: CatalogInput): unknown {
+export function exampleValue(input: CatalogInput, spec?: FlagSpec): unknown {
+  if (spec?.format === "date") return "2026-11-01";
+  if (spec?.format === "dateOrSpan") return "7d";
+  if (spec?.format === "time") return "2026-11-01T09:00:00Z";
+  if (spec?.format === "jsonObject") return "{}";
+  if (spec?.pattern === "^[a-z]{2}$") return "pl";
+  if (spec?.pattern === "^[1-9][0-9]*$") return "1234567";
+  if (spec?.pattern === "^[\\w-]+(?:\\.[\\w-]+)+$") return "com.example.app";
   if (input.type === "boolean") return true;
   if (input.type === "integer" || input.type === "number") return 1;
   if (input.type === "enum") return input.values[0] ?? "value";
@@ -80,10 +88,11 @@ export function exampleArgs(entry: CatalogEntry): string[] {
 
 export function exampleInputs(entry: CatalogEntry): Record<string, unknown> {
   if (!entry.form) return { args: exampleArgs(entry) };
-  const out: Record<string, unknown> = Object.fromEntries(entry.inputs.filter((i) => i.required).map((i) => [i.name, exampleValue(i)]));
+  const sample = (input: CatalogInput) => exampleValue(input, entry.form?.flags.find((flag) => flag.name === input.name));
+  const out: Record<string, unknown> = Object.fromEntries(entry.inputs.filter((i) => i.required).map((i) => [i.name, sample(i)]));
   for (const group of entry.form.groups ?? []) {
     const first = entry.inputs.find((i) => i.name === group.names[0]);
-    if (group.rule === "atLeastOne" && first && !group.names.some((n) => n in out)) out[first.name] = exampleValue(first);
+    if (group.rule === "atLeastOne" && first && !group.names.some((n) => n in out)) out[first.name] = sample(first);
   }
   for (const rule of entry.form.counts ?? []) {
     const when = out[rule.when.name];

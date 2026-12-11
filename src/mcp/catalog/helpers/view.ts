@@ -77,6 +77,7 @@ export function renderGet(entry: CatalogEntry): string {
     `cli: ${cliExample(entry, inputs)}`,
     ...(guide ? [`guide: ${guide} before first using it`] : []),
     ...(["research.app.reviews", "research.analyze.evidence"].includes(entry.id) ? ['workflow: getGuide({ useCase: "research/citedBrief" }) for collection, analysis and synthesis'] : []),
+    ...(entry.id.startsWith("research.market.") ? ['workflow: getGuide({ useCase: "research/marketDiscovery" }) for market discovery and inventory export'] : []),
     `rules: ${rulesLine(commandKey(entry.command)).replace(/^AGENTS\.md \(log:\/\/agents\): /, "")}`,
     ...helpLines([callLine(entry, inputs), ...(guide ? [guide] : [])]),
   ].join("\n");

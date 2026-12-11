@@ -12,6 +12,7 @@ When the owner asks for one of these, follow its page step by step.
 |---|---|---|
 | `getGuide({ useCase: "reddit/contributorMaxxing" })` | Contributor maxxing: builders by what they share | "contributormaxxing", "find contributors", "find talented people who are out there who are interested in the same things that we're interested in", "use our reddit to load up gotomarketengineering", "find people who are posting on github inside of that subreddit", "find me all of the best githubs that have been posted in the past 7 days" |
 | `getGuide({ useCase: "research/citedBrief" })` | Write a cited research brief | "research this company", "research this app", "research this topic", "search Reddit and TikTok" |
+| `getGuide({ useCase: "research/marketDiscovery" })` | Discover a market | "discover the higher education market in a country", "map university platforms and student apps", "do market research on higher education" |
 
 ## The tools in this guide
 

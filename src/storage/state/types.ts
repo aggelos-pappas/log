@@ -32,6 +32,7 @@ export type StateScope =
   | 'pipelineTeach'
   | 'hermesView'
   | 'researchEvidence'
+  | 'marketDiscovery'
   | 'handRolled'
   | 'turnStart'
   | 'browserMove'

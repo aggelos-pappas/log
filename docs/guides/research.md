@@ -13,6 +13,7 @@ When the owner asks for one of these, follow its page step by step.
 | Use case | What it is | How the owner asks for it |
 |---|---|---|
 | `getGuide({ useCase: "research/citedBrief" })` | Write a cited research brief | "research this company", "research this app", "research this topic", "search Reddit and TikTok" |
+| `getGuide({ useCase: "research/marketDiscovery" })` | Discover a market | "discover the higher education market in a country", "map university platforms and student apps", "do market research on higher education" |
 
 ## The tools in this guide
 
@@ -22,6 +23,12 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 |---|---|---|
 | `researchAnalyzeEvidence` | Analyze App Store, Google Play, Reddit and TikTok research evidence… | `log research analyze evidence --topic <text> --from <YYYY-MM-DD> --to <YYYY-MM-DD> --evidenceRef <id> [--evidenceRef <id>] [--section <stories\|coverage\|evidence>] [--storyId <id>] [--offset <n>]` |
 | `researchAppReviews` | Collect public App Store and Google Play reviews for a specific app | `log research app reviews --topic <app> --from <YYYY-MM-DD> --to <YYYY-MM-DD> --country <cc> --language <ll> [--appStoreId <id>] [--googlePlayId <id>]` |
+| `researchMarketPlan` | Preview a country and sector discovery plan | `log research market plan --country <cc> --sector <text> [--language <ll>] [--marketConfig <json>]` |
+| `researchMarketRun` | Run market discovery and save a cited inventory with collection… | `log research market run --country <cc> --sector <text> [--language <ll>] [--marketConfig <json>] [--discussionDays <n>] [--shortlistLimit <n>] [--storeResults <n>] [--tiktokPosts <n>] [--redditPosts <n>] [--redditComments <n>] [--tiktokAccount <name>] [--redditAccount <name>] [--live]` |
+| `researchMarketRunLive` | Run market discovery and save a cited inventory with…, live on the platform | `log research market run --country <cc> --sector <text> [--language <ll>] [--marketConfig <json>] [--discussionDays <n>] [--shortlistLimit <n>] [--storeResults <n>] [--tiktokPosts <n>] [--redditPosts <n>] [--redditComments <n>] [--tiktokAccount <name>] [--redditAccount <name>] [--live]` |
+| `researchMarketSearch` | Discover candidate apps by keyword in a selected storefront | `log research market search --store <appStore\|googlePlay> --query <text> --country <cc> [--language <ll>] [--limit <n>]` |
+| `researchMarketSave` | Save a cited market inventory and coverage in the workspace | `log research market save --inventory <json>` |
+| `researchMarketExport` | Read a bounded page of a saved market inventory export | `log research market export --marketRef <id> [--offset <byte>]` |
 
 ## The work, step by step: researchBrief
 

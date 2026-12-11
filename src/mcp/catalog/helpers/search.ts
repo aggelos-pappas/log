@@ -139,7 +139,9 @@ export function searchCatalog(entries: readonly CatalogEntry[], query: string, l
     .filter((h) => onPlatform(h) && h.score > 0 && (h.matched.length > 0 || terms.length === 0))
     .sort((a, b) => b.matched.length - a.matched.length || Number(Boolean(a.entry.terminalOnly)) - Number(Boolean(b.entry.terminalOnly)) || (who ? Number(b.entry.effect === "read") - Number(a.entry.effect === "read") : 0) || b.score - a.score || a.entry.id.localeCompare(b.entry.id));
   const most = ranked.filter((h) => h.matched.length * 2 >= terms.length);
-  const researchId = appReviewsRequest ? "research.app.reviews" : researchRequest ? "research.analyze.evidence" : null;
+  const marketRequest = words.includes("market") && words.some(word => ["discover", "discovery", "research", "map"].includes(word));
+  const researchId = marketRequest ? (words.includes("run") ? "research.market.run" : "research.market.plan") : appReviewsRequest ? "research.app.reviews" :
+    researchRequest ? "research.analyze.evidence" : null;
   const research = researchId && scored.find(hit => hit.entry.id === researchId);
   if (research) {
     const hits = [research, ...most.filter(hit => hit.entry !== research.entry)].slice(0, limit);

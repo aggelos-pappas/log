@@ -115,6 +115,9 @@ function formUsage(command: Command, form: InputForm): string[] {
 
 export const NOTES: Readonly<Record<string, string[]>> = {
   researchAppReviews: ['For a named app, follow getGuide({ useCase: "research/citedBrief" }) and verify the store IDs against the app publisher. Pass returned evidence references to researchAnalyzeEvidence with TikTok and Reddit references.'],
+  researchMarketPlan: ['Read getGuide({ useCase: "research/marketDiscovery" }) for source collection, validation and inventory export.'],
+  researchMarketRun: ["Set both social targets to zero for a public-only run. Use the live form with explicit confirmation and saved accounts for social collection."],
+  researchMarketSearch: ["Run one bounded query for the selected storefront. Keep the search reference and follow the reported stop status."],
   researchAnalyzeEvidence: ['Start collection with getGuide({ useCase: "research/citedBrief" }). The result ranks stories and carries citations and coverage for the host synthesis.'],
   facebookConnect: [`Runs --noPrompt: saved cookies that work end it at once; otherwise it signs in by itself from the account's saved email, password and 2FA secret (the local accounts file) (${cite(21)}), and anything it can't handle waits for the owner in the visible window (up to --wait seconds, default 600). Progress streams to the live log.`],
   inspectStart: ["Opens the account's browser as its own process (detach: true) and returns once the gate and self-check passed. It stays open until `inspectDo` with action stop (or 30 idle minutes)."],
