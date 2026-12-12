@@ -34,33 +34,6 @@ On Windows: `irm https://log.listeningkit.com/install.ps1 | iex`. Then ask your 
 
 **[Full install guide →](docs/install.md)** · **[Sign in your accounts →](docs/accounts.md)**
 
-## See it, right in your chat
-
-log comes with its own apps that open inside your agent's chat (MCP Apps). You don't read a wall of text: you see the people, the chats and what you remember, and you can click on them.
-
-<table>
-<tr>
-<td width="50%" valign="top">
-<img src="media/readme/cardsApp.png" alt="Cards in the chat: a drafted reply to Sam Rivera on Discord with Send and Discard buttons, a promise to Priya Shah on X, and how many chats are waiting" width="100%" />
-<p><b>Cards.</b> Who's waiting on you, what you promised, a reply drafted in your voice. Press <b>Send</b> or <b>Discard</b> right there.</p>
-</td>
-<td width="50%" valign="top">
-<img src="media/readme/threadApp.png" alt="A chat with Sam Rivera on Discord drawn as a thread, with Catch me up, Draft a reply and a promise to pick" width="100%" />
-<p><b>A person's chat.</b> The conversation, and what to do next: catch up, draft a reply, follow up on a promise.</p>
-</td>
-</tr>
-<tr>
-<td colspan="2" valign="top">
-<img src="media/readme/mapApp.png" alt="The log map: everything log remembers as dots grouped into regions such as Promises and money, Who they are, and Pictures and files" width="100%" />
-<p><b>Your log map.</b> Everything log has learned about your people, laid out so you can zoom, search and open any of it: promises, money owed, what they're building, where they work.</p>
-</td>
-</tr>
-</table>
-
-Just ask: *"show me everyone I promised something to"*, *"what do I know about Sam?"*, *"open my chat with Priya"*.
-
-**[How the apps work →](docs/mcp.md)**
-
 ## What it does
 
 1. **Reads your inboxes.** DMs, group chats, replies and mentions on every account you connect, live as they arrive.
