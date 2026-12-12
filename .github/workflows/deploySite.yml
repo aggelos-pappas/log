@@ -41,6 +41,8 @@ jobs:
       - name: Build the site and its docs
         working-directory: site
         run: pnpm run build
+        env:
+          NODE_OPTIONS: --max-old-space-size=6144
 
       - name: Upload to Cloudflare Pages (log-listeningkit, log.listeningkit.com)
         working-directory: site
