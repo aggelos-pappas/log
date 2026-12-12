@@ -1,0 +1,41 @@
+{
+  "platform": "telegram",
+  "pages": [
+    {
+      "name": "login",
+      "signals": {
+        "url": "https://web.telegram.org/a/",
+        "heading": "Sign in to Telegram",
+        "text": "Please confirm your country code and enter your phone number. You can also log in with a QR code.",
+        "password": true,
+        "code": false,
+        "width": 1280,
+        "height": 800,
+        "historyLength": 1
+      },
+      "expect": {
+        "state": "telegramLogin",
+        "blocked": false,
+        "inputAllowed": true
+      }
+    },
+    {
+      "name": "twoStep",
+      "signals": {
+        "url": "https://web.telegram.org/a/",
+        "heading": "Enter your password",
+        "text": "Your account is protected with an additional password.",
+        "password": false,
+        "code": true,
+        "width": 1280,
+        "height": 800,
+        "historyLength": 1
+      },
+      "expect": {
+        "state": "telegramTwoStep",
+        "blocked": false,
+        "inputAllowed": true
+      }
+    }
+  ]
+}

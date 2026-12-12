@@ -1,0 +1,29 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": [
+      "ES2022"
+    ],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "types": [
+      "bun"
+    ],
+    "strict": true,
+    "noUncheckedIndexedAccess": false,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true
+  },
+  "include": [
+    "bin",
+    "src"
+  ],
+  "exclude": [
+    "src/mcp/apps/browserView/widget",
+    "src/mcp/apps/blocks/widget", "src/mcp/apps/logMap/widget",
+    "src/mcp/apps/report/view"
+  ]
+}

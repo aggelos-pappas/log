@@ -1,0 +1,109 @@
+{
+  "name": "youtubePublish",
+  "platform": "youtube",
+  "summary": "Publish one video from YouTube Studio's upload UI, in the account's own browser, so Studio's own page makes the BotGuard-signed createvideo and metadata_update calls that the cookie engine can't. Select files hands the file to the chooser; the title and description are typed; made for kids No; altered content Yes, AI was used; visibility Private; Save. Reads the internal API: upload/createvideo answers a videoId, and the Save metadata_update answers UPDATE_SUCCESS (rule 73). Writes on YouTube (--live).",
+  "effect": "write",
+  "params": [
+    { "name": "channelId", "kind": "text", "description": "the channel's id (UC...), which the upload URL opens Studio on; log youtube post fills it from the session check" },
+    { "name": "video", "kind": "file", "description": "the video file, uploaded through button \"Select files\"" },
+    { "name": "title", "kind": "text", "description": "the video's title, typed into the title box" },
+    { "name": "description", "kind": "text", "description": "the video's description, typed into the description box" }
+  ],
+  "steps": [
+    {
+      "id": "s01_gotoUpload",
+      "action": "goto",
+      "url": "https://studio.youtube.com/channel/{channelId}/videos/upload?d=ud",
+      "recorded": { "step": "01_gotoHttpsStudioYoutube", "ms": 4000, "reaEvidenceId": null, "requests": [] }
+    },
+    {
+      "id": "s02_uploadSelectFiles",
+      "action": "upload",
+      "role": "button",
+      "name": "Select files",
+      "value": "{video}",
+      "expect": "youtubeiV1UploadCreatevideo",
+      "answers": [
+        { "call": "youtubeiV1UploadCreatevideo", "says": [ { "answer": "videoId", "present": true } ] }
+      ],
+      "recorded": { "step": "03_uploadroleButtonSelectFiles", "ms": 13000, "reaEvidenceId": null, "requests": ["uploadStudio", "youtubeiV1UploadCreatevideo"] }
+    },
+    {
+      "id": "s03_fillTitle",
+      "action": "fill",
+      "role": "textbox",
+      "name": "Add a title that describes your video (type @ to mention a channel)",
+      "value": "{title}",
+      "recorded": { "step": "04_fillroleTextboxAddA", "ms": 3000, "reaEvidenceId": null, "requests": [] }
+    },
+    {
+      "id": "s04_fillDescription",
+      "action": "fill",
+      "role": "textbox",
+      "name": "Tell viewers about your video (type @ to mention a channel)",
+      "value": "{description}",
+      "recorded": { "step": "05_fillroleTextboxTellViewers", "ms": 3000, "reaEvidenceId": null, "requests": [] }
+    },
+    {
+      "id": "s05_madeForKidsNo",
+      "action": "click",
+      "role": "radio",
+      "name": "No, it's not made for kids",
+      "recorded": { "step": "06_clickroleRadioNoIt", "ms": 2000, "reaEvidenceId": null, "requests": [] }
+    },
+    {
+      "id": "s06_showAdvanced",
+      "action": "click",
+      "role": "button",
+      "name": "Show advanced settings",
+      "recorded": { "step": "07_clickroleButtonShowAdvanced", "ms": 2000, "reaEvidenceId": null, "requests": [] }
+    },
+    {
+      "id": "s07_alteredContentYes",
+      "action": "click",
+      "role": "radio",
+      "name": "Yes, AI was used",
+      "recorded": { "step": "09_clickroleRadioYesAi", "ms": 2000, "reaEvidenceId": null, "requests": [] }
+    },
+    {
+      "id": "s08_nextDetails",
+      "action": "click",
+      "role": "button",
+      "name": "Next",
+      "recorded": { "step": "10_clickroleButtonNext", "ms": 2000, "reaEvidenceId": null, "requests": [] }
+    },
+    {
+      "id": "s09_nextMonetisation",
+      "action": "click",
+      "role": "button",
+      "name": "Next",
+      "recorded": { "step": "11_clickroleButtonNext", "ms": 2000, "reaEvidenceId": null, "requests": [] }
+    },
+    {
+      "id": "s10_nextChecks",
+      "action": "click",
+      "role": "button",
+      "name": "Next",
+      "recorded": { "step": "12_clickroleButtonNext", "ms": 2000, "reaEvidenceId": null, "requests": [] }
+    },
+    {
+      "id": "s11_visibilityPrivate",
+      "action": "click",
+      "role": "radio",
+      "name": "Private",
+      "recorded": { "step": "13_clickroleRadioPrivate", "ms": 2000, "reaEvidenceId": null, "requests": [] }
+    },
+    {
+      "id": "s12_save",
+      "action": "click",
+      "role": "button",
+      "name": "Save",
+      "expect": "youtubeiV1VideoManagerMetadataUpdate",
+      "answers": [
+        { "call": "youtubeiV1VideoManagerMetadataUpdate", "says": [ { "answer": "overallResult.resultCode", "is": "UPDATE_SUCCESS" } ] }
+      ],
+      "recorded": { "step": "14_clickroleButtonSave", "ms": 3000, "reaEvidenceId": null, "requests": ["youtubeiV1VideoManagerMetadataUpdate"] }
+    }
+  ],
+  "source": { "runDir": "~/.logCli/runs/inspect/20261203T192353_deepArchiveFilms", "account": "deepArchiveFilms", "builtAt": "2026-12-03T20:00:00.000Z" }
+}

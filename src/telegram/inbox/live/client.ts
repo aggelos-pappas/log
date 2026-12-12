@@ -1,0 +1,75 @@
+import type { PlatformAccount, PlatformEngineSpec } from '../../../platformKit/session/index'
+import type { CatchUpResult, PlatformRead } from '../../../inbox/catchUp/index'
+import { storeRead } from '../../../inbox/catchUp/index'
+import { addPending } from '../../../inbox/watch/index'
+import type { InboxMessage } from '../../../inbox/watch/index'
+import { afterGap, db, positionsOf, recordPosition } from '../../../inbox/store/index'
+import { chatIdOf } from '../../../storage/platform/index'
+import type { GapRow } from '../../../inbox/store/index'
+import { ACTIVE_DAYS, CHANNEL_SCOPE, STATE_SCOPE } from './types'
+import type { TelegramEvent, TelegramStored } from './types'
+
+export function boxOf(event: TelegramEvent): string {
+  if (event.kind === 'user' || event.kind === 'bot' || String(event.chat ?? '').startsWith('user:')) return 'dm'
+  if (event.mentioned) return 'mention'
+  return event.kind === 'channel' ? 'channel' : 'group'
+}
+
+export function pushesOf(event: TelegramEvent): boolean {
+  return !event.fromMe && (boxOf(event) === 'dm' || event.mentioned === true)
+}
+
+export function inboxMessageOf(account: string, event: TelegramEvent, now: Date): InboxMessage {
+  const message = { platform: 'telegram', account, conversationId: String(event.chat), with: String(event.from ?? '?'), text: String(event.text ?? ''), at: String(event.at || now.toISOString()), box: boxOf(event), seenAt: now.toISOString(), ...(event.id ? { id: String(event.id) } : {}), ...(event.fromId ? { senderId: String(event.fromId) } : {}), ...(event.replyTo ? { replyTo: String(event.replyTo) } : {}), chatName: event.title ?? null }
+  return message as InboxMessage
+}
+
+export function ownerActiveIn(account: string, chat: string, now: Date, days: number = ACTIVE_DAYS): boolean {
+  const since = now.getTime() - days * 24 * 60 * 60 * 1000
+  const row = db().prepare('SELECT 1 AS hit FROM messages WHERE chatId = ? AND fromOwner = 1 AND sentAtMs >= ? LIMIT 1').get(chatIdOf('telegram', account, chat), since) as { hit: number } | null
+  return !!row
+}
+
+export function storeTelegramEvent(account: string, event: TelegramEvent, now: Date, source: 'live' | 'catchUp' = 'live'): TelegramStored {
+  if (event.type !== 'message' || !event.chat || !event.at) return 'skipped'
+  const box = boxOf(event)
+  const read = { id: event.id, at: event.at, from: event.fromMe ? 'me' : event.from ?? '?', fromId: event.fromId ?? null, fromMe: event.fromMe === true, text: event.text ?? '', chatName: event.title ?? null }
+  if (event.fromMe) {
+    storeRead('telegram', account, event.chat, box, read, now, source)
+    return 'own'
+  }
+  if (!ownerActiveIn(account, event.chat, now)) return 'notActive'
+  if (pushesOf(event)) {
+    addPending([inboxMessageOf(account, event, now)])
+    return 'pushed'
+  }
+  storeRead('telegram', account, event.chat, box, read, now, 'backfill')
+  return 'kept'
+}
+
+export function recordTelegramPosition(account: string, event: TelegramEvent, now: Date): void {
+  if (event.type !== 'message' || !event.chat) return
+  if (typeof event.pts === 'number' && event.pts > 0) recordPosition('telegram', account, JSON.stringify({ pts: event.pts, date: event.date ?? null }), STATE_SCOPE, now)
+  if (event.chat.startsWith(CHANNEL_SCOPE) && event.id) recordPosition('telegram', account, String(event.id), event.chat, now)
+}
+
+export function recordOpenPosition(account: string, event: TelegramEvent, now: Date): void {
+  if (event.type !== 'open' || typeof event.pts !== 'number') return
+  if (positionsOf('telegram', account)[STATE_SCOPE]) return
+  recordPosition('telegram', account, JSON.stringify({ pts: event.pts, date: event.date ?? null }), STATE_SCOPE, now)
+}
+
+export async function telegramCatchUp(account: PlatformAccount, gap: GapRow, read: PlatformRead, now: Date = new Date()): Promise<CatchUpResult> {
+  const positions = positionsOf('telegram', account.accountName)
+  const channels = Object.fromEntries(Object.entries(positions).filter(([scope]) => scope.startsWith(CHANNEL_SCOPE)))
+  const run = read(account, { action: 'catchUp', state: positions[STATE_SCOPE] ?? null, channels, catchUp: true } as PlatformEngineSpec)
+  if (!run.answer.ok) return { appended: 0, refused: `updates.getDifference: ${run.answer.code ?? 'refused'}: ${run.answer.detail ?? ''}` }
+  const messages = ((run.answer.messages as TelegramEvent[] | undefined) ?? []).filter((m) => afterGap(m.at, gap.fromAt))
+  let appended = 0
+  for (const m of messages) if (['pushed', 'kept', 'own'].includes(storeTelegramEvent(account.accountName, m, now, 'catchUp'))) appended++
+  const state = run.answer.state as { pts?: number; date?: number } | undefined
+  if (state?.pts) recordPosition('telegram', account.accountName, JSON.stringify(state), STATE_SCOPE, now)
+  for (const [chat, id] of Object.entries((run.answer.channels as Record<string, string> | undefined) ?? {})) recordPosition('telegram', account.accountName, String(id), chat, now)
+  const how = run.answer.hadPosition ? `Telegram's difference since the saved position${run.answer.tooLong ? ' was too long to give in full, so the channels were read instead' : ''}` : 'no saved position yet, so only the channels with a saved message were read'
+  return { appended, detail: `${how}: ${messages.length} message(s) after the gap, ${Object.keys(channels).length} channel(s) checked` }
+}

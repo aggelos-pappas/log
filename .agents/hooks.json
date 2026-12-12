@@ -1,0 +1,49 @@
+{
+  "log-hooks": {
+    "SessionStart": [
+      {
+        "type": "command",
+        "command": "bun ../scripts/hooks/antigravity.ts SessionStart",
+        "timeout": 30
+      }
+    ],
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "bun ../scripts/hooks/antigravity.ts PreInvocation",
+        "timeout": 30
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "run_command|call_mcp_tool|mcp_log_.*|mcp_log_log_.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun ../scripts/hooks/antigravity.ts PreToolUse",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "run_command|call_mcp_tool|mcp_log_.*|mcp_log_log_.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bun ../scripts/hooks/antigravity.ts PostToolUse",
+            "timeout": 30
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "bun ../scripts/hooks/antigravity.ts Stop",
+        "timeout": 30
+      }
+    ]
+  }
+}

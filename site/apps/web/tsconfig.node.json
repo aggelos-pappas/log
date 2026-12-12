@@ -1,0 +1,29 @@
+{
+  "compilerOptions": {
+    "typeRoots": [
+      "./node_modules/@types",
+      "../../node_modules/@types"
+    ],
+    "composite": true,
+    "skipLibCheck": true,
+    "target": "ES2020",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "allowSyntheticDefaultImports": true,
+    "outDir": "./node_modules/.tmp/tsconfigNode",
+    "rootDir": "../../.."
+  },
+  "include": [
+    "vite.config.ts",
+    "server/**/*.ts",
+    "../../../src/observability/console/helpers/projection.ts",
+    "../../../src/observability/console/types.ts",
+    "../../../src/console/web/helpers/guard.ts",
+    "../../../src/inbox/eventTypes/client.ts",
+    "../../../src/inbox/eventTypes/types.ts",
+    "../../../src/inbox/store/types.ts",
+    "../../../src/storage/platform/types.ts",
+    "../../../src/models/manifest/client.ts",
+    "../../../src/models/manifest/types.ts"
+  ]
+}

@@ -1,0 +1,48 @@
+{
+  "name": "telegramChatsRead",
+  "platform": "telegram",
+  "summary": "Open web.telegram.org, open two chats and read them, recording the internal API traffic with rea.",
+  "params": [],
+  "steps": [
+    {
+      "id": "s01_gotoa",
+      "action": "goto",
+      "url": "https://web.telegram.org/a/",
+      "recorded": {
+        "step": "01_gotoHttpsWebTelegram",
+        "ms": 13469,
+        "reaEvidenceId": "ev_c8fb5adf0b0d362c75c89cd2a29105e6148e2e4eb980cd7ee2e0feebe970e6a9",
+        "requests": []
+      }
+    },
+    {
+      "id": "s02_clickGoGettersGoGetters",
+      "action": "click",
+      "role": "link",
+      "name": "go getters go getters Nov 23 You : tried todo inference gateway now making opensourced tools",
+      "recorded": {
+        "step": "03_clickE124",
+        "ms": 6547,
+        "reaEvidenceId": "ev_35a4d7822aa0d1775c567674f10753d444fe1d1c6f856268fc7e9896dc48fd6a",
+        "requests": []
+      }
+    },
+    {
+      "id": "s03_clickInfraclawInfraclawAug4",
+      "action": "click",
+      "role": "link",
+      "name": "InfraClaw InfraClaw Aug 4 Video",
+      "recorded": {
+        "step": "05_clickE99",
+        "ms": 18328,
+        "reaEvidenceId": null,
+        "requests": []
+      }
+    }
+  ],
+  "source": {
+    "runDir": "~/.logCli/runs/inspect/20261208T164204_mattTelegram",
+    "account": "mattTelegram",
+    "builtAt": "2026-12-08T16:45:47.046Z"
+  }
+}

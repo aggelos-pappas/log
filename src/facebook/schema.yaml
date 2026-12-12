@@ -1,0 +1,104 @@
+# What log can do and read on this platform. Format: docs/platforms/schemaYaml.md.
+# actions is written by hand (log's own tools; fills names the treg capability a tool does the job of).
+# treg is written by `bun scripts/schema/fromTreg.ts --treg <checkout>`: never edit it by hand.
+platform: facebook
+actions:
+  - {tool: facebookAccountResave, kind: account, effect: write}
+  - {tool: facebookAccountResetOpens, kind: account, effect: write}
+  - {tool: facebookAccountShow, kind: account, effect: read}
+  - {tool: facebookAccountStatus, kind: account, effect: write}
+  - {tool: facebookAccounts, kind: account, effect: read}
+  - {tool: facebookCampaignFill, kind: account, effect: write}
+  - {tool: facebookCampaignHeal, kind: account, effect: write}
+  - {tool: facebookCampaignRun, kind: account, effect: browser}
+  - {tool: facebookCampaignRunLive, kind: account, effect: write}
+  - {tool: facebookCampaignShow, kind: account, effect: read}
+  - {tool: facebookCheck, kind: account, effect: browser}
+  - {tool: facebookConnect, kind: account, effect: browser}
+  - {tool: facebookConversationLead, kind: account, effect: write}
+  - {tool: facebookConversationLink, kind: account, effect: write}
+  - {tool: facebookConversationRead, kind: account, effect: write}
+  - {tool: facebookConversationRecord, kind: account, effect: write}
+  - {tool: facebookConversationShow, kind: account, effect: read}
+  - {tool: facebookConversations, kind: account, effect: read}
+  - {tool: facebookDoctor, kind: account, effect: browser}
+  - {tool: facebookHostSend, kind: account, effect: write}
+  - {tool: facebookHostStart, kind: account, effect: browser}
+  - {tool: facebookHostStartLive, kind: account, effect: browser}
+  - {tool: facebookHostStatus, kind: account, effect: read}
+  - {tool: facebookJoinGroup, kind: account, effect: browser}
+  - {tool: facebookJoinGroupLive, kind: account, effect: write}
+  - {tool: facebookLifecycle, kind: account, effect: read}
+  - {tool: facebookLifecycleStates, kind: account, effect: read}
+  - {tool: facebookLifecycleStatesLive, kind: account, effect: read}
+  - {tool: facebookListing, kind: account, effect: read}
+  - {tool: facebookListingCreate, kind: account, effect: write}
+  - {tool: facebookListingLint, kind: account, effect: read}
+  - {tool: facebookListingRemove, kind: account, effect: browser}
+  - {tool: facebookListingRemoveLive, kind: account, effect: delete}
+  - {tool: facebookListingSweep, kind: account, effect: write}
+  - {tool: facebookListingSweepLive, kind: account, effect: write}
+  - {tool: facebookListings, kind: account, effect: read}
+  - {tool: facebookPoll, kind: account, effect: browser}
+  - {tool: facebookPreflight, kind: account, effect: read}
+  - {tool: facebookPreflightLive, kind: account, effect: read}
+  - {tool: facebookProfileSetup, kind: account, effect: browser}
+  - {tool: facebookProfileSetupLive, kind: account, effect: browser}
+  - {tool: facebookPublish, kind: account, effect: browser}
+  - {tool: facebookPublishLive, kind: account, effect: write}
+  - {tool: facebookReadGroup, kind: account, effect: browser}
+  - {tool: facebookReadGroupLive, kind: account, effect: browser}
+  - {tool: facebookReadMembers, kind: account, effect: browser}
+  - {tool: facebookScan, kind: account, effect: browser}
+  - {tool: facebookStatus, kind: account, effect: browser}
+  - {tool: facebookWatch, kind: account, effect: browser}
+treg:
+  repo: superdesigndev/treg
+  commit: fb32dd26e475a584894deedefaf3c345413f91d4
+  platform: facebook
+  reads:
+    facebook.comment.replies: {kind: publicRead, contract: false, providers: [scrapecreators]}
+    facebook.event.detail: {kind: publicRead, contract: false, thing: event, providers: [crawl4ai, scrapecreators]}
+    facebook.events.city: {kind: publicRead, contract: false, providers: [scrapecreators]}
+    facebook.group.info: {kind: publicRead, contract: false, thing: group, providers: [scrapecreators]}
+    facebook.group.posts: {kind: publicRead, contract: false, providers: [anyapi, scrapecreators]}
+    facebook.marketplace.item.detail: {kind: publicRead, contract: false, providers: [brightdata, crawl4ai, scrapecreators]}
+    facebook.marketplace.location.search: {kind: publicRead, contract: false, providers: [scrapecreators]}
+    facebook.marketplace.search: {kind: publicRead, contract: false, providers: [scrapecreators]}
+    facebook.page.events: {kind: publicRead, contract: false, providers: [scrapecreators]}
+    facebook.page.photos: {kind: publicRead, contract: false, providers: [scrapecreators]}
+    facebook.page.reels: {kind: publicRead, contract: false, providers: [scrapecreators]}
+    facebook.post.comments:
+      kind: publicRead
+      contract: true
+      identity: [[postId], [url]]
+      fields:
+        comments: {type: array, required: true}
+        nextCursor: {type: string}
+      fieldsFrom: {postId: post_id, nextCursor: next_cursor}
+      providers: [brightdata, justoneapi, scrapecreators]
+    facebook.post.detail: {kind: publicRead, contract: false, thing: post, providers: [anyapi, brightdata, crawl4ai, scrapecreators]}
+    facebook.post.transcript: {kind: publicRead, contract: false, providers: [scrapecreators]}
+    facebook.search.events: {kind: publicRead, contract: false, providers: [scrapecreators]}
+    facebook.search.posts: {kind: publicRead, contract: false, providers: [justoneapi]}
+    facebook.user.posts:
+      kind: publicRead
+      contract: true
+      identity: [[profileId], [url]]
+      fields:
+        posts: {type: array, required: true}
+        nextCursor: {type: string}
+      fieldsFrom: {profileId: profile_id, nextCursor: next_cursor}
+      providers: [anyapi, brightdata, crawl4ai, justoneapi, scrapecreators]
+    facebook.user.profile:
+      kind: publicRead
+      contract: true
+      thing: user
+      identity: [[url], [profileId]]
+      fields:
+        name: {type: string, required: true}
+        id: {type: string}
+        url: {type: string}
+      fieldsFrom: {profileId: profile_id}
+      providers: [brightdata, crawl4ai, scrapecreators, serpapi]
+    facebook.user.profile.id.resolve: {kind: publicRead, contract: false, providers: [justoneapi]}

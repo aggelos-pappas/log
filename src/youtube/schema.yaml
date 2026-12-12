@@ -1,0 +1,85 @@
+# What log can do and read on this platform. Format: docs/platforms/schemaYaml.md.
+# actions is written by hand (log's own tools; fills names the treg capability a tool does the job of).
+# treg is written by `bun scripts/schema/fromTreg.ts --treg <checkout>`: never edit it by hand.
+platform: youtube
+actions:
+  - {tool: youtubeDelete, kind: account, effect: delete}
+  - {tool: youtubeDeleteLive, kind: account, effect: delete}
+  - {tool: youtubePost, kind: account, effect: write}
+  - {tool: youtubePostLive, kind: account, effect: write, fills: youtube.video.upload}
+  - {tool: youtubeSessionCheck, kind: account, effect: read}
+treg:
+  repo: superdesigndev/treg
+  commit: fb32dd26e475a584894deedefaf3c345413f91d4
+  platform: youtube
+  reads:
+    youtube.channel.posts: {kind: publicRead, contract: false, providers: [scrapecreators, tikhub]}
+    youtube.channel.profile:
+      kind: publicRead
+      contract: true
+      thing: channel
+      identity: [[channelId]]
+      fields:
+        name: {type: string, required: true}
+        channelId: {type: string}
+        handle: {type: string}
+        description: {type: string}
+        subscribers: {type: string}
+        videosCount: {type: string}
+        country: {type: string}
+      fieldsFrom: {channelId: channel_id, videosCount: videos_count}
+      providers: [brightdata, crawl4ai, scrapecreators, tikhub]
+    youtube.channel.shorts: {kind: publicRead, contract: false, providers: [scrapecreators, tikhub]}
+    youtube.channel.videos:
+      kind: publicRead
+      contract: true
+      identity: [[channelId]]
+      fields:
+        videos: {type: array, required: true}
+        nextCursor: {type: string}
+      fieldsFrom: {channelId: channel_id, nextCursor: next_cursor}
+      providers: [crawl4ai, justoneapi, scrapecreators, tikhub, youtube]
+    youtube.comment.replies: {kind: publicRead, contract: false, providers: [justoneapi, scrapecreators]}
+    youtube.post.comments: {kind: publicRead, contract: false, providers: [tikhub]}
+    youtube.post.detail: {kind: publicRead, contract: false, thing: post, providers: [scrapecreators, tikhub]}
+    youtube.search.channels: {kind: publicRead, contract: false, providers: [tikhub]}
+    youtube.search.shorts: {kind: publicRead, contract: false, providers: [tikhub]}
+    youtube.search.suggestions: {kind: publicRead, contract: false, providers: [tikhub]}
+    youtube.search.videos:
+      kind: publicRead
+      contract: true
+      identity: [[q]]
+      fields:
+        videos: {type: array, required: true}
+        nextCursor: {type: string}
+      fieldsFrom: {nextCursor: next_cursor}
+      providers: [crawl4ai, justoneapi, scrapecreators, serpapi, tikhub, youtube]
+    youtube.trending.videos: {kind: publicRead, contract: false, providers: [scrapecreators, tikhub]}
+    youtube.video.captions: {kind: publicRead, contract: false, providers: [crawl4ai, scrapecreators, tikhub]}
+    youtube.video.comments:
+      kind: publicRead
+      contract: true
+      identity: [[videoId], [url]]
+      fields:
+        comments: {type: array, required: true}
+        nextCursor: {type: string}
+      fieldsFrom: {videoId: video_id, nextCursor: next_cursor}
+      providers: [brightdata, crawl4ai, justoneapi, scrapecreators, tikhub, youtube]
+    youtube.video.detail:
+      kind: publicRead
+      contract: true
+      thing: video
+      identity: [[videoId], [url]]
+      fields:
+        videoId: {type: string, required: true}
+        title: {type: string}
+        channel: {type: string}
+        channelId: {type: string}
+        description: {type: string}
+        views: {type: integer}
+        durationSeconds: {type: integer}
+        published: {type: string}
+      fieldsFrom: {videoId: video_id, channelId: channel_id, durationSeconds: duration_seconds}
+      providers: [brightdata, crawl4ai, justoneapi, scrapecreators, tikhub, youtube]
+    youtube.video.related: {kind: publicRead, contract: false, providers: [tikhub]}
+    youtube.video.streams: {kind: publicRead, contract: false, providers: [tikhub]}

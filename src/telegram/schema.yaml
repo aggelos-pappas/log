@@ -1,0 +1,28 @@
+# What log can do and read on this platform. Format: docs/platforms/schemaYaml.md.
+# actions is written by hand (log's own tools; fills names the treg capability a tool does the job of).
+# treg is written by `bun scripts/schema/fromTreg.ts --treg <checkout>`: never edit it by hand.
+platform: telegram
+actions:
+  - {tool: telegramSessionCheck, kind: account, effect: read}
+  - {tool: telegramSessionSignIn, kind: account, effect: write}
+  - {tool: telegramSessionSignInLive, kind: account, effect: write}
+  - {tool: telegramSessionImport, kind: account, effect: write}
+  - {tool: telegramSessionInfo, kind: account, effect: read}
+  - {tool: telegramChats, kind: account, effect: read}
+  - {tool: telegramRead, kind: account, effect: read}
+  - {tool: telegramGroupInfo, kind: account, effect: read}
+  - {tool: telegramGroupLeave, kind: account, effect: write}
+  - {tool: telegramGroupLeaveLive, kind: account, effect: write}
+  - {tool: telegramGroupJoin, kind: account, effect: write}
+  - {tool: telegramGroupJoinLive, kind: account, effect: write}
+  - {tool: telegramApiMethods, kind: account, effect: read}
+  - {tool: telegramApiCall, kind: account, effect: read}
+  - {tool: telegramApiCallLive, kind: account, effect: write}
+  - {tool: telegramWatch, kind: account, effect: read}
+  - {tool: telegramSend, kind: account, effect: write}
+  - {tool: telegramSendLive, kind: account, effect: write}
+treg:
+  repo: superdesigndev/treg
+  commit: fb32dd26e475a584894deedefaf3c345413f91d4
+  platform: null
+  reads: {}

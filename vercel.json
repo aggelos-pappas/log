@@ -1,0 +1,14 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "installCommand": "npm install -g pnpm@10.5.2 && export PATH=\"$(npm prefix -g)/bin:$PATH\" && pnpm --version && cd site && pnpm install --frozen-lockfile",
+  "buildCommand": "export PATH=\"$(npm prefix -g)/bin:$PATH\" && cd site && node scripts/build-site.mjs",
+  "outputDirectory": "site/apps/web/dist",
+  "rewrites": [
+    { "source": "/api/v1/:path*", "destination": "https://mcp.listeningkit.com/api/v1/:path*" },
+    { "source": "/api/kit/subscribe", "destination": "https://listeningkit.com/api/kit/subscribe" },
+    { "source": "/docs/:path+", "destination": "/docs/:path+.html" },
+    { "source": "/devlog", "destination": "/devlog.html" },
+    { "source": "/devlog/:slug", "destination": "/devlog/:slug.html" },
+    { "source": "/:page(twitter|discord|slack|instagram|reddit|cursor|claude|chatgpt|hermes|grok|antigravity|mcp|apply)", "destination": "/:page.html" },
+    { "source": "/((?!docs/|assets/|logos/).*)", "destination": "/index.html" }]
+}

@@ -1,0 +1,21 @@
+# What log can do and read on this platform. Format: docs/platforms/schemaYaml.md.
+# actions is written by hand (log's own tools; fills names the treg capability a tool does the job of).
+# treg is written by `bun scripts/schema/fromTreg.ts --treg <checkout>`: never edit it by hand.
+platform: slack
+actions:
+  - {tool: slackChats, kind: account, effect: read}
+  - {tool: slackReact, kind: account, effect: write}
+  - {tool: slackReactLive, kind: account, effect: write, fills: slack.reaction.add}
+  - {tool: slackRead, kind: account, effect: read, fills: slack.messages.history}
+  - {tool: slackSend, kind: account, effect: write}
+  - {tool: slackSendLive, kind: account, effect: write, fills: slack.message.send}
+  - {tool: slackSessionCheck, kind: account, effect: read}
+  - {tool: slackVoice, kind: account, effect: write}
+  - {tool: slackVoiceLive, kind: account, effect: write}
+  - {tool: slackWatch, kind: account, effect: read}
+  - {tool: slackWorkspaces, kind: account, effect: read}
+treg:
+  repo: superdesigndev/treg
+  commit: fb32dd26e475a584894deedefaf3c345413f91d4
+  platform: slack
+  reads: {}

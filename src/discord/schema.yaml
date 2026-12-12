@@ -1,0 +1,39 @@
+# What log can do and read on this platform. Format: docs/platforms/schemaYaml.md.
+# actions is written by hand (log's own tools; fills names the treg capability a tool does the job of).
+# treg is written by `bun scripts/schema/fromTreg.ts --treg <checkout>`: never edit it by hand.
+platform: discord
+actions:
+  - {tool: discordAwayAdd, kind: account, effect: write}
+  - {tool: discordAwayLook, kind: account, effect: read}
+  - {tool: discordAwayOff, kind: account, effect: write}
+  - {tool: discordAwayOn, kind: account, effect: write}
+  - {tool: discordAwayRemove, kind: account, effect: write}
+  - {tool: discordAwayStatus, kind: account, effect: read}
+  - {tool: discordChannels, kind: account, effect: read}
+  - {tool: discordChats, kind: account, effect: read}
+  - {tool: discordDelete, kind: account, effect: write}
+  - {tool: discordDeleteLive, kind: account, effect: write}
+  - {tool: discordFriend, kind: account, effect: write}
+  - {tool: discordFriendLive, kind: account, effect: write}
+  - {tool: discordPosts, kind: account, effect: read}
+  - {tool: discordReact, kind: account, effect: write}
+  - {tool: discordReactLive, kind: account, effect: write}
+  - {tool: discordRead, kind: account, effect: read}
+  - {tool: discordRoomJoin, kind: account, effect: write}
+  - {tool: discordRoomJoinLive, kind: account, effect: write}
+  - {tool: discordRoomLeave, kind: account, effect: write}
+  - {tool: discordRoomLeaveLive, kind: account, effect: write}
+  - {tool: discordRoomStatus, kind: account, effect: read}
+  - {tool: discordSearch, kind: account, effect: read}
+  - {tool: discordSend, kind: account, effect: write}
+  - {tool: discordSendLive, kind: account, effect: write}
+  - {tool: discordServers, kind: account, effect: read}
+  - {tool: discordSessionCheck, kind: account, effect: read}
+  - {tool: discordVoice, kind: account, effect: write}
+  - {tool: discordVoiceLive, kind: account, effect: write}
+  - {tool: discordWatch, kind: account, effect: read}
+treg:
+  repo: superdesigndev/treg
+  commit: fb32dd26e475a584894deedefaf3c345413f91d4
+  platform: null
+  reads: {}

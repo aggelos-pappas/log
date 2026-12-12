@@ -1,0 +1,634 @@
+%% Every command, CLI and MCP. Each command is a CLI command and, unless terminal-only, an MCP tool; the long-running ones write the live log. Grouped by platform: a platform's command is `log <platform> <command>` (rule 63). Saved flows are MCP tools that run `log flow run`.
+%% Written by `bun run docs:build` from the code (rule 56). Not edited by hand.
+flowchart TB
+  cli["log (CLI)"]
+  mcp["MCP server log"]
+  live[("live log")]
+  terminal["terminal only"]
+  subgraph g_any["Any platform"]
+    c_launch["launch"]
+    c_setup["setup"]
+    c_console["console"]
+    c_credentials["credentials"]
+    c_adsPower["adsPower"]
+    c_localAccount["localAccount"]
+    c_accounts["accounts"]
+    c_inspect["inspect"]
+    c_repl["repl"]
+    c_flow["flow"]
+    c_proxy["proxy"]
+    c_errors["errors"]
+    c_graph["graph"]
+    c_capture["capture"]
+    c_router["router"]
+    c_runs["runs"]
+    c_storage["storage"]
+    c_version["version"]
+    c_update["update"]
+    c_models["models"]
+    c_relate["relate"]
+    c_people["people"]
+    c_network["network"]
+    c_timing["timing"]
+    c_tool["tool"]
+    c_inbox["inbox"]
+    c_harness["harness"]
+    c_appHost["appHost"]
+    c_media["media"]
+    c_browsers["browsers"]
+    c_browser["browser"]
+    c_report["report"]
+    c_job["job"]
+    c_voice["voice"]
+    c_search["search"]
+    c_index["index"]
+    c_facts["facts"]
+    c_memory["memory"]
+    c_runtime["runtime"]
+    c_memelord["memelord"]
+    c_treg["treg"]
+    c_balance["balance"]
+    c_governor["governor"]
+    c_sessions["sessions"]
+    c_chats["chats"]
+    c_messages["messages"]
+    c_watchers["watchers"]
+    c_voiceNotes["voiceNotes"]
+    c_clone["clone"]
+    c_transcribe["transcribe"]
+    c_new["new"]
+    c_platform["platform"]
+    c_saidBy["saidBy"]
+  end
+  subgraph g_byArgument["Platform named first"]
+    c_warmup["#lt;platform#gt; warmup"]
+  end
+  subgraph g_facebook["Facebook"]
+    c_facebookListings["listings"]
+    c_facebookListing["listing"]
+    c_facebookAccounts["accounts"]
+    c_facebookAccount["account"]
+    c_facebookLifecycle["lifecycle"]
+    c_facebookPreflight["preflight"]
+    c_facebookDoctor["doctor"]
+    c_facebookConnect["connect"]
+    c_facebookProfile["profile"]
+    c_facebookHost["host"]
+    c_facebookJoin["join"]
+    c_facebookRead["read"]
+    c_facebookPoll["poll"]
+    c_facebookCheck["check"]
+    c_facebookScan["scan"]
+    c_facebookStatus["status"]
+    c_facebookWatch["watch"]
+    c_facebookPublish["publish"]
+    c_facebookCampaign["campaign"]
+    c_facebookConversations["conversations"]
+    c_facebookConversation["conversation"]
+    c_facebookMessenger["messenger"]
+  end
+  subgraph g_twitter["X"]
+    c_twitterSession["session"]
+    c_twitterFollows["follows"]
+    c_twitterDms["dms"]
+    c_twitterChat["chat"]
+    c_twitterCookies["cookies"]
+    c_twitterFollowers["followers"]
+    c_twitterPosts["posts"]
+    c_twitterOwn["own"]
+    c_twitterNotifications["notifications"]
+    c_twitterReply["reply"]
+    c_twitterQuote["quote"]
+    c_twitterPost["post"]
+    c_twitterLike["like"]
+    c_twitterList["list"]
+    c_twitterRepost["repost"]
+    c_twitterDelete["delete"]
+    c_twitterFollow["follow"]
+    c_twitterDm["dm"]
+    c_twitterReact["react"]
+    c_twitterQueue["queue"]
+    c_twitterVoice["voice"]
+  end
+  subgraph g_reddit["Reddit"]
+    c_redditSession["session"]
+    c_redditRead["read"]
+    c_redditPost["post"]
+    c_redditReply["reply"]
+    c_redditVote["vote"]
+  end
+  subgraph g_discord["Discord"]
+    c_discordSession["session"]
+    c_discordSecrets["secrets"]
+    c_discordChats["chats"]
+    c_discordServers["servers"]
+    c_discordChannels["channels"]
+    c_discordAway["away"]
+    c_discordRoom["room"]
+    c_discordPosts["posts"]
+    c_discordSearch["search"]
+    c_discordRead["read"]
+    c_discordWatch["watch"]
+    c_discordSend["send"]
+    c_discordDelete["delete"]
+    c_discordFriend["friend"]
+    c_discordReact["react"]
+    c_discordVoice["voice"]
+  end
+  subgraph g_linkedin["LinkedIn"]
+    c_linkedinSession["session"]
+    c_linkedinCookies["cookies"]
+    c_linkedinPost["post"]
+    c_linkedinDelete["delete"]
+    c_linkedinSuggestions["suggestions"]
+    c_linkedinConnect["connect"]
+    c_linkedinLike["like"]
+    c_linkedinRepost["repost"]
+    c_linkedinMessage["message"]
+    c_linkedinInbox["inbox"]
+    c_linkedinPosts["posts"]
+    c_linkedinMessages["messages"]
+  end
+  subgraph g_slack["Slack"]
+    c_slackSession["session"]
+    c_slackWorkspaces["workspaces"]
+    c_slackChats["chats"]
+    c_slackRead["read"]
+    c_slackWatch["watch"]
+    c_slackSend["send"]
+    c_slackCookies["cookies"]
+    c_slackReact["react"]
+    c_slackVoice["voice"]
+  end
+  subgraph g_instagram["Instagram"]
+    c_instagramSession["session"]
+    c_instagramDms["dms"]
+    c_instagramSend["send"]
+    c_instagramWatch["watch"]
+    c_instagramPost["post"]
+    c_instagramProfile["profile"]
+    c_instagramComment["comment"]
+    c_instagramReact["react"]
+    c_instagramVoice["voice"]
+  end
+  subgraph g_tiktok["TikTok"]
+    c_tiktokSession["session"]
+    c_tiktokStats["stats"]
+    c_tiktokPost["post"]
+    c_tiktokDelete["delete"]
+    c_tiktokSearch["search"]
+    c_tiktokScrape["scrape"]
+  end
+  subgraph g_youtube["YouTube"]
+    c_youtubeSession["session"]
+    c_youtubePost["post"]
+    c_youtubeDelete["delete"]
+    c_youtubeCookies["cookies"]
+  end
+  subgraph g_fiverr["Fiverr"]
+    c_fiverrSession["session"]
+  end
+  subgraph g_telegram["Telegram"]
+    c_telegramSession["session"]
+    c_telegramChats["chats"]
+    c_telegramRead["read"]
+    c_telegramGroup["group"]
+    c_telegramApi["api"]
+    c_telegramWatch["watch"]
+    c_telegramSend["send"]
+  end
+  cli --> c_launch
+  c_launch -.- terminal
+  cli --> c_setup
+  mcp --> c_setup
+  cli --> c_console
+  mcp --> c_console
+  cli --> c_credentials
+  mcp --> c_credentials
+  cli --> c_facebookListings
+  mcp --> c_facebookListings
+  cli --> c_facebookListing
+  mcp --> c_facebookListing
+  cli --> c_facebookAccounts
+  mcp --> c_facebookAccounts
+  cli --> c_facebookAccount
+  mcp --> c_facebookAccount
+  cli --> c_adsPower
+  mcp --> c_adsPower
+  cli --> c_localAccount
+  mcp --> c_localAccount
+  cli --> c_accounts
+  mcp --> c_accounts
+  cli --> c_facebookLifecycle
+  mcp --> c_facebookLifecycle
+  cli --> c_facebookPreflight
+  mcp --> c_facebookPreflight
+  cli --> c_facebookDoctor
+  mcp --> c_facebookDoctor
+  c_facebookDoctor --> live
+  cli --> c_facebookConnect
+  mcp --> c_facebookConnect
+  c_facebookConnect --> live
+  cli --> c_facebookProfile
+  mcp --> c_facebookProfile
+  c_facebookProfile --> live
+  cli --> c_facebookHost
+  mcp --> c_facebookHost
+  c_facebookHost --> live
+  cli --> c_inspect
+  mcp --> c_inspect
+  c_inspect --> live
+  cli --> c_repl
+  mcp --> c_repl
+  c_repl --> live
+  cli --> c_flow
+  mcp --> c_flow
+  c_flow --> live
+  cli --> c_warmup
+  mcp --> c_warmup
+  c_warmup --> live
+  cli --> c_facebookJoin
+  mcp --> c_facebookJoin
+  c_facebookJoin --> live
+  cli --> c_facebookRead
+  mcp --> c_facebookRead
+  c_facebookRead --> live
+  cli --> c_facebookPoll
+  mcp --> c_facebookPoll
+  c_facebookPoll --> live
+  cli --> c_facebookCheck
+  mcp --> c_facebookCheck
+  c_facebookCheck --> live
+  cli --> c_facebookScan
+  mcp --> c_facebookScan
+  c_facebookScan --> live
+  cli --> c_facebookStatus
+  mcp --> c_facebookStatus
+  c_facebookStatus --> live
+  cli --> c_facebookWatch
+  mcp --> c_facebookWatch
+  c_facebookWatch --> live
+  cli --> c_proxy
+  mcp --> c_proxy
+  cli --> c_facebookPublish
+  mcp --> c_facebookPublish
+  c_facebookPublish --> live
+  cli --> c_facebookCampaign
+  mcp --> c_facebookCampaign
+  c_facebookCampaign --> live
+  cli --> c_facebookConversations
+  mcp --> c_facebookConversations
+  cli --> c_facebookConversation
+  mcp --> c_facebookConversation
+  cli --> c_facebookMessenger
+  c_facebookMessenger -.- terminal
+  cli --> c_errors
+  mcp --> c_errors
+  cli --> c_graph
+  mcp --> c_graph
+  cli --> c_capture
+  mcp --> c_capture
+  c_capture --> live
+  cli --> c_router
+  mcp --> c_router
+  cli --> c_runs
+  mcp --> c_runs
+  cli --> c_storage
+  mcp --> c_storage
+  cli --> c_version
+  mcp --> c_version
+  cli --> c_update
+  mcp --> c_update
+  cli --> c_models
+  mcp --> c_models
+  cli --> c_relate
+  mcp --> c_relate
+  cli --> c_people
+  mcp --> c_people
+  cli --> c_network
+  mcp --> c_network
+  cli --> c_timing
+  mcp --> c_timing
+  cli --> c_tool
+  mcp --> c_tool
+  cli --> c_inbox
+  mcp --> c_inbox
+  cli --> c_harness
+  mcp --> c_harness
+  cli --> c_appHost
+  c_appHost -.- terminal
+  cli --> c_media
+  mcp --> c_media
+  cli --> c_browsers
+  mcp --> c_browsers
+  cli --> c_browser
+  mcp --> c_browser
+  cli --> c_report
+  mcp --> c_report
+  cli --> c_job
+  mcp --> c_job
+  cli --> c_twitterSession
+  mcp --> c_twitterSession
+  cli --> c_twitterFollows
+  mcp --> c_twitterFollows
+  cli --> c_twitterDms
+  mcp --> c_twitterDms
+  cli --> c_twitterChat
+  c_twitterChat -.- terminal
+  cli --> c_twitterCookies
+  c_twitterCookies -.- terminal
+  cli --> c_voice
+  mcp --> c_voice
+  cli --> c_search
+  mcp --> c_search
+  cli --> c_index
+  c_index -.- terminal
+  cli --> c_facts
+  c_facts -.- terminal
+  cli --> c_memory
+  mcp --> c_memory
+  cli --> c_runtime
+  c_runtime -.- terminal
+  cli --> c_memelord
+  mcp --> c_memelord
+  cli --> c_treg
+  mcp --> c_treg
+  cli --> c_balance
+  mcp --> c_balance
+  cli --> c_governor
+  mcp --> c_governor
+  cli --> c_sessions
+  mcp --> c_sessions
+  c_sessions --> live
+  cli --> c_chats
+  mcp --> c_chats
+  cli --> c_messages
+  mcp --> c_messages
+  c_messages --> live
+  cli --> c_watchers
+  mcp --> c_watchers
+  cli --> c_voiceNotes
+  mcp --> c_voiceNotes
+  cli --> c_clone
+  mcp --> c_clone
+  cli --> c_transcribe
+  mcp --> c_transcribe
+  cli --> c_twitterFollowers
+  mcp --> c_twitterFollowers
+  cli --> c_twitterPosts
+  mcp --> c_twitterPosts
+  cli --> c_twitterOwn
+  mcp --> c_twitterOwn
+  cli --> c_twitterNotifications
+  mcp --> c_twitterNotifications
+  cli --> c_twitterReply
+  mcp --> c_twitterReply
+  cli --> c_twitterQuote
+  mcp --> c_twitterQuote
+  cli --> c_twitterPost
+  mcp --> c_twitterPost
+  cli --> c_twitterLike
+  mcp --> c_twitterLike
+  cli --> c_twitterList
+  mcp --> c_twitterList
+  cli --> c_twitterRepost
+  mcp --> c_twitterRepost
+  cli --> c_twitterDelete
+  mcp --> c_twitterDelete
+  cli --> c_twitterFollow
+  mcp --> c_twitterFollow
+  cli --> c_twitterDm
+  mcp --> c_twitterDm
+  cli --> c_twitterReact
+  mcp --> c_twitterReact
+  cli --> c_twitterQueue
+  mcp --> c_twitterQueue
+  c_twitterQueue --> live
+  cli --> c_new
+  mcp --> c_new
+  cli --> c_platform
+  mcp --> c_platform
+  cli --> c_redditSession
+  mcp --> c_redditSession
+  cli --> c_redditRead
+  mcp --> c_redditRead
+  c_redditRead --> live
+  cli --> c_redditPost
+  mcp --> c_redditPost
+  cli --> c_redditReply
+  mcp --> c_redditReply
+  cli --> c_redditVote
+  mcp --> c_redditVote
+  cli --> c_discordSession
+  mcp --> c_discordSession
+  cli --> c_discordSecrets
+  c_discordSecrets -.- terminal
+  cli --> c_discordChats
+  mcp --> c_discordChats
+  cli --> c_discordServers
+  mcp --> c_discordServers
+  cli --> c_discordChannels
+  mcp --> c_discordChannels
+  cli --> c_discordAway
+  mcp --> c_discordAway
+  cli --> c_discordRoom
+  mcp --> c_discordRoom
+  cli --> c_discordPosts
+  mcp --> c_discordPosts
+  cli --> c_discordSearch
+  mcp --> c_discordSearch
+  cli --> c_discordRead
+  mcp --> c_discordRead
+  c_discordRead --> live
+  cli --> c_discordWatch
+  mcp --> c_discordWatch
+  c_discordWatch --> live
+  cli --> c_discordSend
+  mcp --> c_discordSend
+  cli --> c_discordDelete
+  mcp --> c_discordDelete
+  cli --> c_discordFriend
+  mcp --> c_discordFriend
+  cli --> c_discordReact
+  mcp --> c_discordReact
+  cli --> c_discordVoice
+  mcp --> c_discordVoice
+  cli --> c_linkedinSession
+  mcp --> c_linkedinSession
+  cli --> c_linkedinCookies
+  c_linkedinCookies -.- terminal
+  cli --> c_linkedinPost
+  mcp --> c_linkedinPost
+  cli --> c_linkedinDelete
+  mcp --> c_linkedinDelete
+  cli --> c_linkedinSuggestions
+  mcp --> c_linkedinSuggestions
+  cli --> c_linkedinConnect
+  mcp --> c_linkedinConnect
+  cli --> c_linkedinLike
+  mcp --> c_linkedinLike
+  cli --> c_linkedinRepost
+  mcp --> c_linkedinRepost
+  cli --> c_linkedinMessage
+  mcp --> c_linkedinMessage
+  cli --> c_linkedinInbox
+  mcp --> c_linkedinInbox
+  cli --> c_linkedinPosts
+  mcp --> c_linkedinPosts
+  cli --> c_linkedinMessages
+  mcp --> c_linkedinMessages
+  cli --> c_slackSession
+  mcp --> c_slackSession
+  cli --> c_slackWorkspaces
+  mcp --> c_slackWorkspaces
+  cli --> c_slackChats
+  mcp --> c_slackChats
+  cli --> c_slackRead
+  mcp --> c_slackRead
+  c_slackRead --> live
+  cli --> c_slackWatch
+  mcp --> c_slackWatch
+  c_slackWatch --> live
+  cli --> c_slackSend
+  mcp --> c_slackSend
+  cli --> c_slackCookies
+  c_slackCookies -.- terminal
+  cli --> c_slackReact
+  mcp --> c_slackReact
+  cli --> c_slackVoice
+  mcp --> c_slackVoice
+  cli --> c_instagramSession
+  mcp --> c_instagramSession
+  cli --> c_instagramDms
+  mcp --> c_instagramDms
+  cli --> c_instagramSend
+  mcp --> c_instagramSend
+  cli --> c_instagramWatch
+  mcp --> c_instagramWatch
+  c_instagramWatch --> live
+  cli --> c_instagramPost
+  mcp --> c_instagramPost
+  cli --> c_instagramProfile
+  mcp --> c_instagramProfile
+  cli --> c_instagramComment
+  mcp --> c_instagramComment
+  cli --> c_instagramReact
+  mcp --> c_instagramReact
+  cli --> c_instagramVoice
+  mcp --> c_instagramVoice
+  cli --> c_twitterVoice
+  mcp --> c_twitterVoice
+  cli --> c_tiktokSession
+  mcp --> c_tiktokSession
+  cli --> c_saidBy
+  mcp --> c_saidBy
+  cli --> c_tiktokStats
+  mcp --> c_tiktokStats
+  cli --> c_tiktokPost
+  mcp --> c_tiktokPost
+  cli --> c_tiktokDelete
+  mcp --> c_tiktokDelete
+  cli --> c_tiktokSearch
+  mcp --> c_tiktokSearch
+  cli --> c_tiktokScrape
+  mcp --> c_tiktokScrape
+  cli --> c_youtubeSession
+  mcp --> c_youtubeSession
+  cli --> c_youtubePost
+  mcp --> c_youtubePost
+  cli --> c_youtubeDelete
+  mcp --> c_youtubeDelete
+  cli --> c_youtubeCookies
+  c_youtubeCookies -.- terminal
+  cli --> c_fiverrSession
+  mcp --> c_fiverrSession
+  cli --> c_telegramSession
+  mcp --> c_telegramSession
+  cli --> c_telegramChats
+  mcp --> c_telegramChats
+  cli --> c_telegramRead
+  mcp --> c_telegramRead
+  cli --> c_telegramGroup
+  mcp --> c_telegramGroup
+  cli --> c_telegramApi
+  mcp --> c_telegramApi
+  cli --> c_telegramWatch
+  mcp --> c_telegramWatch
+  c_telegramWatch --> live
+  cli --> c_telegramSend
+  mcp --> c_telegramSend
+  f_deletePost["facebookFlowDeletePost: flow run deletePost"]
+  mcp --> f_deletePost
+  f_deletePost --> c_flow
+  f_facebookLanguageEnglish["facebookFlowLanguageEnglish: flow run facebookLanguageEnglish"]
+  mcp --> f_facebookLanguageEnglish
+  f_facebookLanguageEnglish --> c_flow
+  f_groupHeaderMenus["facebookFlowGroupHeaderMenus: flow run groupHeaderMenus"]
+  mcp --> f_groupHeaderMenus
+  f_groupHeaderMenus --> c_flow
+  f_groupMembers["facebookFlowGroupMembers: flow run groupMembers"]
+  mcp --> f_groupMembers
+  f_groupMembers --> c_flow
+  f_groupPostComments["facebookFlowGroupPostComments: flow run groupPostComments"]
+  mcp --> f_groupPostComments
+  f_groupPostComments --> c_flow
+  f_groupPostDialog["facebookFlowGroupPostDialog: flow run groupPostDialog"]
+  mcp --> f_groupPostDialog
+  f_groupPostDialog --> c_flow
+  f_groupTabs["facebookFlowGroupTabs: flow run groupTabs"]
+  mcp --> f_groupTabs
+  f_groupTabs --> c_flow
+  f_marketplaceListingDelete["facebookFlowMarketplaceListingDelete: flow run marketplaceListingDelete"]
+  mcp --> f_marketplaceListingDelete
+  f_marketplaceListingDelete --> c_flow
+  f_marketplaceListingPublish["facebookFlowMarketplaceListingPublish: flow run marketplaceListingPublish"]
+  mcp --> f_marketplaceListingPublish
+  f_marketplaceListingPublish --> c_flow
+  f_messengerPinCreate["facebookFlowMessengerPinCreate: flow run messengerPinCreate"]
+  mcp --> f_messengerPinCreate
+  f_messengerPinCreate --> c_flow
+  f_postComment["facebookFlowPostComment: flow run postComment"]
+  mcp --> f_postComment
+  f_postComment --> c_flow
+  f_profilePhotoPost["facebookFlowProfilePhotoPost: flow run profilePhotoPost"]
+  mcp --> f_profilePhotoPost
+  f_profilePhotoPost --> c_flow
+  f_profilePost["facebookFlowProfilePost: flow run profilePost"]
+  mcp --> f_profilePost
+  f_profilePost --> c_flow
+  f_profileSetup["facebookFlowProfileSetup: flow run profileSetup"]
+  mcp --> f_profileSetup
+  f_profileSetup --> c_flow
+  f_telegramChatsRead["telegramFlowChatsRead: flow run telegramChatsRead"]
+  mcp --> f_telegramChatsRead
+  f_telegramChatsRead --> c_flow
+  f_telegramOpen["telegramFlowOpen: flow run telegramOpen"]
+  mcp --> f_telegramOpen
+  f_telegramOpen --> c_flow
+  f_tiktokDelete["tiktokFlowDelete: flow run tiktokDelete"]
+  mcp --> f_tiktokDelete
+  f_tiktokDelete --> c_flow
+  f_tiktokPost["tiktokFlowPost: flow run tiktokPost"]
+  mcp --> f_tiktokPost
+  f_tiktokPost --> c_flow
+  f_warmupCreateAccessCheck["facebookFlowWarmupCreateAccessCheck: flow run warmupCreateAccessCheck"]
+  mcp --> f_warmupCreateAccessCheck
+  f_warmupCreateAccessCheck --> c_flow
+  f_warmupFeedBrowse["facebookFlowWarmupFeedBrowse: flow run warmupFeedBrowse"]
+  mcp --> f_warmupFeedBrowse
+  f_warmupFeedBrowse --> c_flow
+  f_warmupMarketplaceBrowse["facebookFlowWarmupMarketplaceBrowse: flow run warmupMarketplaceBrowse"]
+  mcp --> f_warmupMarketplaceBrowse
+  f_warmupMarketplaceBrowse --> c_flow
+  f_warmupMessagesVisit["facebookFlowWarmupMessagesVisit: flow run warmupMessagesVisit"]
+  mcp --> f_warmupMessagesVisit
+  f_warmupMessagesVisit --> c_flow
+  f_warmupSellingVisit["facebookFlowWarmupSellingVisit: flow run warmupSellingVisit"]
+  mcp --> f_warmupSellingVisit
+  f_warmupSellingVisit --> c_flow
+  f_youtubeDelete["youtubeFlowDelete: flow run youtubeDelete"]
+  mcp --> f_youtubeDelete
+  f_youtubeDelete --> c_flow
+  f_youtubePublish["youtubeFlowPublish: flow run youtubePublish"]
+  mcp --> f_youtubePublish
+  f_youtubePublish --> c_flow

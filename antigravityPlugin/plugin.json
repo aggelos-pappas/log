@@ -1,0 +1,15 @@
+{
+  "name": "log",
+  "displayName": "log by ListeningKit",
+  "version": "0.5.0",
+  "description": "Read and answer your DMs, channels and threads on X, Discord, Slack, Instagram, Reddit and LinkedIn in your own voice, with inline cards, side-panel views and full-page dashboards.",
+  "author": "ListeningKit",
+  "homepage": "https://log.listeningkit.com/antigravity",
+  "repository": "https://github.com/matthewdonsemail-lab/log",
+  "logo": "assets/logo.svg",
+  "suggestedPrompts": [
+    "Who is waiting on me across all my inboxes?",
+    "Open the log overview of my accounts and waiting chats",
+    "Show my log map by people"
+  ]
+}

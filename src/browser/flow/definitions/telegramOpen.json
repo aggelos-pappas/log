@@ -1,0 +1,24 @@
+{
+  "name": "telegramOpen",
+  "platform": "telegram",
+  "summary": "Open web.telegram.org on an account and read its internal API traffic with rea, sending nothing.",
+  "params": [],
+  "steps": [
+    {
+      "id": "s01_gotoa",
+      "action": "goto",
+      "url": "https://web.telegram.org/a/",
+      "recorded": {
+        "step": "01_gotoHttpsWebTelegram",
+        "ms": 11188,
+        "reaEvidenceId": "ev_f8149b62ec425beea4718ef84f1d2bd5f9dc841bd51d1a5303a90523088ae0fa",
+        "requests": []
+      }
+    }
+  ],
+  "source": {
+    "runDir": "~/.logCli/runs/inspect/20261208T163401_mattTelegram",
+    "account": "mattTelegram",
+    "builtAt": "2026-12-08T16:35:02.468Z"
+  }
+}

@@ -1,0 +1,2129 @@
+{
+  "runs": 8,
+  "operations": [
+    {
+      "name": "ajaxBnzai",
+      "domain": "background",
+      "kind": "endpoint",
+      "docId": null,
+      "doc": "background/ajaxBnzai.md",
+      "reaEvidenceId": "ev_f7cdca6300e5588566401f61c823c31951ef3e2f412bac5752a154c85ea5ebf9",
+      "seen": 969
+    },
+    {
+      "name": "ajaxBulkRouteDefinitions",
+      "domain": "background",
+      "kind": "endpoint",
+      "docId": null,
+      "doc": "background/ajaxBulkRouteDefinitions.md",
+      "reaEvidenceId": "ev_97963d8b7805aa51ff84418c54cd61ea8f20521aa0f0ddadfde69821c134c4db",
+      "seen": 1367
+    },
+    {
+      "name": "ajaxBz",
+      "domain": "background",
+      "kind": "endpoint",
+      "docId": null,
+      "doc": "background/ajaxBz.md",
+      "reaEvidenceId": "ev_7d19cfe1e6071070328155d2deff0eba19eac03c7e288867577eea08652d5a6b",
+      "seen": 164
+    },
+    {
+      "name": "ajaxNavigation",
+      "domain": "background",
+      "kind": "endpoint",
+      "docId": null,
+      "doc": "background/ajaxNavigation.md",
+      "reaEvidenceId": "ev_97c9b95af3c6df9f48922c119a56eb765f69a4164d9153aef5a12b884211cda8",
+      "seen": 58
+    },
+    {
+      "name": "ajaxQm",
+      "domain": "background",
+      "kind": "endpoint",
+      "docId": null,
+      "doc": "background/ajaxQm.md",
+      "reaEvidenceId": "ev_7d19cfe1e6071070328155d2deff0eba19eac03c7e288867577eea08652d5a6b",
+      "seen": 180
+    },
+    {
+      "name": "ajaxReactComposerAttachmentsPhotoUpload",
+      "domain": "photos",
+      "kind": "endpoint",
+      "docId": null,
+      "doc": "photos/ajaxReactComposerAttachmentsPhotoUpload.md",
+      "reaEvidenceId": "ev_95f39d92db8680f6d825cf32ff4b82771362ce9522cc7ee4a68c07394ab73d39",
+      "seen": 11
+    },
+    {
+      "name": "ajaxRelayEf",
+      "domain": "background",
+      "kind": "endpoint",
+      "docId": null,
+      "doc": "background/ajaxRelayEf.md",
+      "reaEvidenceId": "ev_97963d8b7805aa51ff84418c54cd61ea8f20521aa0f0ddadfde69821c134c4db",
+      "seen": 1171
+    },
+    {
+      "name": "ajaxRouteDefinition",
+      "domain": "background",
+      "kind": "endpoint",
+      "docId": null,
+      "doc": "background/ajaxRouteDefinition.md",
+      "reaEvidenceId": "ev_97c9b95af3c6df9f48922c119a56eb765f69a4164d9153aef5a12b884211cda8",
+      "seen": 36
+    },
+    {
+      "name": "ajaxTimezoneUpdatePhp",
+      "domain": "login",
+      "kind": "endpoint",
+      "docId": null,
+      "doc": "login/ajaxTimezoneUpdatePhp.md",
+      "reaEvidenceId": "ev_22820a70d07184e3dad79cde4fbbaad7a75a8f7b85ef130a99a5d8f7eb75f99e",
+      "seen": 5
+    },
+    {
+      "name": "ajaxWebstorageProcessKeys",
+      "domain": "login",
+      "kind": "endpoint",
+      "docId": null,
+      "doc": "login/ajaxWebstorageProcessKeys.md",
+      "reaEvidenceId": "ev_480e657f62d9cc46e2cb52f5ec556694f73a87efb2ee8ee60688328ce58faaa5",
+      "seen": 51
+    },
+    {
+      "name": "CometActorGatewayHandlerQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "27762484350095071",
+      "doc": "background/CometActorGatewayHandlerQuery.md",
+      "reaEvidenceId": "ev_c0102a67d2d053b67129b5c971d1c93594f18142e73a08022eddd9cd8888ae0b",
+      "seen": 1
+    },
+    {
+      "name": "CometAddTypeaheadRecentSearchMutation",
+      "domain": "background",
+      "kind": "mutation",
+      "docId": "9990530167705749",
+      "doc": "background/CometAddTypeaheadRecentSearchMutation.md",
+      "reaEvidenceId": "ev_5c01a936497d302e8b955633e17948b779d76b3e508c624be63df1b784c1943f",
+      "seen": 3
+    },
+    {
+      "name": "CometClassicHomeLeftRailContainerQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "37551561817767907",
+      "doc": "background/CometClassicHomeLeftRailContainerQuery.md",
+      "reaEvidenceId": "ev_344ab74ba79925e4c65e7d7e1baed54ed21b8b5516428816c330a8a229cfc2b5",
+      "seen": 28
+    },
+    {
+      "name": "CometFacebookIXTNextMutation",
+      "domain": "checkpoint",
+      "kind": "mutation",
+      "docId": "28619117247755963",
+      "doc": "checkpoint/CometFacebookIXTNextMutation.md",
+      "reaEvidenceId": "ev_c90448ccb16d35b97c9f530592a58d364834f48b6e66f26b6e10f6094085c412",
+      "seen": 1
+    },
+    {
+      "name": "CometFeedInlineComposerQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "38525622117053498",
+      "doc": "background/CometFeedInlineComposerQuery.md",
+      "reaEvidenceId": "ev_3e02863ff58798e0b4e157f2227e5ceed62786408d21a22ae2d4cce84f7332b8",
+      "seen": 28
+    },
+    {
+      "name": "CometFeedStoryMenuQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "39102912022688640",
+      "doc": "background/CometFeedStoryMenuQuery.md",
+      "reaEvidenceId": "ev_298937cf9b49d4eb800a25c50304322c7691c275e325a816f8810c9f78728da4",
+      "seen": 2
+    },
+    {
+      "name": "CometGroupAboutRootQuery",
+      "domain": "groups",
+      "kind": "query",
+      "docId": "28729876439996579",
+      "doc": "groups/CometGroupAboutRootQuery.md",
+      "reaEvidenceId": "ev_16e1145e8959de2a75a976bb79741deaa96e08156aa808753dada9db545c7d72",
+      "seen": 1
+    },
+    {
+      "name": "CometGroupAnnouncementsRootFeedQuery",
+      "domain": "groups",
+      "kind": "query",
+      "docId": "39360209206957399",
+      "doc": "groups/CometGroupAnnouncementsRootFeedQuery.md",
+      "reaEvidenceId": "ev_a4e433f9b0e4a77467e8120142e87d5943f78d8f81b8b21a16d19e499d0ac209",
+      "seen": 1
+    },
+    {
+      "name": "CometGroupDiscussionRootSuccessQuery",
+      "domain": "groups",
+      "kind": "query",
+      "docId": "39368242346156279",
+      "doc": "groups/CometGroupDiscussionRootSuccessQuery.md",
+      "reaEvidenceId": "ev_c602ca769bacc4b49cbe3a6ffdea82ab56309b092f95f8a1d7b8b2a6d67891ba",
+      "seen": 2
+    },
+    {
+      "name": "CometGroupEventsRootQuery",
+      "domain": "groups",
+      "kind": "query",
+      "docId": "38976640968648949",
+      "doc": "groups/CometGroupEventsRootQuery.md",
+      "reaEvidenceId": "ev_0d164f4db166a85cdf84b1de739f0bb9b5f84ea7bd497b14fa99b169cc2950c3",
+      "seen": 1
+    },
+    {
+      "name": "CometGroupRootQuery",
+      "domain": "groups",
+      "kind": "query",
+      "docId": "28401524729543492",
+      "doc": "groups/CometGroupRootQuery.md",
+      "reaEvidenceId": "ev_a98ebd6ffd0f02b69adb73f0d74cab822ba3a52a2acce66518c4c73a7975606e",
+      "seen": 9
+    },
+    {
+      "name": "CometHomeContactChannelsContainerQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "9934887189887478",
+      "doc": "background/CometHomeContactChannelsContainerQuery.md",
+      "reaEvidenceId": "ev_2b20cf591a095f7b9165ab97b7e2f350cb7e8c5253fad588365b692a046465d8",
+      "seen": 28
+    },
+    {
+      "name": "CometHomeContactCommunityChatsContainerQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "26941462065448526",
+      "doc": "background/CometHomeContactCommunityChatsContainerQuery.md",
+      "reaEvidenceId": "ev_38a62071407b1d580cabfa2361b5d2c8ad31a9bb9fb9fefb54b7b887fa2b16aa",
+      "seen": 28
+    },
+    {
+      "name": "CometHomeContactGroupsContainerQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "25945115421852941",
+      "doc": "background/CometHomeContactGroupsContainerQuery.md",
+      "reaEvidenceId": "ev_afbb77778bb0832d0311179d99af4e1015fdbeadac3bded27db6e5939b581138",
+      "seen": 28
+    },
+    {
+      "name": "CometHomeContactsContainerQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "28451034771148738",
+      "doc": "background/CometHomeContactsContainerQuery.md",
+      "reaEvidenceId": "ev_1382c6aaad8caec306d87c00b9b241ef1e74ac91f09082d75f7694f794713881",
+      "seen": 28
+    },
+    {
+      "name": "CometHomeContentQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "28262615193401316",
+      "doc": "background/CometHomeContentQuery.md",
+      "reaEvidenceId": "ev_cf23e67c25aa3ceb49db2a20048e8ce344dfa1f57457ba9df343170946991f9b",
+      "seen": 28
+    },
+    {
+      "name": "CometHomeCreateMenuContentQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "28430483319975420",
+      "doc": "background/CometHomeCreateMenuContentQuery.md",
+      "reaEvidenceId": "ev_ce3a3e0411d4d96c98fb842dce351a191c4e1062c311b30b7ceaf8d2c63e104c",
+      "seen": 19
+    },
+    {
+      "name": "CometHomeMegaMenuAllProductsQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "26943575645248441",
+      "doc": "background/CometHomeMegaMenuAllProductsQuery.md",
+      "reaEvidenceId": "ev_78a10afc58bb765d71fab141fd85b3c18aea439a22cd1af1ebfa86cb7d38ffd1",
+      "seen": 19
+    },
+    {
+      "name": "CometHomeMegaMenuShortcutsQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "26833428399625311",
+      "doc": "background/CometHomeMegaMenuShortcutsQuery.md",
+      "reaEvidenceId": "ev_387da7dffb2d726280e5df4abfd25b5a3f00569b707462e4a6fe946ba8004ba8",
+      "seen": 17
+    },
+    {
+      "name": "CometHovercardQueryRendererQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "40910485911871813",
+      "doc": "background/CometHovercardQueryRendererQuery.md",
+      "reaEvidenceId": "ev_b91b80164a16aef94010b0fe96d78b1a3fb80dcc79b03686f4539c84a7cb2aae",
+      "seen": 359
+    },
+    {
+      "name": "CometIXTFacebookAuthenticityWizardTriggerRootQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "39059966040317376",
+      "doc": "background/CometIXTFacebookAuthenticityWizardTriggerRootQuery.md",
+      "reaEvidenceId": "ev_6150497d1b443ddefeb7a0fa6d42ad1908ddf84117060e33a416bae343af3513",
+      "seen": 1
+    },
+    {
+      "name": "CometLinkSharingInlineDisclosureCountQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "29216341604678886",
+      "doc": "background/CometLinkSharingInlineDisclosureCountQuery.md",
+      "reaEvidenceId": "ev_db3f7c13254625d0eb7a8aaf17207069b251b804918c0ff9b38a0d9ff9f7ac0b",
+      "seen": 1
+    },
+    {
+      "name": "CometLogoutHandlerQuery",
+      "domain": "login",
+      "kind": "query",
+      "docId": "9812519355492122",
+      "doc": "login/CometLogoutHandlerQuery.md",
+      "reaEvidenceId": "ev_93007121314a1431e49915cf3c087648f0520a262c82854fa989a18c7ba27e6d",
+      "seen": 10
+    },
+    {
+      "name": "CometMarketplaceBoostListingPostPublishNuxDialogQuery",
+      "domain": "publishing",
+      "kind": "query",
+      "docId": "25465988359761944",
+      "doc": "publishing/CometMarketplaceBoostListingPostPublishNuxDialogQuery.md",
+      "reaEvidenceId": "ev_532ce4cf56bca38d3123d4452a4f0a065ca00a7563ccc92a35f6165b6888146e",
+      "seen": 1
+    },
+    {
+      "name": "CometMarketplaceInboxBuyerTabViewContainerQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "37969822235938105",
+      "doc": "background/CometMarketplaceInboxBuyerTabViewContainerQuery.md",
+      "reaEvidenceId": "ev_0ba04ccc97b3a36dea9c7d1bc7fd39718afd5d2d4bca50d739399ea6403af44a",
+      "seen": 1
+    },
+    {
+      "name": "CometMarketplaceInboxContentContainerQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "27439893065673498",
+      "doc": "background/CometMarketplaceInboxContentContainerQuery.md",
+      "reaEvidenceId": "ev_4bc662aadf436f5bbfbb68090747cc344b4422b8b432341560b1e61402c05bcf",
+      "seen": 3
+    },
+    {
+      "name": "CometMarketplaceInboxSellerTabThreadViewContainerQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "28084990444460312",
+      "doc": "background/CometMarketplaceInboxSellerTabThreadViewContainerQuery.md",
+      "reaEvidenceId": "ev_fc63e98f46e063737ab32b1a0cc16802e92ec469b6ff41b72407ec3fa04b31f8",
+      "seen": 13
+    },
+    {
+      "name": "CometMarketplaceInboxSetPreferredViewerRoleMutation",
+      "domain": "background",
+      "kind": "mutation",
+      "docId": "8970537109713056",
+      "doc": "background/CometMarketplaceInboxSetPreferredViewerRoleMutation.md",
+      "reaEvidenceId": "ev_c54b7db1ab4e2b315a213432b3ac2ebd88f742b422682e0372c6984632c486e1",
+      "seen": 2
+    },
+    {
+      "name": "CometMarketplaceLeftRailNavigationContainerQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "39413521514929752",
+      "doc": "background/CometMarketplaceLeftRailNavigationContainerQuery.md",
+      "reaEvidenceId": "ev_a3f518ca5cd3399f6c39de02362bd62e28dd8a82451cecaa92129e250dbd95be",
+      "seen": 2
+    },
+    {
+      "name": "CometMarketplaceNotificationsListContainerQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "28153689817567734",
+      "doc": "background/CometMarketplaceNotificationsListContainerQuery.md",
+      "reaEvidenceId": "ev_db6029b93648bb0f97bb48100e923a2f1b143b437bc497c6144d5dfbf55f1720",
+      "seen": 2
+    },
+    {
+      "name": "CometMarketplaceNotificationsNavRootContainerQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "27783648784560601",
+      "doc": "background/CometMarketplaceNotificationsNavRootContainerQuery.md",
+      "reaEvidenceId": "ev_e58f84cfc23339511ca5d0163d1a9cb012c36fd7a2e482589c493777d0a5bf96",
+      "seen": 1
+    },
+    {
+      "name": "CometMarketplaceNUXUpdateStateMutation",
+      "domain": "background",
+      "kind": "mutation",
+      "docId": "23955024057437109",
+      "doc": "background/CometMarketplaceNUXUpdateStateMutation.md",
+      "reaEvidenceId": "ev_9ecefa2a0620b4c94f8bf3f4a7190a2f64f6cb5b3a8dfa2dc1c6ebd3cedfea74",
+      "seen": 5
+    },
+    {
+      "name": "CometMarketplacePartnerSelectorContainerQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "27690950030545801",
+      "doc": "background/CometMarketplacePartnerSelectorContainerQuery.md",
+      "reaEvidenceId": "ev_50e521a88520c78fabaff28b3f6a9a9e16709d88bb7829a3cc3a8eaa71e481b7",
+      "seen": 1
+    },
+    {
+      "name": "CometMarketplaceRecordPDPDwellTimeMutation",
+      "domain": "background",
+      "kind": "mutation",
+      "docId": "24177643518491637",
+      "doc": "background/CometMarketplaceRecordPDPDwellTimeMutation.md",
+      "reaEvidenceId": "ev_7b946545027e3755bb8b1699090bf3da00216eac5a3c02a5026c1499fd521772",
+      "seen": 13
+    },
+    {
+      "name": "CometMarketplaceRootQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "27968591542751515",
+      "doc": "background/CometMarketplaceRootQuery.md",
+      "reaEvidenceId": "ev_bd94a8399994851d5028209cd924241238d6867ec8a1ad0c92070386341533ca",
+      "seen": 1
+    },
+    {
+      "name": "CometMarketplaceSellerListingTransactionReportingDialogQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "24404336269153901",
+      "doc": "background/CometMarketplaceSellerListingTransactionReportingDialogQuery.md",
+      "reaEvidenceId": "ev_df6e013bdb5eb591a052f7af7f775820904f9d874fcdadccf96f8470f37eed95",
+      "seen": 1
+    },
+    {
+      "name": "CometMarketplaceSellingRootContentQuery",
+      "domain": "listingForm",
+      "kind": "query",
+      "docId": "28536703559357267",
+      "doc": "listingForm/CometMarketplaceSellingRootContentQuery.md",
+      "reaEvidenceId": "ev_a8fc692ec81fda7e31eaa01f9cb8f5fedf563c1195f890aaccc01e8a4d29106e",
+      "seen": 1
+    },
+    {
+      "name": "CometMarketplaceSetBrowseRadiusMutation",
+      "domain": "background",
+      "kind": "mutation",
+      "docId": "27350813454583510",
+      "doc": "background/CometMarketplaceSetBrowseRadiusMutation.md",
+      "reaEvidenceId": "ev_de8df333d384b2ad1cb2aac17072e4f280e3ef041a7fecc4615138d38c3313f9",
+      "seen": 8
+    },
+    {
+      "name": "CometMarketplaceSetBuyLocationMutation",
+      "domain": "location",
+      "kind": "mutation",
+      "docId": "27784133851221395",
+      "doc": "location/CometMarketplaceSetBuyLocationMutation.md",
+      "reaEvidenceId": "ev_6c7e203c15e273a1adfc76f48a3b85d02ad11eb05eea408878d7c7ec936ce3ee",
+      "seen": 8
+    },
+    {
+      "name": "CometMarketplaceSetProductItemSeenStateMutation",
+      "domain": "background",
+      "kind": "mutation",
+      "docId": "9680593255390206",
+      "doc": "background/CometMarketplaceSetProductItemSeenStateMutation.md",
+      "reaEvidenceId": "ev_d3844ff3ba89d42ce8912082c4735babb8314eb664819e8300eecce66eb73b01",
+      "seen": 13
+    },
+    {
+      "name": "CometMarketplaceStatusContentContainerQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "35298386203140047",
+      "doc": "background/CometMarketplaceStatusContentContainerQuery.md",
+      "reaEvidenceId": "ev_eecb50d6202597bec156a7136d3b27861031a02f173fdddc659c696e06a51c8d",
+      "seen": 3
+    },
+    {
+      "name": "CometMarketplaceYouFeedCardMoreMenuTargetQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "28716475871275076",
+      "doc": "background/CometMarketplaceYouFeedCardMoreMenuTargetQuery.md",
+      "reaEvidenceId": "ev_aa0bb75c6b347e930f623f1cffed84324ad9cc4ced229a420bf1b5c98c70ca53",
+      "seen": 1
+    },
+    {
+      "name": "CometMarketplaceYouFeedCardMoreMenuViewerQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "26659699326980679",
+      "doc": "background/CometMarketplaceYouFeedCardMoreMenuViewerQuery.md",
+      "reaEvidenceId": "ev_74fd9d128460e37ab9ff0e2a845cd1f3ca87818f2de0f1cd7abe7708f9e7fdbc",
+      "seen": 1
+    },
+    {
+      "name": "CometMarketplaceYouFeedItemCommentListQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "39199556659689737",
+      "doc": "background/CometMarketplaceYouFeedItemCommentListQuery.md",
+      "reaEvidenceId": "ev_130bb68b7f167375394ecb9729978eb7b6ccdeb2f9eb9cdca06838a2fc84c556",
+      "seen": 1
+    },
+    {
+      "name": "CometMarketplaceYouSellingFastContentContainerQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "29188899014069653",
+      "doc": "background/CometMarketplaceYouSellingFastContentContainerQuery.md",
+      "reaEvidenceId": "ev_212cf616ae977ec0669a8e0077a1f11572208e25097749815af33b3cbeb6d22f",
+      "seen": 2
+    },
+    {
+      "name": "CometMediaEditorAIProductTagSuggestionTriggerQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "9721737794576988",
+      "doc": "background/CometMediaEditorAIProductTagSuggestionTriggerQuery.md",
+      "reaEvidenceId": "ev_e36bcd72b1107647131ff1b657ae5809ddc2fa322938d2bbc121b346234b91b4",
+      "seen": 1
+    },
+    {
+      "name": "CometMegaphoneRootQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "28541893478753857",
+      "doc": "background/CometMegaphoneRootQuery.md",
+      "reaEvidenceId": "ev_a2e1e82b09a10f9f97361e424dc787adb4a3a8c0a7bb15f7feb91de015e7d2fa",
+      "seen": 24
+    },
+    {
+      "name": "CometMessagingJewelDropdownEBUpsellContainerQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "25961980840158091",
+      "doc": "background/CometMessagingJewelDropdownEBUpsellContainerQuery.md",
+      "reaEvidenceId": "ev_9fdcb875b45d48b4564dd5235fa4f00d220e86c6696c908ee222067d4dddeb63",
+      "seen": 1
+    },
+    {
+      "name": "CometModernHomeFeedQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "29152597714334312",
+      "doc": "background/CometModernHomeFeedQuery.md",
+      "reaEvidenceId": "ev_115730b4ac8c47f6922201d9452d5fe5b45d8f0086285216bf40009f9303cb0a",
+      "seen": 24
+    },
+    {
+      "name": "CometNewsFeedPaginationQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "29004938205805573",
+      "doc": "background/CometNewsFeedPaginationQuery.md",
+      "reaEvidenceId": "ev_47cd3cb116d108d9f1184684f455253912eaa99a8c93350c03d80543c9c9be38",
+      "seen": 29
+    },
+    {
+      "name": "CometNotificationsDropdownQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "29257345437226429",
+      "doc": "background/CometNotificationsDropdownQuery.md",
+      "reaEvidenceId": "ev_0fb8384e9310a1a8a4ecea7bcc79ff6d165a105c5451272b4199bf21a1857005",
+      "seen": 205
+    },
+    {
+      "name": "CometNotificationsUpdateSeenStateMutation",
+      "domain": "background",
+      "kind": "mutation",
+      "docId": "32345368141745868",
+      "doc": "background/CometNotificationsUpdateSeenStateMutation.md",
+      "reaEvidenceId": "ev_93bb6af69452a5ed938292ec5a182e1e93cfbf55e743c8f55451b1103fbb50e5",
+      "seen": 3
+    },
+    {
+      "name": "CometPhotoRootContentQuery",
+      "domain": "photos",
+      "kind": "query",
+      "docId": "29243150988655410",
+      "doc": "photos/CometPhotoRootContentQuery.md",
+      "reaEvidenceId": "ev_e20336a5ca34fe44c4b2a2f71f07ffc8b50b44930f1d50a7c3150974244d8a1c",
+      "seen": 3
+    },
+    {
+      "name": "CometPhotoTagLayerQuery",
+      "domain": "photos",
+      "kind": "query",
+      "docId": "27235156412850779",
+      "doc": "photos/CometPhotoTagLayerQuery.md",
+      "reaEvidenceId": "ev_1a3732549173b6461ce7b1908b39028cd2cd7d3993124cb1cb6093c5675e1698",
+      "seen": 1
+    },
+    {
+      "name": "CometProfileVerificationBadgePopoverQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "9684350218300346",
+      "doc": "background/CometProfileVerificationBadgePopoverQuery.md",
+      "reaEvidenceId": "ev_30cb73a9fa4178a0bd1e40df058036b7959d3c2ac3c9f1ce44965dc85a402bb8",
+      "seen": 5
+    },
+    {
+      "name": "CometRightSideHeaderCardsQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "29755211854079266",
+      "doc": "background/CometRightSideHeaderCardsQuery.md",
+      "reaEvidenceId": "ev_0ca298c8c568c93036a5e8e8d989f3baf2a29fa5ca4d1fd7a8070819f4515962",
+      "seen": 28
+    },
+    {
+      "name": "CometSearchBootstrapKeywordsDataSourceQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "27797631676573850",
+      "doc": "background/CometSearchBootstrapKeywordsDataSourceQuery.md",
+      "reaEvidenceId": "ev_5cb62e3a7cd21788732d77960d11bcea0adc8730aaaa23e6a78c097c1c44c7a6",
+      "seen": 145
+    },
+    {
+      "name": "CometSearchKeywordDataSourceQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "29182563967998876",
+      "doc": "background/CometSearchKeywordDataSourceQuery.md",
+      "reaEvidenceId": "ev_4bbe3a01db8f52dda732dc8d5c503b20e5a231818f92e623cd3754de46f4f4b5",
+      "seen": 20
+    },
+    {
+      "name": "CometSinglePostDialogContentQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "29500366312903139",
+      "doc": "background/CometSinglePostDialogContentQuery.md",
+      "reaEvidenceId": "ev_30044dc4e7030e32b54f6c2f62816b831feba6990c1d4a06b81c8baa7e131089",
+      "seen": 17
+    },
+    {
+      "name": "CometTS2BitArrayLoggerMutation",
+      "domain": "background",
+      "kind": "mutation",
+      "docId": "25967579919558378",
+      "doc": "background/CometTS2BitArrayLoggerMutation.md",
+      "reaEvidenceId": "ev_d253369048e91a1f311233968c4c1126ff89c73db7729307f69ee65b3bf42713",
+      "seen": 39
+    },
+    {
+      "name": "CometUFICommentReactionIconTooltipContentQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "9413041418817659",
+      "doc": "background/CometUFICommentReactionIconTooltipContentQuery.md",
+      "reaEvidenceId": "ev_765c165617edadc7f395b2c04f85c2c257687b7ab3ce9eae75c98f27c210808b",
+      "seen": 11
+    },
+    {
+      "name": "CometUFIConversationGuideContainerQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "25316047617978702",
+      "doc": "background/CometUFIConversationGuideContainerQuery.md",
+      "reaEvidenceId": "ev_935e23bdd0f1bbad483c8864ac3a297d9f2626846cf37db734cdfc47e418538f",
+      "seen": 5
+    },
+    {
+      "name": "CometUFIFeedbackReactMutation",
+      "domain": "background",
+      "kind": "mutation",
+      "docId": "27646120298312844",
+      "doc": "background/CometUFIFeedbackReactMutation.md",
+      "reaEvidenceId": "ev_a524d63aa67afda368f84d97715d9e407ac62c8b9888f10a4ba1af4a0c4a24ba",
+      "seen": 10
+    },
+    {
+      "name": "CometUFILiveTypingBroadcastMutation_StartMutation",
+      "domain": "background",
+      "kind": "mutation",
+      "docId": "9815271091886179",
+      "doc": "background/CometUFILiveTypingBroadcastMutation_StartMutation.md",
+      "reaEvidenceId": "ev_cd93da68f37862111cec7575333efdea8ed629c8438bfb6a069de0377c193052",
+      "seen": 4
+    },
+    {
+      "name": "CometUFILiveTypingBroadcastMutation_StopMutation",
+      "domain": "background",
+      "kind": "mutation",
+      "docId": "9972315006159780",
+      "doc": "background/CometUFILiveTypingBroadcastMutation_StopMutation.md",
+      "reaEvidenceId": "ev_082400740ed9343024c268903092af48f8f81859d7e36d9223fbfb69bbc717c6",
+      "seen": 2
+    },
+    {
+      "name": "CometUFIReactionIconTooltipContentQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "26417294487963485",
+      "doc": "background/CometUFIReactionIconTooltipContentQuery.md",
+      "reaEvidenceId": "ev_074f0c2d9bacc62a4925d73b3c217fb945fd4f92c19a03b579d133cf29e48fc7",
+      "seen": 22
+    },
+    {
+      "name": "CometUnifiedShareSheetDialogQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "29088025014115370",
+      "doc": "background/CometUnifiedShareSheetDialogQuery.md",
+      "reaEvidenceId": "ev_7035e27a70b6da58b992c6e61088868e0fe0ad453f923f702505c93025db22f8",
+      "seen": 2
+    },
+    {
+      "name": "CommentListComponentsRootQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "29409681848615704",
+      "doc": "background/CommentListComponentsRootQuery.md",
+      "reaEvidenceId": "ev_29ce496a3b9bd75206ce21e277f754b153a86abe0412914df481eb662ef8fbb0",
+      "seen": 3
+    },
+    {
+      "name": "CommentsListComponentsPaginationQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "29265821953021786",
+      "doc": "background/CommentsListComponentsPaginationQuery.md",
+      "reaEvidenceId": "ev_a2877f95582af5773dfc0f8ab6c1b53eb0081d00bb5a7ead9456cca6c5942d9f",
+      "seen": 1
+    },
+    {
+      "name": "ComposerStoryCreateMutation",
+      "domain": "background",
+      "kind": "mutation",
+      "docId": "39388780844101115",
+      "doc": "background/ComposerStoryCreateMutation.md",
+      "reaEvidenceId": "ev_dab5329db7a9064cf5b3fa43609177b52e24171c8e561cd02c228b9303677620",
+      "seen": 2
+    },
+    {
+      "name": "ConversationalSupport2FAChatExperienceQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "26004414795821466",
+      "doc": "background/ConversationalSupport2FAChatExperienceQuery.md",
+      "reaEvidenceId": "ev_d11be8721cd4afab0439fc3c849dca2fa71e71821ec061de98d513058883f28e",
+      "seen": 2
+    },
+    {
+      "name": "ConversationalSupportCometAIChatExperienceCreateThreadMutation",
+      "domain": "background",
+      "kind": "mutation",
+      "docId": "34071142532499112",
+      "doc": "background/ConversationalSupportCometAIChatExperienceCreateThreadMutation.md",
+      "reaEvidenceId": "ev_6965352394f48ab836cbc27405d967445bbc361b29c83c0dee4f9b706c2ff903",
+      "seen": 1
+    },
+    {
+      "name": "ConversationalSupportCometAIChatExperienceOnChatOpenedMutation",
+      "domain": "background",
+      "kind": "mutation",
+      "docId": "26970463202639788",
+      "doc": "background/ConversationalSupportCometAIChatExperienceOnChatOpenedMutation.md",
+      "reaEvidenceId": "ev_1d51694cc274411bbea5bb3eae2f9bdf4974614a533ed13d17054cac3cb067aa",
+      "seen": 1
+    },
+    {
+      "name": "ConversationalSupportCometAIChatExperienceProductQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "28589048424048504",
+      "doc": "background/ConversationalSupportCometAIChatExperienceProductQuery.md",
+      "reaEvidenceId": "ev_ac4aff1b6e4a52af2d038d1a05131cbbfc21b4169aebc58ea09c17b19f75740b",
+      "seen": 1
+    },
+    {
+      "name": "cspReporting",
+      "domain": "background",
+      "kind": "endpoint",
+      "docId": null,
+      "doc": "background/cspReporting.md",
+      "reaEvidenceId": "ev_4621b73d8b9b816243f5682004e9502ffdc0cf1e2ec8364d65e1974481381e99",
+      "seen": 1
+    },
+    {
+      "name": "EBFetchBackupIdsSharedFragmentQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "25164225499885252",
+      "doc": "background/EBFetchBackupIdsSharedFragmentQuery.md",
+      "reaEvidenceId": "ev_e9b67921b83e1e4b1e1e87836c9b6acfe8abcfcc56deb5844bbdff1bb58749b7",
+      "seen": 6
+    },
+    {
+      "name": "EntPhotoCollageItemContainerQuery",
+      "domain": "photos",
+      "kind": "query",
+      "docId": "9831027213684486",
+      "doc": "photos/EntPhotoCollageItemContainerQuery.md",
+      "reaEvidenceId": "ev_419dbaa7bf65cd0a31ebaad2ad3a070e1eefc5a2ee0345af9dcf5714b9f6e8ae",
+      "seen": 1
+    },
+    {
+      "name": "FBReelHashtagSearchResultsQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "28370228809316719",
+      "doc": "background/FBReelHashtagSearchResultsQuery.md",
+      "reaEvidenceId": "ev_3ef714540a23ef82c40a5d13339e2663b055d23d569c643010201605ba744874",
+      "seen": 3
+    },
+    {
+      "name": "FBReelsEntityDialogImplQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "29594255990177227",
+      "doc": "background/FBReelsEntityDialogImplQuery.md",
+      "reaEvidenceId": "ev_f5969ab093dcf8fb0850c1bb82801d9d3e05bcaf68764bc21f414b635f91bece",
+      "seen": 3
+    },
+    {
+      "name": "FBScrapingWarningMutation",
+      "domain": "checkpoint",
+      "kind": "mutation",
+      "docId": "24406519995698862",
+      "doc": "checkpoint/FBScrapingWarningMutation.md",
+      "reaEvidenceId": "ev_7af21ac9cd534e18a388ccd12dcf757cf78ca62bc92d96de74837a68b388ba73",
+      "seen": 4
+    },
+    {
+      "name": "FBScreenTimeLogger_syncMutation",
+      "domain": "background",
+      "kind": "mutation",
+      "docId": "28969188822673160",
+      "doc": "background/FBScreenTimeLogger_syncMutation.md",
+      "reaEvidenceId": "ev_9c20c08fbf4c14d62fa5b772be9b8dc2f4b32b06aa445a78cfb8f8ea86ba73c3",
+      "seen": 104
+    },
+    {
+      "name": "FBUnifiedVideoContainerQuery",
+      "domain": "reels",
+      "kind": "query",
+      "docId": "29227112143560769",
+      "doc": "reels/FBUnifiedVideoContainerQuery.md",
+      "reaEvidenceId": "ev_e0f416e05899b25acdf92584bfaa3ab0f3705c0b194d01f500c834c0c5a17a4d",
+      "seen": 30
+    },
+    {
+      "name": "FBUnifiedVideoEntityDialogImplQuery",
+      "domain": "reels",
+      "kind": "query",
+      "docId": "29652989050968472",
+      "doc": "reels/FBUnifiedVideoEntityDialogImplQuery.md",
+      "reaEvidenceId": "ev_86c55860632301261adc729568972b8c68698dd7f99a2d2b9710325b4f021afc",
+      "seen": 15
+    },
+    {
+      "name": "FBUnifiedVideoFeedbackRightRailWithCommentPreloadingQuery",
+      "domain": "reels",
+      "kind": "query",
+      "docId": "29079032155042331",
+      "doc": "reels/FBUnifiedVideoFeedbackRightRailWithCommentPreloadingQuery.md",
+      "reaEvidenceId": "ev_ef51bf429e9a556285182a803a3bcfc710b9288ce82047b0e69760e04d6c8e9e",
+      "seen": 4
+    },
+    {
+      "name": "FBUnifiedVideoHashtagSearchDialogSnippetQuery",
+      "domain": "reels",
+      "kind": "query",
+      "docId": "26058960353727272",
+      "doc": "reels/FBUnifiedVideoHashtagSearchDialogSnippetQuery.md",
+      "reaEvidenceId": "ev_42edb6bfb115aea2e256a57ae3bab291549def6c304446e472aa5f9ba7e2a5e2",
+      "seen": 4
+    },
+    {
+      "name": "FBUnifiedVideoRootWithEntrypointQuery",
+      "domain": "reels",
+      "kind": "query",
+      "docId": "39362542370056198",
+      "doc": "reels/FBUnifiedVideoRootWithEntrypointQuery.md",
+      "reaEvidenceId": "ev_efecfaf4b1626f5631a80618b3ce7481212611829b7bb70ce4f0f9e5177f6dc8",
+      "seen": 7
+    },
+    {
+      "name": "FBUnifiedVideoSeenStateMutation",
+      "domain": "reels",
+      "kind": "mutation",
+      "docId": "9749301061815436",
+      "doc": "reels/FBUnifiedVideoSeenStateMutation.md",
+      "reaEvidenceId": "ev_5b1d67703bcc2154905f7461407849c35b29d19eaf9efca5ad6f5e1b8f46008a",
+      "seen": 96
+    },
+    {
+      "name": "FBYRPTimeLimitsEnforcementQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "28597458263257974",
+      "doc": "background/FBYRPTimeLimitsEnforcementQuery.md",
+      "reaEvidenceId": "ev_dd73babde27745d8c5598d81f8f893faf6c7750e3630089f33e18f769cdfcac1",
+      "seen": 152
+    },
+    {
+      "name": "FeedComposerCometRootQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "29266302386340694",
+      "doc": "background/FeedComposerCometRootQuery.md",
+      "reaEvidenceId": "ev_a7cba304334bc4e14c20455ee7a779e8ff76be7fa130500c1daa6ddab11f6589",
+      "seen": 14
+    },
+    {
+      "name": "fetchMWChatVideoAutoplaySettingQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "9713919638685405",
+      "doc": "background/fetchMWChatVideoAutoplaySettingQuery.md",
+      "reaEvidenceId": "ev_cec3d0049369021eb11311f83bae206c05ab77298da76206b6788d2cdc5c8ee1",
+      "seen": 152
+    },
+    {
+      "name": "FriendingCometFriendRequestsRootQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "28020143907666118",
+      "doc": "background/FriendingCometFriendRequestsRootQuery.md",
+      "reaEvidenceId": "ev_60448a387862bd9641e318b90c7c21ac41a46bae07de13b195f7c7773aeab539",
+      "seen": 1
+    },
+    {
+      "name": "FriendingCometMutualFriendsSocialContextTooltipContentQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "23890617217238423",
+      "doc": "background/FriendingCometMutualFriendsSocialContextTooltipContentQuery.md",
+      "reaEvidenceId": "ev_d13924766ed06c4b36d0ad0ff5252538707118b04812f64831980744ac740c56",
+      "seen": 2
+    },
+    {
+      "name": "FXAccountsCenterAdProfileCenterRouteResolverQuery",
+      "domain": "profile",
+      "kind": "query",
+      "docId": "26058491970480499",
+      "doc": "profile/FXAccountsCenterAdProfileCenterRouteResolverQuery.md",
+      "reaEvidenceId": "ev_da9b1589f803ae17ac0e2788873e64690c137c904a755e8d755e068c81e3d3dc",
+      "seen": 3
+    },
+    {
+      "name": "FXAccountsCenterBirthdayRouteResolverQuery",
+      "domain": "profile",
+      "kind": "query",
+      "docId": "26858654473730040",
+      "doc": "profile/FXAccountsCenterBirthdayRouteResolverQuery.md",
+      "reaEvidenceId": "ev_456ab1ec3c706706ddefabc99ffa27f3b67dd2f399885750f9c052d5850448a7",
+      "seen": 3
+    },
+    {
+      "name": "FXAccountsCenterConnectedExperienceRouteResolverQuery",
+      "domain": "profile",
+      "kind": "query",
+      "docId": "9653997741349710",
+      "doc": "profile/FXAccountsCenterConnectedExperienceRouteResolverQuery.md",
+      "reaEvidenceId": "ev_dd3fc180783789039baeece2abe1ddc68b2f8db38583030c42a8ee07ad702fda",
+      "seen": 3
+    },
+    {
+      "name": "FXAccountsCenterContactPointsInProfilesRouteResolverQuery",
+      "domain": "profile",
+      "kind": "query",
+      "docId": "24648808718130740",
+      "doc": "profile/FXAccountsCenterContactPointsInProfilesRouteResolverQuery.md",
+      "reaEvidenceId": "ev_0742b4d59d3cead9bdaa1338900353fb9ddf2cf9c9dae7526c971947075e0165",
+      "seen": 3
+    },
+    {
+      "name": "FXAccountsCenterIdentityPhotoEditorDialogRouteResolverQuery",
+      "domain": "profile",
+      "kind": "query",
+      "docId": "29096276570020893",
+      "doc": "profile/FXAccountsCenterIdentityPhotoEditorDialogRouteResolverQuery.md",
+      "reaEvidenceId": "ev_b7e02bc68f295caa97728276e52c2115b94b0f48b9c4637033921ff54ace38f8",
+      "seen": 1
+    },
+    {
+      "name": "FXAccountsCenterIdentityUsernameEditDialogRouteResolverQuery",
+      "domain": "profile",
+      "kind": "query",
+      "docId": "9392348324209963",
+      "doc": "profile/FXAccountsCenterIdentityUsernameEditDialogRouteResolverQuery.md",
+      "reaEvidenceId": "ev_6d22e7b8d5171ce19f000614650e773190ba3edb56962690b4a80cb3076f5808",
+      "seen": 3
+    },
+    {
+      "name": "FXAccountsCenterIdentityUsernameSettingsDialogRouteResolverQuery",
+      "domain": "profile",
+      "kind": "query",
+      "docId": "31871199219130487",
+      "doc": "profile/FXAccountsCenterIdentityUsernameSettingsDialogRouteResolverQuery.md",
+      "reaEvidenceId": "ev_70b268939cafae61f884213477040aeb0c32af8941e2429ec84aeeb8e35f7abf",
+      "seen": 3
+    },
+    {
+      "name": "FXAccountsCenterInformationAndActivityRouteResolverQuery",
+      "domain": "profile",
+      "kind": "query",
+      "docId": "9798821696823821",
+      "doc": "profile/FXAccountsCenterInformationAndActivityRouteResolverQuery.md",
+      "reaEvidenceId": "ev_03c932e0b13bae1fb2b045655e89ba751b094439ea673d9a748add8f57c18c58",
+      "seen": 3
+    },
+    {
+      "name": "FXAccountsCenterManageAccountsPageRouteResolverQuery",
+      "domain": "profile",
+      "kind": "query",
+      "docId": "25440293895572873",
+      "doc": "profile/FXAccountsCenterManageAccountsPageRouteResolverQuery.md",
+      "reaEvidenceId": "ev_4f8520d22a0c6562b05933fb25787eb600d806fc137f86c17cc90f29e6ca4590",
+      "seen": 3
+    },
+    {
+      "name": "FXAccountsCenterMetaPayWalletRouteResolverQuery",
+      "domain": "profile",
+      "kind": "query",
+      "docId": "9760897800669508",
+      "doc": "profile/FXAccountsCenterMetaPayWalletRouteResolverQuery.md",
+      "reaEvidenceId": "ev_1116046bfde1de283d35f1b8760021d982506b6bf2a0fc819e40880ad7afb2be",
+      "seen": 3
+    },
+    {
+      "name": "FXAccountsCenterNMEOnboardingRouteResolverQuery",
+      "domain": "profile",
+      "kind": "query",
+      "docId": "27228655200056317",
+      "doc": "profile/FXAccountsCenterNMEOnboardingRouteResolverQuery.md",
+      "reaEvidenceId": "ev_83afc87699e047cbae824b01d0aff821b4a7a09d36da1996318ba98b1fad4e4c",
+      "seen": 2
+    },
+    {
+      "name": "FXAccountsCenterPersonalCentralIdentityDialogV2Query",
+      "domain": "profile",
+      "kind": "query",
+      "docId": "26340622508960905",
+      "doc": "profile/FXAccountsCenterPersonalCentralIdentityDialogV2Query.md",
+      "reaEvidenceId": "ev_db7f6ed0a549a1eb468bf9ce512e287ce7553d3c8a0100f128e6a958c4479a78",
+      "seen": 3
+    },
+    {
+      "name": "FXAccountsCenterPersonalCentralIdentityDialogV2RouteResolverQuery",
+      "domain": "profile",
+      "kind": "query",
+      "docId": "9662354087186434",
+      "doc": "profile/FXAccountsCenterPersonalCentralIdentityDialogV2RouteResolverQuery.md",
+      "reaEvidenceId": "ev_2872f274fac3ffd912799886da4eda0dfb3f8bc8b8c2ebd692e261ee8e7344a1",
+      "seen": 6
+    },
+    {
+      "name": "FXAccountsCenterPhotoSettingsDialogV2RouteResolverQuery",
+      "domain": "profile",
+      "kind": "query",
+      "docId": "31536710069276971",
+      "doc": "profile/FXAccountsCenterPhotoSettingsDialogV2RouteResolverQuery.md",
+      "reaEvidenceId": "ev_1db3c14c45b267700e2629fbb6f0e7841a2ae96ad71716fc2691a9f3d60ac33f",
+      "seen": 1
+    },
+    {
+      "name": "FXAccountsCenterProfilesPageV2RouteResolverQuery",
+      "domain": "profile",
+      "kind": "query",
+      "docId": "25028621296822693",
+      "doc": "profile/FXAccountsCenterProfilesPageV2RouteResolverQuery.md",
+      "reaEvidenceId": "ev_99f8f69f21b60969abf0da9379840c47ac5f52d810b8d1b3ec025cabdae10037",
+      "seen": 6
+    },
+    {
+      "name": "FXAccountsCenterSecurityAndLoginPageRouteResolverQuery",
+      "domain": "profile",
+      "kind": "query",
+      "docId": "24347601621500853",
+      "doc": "profile/FXAccountsCenterSecurityAndLoginPageRouteResolverQuery.md",
+      "reaEvidenceId": "ev_4e817a394bc02734a278ba47e2d254cea98c23c2cf498dcd7b7480d75b877bed",
+      "seen": 3
+    },
+    {
+      "name": "FXAccountsCenterSubscriptionsRouteResolverQuery",
+      "domain": "profile",
+      "kind": "query",
+      "docId": "25971034499189586",
+      "doc": "profile/FXAccountsCenterSubscriptionsRouteResolverQuery.md",
+      "reaEvidenceId": "ev_f3fb63fcd9b16d264a560c30cb33acd9b8ba0681e1f9e3e0cba0c2b63a947dec",
+      "seen": 4
+    },
+    {
+      "name": "FXAccountsCenterYourAccountPageRouteResolverQuery",
+      "domain": "profile",
+      "kind": "query",
+      "docId": "25476192715316281",
+      "doc": "profile/FXAccountsCenterYourAccountPageRouteResolverQuery.md",
+      "reaEvidenceId": "ev_f297d51776441cbe6c761ac2d666df2848ac101c02646a8dc30b6abefce74ddc",
+      "seen": 3
+    },
+    {
+      "name": "FXIMIdentityNameEditorAuthenticPreviewDialogQuery",
+      "domain": "profile",
+      "kind": "query",
+      "docId": "26302360049350115",
+      "doc": "profile/FXIMIdentityNameEditorAuthenticPreviewDialogQuery.md",
+      "reaEvidenceId": "ev_6def84c3bc051cc4e8f37c4691933c7ab7c352a7f8491d7c091892961d66994c",
+      "seen": 3
+    },
+    {
+      "name": "GroupsCometDiscussionLayoutRootQuery",
+      "domain": "groups",
+      "kind": "query",
+      "docId": "28362840073412508",
+      "doc": "groups/GroupsCometDiscussionLayoutRootQuery.md",
+      "reaEvidenceId": "ev_3c4bec6d1ee592a87eefb29b5e39e83c5b10fd1b7fed6b6222ff13bc48050b69",
+      "seen": 2
+    },
+    {
+      "name": "GroupsCometFeedRegularStoriesPaginationQuery",
+      "domain": "groups",
+      "kind": "query",
+      "docId": "28356402754042733",
+      "doc": "groups/GroupsCometFeedRegularStoriesPaginationQuery.md",
+      "reaEvidenceId": "ev_f314fa7c7ded3e1ae6690cd2d8345025f12935614984361d308cafd4e9289790",
+      "seen": 20
+    },
+    {
+      "name": "GroupsCometFilesTabRootQuery",
+      "domain": "groups",
+      "kind": "query",
+      "docId": "23889300290699369",
+      "doc": "groups/GroupsCometFilesTabRootQuery.md",
+      "reaEvidenceId": "ev_971164af79e8ba27ef101ad526d59e929aa810ad07712c193b505555dbc29222",
+      "seen": 1
+    },
+    {
+      "name": "GroupsCometInviteFriendsCategorizedInviteSearchQuery",
+      "domain": "groups",
+      "kind": "query",
+      "docId": "23947758888181573",
+      "doc": "groups/GroupsCometInviteFriendsCategorizedInviteSearchQuery.md",
+      "reaEvidenceId": "ev_5a0b1096636fa4c8fff20d0934bf86f2405cc7d410159c37bb8d4491fbf815bc",
+      "seen": 1
+    },
+    {
+      "name": "GroupsCometInviteFriendsDialogQuery",
+      "domain": "groups",
+      "kind": "query",
+      "docId": "27844394868579385",
+      "doc": "groups/GroupsCometInviteFriendsDialogQuery.md",
+      "reaEvidenceId": "ev_1d3a30586483a8fc98a9b974e9f17e73cea12f345c43b1b80c31ed922f1ef303",
+      "seen": 1
+    },
+    {
+      "name": "GroupsCometJoinedActionMenuQuery",
+      "domain": "groups",
+      "kind": "query",
+      "docId": "26405903522403661",
+      "doc": "groups/GroupsCometJoinedActionMenuQuery.md",
+      "reaEvidenceId": "ev_069520cf5af89f8e626dbd496c95fdac703256e351ce27691443d1f2e17fd13b",
+      "seen": 1
+    },
+    {
+      "name": "GroupsCometMembershipQuestionsPreloadedDialogQuery",
+      "domain": "groups",
+      "kind": "query",
+      "docId": "28003273059323951",
+      "doc": "groups/GroupsCometMembershipQuestionsPreloadedDialogQuery.md",
+      "reaEvidenceId": "ev_dd616c3f30730d9acd44f2f8fb04c41d5895a0739b85b96be369e95f587f31fd",
+      "seen": 2
+    },
+    {
+      "name": "GroupsCometMembersPageNewMembersSectionRefetchQuery",
+      "domain": "groups",
+      "kind": "query",
+      "docId": "28370356755953476",
+      "doc": "groups/GroupsCometMembersPageNewMembersSectionRefetchQuery.md",
+      "reaEvidenceId": "ev_ba05f1e764b4aefc86c4411845621d8fe370f6ba3fbef251439af0342a6d3cc9",
+      "seen": 38
+    },
+    {
+      "name": "GroupsCometMembersRootQuery",
+      "domain": "groups",
+      "kind": "query",
+      "docId": "28867072972902824",
+      "doc": "groups/GroupsCometMembersRootQuery.md",
+      "reaEvidenceId": "ev_dcb24232437fe3b659e57bb0a80242aad3d8e1db7a6ec3a6f86fc3f7b4aa048a",
+      "seen": 1
+    },
+    {
+      "name": "GroupsCometMoreActionMenuQuery",
+      "domain": "groups",
+      "kind": "query",
+      "docId": "28069915542595043",
+      "doc": "groups/GroupsCometMoreActionMenuQuery.md",
+      "reaEvidenceId": "ev_7e104ad89c1a758d5be296c4aa859fb3e7d152cf0578e0821e93114b7379d415",
+      "seen": 1
+    },
+    {
+      "name": "GroupsCometPhotosRootQueryContainerQuery",
+      "domain": "groups",
+      "kind": "query",
+      "docId": "34206624742316139",
+      "doc": "groups/GroupsCometPhotosRootQueryContainerQuery.md",
+      "reaEvidenceId": "ev_d8645eda95670bf1d8f9460fbefd5deedbfbddd49a36917cee30edbaeb5da6df",
+      "seen": 1
+    },
+    {
+      "name": "GroupsCometQuestionsRootSuccessQuery",
+      "domain": "groups",
+      "kind": "query",
+      "docId": "27785256361150672",
+      "doc": "groups/GroupsCometQuestionsRootSuccessQuery.md",
+      "reaEvidenceId": "ev_774e2e10f24ec0393d459f2e4e0c7612b45818af368059629dcdefd9672be74c",
+      "seen": 1
+    },
+    {
+      "name": "GroupsCometRecAffordanceSectionQuery",
+      "domain": "groups",
+      "kind": "query",
+      "docId": "28703923735944398",
+      "doc": "groups/GroupsCometRecAffordanceSectionQuery.md",
+      "reaEvidenceId": "ev_2ca05c619aa890cd1f94b08308e7255ae8282b77f757b96b1f04e2462ff13ad1",
+      "seen": 1
+    },
+    {
+      "name": "GroupsEntityScopedCometTypeaheadDialogQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "24240167975570263",
+      "doc": "background/GroupsEntityScopedCometTypeaheadDialogQuery.md",
+      "reaEvidenceId": "ev_fda608ecc0f1e7e7108ed8ec0bac589115e9a29da38449fc6dcce6d25ffae4a9",
+      "seen": 1
+    },
+    {
+      "name": "instagramLoginSyncUpdate",
+      "domain": "background",
+      "kind": "endpoint",
+      "docId": null,
+      "doc": "background/instagramLoginSyncUpdate.md",
+      "reaEvidenceId": null,
+      "seen": 1
+    },
+    {
+      "name": "loginDeviceBasedRegularLogin",
+      "domain": "login",
+      "kind": "endpoint",
+      "docId": null,
+      "doc": "login/loginDeviceBasedRegularLogin.md",
+      "reaEvidenceId": "ev_9928887669abb1013b2c1f5d55f3da899ff8e67afc76c7a403f7081cfcb3b5d7",
+      "seen": 10
+    },
+    {
+      "name": "MarketplaceBannerContainerQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "36336015646043762",
+      "doc": "background/MarketplaceBannerContainerQuery.md",
+      "reaEvidenceId": "ev_381968d1c5011cfe91ef811cd87425592611ae2bb16d48689a668caffe2209d4",
+      "seen": 2
+    },
+    {
+      "name": "MarketplaceBuyLocationDialogLocationUrlQuery",
+      "domain": "location",
+      "kind": "query",
+      "docId": "9608405655935574",
+      "doc": "location/MarketplaceBuyLocationDialogLocationUrlQuery.md",
+      "reaEvidenceId": "ev_5c223465994e732643e6aa87f33963fe75a82b42cccf211f8169746b5944c30b",
+      "seen": 8
+    },
+    {
+      "name": "MarketplaceBuyLocationDialogQuery",
+      "domain": "location",
+      "kind": "query",
+      "docId": "27586196974346486",
+      "doc": "location/MarketplaceBuyLocationDialogQuery.md",
+      "reaEvidenceId": "ev_190cc31dd8ebb100eb1c5d6829ff3154e6d1cde4c23cc8b04ad55d17d251d311",
+      "seen": 9
+    },
+    {
+      "name": "MarketplaceCometBrowseFeedLightContainerQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "29127585736873863",
+      "doc": "background/MarketplaceCometBrowseFeedLightContainerQuery.md",
+      "reaEvidenceId": "ev_9d17b548b204b307cb95ad803f4b967c825e9448023378fbadbf2a51583bab63",
+      "seen": 3
+    },
+    {
+      "name": "MarketplaceCometBrowseFeedLightPaginationQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "28980683528217734",
+      "doc": "background/MarketplaceCometBrowseFeedLightPaginationQuery.md",
+      "reaEvidenceId": "ev_0b2cc9b99182cd7370ff9ff11c8ca2ec224c407d5dd02c15b1aa55916f4eead6",
+      "seen": 5
+    },
+    {
+      "name": "MarketplaceCometPartnerListingDialogContentMutation",
+      "domain": "background",
+      "kind": "mutation",
+      "docId": "29149244201389409",
+      "doc": "background/MarketplaceCometPartnerListingDialogContentMutation.md",
+      "reaEvidenceId": "ev_5b31db3e700fe377600ec4ca4c8eb028becb0ea4a81d55b5c76a2acc3954c44d",
+      "seen": 1
+    },
+    {
+      "name": "MarketplaceCometPartnerListingDialogContentQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "27750985964534474",
+      "doc": "background/MarketplaceCometPartnerListingDialogContentQuery.md",
+      "reaEvidenceId": "ev_ec43a216261f8ed2a312cd6ca3d434b4b1b3fe2271135a6ecaf365f19bef18d1",
+      "seen": 2
+    },
+    {
+      "name": "MarketplaceComposerAIPricingDialogImplSimilarListingsQuery",
+      "domain": "listingForm",
+      "kind": "query",
+      "docId": "28373107865682771",
+      "doc": "listingForm/MarketplaceComposerAIPricingDialogImplSimilarListingsQuery.md",
+      "reaEvidenceId": "ev_a60b29dd39f9845fa773f6bcea083bd82d632d73e635b10861713226edadb094",
+      "seen": 2
+    },
+    {
+      "name": "MarketplaceDeleteUtilsQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "27605324959069136",
+      "doc": "background/MarketplaceDeleteUtilsQuery.md",
+      "reaEvidenceId": "ev_75e93fe4d2b889bd9688924dddf4badc31bafa4e41796fccaf9ed0e07501d6eb",
+      "seen": 3
+    },
+    {
+      "name": "MarketplacePDPC2CMediaViewerWithImagesQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "10059604367394414",
+      "doc": "background/MarketplacePDPC2CMediaViewerWithImagesQuery.md",
+      "reaEvidenceId": "ev_d19547c947d1ed9edc723be26989de28ee93ca5425cd34a5443cfad49621a338",
+      "seen": 13
+    },
+    {
+      "name": "MarketplacePDPContainerQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "28939900068975315",
+      "doc": "background/MarketplacePDPContainerQuery.md",
+      "reaEvidenceId": "ev_e0f3f569280c4ef4d202f378e4d477cf2cbc213bcf95eb510861821e9e1b57ee",
+      "seen": 13
+    },
+    {
+      "name": "MarketplacePDPRightColumnAdsQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "27876163185349836",
+      "doc": "background/MarketplacePDPRightColumnAdsQuery.md",
+      "reaEvidenceId": "ev_60c1ff17945c01c64f962c11cd4de230589c6861a2a0e6b369989fa6b189d159",
+      "seen": 13
+    },
+    {
+      "name": "MarketplaceSearchAddressDataSourceQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "9660140454040174",
+      "doc": "background/MarketplaceSearchAddressDataSourceQuery.md",
+      "reaEvidenceId": "ev_419a0ebcddf76c934d343c10ff391a0b746b3baeb9644f33bc1850a30093eb4e",
+      "seen": 239
+    },
+    {
+      "name": "MarketplaceYourListingDialogQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "27832601083046297",
+      "doc": "background/MarketplaceYourListingDialogQuery.md",
+      "reaEvidenceId": "ev_dd3299bdca71b31a3624e78323256ae3739dc4dcb7957a6a5a47c8a40b4dab18",
+      "seen": 4
+    },
+    {
+      "name": "MarketplaceYouSellingUpsellCardQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "9626969840719635",
+      "doc": "background/MarketplaceYouSellingUpsellCardQuery.md",
+      "reaEvidenceId": "ev_00977e2ab70ca12a60a74cc135fd797089c7b462f9a8434a2065fcc5480f693a",
+      "seen": 21
+    },
+    {
+      "name": "MAWCatQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "29559957360285299",
+      "doc": "background/MAWCatQuery.md",
+      "reaEvidenceId": "ev_18dbd7206505800a8ddbf17eb0dec7d6afa310f8d76717ab45292934a46f380c",
+      "seen": 2
+    },
+    {
+      "name": "MAWFetchXMAData_fetchXmaPreviewDataQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "9840669832713841",
+      "doc": "background/MAWFetchXMAData_fetchXmaPreviewDataQuery.md",
+      "reaEvidenceId": "ev_f0f6e18f0889c021b847ab8a110a0bbfdc63030825a55262beaf653c9b821d86",
+      "seen": 2
+    },
+    {
+      "name": "MAWVerifyThreadCutover_ContactCapabilities2Query",
+      "domain": "background",
+      "kind": "query",
+      "docId": "9948369021930229",
+      "doc": "background/MAWVerifyThreadCutover_ContactCapabilities2Query.md",
+      "reaEvidenceId": "ev_2ef4fcf81840e4c44dfd19b7c86b9e3e65429109c06595cfc96262bcea9f2bc2",
+      "seen": 144
+    },
+    {
+      "name": "MWChatEncryptedBackupsUpsellMessengerInboxQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "25840958432234114",
+      "doc": "background/MWChatEncryptedBackupsUpsellMessengerInboxQuery.md",
+      "reaEvidenceId": "ev_0427856e5e318d591f009ff82849b7d874599abd152a910cd4f4932c27587954",
+      "seen": 1
+    },
+    {
+      "name": "MWQuickPromotionThreadlistBannerQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "27805253425807021",
+      "doc": "background/MWQuickPromotionThreadlistBannerQuery.md",
+      "reaEvidenceId": "ev_53d322ba1b4a1e349ff941bf53186d5d9121e16f87cd8d7e1191528918759b00",
+      "seen": 6
+    },
+    {
+      "name": "MWThreadListQPQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "26280754921508865",
+      "doc": "background/MWThreadListQPQuery.md",
+      "reaEvidenceId": "ev_fac3a4787d43e7e54b0b1e89f34f2fe7bb756024faabde3c30ea45217ba1e933",
+      "seen": 1
+    },
+    {
+      "name": "notificationsClientPushXout",
+      "domain": "background",
+      "kind": "endpoint",
+      "docId": null,
+      "doc": "background/notificationsClientPushXout.md",
+      "reaEvidenceId": null,
+      "seen": 1
+    },
+    {
+      "name": "OhaiWebPublicKeyConfigQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "26996952523264441",
+      "doc": "background/OhaiWebPublicKeyConfigQuery.md",
+      "reaEvidenceId": "ev_786baf260253294e0033320946363519208e8dffae26d32768956add42a7d013",
+      "seen": 151
+    },
+    {
+      "name": "ProfileCometAboutAppSectionQuery",
+      "domain": "profile",
+      "kind": "query",
+      "docId": "28872732712336652",
+      "doc": "profile/ProfileCometAboutAppSectionQuery.md",
+      "reaEvidenceId": "ev_8d791e67d202e82b87375766750b1d234cf58a9260d5e9308a1c8de5280525ac",
+      "seen": 3
+    },
+    {
+      "name": "ProfileCometCoverPhotoUpdateMutation",
+      "domain": "profile",
+      "kind": "mutation",
+      "docId": "26648951184714383",
+      "doc": "profile/ProfileCometCoverPhotoUpdateMutation.md",
+      "reaEvidenceId": "ev_98c5c58e7c28424266c5d67d0b0de87b80a4b503f78dba9725359198d149b5ef",
+      "seen": 3
+    },
+    {
+      "name": "ProfileCometFeedComposerRootQuery",
+      "domain": "profile",
+      "kind": "query",
+      "docId": "28551060007882075",
+      "doc": "profile/ProfileCometFeedComposerRootQuery.md",
+      "reaEvidenceId": "ev_8d2616a8bba7dfcdf08975a36a292da275c91dff3a9ca75dc57e356fc42840cf",
+      "seen": 2
+    },
+    {
+      "name": "ProfileCometHeaderQuery",
+      "domain": "profile",
+      "kind": "query",
+      "docId": "28621615384199313",
+      "doc": "profile/ProfileCometHeaderQuery.md",
+      "reaEvidenceId": "ev_4cedb55954fe0c35463d9aac371107df285f48cd40a1dfe186a84c7c4647ff7d",
+      "seen": 6
+    },
+    {
+      "name": "ProfileCometProfilePictureEditDialogQuery",
+      "domain": "profile",
+      "kind": "query",
+      "docId": "27308360595486690",
+      "doc": "profile/ProfileCometProfilePictureEditDialogQuery.md",
+      "reaEvidenceId": "ev_a1594c4525f5cabce6e10584b06177b3d354c7298036ae632d76e561f54bb565",
+      "seen": 6
+    },
+    {
+      "name": "ProfileCometProfilePictureSetMutation",
+      "domain": "profile",
+      "kind": "mutation",
+      "docId": "29015178351504159",
+      "doc": "profile/ProfileCometProfilePictureSetMutation.md",
+      "reaEvidenceId": "ev_409b69ae26722c3e8c9f70e8efae9b924fb93ae509d12e86b5289bc3f4d7a34c",
+      "seen": 6
+    },
+    {
+      "name": "ProfileCometTilesFeedPaginationQuery",
+      "domain": "profile",
+      "kind": "query",
+      "docId": "29136283622728697",
+      "doc": "profile/ProfileCometTilesFeedPaginationQuery.md",
+      "reaEvidenceId": "ev_efd2b7f64a4d26eb9a0e0d532522efdc457bd9e31e37f7f1916ec248c64520d6",
+      "seen": 3
+    },
+    {
+      "name": "ProfileCometTimelineAccountStatusNoticeQuery",
+      "domain": "profile",
+      "kind": "query",
+      "docId": "38918627047782071",
+      "doc": "profile/ProfileCometTimelineAccountStatusNoticeQuery.md",
+      "reaEvidenceId": "ev_e7ce85b4fb4b9a65d3881daa538a13ccf21782d27a77bd4283d96483a17f3a67",
+      "seen": 2
+    },
+    {
+      "name": "ProfileCometTimelineFeedQuery",
+      "domain": "profile",
+      "kind": "query",
+      "docId": "39455371677441618",
+      "doc": "profile/ProfileCometTimelineFeedQuery.md",
+      "reaEvidenceId": "ev_39691107976f01281b8d227447e2fdcd6764c690f92666b0755b5a56fef3013d",
+      "seen": 3
+    },
+    {
+      "name": "ProfileCometTimelineFeedRefetchQuery",
+      "domain": "profile",
+      "kind": "query",
+      "docId": "29136684006021408",
+      "doc": "profile/ProfileCometTimelineFeedRefetchQuery.md",
+      "reaEvidenceId": "ev_12fef5363140ff57523a63cea520f21f2f439b71288e01ff1e4da9056f0fcca2",
+      "seen": 5
+    },
+    {
+      "name": "ProfileCometTimelineListViewRootQuery",
+      "domain": "profile",
+      "kind": "query",
+      "docId": "29000545646228452",
+      "doc": "profile/ProfileCometTimelineListViewRootQuery.md",
+      "reaEvidenceId": "ev_c3e882535cc14405a113b62c48091b838c63c9f6b191710a18a6d1bc6f873bf6",
+      "seen": 3
+    },
+    {
+      "name": "ProfileCometTopAppSectionQuery",
+      "domain": "profile",
+      "kind": "query",
+      "docId": "28515231488168342",
+      "doc": "profile/ProfileCometTopAppSectionQuery.md",
+      "reaEvidenceId": "ev_9bbbd928975f74b154e7604fb84acb74e7256b6da02fcdceb8730c7a42d19328",
+      "seen": 5
+    },
+    {
+      "name": "profileCoverCometUpload",
+      "domain": "photos",
+      "kind": "endpoint",
+      "docId": null,
+      "doc": "photos/profileCoverCometUpload.md",
+      "reaEvidenceId": "ev_66a76962a850a8cf758c45ffa7f242dcd2ab7138b9b43a3bcf3867497d16f38b",
+      "seen": 3
+    },
+    {
+      "name": "profilePictureUpload",
+      "domain": "profile",
+      "kind": "endpoint",
+      "docId": null,
+      "doc": "profile/profilePictureUpload.md",
+      "reaEvidenceId": "ev_77f49a499f9c045a2c0a4763fb2749925e8804774203e978a1a8c47464af4aa1",
+      "seen": 6
+    },
+    {
+      "name": "ProfilePromptQuickPromotionMutation",
+      "domain": "profile",
+      "kind": "mutation",
+      "docId": "23874483825521845",
+      "doc": "profile/ProfilePromptQuickPromotionMutation.md",
+      "reaEvidenceId": "ev_14b0cd727e25dbe1ccb26c1e7fd99092c8962aad531cf5b54bb5ac47aef1ff39",
+      "seen": 4
+    },
+    {
+      "name": "pushRegisterServiceWorker",
+      "domain": "background",
+      "kind": "endpoint",
+      "docId": null,
+      "doc": "background/pushRegisterServiceWorker.md",
+      "reaEvidenceId": "ev_d1fcb88e51d03a7c28a5169c4fee36346191acbab46cb21be75ca34a0f6d20cb",
+      "seen": 1
+    },
+    {
+      "name": "RTWebCallBlockSettingHooksQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "9989124061109700",
+      "doc": "background/RTWebCallBlockSettingHooksQuery.md",
+      "reaEvidenceId": "ev_1cd240cd88b74ce0c02e6218c665f21c92f2ebe302e100c7ea846dce65f28ad6",
+      "seen": 151
+    },
+    {
+      "name": "SearchCometResultsInitialResultsParallelFetchQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "29153416334301970",
+      "doc": "background/SearchCometResultsInitialResultsParallelFetchQuery.md",
+      "reaEvidenceId": "ev_341ed678448951e99c44853959e4f2f7172f23af507915ea53cbc7f4cb1a96bf",
+      "seen": 1
+    },
+    {
+      "name": "SearchCometResultsInitialResultsQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "29498943239699847",
+      "doc": "background/SearchCometResultsInitialResultsQuery.md",
+      "reaEvidenceId": "ev_7e00442c9a1adba2a1262fd141840eafb951b2a01dd29e0fed87039d10044df9",
+      "seen": 1
+    },
+    {
+      "name": "SearchCometResultsPaginatedResultsQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "29264627536468165",
+      "doc": "background/SearchCometResultsPaginatedResultsQuery.md",
+      "reaEvidenceId": "ev_83b7e79776e24bd748b4c26c376560a9ef4da64d0434b0d811a2659f2e4e4145",
+      "seen": 2
+    },
+    {
+      "name": "sharedUserPreferences",
+      "domain": "background",
+      "kind": "endpoint",
+      "docId": null,
+      "doc": "background/sharedUserPreferences.md",
+      "reaEvidenceId": "ev_36a106d5c6a349aaffd95d75400fb9370c5a8d58bad30e5c86f25c40aa5bf643",
+      "seen": 6
+    },
+    {
+      "name": "StoriesTrayRectangularRootQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "28646477395024243",
+      "doc": "background/StoriesTrayRectangularRootQuery.md",
+      "reaEvidenceId": "ev_a7f1c4bcf6e830d1031ba50cf9f1ba169ed1bca9cdfed13d790f44835b767df4",
+      "seen": 25
+    },
+    {
+      "name": "triggerGroupsCometHeaderInviteWithEmailExposureQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "29605900845690284",
+      "doc": "background/triggerGroupsCometHeaderInviteWithEmailExposureQuery.md",
+      "reaEvidenceId": "ev_aad9ad487178cdc2acebcde04201704888fc46d694dc36701e22fb1f0b1882b9",
+      "seen": 1
+    },
+    {
+      "name": "TwoFactorAuthWizTriggerNonceCreatorMutation",
+      "domain": "login",
+      "kind": "mutation",
+      "docId": "24024744467132978",
+      "doc": "login/TwoFactorAuthWizTriggerNonceCreatorMutation.md",
+      "reaEvidenceId": "ev_7f334c5fc5c494318b71bb8f1ab8ba667a46159ebdad259a4359e556184216b7",
+      "seen": 1
+    },
+    {
+      "name": "TwoStepVerificationChallengePickerDialogQuery",
+      "domain": "checkpoint",
+      "kind": "query",
+      "docId": "26515739554748267",
+      "doc": "checkpoint/TwoStepVerificationChallengePickerDialogQuery.md",
+      "reaEvidenceId": "ev_41b465cd968017dd0ffbd98621f878ed3694949e43a70e2b660fc944252f0bba",
+      "seen": 1
+    },
+    {
+      "name": "UFACAISupportChatExperienceQuery",
+      "domain": "checkpoint",
+      "kind": "query",
+      "docId": "26465902889674584",
+      "doc": "checkpoint/UFACAISupportChatExperienceQuery.md",
+      "reaEvidenceId": "ev_8ee95faa5bbd82f99ae9dcfe8cbd78add4e5241ff8073ebf16e7331f832cc1d5",
+      "seen": 12
+    },
+    {
+      "name": "UnifiedShareSheetMessengerSectionQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "23993111606963614",
+      "doc": "background/UnifiedShareSheetMessengerSectionQuery.md",
+      "reaEvidenceId": "ev_4e9844fcc357413d99295417750833b29f6f0dc5dbf4020e81d9cb65904242c5",
+      "seen": 2
+    },
+    {
+      "name": "useAccountStatusClearEnrollmentEntryPointActionMutation",
+      "domain": "background",
+      "kind": "mutation",
+      "docId": "28258638120444097",
+      "doc": "background/useAccountStatusClearEnrollmentEntryPointActionMutation.md",
+      "reaEvidenceId": "ev_a0062e8b8f34740088df51924ac1166d77286c18047383e4f5bedbd513b14830",
+      "seen": 1
+    },
+    {
+      "name": "useCDSWebLoginMutation",
+      "domain": "login",
+      "kind": "mutation",
+      "docId": "28610511871940857",
+      "doc": "login/useCDSWebLoginMutation.md",
+      "reaEvidenceId": "ev_7630b3b2ad8d6015e4bdad2865ac23060a67ca91fe9aaed097a61390a0455796",
+      "seen": 4
+    },
+    {
+      "name": "useCIXLogMutation",
+      "domain": "background",
+      "kind": "mutation",
+      "docId": "24438951589125380",
+      "doc": "background/useCIXLogMutation.md",
+      "reaEvidenceId": "ev_861b046d2fca8f66f0fb54a8cbcb72051f984ac968338f63fa57bbc89194bb2d",
+      "seen": 12
+    },
+    {
+      "name": "useCometAISupportConversationLoggerMutation",
+      "domain": "checkpoint",
+      "kind": "mutation",
+      "docId": "26372148759079397",
+      "doc": "checkpoint/useCometAISupportConversationLoggerMutation.md",
+      "reaEvidenceId": "ev_9b8131e20d25cf5f2615540fd47b41670ee2c3b239082dde00fe6367de015a5b",
+      "seen": 23
+    },
+    {
+      "name": "useCometC2CTransactionSurveyImpressionMutation",
+      "domain": "background",
+      "kind": "mutation",
+      "docId": "23933994179537667",
+      "doc": "background/useCometC2CTransactionSurveyImpressionMutation.md",
+      "reaEvidenceId": "ev_de0b7d4c9275c0b2a8c185f407116465efb1d8eb14097021b5d408d8d2121f1a",
+      "seen": 1
+    },
+    {
+      "name": "useCometC2CTransactionSurveyResponseMutation",
+      "domain": "background",
+      "kind": "mutation",
+      "docId": "10064548803584243",
+      "doc": "background/useCometC2CTransactionSurveyResponseMutation.md",
+      "reaEvidenceId": "ev_f56b393dd9282d09bc5adbed795f974cabe0b96740c22765e00120eded3d26b6",
+      "seen": 1
+    },
+    {
+      "name": "useCometMarketplaceAIListingSettingsQuery",
+      "domain": "listingForm",
+      "kind": "query",
+      "docId": "26452546304365128",
+      "doc": "listingForm/useCometMarketplaceAIListingSettingsQuery.md",
+      "reaEvidenceId": "ev_4d1402ec5fa8c0fc525fb6c662599b221431fe29666e589d678ee5b4cc02c85d",
+      "seen": 13
+    },
+    {
+      "name": "useCometMarketplaceForSaleItemDeleteMutation",
+      "domain": "background",
+      "kind": "mutation",
+      "docId": "30073389588942699",
+      "doc": "background/useCometMarketplaceForSaleItemDeleteMutation.md",
+      "reaEvidenceId": "ev_5dd7bf6f94f8fe929eed7e9e090b91f7765b7fa77d275863734a42a43b68d6e7",
+      "seen": 1
+    },
+    {
+      "name": "useCometMarketplaceListingCreateMutation",
+      "domain": "publishing",
+      "kind": "mutation",
+      "docId": "9551550371629242",
+      "doc": "publishing/useCometMarketplaceListingCreateMutation.md",
+      "reaEvidenceId": "ev_9b09bc743ecfcdaaf9245c052c78813cdc1ea6ffecabbeede3a18621e77a9635",
+      "seen": 3
+    },
+    {
+      "name": "useCometTrashPostMutation",
+      "domain": "background",
+      "kind": "mutation",
+      "docId": "26146132388368957",
+      "doc": "background/useCometTrashPostMutation.md",
+      "reaEvidenceId": "ev_b1bf15ec42a06bc60c28bac670233657b1ae315021240ab2896823b836a9577d",
+      "seen": 1
+    },
+    {
+      "name": "useCometUFICreateCommentMutation",
+      "domain": "background",
+      "kind": "mutation",
+      "docId": "40023273857271114",
+      "doc": "background/useCometUFICreateCommentMutation.md",
+      "reaEvidenceId": "ev_6b2a30ce7fed847573a40255a56a05ff1dfd3c70b65609378585434e925085a0",
+      "seen": 1
+    },
+    {
+      "name": "useComposerVideoUploaderConfigQuery",
+      "domain": "photos",
+      "kind": "query",
+      "docId": "9734072893355148",
+      "doc": "photos/useComposerVideoUploaderConfigQuery.md",
+      "reaEvidenceId": "ev_43e51478f73ac5653f4e10a6464c2536c9382842eb7ac8bcce0c9468f6d2c58a",
+      "seen": 1
+    },
+    {
+      "name": "useConversationalSupportPingMutation",
+      "domain": "background",
+      "kind": "mutation",
+      "docId": "26960647576878710",
+      "doc": "background/useConversationalSupportPingMutation.md",
+      "reaEvidenceId": "ev_fdf83fcc433c266ea5bcb764c902c5ab5428c2c2a03809ea8bee57b316983332",
+      "seen": 4
+    },
+    {
+      "name": "useFeedComposerCometMentionsBootloadDataSourceQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "24037885915835927",
+      "doc": "background/useFeedComposerCometMentionsBootloadDataSourceQuery.md",
+      "reaEvidenceId": "ev_b88de894e472c9e4c2ec2c53351f0c403c976168c8326f9aebe1899c251181fb",
+      "seen": 2
+    },
+    {
+      "name": "useFeedComposerCometMentionsBootloadDataSourceWithTaggingTransparencyQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "28627214963600515",
+      "doc": "background/useFeedComposerCometMentionsBootloadDataSourceWithTaggingTransparencyQuery.md",
+      "reaEvidenceId": "ev_8d387b00b3cc69329a57d19248dc4993264e6b7ef7f54dc0fcb42d78f7ea8224",
+      "seen": 3
+    },
+    {
+      "name": "useFeedComposerCometMentionsNullstateDataSourceWithTaggingTransparencyQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "28514457521508322",
+      "doc": "background/useFeedComposerCometMentionsNullstateDataSourceWithTaggingTransparencyQuery.md",
+      "reaEvidenceId": "ev_8b0329e14c4f35ad3ddbb0b020461ec3a6d58633405ba9747ea7802a082a47bc",
+      "seen": 3
+    },
+    {
+      "name": "useFXIMNameValidatorQuery",
+      "domain": "profile",
+      "kind": "query",
+      "docId": "26692801570319630",
+      "doc": "profile/useFXIMNameValidatorQuery.md",
+      "reaEvidenceId": "ev_e5bc448d13ac98520a0568e7d3a10b56643c4662f5f19b7227431f8ce1f3a789",
+      "seen": 3
+    },
+    {
+      "name": "useFXIMUpdateNameMutation",
+      "domain": "profile",
+      "kind": "query",
+      "docId": "9538143859625836",
+      "doc": "profile/useFXIMUpdateNameMutation.md",
+      "reaEvidenceId": "ev_0cb10e66e3b1d3f88e333bbb826fc7a9fbef67de807436e86a26073912dafea0",
+      "seen": 3
+    },
+    {
+      "name": "useGroupMembershipAnswersSaveMutation",
+      "domain": "groups",
+      "kind": "mutation",
+      "docId": "39151605081152815",
+      "doc": "groups/useGroupMembershipAnswersSaveMutation.md",
+      "reaEvidenceId": "ev_effd4389296cb9725fb634bdf39a75d775a9e976b4314399e7afaa810c4ac9cc",
+      "seen": 1
+    },
+    {
+      "name": "useGroupRequestToJoinMutation",
+      "domain": "groups",
+      "kind": "mutation",
+      "docId": "29015273194751119",
+      "doc": "groups/useGroupRequestToJoinMutation.md",
+      "reaEvidenceId": "ev_ea377bd95ae26f1f3a259e14ed386581857323bd5d92238894fe34d0304ae411",
+      "seen": 1
+    },
+    {
+      "name": "useGroupsCometHeaderControlsQuery",
+      "domain": "groups",
+      "kind": "query",
+      "docId": "9729658597069783",
+      "doc": "groups/useGroupsCometHeaderControlsQuery.md",
+      "reaEvidenceId": "ev_d129cd3704f7ae030035d74926e60b5d8c707b2673aaeacddf97c74d6cd3eb78",
+      "seen": 1
+    },
+    {
+      "name": "useGroupsCometMembershipQuestionnaireOpenedLoggingMutation",
+      "domain": "groups",
+      "kind": "mutation",
+      "docId": "27763910873236528",
+      "doc": "groups/useGroupsCometMembershipQuestionnaireOpenedLoggingMutation.md",
+      "reaEvidenceId": "ev_6cba7a3149ffc7c1d717be177e13af018749aa65bb4b760c16faad865eaa5259",
+      "seen": 1
+    },
+    {
+      "name": "useGroupsCometMentionsBootloadDataSourceWithTaggingTransparencyQuery",
+      "domain": "groups",
+      "kind": "query",
+      "docId": "32718853531093343",
+      "doc": "groups/useGroupsCometMentionsBootloadDataSourceWithTaggingTransparencyQuery.md",
+      "reaEvidenceId": "ev_534f8a3a8503f74518584157008704d25271d0228a6b93408b4f3a7bee430d1f",
+      "seen": 4
+    },
+    {
+      "name": "useGroupsCometMentionsNullstateDataSourceWithTaggingTransparencyQuery",
+      "domain": "groups",
+      "kind": "query",
+      "docId": "32525175867125771",
+      "doc": "groups/useGroupsCometMentionsNullstateDataSourceWithTaggingTransparencyQuery.md",
+      "reaEvidenceId": "ev_31e1bb1ed4650cf3dec8b243999fc5e8a274807f4d3169d297a5fc186417fe52",
+      "seen": 4
+    },
+    {
+      "name": "useGroupsCometTypeaheadBootloadDataSourceQuery",
+      "domain": "groups",
+      "kind": "query",
+      "docId": "9778341108915180",
+      "doc": "groups/useGroupsCometTypeaheadBootloadDataSourceQuery.md",
+      "reaEvidenceId": "ev_c2ef8a4628a13bebcc27d99e98aee652489e57518d36f840f2d66654133e643d",
+      "seen": 4
+    },
+    {
+      "name": "useGroupsCometVisitMutation",
+      "domain": "groups",
+      "kind": "mutation",
+      "docId": "27788177020768038",
+      "doc": "groups/useGroupsCometVisitMutation.md",
+      "reaEvidenceId": "ev_2c88e3ef14f464196a06b0ac6105cdffb275c24ee965feffc7bee400f8fa9337",
+      "seen": 8
+    },
+    {
+      "name": "useGroupsEntityScopedRecentSearchAndExploreDataSourceQuery",
+      "domain": "groups",
+      "kind": "query",
+      "docId": "26563731339911635",
+      "doc": "groups/useGroupsEntityScopedRecentSearchAndExploreDataSourceQuery.md",
+      "reaEvidenceId": "ev_1e212d555c3827ac4db55e29be937e3b7ef5d65dc1a6c483149be3895fdc0cc3",
+      "seen": 1
+    },
+    {
+      "name": "useIncrementLinkSharingDisclosureImpressionCountMutation",
+      "domain": "background",
+      "kind": "mutation",
+      "docId": "9370415306417248",
+      "doc": "background/useIncrementLinkSharingDisclosureImpressionCountMutation.md",
+      "reaEvidenceId": "ev_5051a4775980c6ca0e48847ae6cf62ba3d6cb0c4e9c56b16ec00decf93e6b345",
+      "seen": 1
+    },
+    {
+      "name": "useInstreamAdsHaloFetcherQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "27513705568291109",
+      "doc": "background/useInstreamAdsHaloFetcherQuery.md",
+      "reaEvidenceId": "ev_e7620b6c51456bc6b623bec8542b1055bc076498c78ecf1fa117dea1dd373822",
+      "seen": 71
+    },
+    {
+      "name": "useLinkSharingCreateWrappedUrlMutation",
+      "domain": "background",
+      "kind": "mutation",
+      "docId": "30568280579452205",
+      "doc": "background/useLinkSharingCreateWrappedUrlMutation.md",
+      "reaEvidenceId": "ev_3d9b0076c1f609117780d9b9ff63b31f8236198456a20a5d52820a4fbb0aa3dc",
+      "seen": 1
+    },
+    {
+      "name": "useListingShippableEligibilityCheckQuery",
+      "domain": "listingForm",
+      "kind": "query",
+      "docId": "9589653544404234",
+      "doc": "listingForm/useListingShippableEligibilityCheckQuery.md",
+      "reaEvidenceId": "ev_2268109b78d0872eb0a55170e823376ab0a90f53109df20c59492cda9ce542b7",
+      "seen": 35
+    },
+    {
+      "name": "useMarketplaceComposerAttributesQuery",
+      "domain": "listingForm",
+      "kind": "query",
+      "docId": "24482075174793922",
+      "doc": "listingForm/useMarketplaceComposerAttributesQuery.md",
+      "reaEvidenceId": "ev_77c7779c2f652629c0ecb2787f18ef1624a32701bd6a431132af84b1503bb8df",
+      "seen": 14
+    },
+    {
+      "name": "useMarketplaceComposerBISNumberEligibilityRefetchQuery",
+      "domain": "listingForm",
+      "kind": "query",
+      "docId": "39227039350213554",
+      "doc": "listingForm/useMarketplaceComposerBISNumberEligibilityRefetchQuery.md",
+      "reaEvidenceId": "ev_fec186f3a53375a91c81f711b409c16734353c11d8cc3768dff99a3a16802b2a",
+      "seen": 13
+    },
+    {
+      "name": "useMarketplaceComposerPricePredictionQuery",
+      "domain": "listingForm",
+      "kind": "query",
+      "docId": "9566914303429765",
+      "doc": "listingForm/useMarketplaceComposerPricePredictionQuery.md",
+      "reaEvidenceId": "ev_e0d48b4c63f6347e0b108720f3b175a44c57110e43d648bf8fbb7d94c4d2e334",
+      "seen": 18
+    },
+    {
+      "name": "useMetaSupportAssistantVoiceOnboardingNuxQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "27116697791312599",
+      "doc": "background/useMetaSupportAssistantVoiceOnboardingNuxQuery.md",
+      "reaEvidenceId": "ev_062f82e8c7b3e1a0fec543f912f5797bdcd92c35f42c2c377d178a5466cf77d0",
+      "seen": 1
+    },
+    {
+      "name": "useMWEBAutoEBLogHighFrictionUpsellOnVisibleMutation",
+      "domain": "background",
+      "kind": "mutation",
+      "docId": "25406806015621469",
+      "doc": "background/useMWEBAutoEBLogHighFrictionUpsellOnVisibleMutation.md",
+      "reaEvidenceId": "ev_698131f96ef00c75e52d40f021e3ab9fac9385e20bd3b94a6386aa30c6efd891",
+      "seen": 3
+    },
+    {
+      "name": "useMWEncryptedBackupsFetchBackupIdsV2Query",
+      "domain": "background",
+      "kind": "query",
+      "docId": "25220416984279164",
+      "doc": "background/useMWEncryptedBackupsFetchBackupIdsV2Query.md",
+      "reaEvidenceId": "ev_16df7daca80a72c8f44b7a489690336b7def96e564429f0639a122f48023372a",
+      "seen": 151
+    },
+    {
+      "name": "usePasskeyAuthOptionsQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "28164582826546778",
+      "doc": "background/usePasskeyAuthOptionsQuery.md",
+      "reaEvidenceId": "ev_36dd7d82149fc4f79b98eda1ddff928058595e66ba6327a9848431797fb93f6c",
+      "seen": 1
+    },
+    {
+      "name": "usePseudoBlockedUserInterstitialF3Query",
+      "domain": "checkpoint",
+      "kind": "query",
+      "docId": "40106045909008763",
+      "doc": "checkpoint/usePseudoBlockedUserInterstitialF3Query.md",
+      "reaEvidenceId": "ev_ec034108ab3b406a599d2e459152a8d237b9e325202125cfe1cf7a4d68ad42fa",
+      "seen": 175
+    },
+    {
+      "name": "UserSignalsHovercardQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "38450961167851576",
+      "doc": "background/UserSignalsHovercardQuery.md",
+      "reaEvidenceId": "ev_382ecb2f1f9c8312d424c4d3feb7955285fa5a623b894018b36b15a638b8cf51",
+      "seen": 4
+    },
+    {
+      "name": "useSearchCometTypeaheadBootstrapValidationQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "9365993650171871",
+      "doc": "background/useSearchCometTypeaheadBootstrapValidationQuery.md",
+      "reaEvidenceId": "ev_c33ea74b6c58aecc48c1986dffe1182fdb3f69b020230253104232d716ec7d1a",
+      "seen": 1
+    },
+    {
+      "name": "useSherlockPhotoPredictionMutation",
+      "domain": "photos",
+      "kind": "mutation",
+      "docId": "8975911135844322",
+      "doc": "photos/useSherlockPhotoPredictionMutation.md",
+      "reaEvidenceId": "ev_c00a0898155fe51669981d0310887e094b1fc17734525a087f1d5dcfab9ef057",
+      "seen": 54
+    },
+    {
+      "name": "useTwoFactorLoginValidateCodeMutation",
+      "domain": "login",
+      "kind": "mutation",
+      "docId": "29046425138349150",
+      "doc": "login/useTwoFactorLoginValidateCodeMutation.md",
+      "reaEvidenceId": "ev_16ef1655d595b668ff277d1a59536372fa190c4076373faa12e7faa014d3db84",
+      "seen": 2
+    },
+    {
+      "name": "useUFACSubmitActionMutation",
+      "domain": "checkpoint",
+      "kind": "mutation",
+      "docId": "39380767754901151",
+      "doc": "checkpoint/useUFACSubmitActionMutation.md",
+      "reaEvidenceId": "ev_b1dae3f7e5417b34bbe335e2babb4a546ac1e6cf382c2d77f0e26d77634eecb9",
+      "seen": 6
+    },
+    {
+      "name": "VestaServerGraphQLRegisterProviderBeginRegisterMutation",
+      "domain": "background",
+      "kind": "mutation",
+      "docId": "28946945608223566",
+      "doc": "background/VestaServerGraphQLRegisterProviderBeginRegisterMutation.md",
+      "reaEvidenceId": "ev_2924f9b4596476d72ddd0d7eac49dd047b84ab0e69b53c1d37f2db0fb25414e6",
+      "seen": 3
+    },
+    {
+      "name": "VestaServerGraphQLRegisterProviderFinishRegisterMutation",
+      "domain": "background",
+      "kind": "mutation",
+      "docId": "39510870261845795",
+      "doc": "background/VestaServerGraphQLRegisterProviderFinishRegisterMutation.md",
+      "reaEvidenceId": "ev_0ab5183bd10aac3cce52a56ca59b5b4aaad0be331c0f278051ebc1a761677bbf",
+      "seen": 3
+    },
+    {
+      "name": "VestaServerGraphQLRegisterProviderInitQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "28155079630814325",
+      "doc": "background/VestaServerGraphQLRegisterProviderInitQuery.md",
+      "reaEvidenceId": "ev_f8d7dbbc5caa47e5c59be1766812ea2ff24bdda79e0e3f8b75a43428469f543a",
+      "seen": 3
+    },
+    {
+      "name": "videoUnifiedCvc",
+      "domain": "background",
+      "kind": "endpoint",
+      "docId": null,
+      "doc": "background/videoUnifiedCvc.md",
+      "reaEvidenceId": "ev_d7f46c8cc1f3fbd68a82bc46b70630e2eb1283ceba774729ad62ba506a833c48",
+      "seen": 142
+    },
+    {
+      "name": "withSearchCometTypeaheadSERPWarmCallDecoratorQuery",
+      "domain": "background",
+      "kind": "query",
+      "docId": "24307341962185897",
+      "doc": "background/withSearchCometTypeaheadSERPWarmCallDecoratorQuery.md",
+      "reaEvidenceId": "ev_c8b0cd690bc8b3048eb732ef9f2f4f803d931fe078700faf009d77495e3136f9",
+      "seen": 1
+    }
+  ]
+}

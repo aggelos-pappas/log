@@ -1,0 +1,50 @@
+{
+ "log": {
+  "entries": [
+   {
+    "request": {
+     "method": "POST",
+     "url": "https://www.facebook.com/api/graphql/",
+     "postData": {
+      "mimeType": "application/x-www-form-urlencoded",
+      "params": [
+       {
+        "name": "fb_api_req_friendly_name",
+        "value": "GroupsCometMembersPageNewMembersSectionRefetchQuery"
+       }
+      ]
+     }
+    },
+    "response": {
+     "status": 200,
+     "content": {
+      "mimeType": "text/html; charset=\"utf-8\"",
+      "text": "{\"data\":{\"node\":{\"__typename\":\"Group\",\"id\":\"3549906855288164\",\"new_members\":{\"edges\":[{\"join_status_text\":{\"text\":\"Joined on Tuesday\"},\"node\":{\"__typename\":\"User\",\"id\":\"200000000000022\",\"name\":\"Val Example\",\"url\":\"https://www.facebook.com/profile.php?id=200000000000022\",\"profile_plus_category_display_name\":\"Advertising/marketing\",\"follower_count\":0,\"bio_text\":null}},{\"join_status_text\":{\"text\":\"Joined on Tuesday\"},\"node\":{\"__typename\":\"User\",\"id\":\"200000000000023\",\"name\":\"Wren Example\",\"url\":\"https://www.facebook.com/profile.php?id=200000000000023\",\"profile_plus_category_display_name\":\"Personal blog\",\"follower_count\":6518,\"bio_text\":null}},{\"join_status_text\":{\"text\":\"Joined on Tuesday\"},\"node\":{\"__typename\":\"User\",\"id\":\"200000000000024\",\"name\":\"Xan Example\",\"url\":\"https://www.facebook.com/profile.php?id=200000000000024\",\"profile_plus_category_display_name\":null,\"follower_count\":0,\"bio_text\":{\"text\":\"Owner at Example Hauling 11\"}}},{\"join_status_text\":{\"text\":\"Joined on Tuesday\"},\"node\":{\"__typename\":\"User\",\"id\":\"200000000000025\",\"name\":\"Yael Example\",\"url\":\"https://www.facebook.com/profile.php?id=200000000000025\",\"profile_plus_category_display_name\":null,\"follower_count\":0,\"bio_text\":{\"text\":\"Example bio 12\"}}},{\"join_status_text\":{\"text\":\"Joined on Tuesday\"},\"node\":{\"__typename\":\"User\",\"id\":\"200000000000026\",\"name\":\"Zion Example\",\"url\":\"https://www.facebook.com/profile.php?id=200000000000026\",\"profile_plus_category_display_name\":null,\"follower_count\":0,\"bio_text\":null}},{\"join_status_text\":{\"text\":\"Joined on Tuesday\"},\"node\":{\"__typename\":\"User\",\"id\":\"200000000000027\",\"name\":\"Alex Sample\",\"url\":\"https://www.facebook.com/profile.php?id=200000000000027\",\"profile_plus_category_display_name\":\"Product/service\",\"follower_count\":2,\"bio_text\":null}},{\"join_status_text\":{\"text\":\"Joined on Tuesday\"},\"node\":{\"__typename\":\"User\",\"id\":\"200000000000028\",\"name\":\"Blake Sample\",\"url\":\"https://www.facebook.com/profile.php?id=200000000000028\",\"profile_plus_category_display_name\":\"Digital creator\",\"follower_count\":5976,\"bio_text\":{\"text\":\"Owner at Example Hauling 13\"}}},{\"join_status_text\":{\"text\":\"Joined on Tuesday\"},\"node\":{\"__typename\":\"User\",\"id\":\"200000000000029\",\"name\":\"Casey Sample\",\"url\":\"https://www.facebook.com/profile.php?id=200000000000029\",\"profile_plus_category_display_name\":null,\"follower_count\":0,\"bio_text\":null}},{\"join_status_text\":{\"text\":\"Joined on Tuesday\"},\"node\":{\"__typename\":\"User\",\"id\":\"200000000000030\",\"name\":\"Dana Sample\",\"url\":\"https://www.facebook.com/profile.php?id=200000000000030\",\"profile_plus_category_display_name\":\"Shopping & retail\",\"follower_count\":1,\"bio_text\":null}},{\"join_status_text\":{\"text\":\"Joined on Tuesday\"},\"node\":{\"__typename\":\"User\",\"id\":\"200000000000031\",\"name\":\"Eli Sample\",\"url\":\"https://www.facebook.com/profile.php?id=200000000000031\",\"profile_plus_category_display_name\":null,\"follower_count\":0,\"bio_text\":{\"text\":\"Example bio 14\"}}}],\"page_info\":{\"has_next_page\":true,\"end_cursor\":\"AQHTsyntheticCursor3\"}}}},\"extensions\":{\"is_final\":true}}"
+     }
+    }
+   },
+   {
+    "request": {
+     "method": "POST",
+     "url": "https://www.facebook.com/api/graphql/",
+     "postData": {
+      "mimeType": "application/x-www-form-urlencoded",
+      "params": [
+       {
+        "name": "fb_api_req_friendly_name",
+        "value": "GroupsCometMembersPageNewMembersSectionRefetchQuery"
+       }
+      ]
+     }
+    },
+    "response": {
+     "status": 200,
+     "content": {
+      "mimeType": "text/html; charset=\"utf-8\"",
+      "text": "{\"data\":{\"node\":{\"__typename\":\"Group\",\"id\":\"3549906855288164\",\"new_members\":{\"edges\":[{\"join_status_text\":{\"text\":\"Joined on Tuesday\"},\"node\":{\"__typename\":\"User\",\"id\":\"200000000000032\",\"name\":\"Frankie Sample\",\"url\":\"https://www.facebook.com/profile.php?id=200000000000032\",\"profile_plus_category_display_name\":null,\"follower_count\":0,\"bio_text\":{\"text\":\"Example bio 15\"}}},{\"join_status_text\":{\"text\":\"Joined on Monday\"},\"node\":{\"__typename\":\"User\",\"id\":\"200000000000033\",\"name\":\"Gray Sample\",\"url\":\"https://www.facebook.com/profile.php?id=200000000000033\",\"profile_plus_category_display_name\":null,\"follower_count\":0,\"bio_text\":null}},{\"join_status_text\":{\"text\":\"Joined on Monday\"},\"node\":{\"__typename\":\"User\",\"id\":\"200000000000034\",\"name\":\"Harper Sample\",\"url\":\"https://www.facebook.com/profile.php?id=200000000000034\",\"profile_plus_category_display_name\":null,\"follower_count\":0,\"bio_text\":{\"text\":\"Example bio 16\"}}},{\"join_status_text\":{\"text\":\"Joined on Monday\"},\"node\":{\"__typename\":\"User\",\"id\":\"200000000000035\",\"name\":\"Indy Sample\",\"url\":\"https://www.facebook.com/profile.php?id=200000000000035\",\"profile_plus_category_display_name\":null,\"follower_count\":0,\"bio_text\":{\"text\":\"Example bio 17\"}}},{\"join_status_text\":{\"text\":\"Joined on Monday\"},\"node\":{\"__typename\":\"User\",\"id\":\"200000000000036\",\"name\":\"Jules Sample\",\"url\":\"https://www.facebook.com/profile.php?id=200000000000036\",\"profile_plus_category_display_name\":\"Digital creator\",\"follower_count\":6045,\"bio_text\":{\"text\":\"Example bio 18\"}}},{\"join_status_text\":{\"text\":\"Joined on Monday\"},\"node\":{\"__typename\":\"User\",\"id\":\"200000000000037\",\"name\":\"Kai Sample\",\"url\":\"https://www.facebook.com/profile.php?id=200000000000037\",\"profile_plus_category_display_name\":null,\"follower_count\":0,\"bio_text\":null}},{\"join_status_text\":{\"text\":\"Joined on Monday\"},\"node\":{\"__typename\":\"User\",\"id\":\"200000000000038\",\"name\":\"Lee Sample\",\"url\":\"https://www.facebook.com/profile.php?id=200000000000038\",\"profile_plus_category_display_name\":\"Landscape company\",\"follower_count\":3419,\"bio_text\":null}},{\"join_status_text\":{\"text\":\"Joined on Monday\"},\"node\":{\"__typename\":\"User\",\"id\":\"200000000000039\",\"name\":\"Morgan Sample\",\"url\":\"https://www.facebook.com/profile.php?id=200000000000039\",\"profile_plus_category_display_name\":null,\"follower_count\":0,\"bio_text\":{\"text\":\"Example bio 19\"}}},{\"join_status_text\":{\"text\":\"Joined on Monday\"},\"node\":{\"__typename\":\"User\",\"id\":\"200000000000040\",\"name\":\"Noel Sample\",\"url\":\"https://www.facebook.com/profile.php?id=200000000000040\",\"profile_plus_category_display_name\":null,\"follower_count\":0,\"bio_text\":null}},{\"join_status_text\":{\"text\":\"Joined on Monday\"},\"node\":{\"__typename\":\"User\",\"id\":\"200000000000041\",\"name\":\"Owen Sample\",\"url\":\"https://www.facebook.com/profile.php?id=200000000000041\",\"profile_plus_category_display_name\":\"Business\",\"follower_count\":56,\"bio_text\":{\"text\":\"Example bio 20\"}}}],\"page_info\":{\"has_next_page\":true,\"end_cursor\":\"AQHTsyntheticCursor4\"}}}},\"extensions\":{\"is_final\":true}}"
+     }
+    }
+   }
+  ]
+ }
+}

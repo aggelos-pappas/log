@@ -1,0 +1,341 @@
+[
+  {
+    "slug": "twitter",
+    "icon": "faXTwitter",
+    "title": "log for X (Twitter): your AI agent reads and answers your DMs",
+    "description": "log by ListeningKit lets your agent read both inboxes as one, see who is waiting on you, and send your replies, posts and DMs in your own voice, the moment you say so.",
+    "card": {
+      "lead": "your",
+      "name": "X",
+      "pitch": "DMs and replies, run by <span class=\"u\">your AI agent</span>"
+    },
+    "chat": {
+      "ask": "answer everyone waiting in my dms",
+      "done": "Done. 12 replies sent, all in your voice.",
+      "rows": [
+        {
+          "who": "@dana_builds",
+          "status": "Replied"
+        },
+        {
+          "who": "@leo_ops",
+          "status": "Replied"
+        },
+        {
+          "who": "@priya",
+          "status": "Replied"
+        }
+      ]
+    }
+  },
+  {
+    "slug": "discord",
+    "icon": "faDiscord",
+    "title": "log for Discord: your AI agent lands clients from servers and runs your paid community",
+    "description": "log by ListeningKit lets your agent answer whoever asks for what you do in the servers you are in, book the call in their DMs, and keep your own paid community welcomed and answered.",
+    "card": {
+      "lead": "your",
+      "name": "Discord",
+      "pitch": "DMs, groups and channels, answered by <span class=\"u\">your AI agent</span>"
+    },
+    "chat": {
+      "ask": "help anyone stuck in #marketing",
+      "done": "Answered 4 people. 2 already DM'd you.",
+      "rows": [
+        {
+          "who": "mila",
+          "status": "Answered"
+        },
+        {
+          "who": "deano",
+          "status": "DM'd you"
+        }
+      ]
+    }
+  },
+  {
+    "slug": "slack",
+    "icon": "faSlack",
+    "title": "log for Slack: your AI agent answers your DMs in every workspace",
+    "description": "log by ListeningKit lets your agent read your DMs and group DMs in every workspace, watch them live, and reply one line at a time in your voice, the moment you say so.",
+    "card": {
+      "lead": "your",
+      "name": "Slack",
+      "pitch": "DMs in every workspace, answered by <span class=\"u\">your AI agent</span>"
+    },
+    "chat": {
+      "ask": "which clients want more work from me?",
+      "done": "3 do. I've replied to each in your voice.",
+      "rows": [
+        {
+          "who": "Priya",
+          "status": "Replied"
+        },
+        {
+          "who": "Tom",
+          "status": "Replied"
+        },
+        {
+          "who": "Jay",
+          "status": "Replied"
+        }
+      ]
+    }
+  },
+  {
+    "slug": "instagram",
+    "icon": "faInstagram",
+    "title": "log for Instagram: your AI agent answers your DMs, no browser",
+    "description": "log by ListeningKit lets your agent answer every DM as it lands, with text or a meme that fits, straight through Instagram with no browser, the moment you say so.",
+    "card": {
+      "lead": "your",
+      "name": "Instagram",
+      "pitch": "DMs answered by <span class=\"u\">your AI agent</span>, no browser"
+    },
+    "chat": {
+      "ask": "reply to every dm about my offer",
+      "done": "Replied to 9 people, one with a meme.",
+      "rows": [
+        {
+          "who": "maya.makes",
+          "status": "Replied"
+        },
+        {
+          "who": "jess.fit",
+          "status": "Replied"
+        }
+      ]
+    }
+  },
+  {
+    "slug": "reddit",
+    "icon": "faReddit",
+    "title": "log for Reddit: your AI agent reads your buyers and answers with value first",
+    "description": "log by ListeningKit lets your agent read the subreddits your buyers post in, find the threads worth answering, reply with value first in your voice, and grow your own subreddit.",
+    "card": {
+      "lead": "your",
+      "name": "Reddit",
+      "pitch": "account, run by <span class=\"u\">your AI agent</span>"
+    },
+    "chat": {
+      "ask": "what does r/smallbusiness keep asking for?",
+      "done": "Read 40 posts. Here's what they want most:",
+      "rows": [
+        {
+          "who": "a cheap website",
+          "status": "#1"
+        },
+        {
+          "who": "more leads",
+          "status": "#2"
+        },
+        {
+          "who": "bookkeeping",
+          "status": "#3"
+        }
+      ]
+    }
+  },
+  {
+    "slug": "cursor",
+    "icon": "faCursorMark",
+    "title": "log for Cursor: connect log to Cursor and run your DMs from the editor",
+    "description": "Add log to Cursor with one mcp.json entry, then tell everyone who asked the moment you ship, answer bug reports and read every inbox in your own voice, from the same Agent chat.",
+    "card": {
+      "lead": "your",
+      "name": "Cursor",
+      "pitch": "DMs, run from <span class=\"u\">Cursor</span>"
+    },
+    "headline": [
+      "run your DMs",
+      "from"
+    ],
+    "agent": {
+      "name": "Cursor",
+      "logo": "/logos/tools/cursor.svg"
+    },
+    "chat": {
+      "ask": "i shipped dark mode, tell who asked",
+      "done": "Told 4 people, each in your voice.",
+      "rows": [
+        {
+          "who": "dana_builds",
+          "status": "Sent"
+        },
+        {
+          "who": "mila",
+          "status": "Sent"
+        }
+      ]
+    }
+  },
+  {
+    "slug": "claude",
+    "icon": "faClaudeMark",
+    "title": "log for Claude: connect log to Claude Code or the Claude app and clear every inbox",
+    "description": "Add log to Claude Code with claude mcp add, or to the Claude app as a custom connector, then ask who is waiting on you everywhere and answer each person in your own voice.",
+    "card": {
+      "lead": "your",
+      "name": "Claude",
+      "pitch": "every inbox, run from <span class=\"u\">Claude</span>"
+    },
+    "headline": [
+      "run your DMs",
+      "from"
+    ],
+    "agent": {
+      "name": "Claude",
+      "logo": "/logos/tools/claude-desktop.svg"
+    },
+    "chat": {
+      "ask": "who is waiting on me everywhere?",
+      "done": "3 people. Replied to each in your voice.",
+      "rows": [
+        {
+          "who": "Sarah",
+          "status": "Replied"
+        },
+        {
+          "who": "Priya",
+          "status": "Replied"
+        },
+        {
+          "who": "maya.makes",
+          "status": "Replied"
+        }
+      ]
+    }
+  },
+  {
+    "slug": "chatgpt",
+    "icon": "faChatgptMark",
+    "title": "log for ChatGPT: add log as a custom MCP server and research your buyers",
+    "description": "Add log to ChatGPT as a custom MCP server, then research what your buyers ask for, sort your inbox and draft each reply in your own voice, sent only when you say so.",
+    "card": {
+      "lead": "your",
+      "name": "ChatGPT",
+      "pitch": "buyers researched by <span class=\"u\">ChatGPT</span>"
+    },
+    "headline": [
+      "run your DMs",
+      "from"
+    ],
+    "agent": {
+      "name": "ChatGPT",
+      "logo": "/logos/tools/chatgpt.svg"
+    },
+    "chat": {
+      "ask": "what is r/smallbusiness asking for?",
+      "done": "Read 40 posts. Here is what they want:",
+      "rows": [
+        {
+          "who": "a booking website",
+          "status": "#1"
+        },
+        {
+          "who": "more leads",
+          "status": "#2"
+        }
+      ]
+    }
+  },
+  {
+    "slug": "hermes",
+    "icon": "faHermesMark",
+    "title": "log for Hermes: add log to Hermes Agent and approve replies from your phone",
+    "description": "Add log to Hermes Agent in config.yaml, then get a scheduled list of who is waiting on you on Telegram, with replies drafted in your voice and sent when you say yes.",
+    "card": {
+      "lead": "your",
+      "name": "Hermes",
+      "pitch": "inboxes watched by <span class=\"u\">Hermes</span>, all day"
+    },
+    "headline": [
+      "run your DMs",
+      "from"
+    ],
+    "agent": {
+      "name": "Hermes",
+      "logo": "/logos/tools/hermes.svg"
+    },
+    "chat": {
+      "ask": "every morning, who is waiting on me?",
+      "done": "3 waiting. Sarah’s reply is sent.",
+      "rows": [
+        {
+          "who": "Sarah",
+          "status": "Sent"
+        },
+        {
+          "who": "Priya",
+          "status": "Drafted"
+        }
+      ]
+    }
+  },
+  {
+    "slug": "grok",
+    "icon": "faGrokMark",
+    "title": "log for Grok: add log as a custom connector and answer your X DMs",
+    "description": "Add log as a custom connector on grok.com, or as an MCP tool in the xAI API, then ask Grok who is waiting on you in your X DMs and answer each person in your own voice.",
+    "card": {
+      "lead": "your",
+      "name": "Grok",
+      "pitch": "X DMs answered from <span class=\"u\">Grok</span>"
+    },
+    "headline": [
+      "run your DMs",
+      "from"
+    ],
+    "agent": {
+      "name": "Grok",
+      "logo": "/logos/tools/grokBot.svg"
+    },
+    "chat": {
+      "ask": "who is waiting in my x dms?",
+      "done": "2 people. Replied in your voice.",
+      "rows": [
+        {
+          "who": "@dana_builds",
+          "status": "Replied"
+        },
+        {
+          "who": "@leo_ops",
+          "status": "Replied"
+        }
+      ]
+    }
+  },
+  {
+    "slug": "antigravity",
+    "icon": "faAntigravityMark",
+    "title": "log for Antigravity: add log MCP Apps to Google Antigravity and clear every inbox",
+    "description": "Add log to Google Antigravity with agy mcp add or the antigravityPlugin bundle, open log Overview and log Map in your side panel or sidebar, and answer every inbox in your own voice.",
+    "card": {
+      "lead": "your",
+      "name": "Antigravity",
+      "pitch": "inboxes and MCP Apps inside <span class=\"u\">Antigravity</span>"
+    },
+    "headline": [
+      "run your DMs",
+      "from"
+    ],
+    "agent": {
+      "name": "Antigravity",
+      "logo": "/logos/tools/antigravity.svg"
+    },
+    "chat": {
+      "ask": "open my log overview and answer who is waiting",
+      "done": "Overview open in side panel. Replied in your voice.",
+      "rows": [
+        {
+          "who": "Sarah",
+          "status": "Replied"
+        },
+        {
+          "who": "Priya",
+          "status": "Replied"
+        }
+      ]
+    }
+  }
+]

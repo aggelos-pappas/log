@@ -1,0 +1,177 @@
+# What log can do and read on this platform. Format: docs/platforms/schemaYaml.md.
+# actions is written by hand (log's own tools; fills names the treg capability a tool does the job of).
+# treg is written by `bun scripts/schema/fromTreg.ts --treg <checkout>`: never edit it by hand.
+platform: linkedin
+actions:
+  - {tool: linkedinConnect, kind: account, effect: write}
+  - {tool: linkedinConnectLive, kind: account, effect: write}
+  - {tool: linkedinDelete, kind: account, effect: write}
+  - {tool: linkedinDeleteLive, kind: account, effect: write}
+  - {tool: linkedinInbox, kind: account, effect: read}
+  - {tool: linkedinLike, kind: account, effect: write}
+  - {tool: linkedinLikeLive, kind: account, effect: write}
+  - {tool: linkedinMessage, kind: account, effect: write}
+  - {tool: linkedinMessageLive, kind: account, effect: write}
+  - {tool: linkedinMessages, kind: account, effect: read}
+  - {tool: linkedinPost, kind: account, effect: write}
+  - {tool: linkedinPostLive, kind: account, effect: write, fills: linkedin.user.post.create}
+  - {tool: linkedinPosts, kind: account, effect: read}
+  - {tool: linkedinRepost, kind: account, effect: write}
+  - {tool: linkedinRepostLive, kind: account, effect: write}
+  - {tool: linkedinSessionCheck, kind: account, effect: read}
+  - {tool: linkedinSessionScripts, kind: account, effect: read}
+  - {tool: linkedinSuggestions, kind: account, effect: read}
+treg:
+  repo: superdesigndev/treg
+  commit: fb32dd26e475a584894deedefaf3c345413f91d4
+  platform: linkedin
+  reads:
+    linkedin.ad.detail: {kind: publicRead, contract: false, thing: ad, providers: [harvestapi, scrapecreators, tikhub]}
+    linkedin.comment.reactions: {kind: publicRead, contract: false, providers: [harvestapi]}
+    linkedin.comment.replies: {kind: publicRead, contract: false, providers: [harvestapi]}
+    linkedin.company.followers: {kind: publicRead, contract: false, providers: [leadsforge]}
+    linkedin.company.followers.filters: {kind: publicRead, contract: false, providers: [leadsforge]}
+    linkedin.company.followers.job.results: {kind: publicRead, contract: false, providers: [leadsforge]}
+    linkedin.company.followers.job.status: {kind: publicRead, contract: false, providers: [leadsforge]}
+    linkedin.company.from_domain: {kind: publicRead, contract: false, providers: [limadata]}
+    linkedin.company.people: {kind: publicRead, contract: false, providers: [anyapi, justoneapi, tikhub]}
+    linkedin.company.picture: {kind: publicRead, contract: false, providers: [enrichlayer]}
+    linkedin.company.posts:
+      kind: publicRead
+      contract: true
+      identity: [[linkedinUrl], [linkedinId]]
+      fields:
+        posts: {type: array, required: true}
+        count: {type: integer}
+      fieldsFrom: {linkedinUrl: linkedin_url, linkedinId: linkedin_id}
+      providers: [aviato, harvestapi, scrapecreators, tikhub]
+    linkedin.company.profile:
+      kind: publicRead
+      contract: true
+      thing: company
+      identity: [[linkedinUrl], [linkedinHandle]]
+      fields:
+        name: {type: string, required: true}
+        description: {type: string}
+        website: {type: string}
+        followers: {type: integer}
+        industry: {type: string}
+        employees: {type: string}
+        location: {type: string}
+        linkedinUrl: {type: string}
+      fieldsFrom: {linkedinUrl: linkedin_url, linkedinHandle: linkedin_handle}
+      providers: [brightdata, crawl4ai, fetchinio, fiber-ai, harvestapi, scrapecreators, tikhub]
+    linkedin.group.detail: {kind: publicRead, contract: false, thing: group, providers: [harvestapi]}
+    linkedin.job.detail:
+      kind: publicRead
+      contract: true
+      thing: job
+      identity: [[jobId], [url]]
+      fields:
+        job: {type: object, required: true}
+      fieldsFrom: {jobId: job_id}
+      providers: [brightdata, harvestapi, tikhub]
+    linkedin.job.profile: {kind: publicRead, contract: false, thing: job, providers: [enrichlayer]}
+    linkedin.jobs.search: {kind: publicRead, contract: false, providers: [enrichlayer]}
+    linkedin.post.comments:
+      kind: publicRead
+      contract: true
+      identity: [[postUrn], [postId]]
+      fields:
+        comments: {type: array, required: true}
+        count: {type: integer}
+      fieldsFrom: {postUrn: post_urn, postId: post_id}
+      providers: [aviato, crawl4ai, fetchinio, harvestapi, justoneapi, tikhub]
+    linkedin.post.detail:
+      kind: publicRead
+      contract: true
+      thing: post
+      identity: [[url]]
+      fields:
+        post: {type: object, required: true}
+        title: {type: string}
+        text: {type: string}
+        likes: {type: integer}
+        comments: {type: integer}
+      providers: [brightdata, harvestapi, scrapecreators, tikhub]
+    linkedin.post.engagement: {kind: publicRead, contract: false, providers: [fetchinio]}
+    linkedin.post.reactions:
+      kind: publicRead
+      contract: true
+      identity: [[postUrn], [postId]]
+      fields:
+        reactions: {type: array, required: true}
+        count: {type: integer}
+      fieldsFrom: {postUrn: post_urn, postId: post_id}
+      providers: [aviato, fetchinio, harvestapi, justoneapi, tikhub]
+    linkedin.post.reposts: {kind: publicRead, contract: false, providers: [aviato, tikhub]}
+    linkedin.profile.from_email: {kind: publicRead, contract: false, providers: [contactout, enrichlayer, moltsets, village]}
+    linkedin.profile.picture: {kind: publicRead, contract: false, providers: [enrichlayer]}
+    linkedin.profile.search: {kind: publicRead, contract: false, providers: [moltsets]}
+    linkedin.school.profile: {kind: publicRead, contract: false, thing: school, providers: [enrichlayer]}
+    linkedin.search.ads:
+      kind: publicRead
+      contract: true
+      identity: [[companyDomain], [linkedinPageId], [keyword]]
+      fields:
+        ads: {type: array, required: true}
+        pageId: {type: string}
+        count: {type: integer}
+        nextCursor: {type: string}
+      fieldsFrom: {companyDomain: company_domain, linkedinPageId: linkedin_page_id, pageId: page_id, nextCursor: next_cursor}
+      providers: [adyntel, harvestapi, scrapecreators, tikhub]
+    linkedin.search.companies: {kind: publicRead, contract: false, providers: [harvestapi]}
+    linkedin.search.groups: {kind: publicRead, contract: false, providers: [harvestapi]}
+    linkedin.search.jobs:
+      kind: publicRead
+      contract: true
+      identity: [[q]]
+      fields:
+        jobs: {type: array, required: true}
+      providers: [anyapi, apify, crawl4ai, harvestapi, tikhub]
+    linkedin.search.locations: {kind: publicRead, contract: false, providers: [harvestapi]}
+    linkedin.search.people:
+      kind: publicRead
+      contract: true
+      identity: [[fullName], [firstName, lastName], [q]]
+      fields:
+        people: {type: array, required: true}
+      fieldsFrom: {fullName: full_name, firstName: first_name, lastName: last_name}
+      providers: [crawl4ai, harvestapi, justoneapi, tikhub]
+    linkedin.search.posts:
+      kind: publicRead
+      contract: true
+      identity: [[q]]
+      fields:
+        posts: {type: array, required: true}
+      providers: [anyapi, harvestapi, scrapecreators, tikhub]
+    linkedin.search.services: {kind: publicRead, contract: false, providers: [harvestapi]}
+    linkedin.user.comments: {kind: publicRead, contract: false, providers: [harvestapi, tikhub]}
+    linkedin.user.posts:
+      kind: publicRead
+      contract: true
+      identity: [[linkedinUrl], [linkedinHandle]]
+      fields:
+        posts: {type: array, required: true}
+        nextCursor: {type: string}
+        hasMore: {type: boolean}
+      fieldsFrom: {linkedinUrl: linkedin_url, linkedinHandle: linkedin_handle, nextCursor: next_cursor, hasMore: has_more}
+      providers: [aviato, crawl4ai, fetchinio, harvestapi, justoneapi, tikhub, village]
+    linkedin.user.profile:
+      kind: publicRead
+      contract: true
+      thing: user
+      identity: [[linkedinUrl], [linkedinHandle]]
+      fields:
+        fullName: {type: string, required: true}
+        firstName: {type: string}
+        lastName: {type: string}
+        headline: {type: string}
+        location: {type: string}
+        followers: {type: integer}
+        connections: {type: integer}
+        about: {type: string}
+        linkedinUrl: {type: string}
+      fieldsFrom: {linkedinUrl: linkedin_url, linkedinHandle: linkedin_handle, fullName: full_name, firstName: first_name, lastName: last_name}
+      providers: [anyapi, brightdata, contactout, crawl4ai, fetchinio, fiber-ai, harvestapi, justoneapi, scrapecreators, tikhub]
+    linkedin.user.reactions: {kind: publicRead, contract: false, providers: [fetchinio, harvestapi, tikhub]}

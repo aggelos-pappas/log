@@ -1,0 +1,154 @@
+# What log can do and read on this platform. Format: docs/platforms/schemaYaml.md.
+# actions is written by hand (log's own tools; fills names the treg capability a tool does the job of).
+# treg is written by `bun scripts/schema/fromTreg.ts --treg <checkout>`: never edit it by hand.
+platform: twitter
+actions:
+  - {tool: twitterDelete, kind: account, effect: write}
+  - {tool: twitterDeleteLive, kind: account, effect: write}
+  - {tool: twitterDm, kind: account, effect: write}
+  - {tool: twitterDmLive, kind: account, effect: write, fills: x.dm.message.send}
+  - {tool: twitterDms, kind: account, effect: read, fills: x.chat.conversations.list}
+  - {tool: twitterFollow, kind: account, effect: write}
+  - {tool: twitterFollowLive, kind: account, effect: write, fills: x.user.follow}
+  - {tool: twitterFollowers, kind: account, effect: read}
+  - {tool: twitterFollows, kind: account, effect: read}
+  - {tool: twitterLike, kind: account, effect: write}
+  - {tool: twitterLikeLive, kind: account, effect: write, fills: x.post.like}
+  - {tool: twitterListAdd, kind: account, effect: write}
+  - {tool: twitterListAddLive, kind: account, effect: write}
+  - {tool: twitterListCreate, kind: account, effect: write}
+  - {tool: twitterListCreateLive, kind: account, effect: write}
+  - {tool: twitterListShow, kind: account, effect: read}
+  - {tool: twitterNotifications, kind: account, effect: read}
+  - {tool: twitterOwn, kind: account, effect: read}
+  - {tool: twitterPost, kind: account, effect: write}
+  - {tool: twitterPostLive, kind: account, effect: write, fills: x.post.create}
+  - {tool: twitterPosts, kind: account, effect: read}
+  - {tool: twitterQueueAdd, kind: account, effect: write}
+  - {tool: twitterQueueApprove, kind: account, effect: write}
+  - {tool: twitterQueueBuild, kind: account, effect: write}
+  - {tool: twitterQueueCheck, kind: account, effect: write}
+  - {tool: twitterQueueEdit, kind: account, effect: write}
+  - {tool: twitterQueueNudge, kind: account, effect: write}
+  - {tool: twitterQueuePlan, kind: account, effect: write}
+  - {tool: twitterQueueRun, kind: account, effect: write}
+  - {tool: twitterQueueRunLive, kind: account, effect: write}
+  - {tool: twitterQueueShow, kind: account, effect: write}
+  - {tool: twitterQueueStatus, kind: account, effect: write}
+  - {tool: twitterQuote, kind: account, effect: write}
+  - {tool: twitterQuoteLive, kind: account, effect: write}
+  - {tool: twitterReact, kind: account, effect: write}
+  - {tool: twitterReactLive, kind: account, effect: write}
+  - {tool: twitterReply, kind: account, effect: write}
+  - {tool: twitterReplyLive, kind: account, effect: write, fills: x.post.reply}
+  - {tool: twitterRepost, kind: account, effect: write}
+  - {tool: twitterRepostLive, kind: account, effect: write, fills: x.post.repost}
+  - {tool: twitterSessionCheck, kind: account, effect: read}
+  - {tool: twitterSessionWebClient, kind: account, effect: read}
+  - {tool: twitterVoice, kind: account, effect: write}
+  - {tool: twitterVoiceLive, kind: account, effect: write}
+treg:
+  repo: superdesigndev/treg
+  commit: fb32dd26e475a584894deedefaf3c345413f91d4
+  platform: x
+  reads:
+    x.broadcast.detail: {kind: publicRead, contract: false, thing: broadcast, providers: [x]}
+    x.broadcast.list: {kind: publicRead, contract: false, providers: [x]}
+    x.chat.conversation.detail: {kind: publicRead, contract: false, providers: [x]}
+    x.chat.conversation.events: {kind: publicRead, contract: false, providers: [x]}
+    x.chat.conversations.list: {kind: publicRead, contract: false, providers: [x]}
+    x.chat.media.download: {kind: publicRead, contract: false, providers: [x]}
+    x.community.detail: {kind: publicRead, contract: false, thing: community, providers: [scrapecreators, x]}
+    x.community.posts: {kind: publicRead, contract: false, providers: [scrapecreators]}
+    x.community.search: {kind: publicRead, contract: false, providers: [x]}
+    x.community_notes.eligible_posts: {kind: publicRead, contract: false, providers: [x]}
+    x.community_notes.search_written: {kind: publicRead, contract: false, providers: [x]}
+    x.list.detail: {kind: publicRead, contract: false, thing: list, providers: [x]}
+    x.list.followers: {kind: publicRead, contract: false, providers: [x]}
+    x.list.members: {kind: publicRead, contract: false, providers: [x]}
+    x.list.posts: {kind: publicRead, contract: false, providers: [x]}
+    x.media.analytics: {kind: publicRead, contract: false, providers: [x]}
+    x.media.detail: {kind: publicRead, contract: false, thing: media, providers: [x]}
+    x.media.upload.status: {kind: publicRead, contract: false, providers: [x]}
+    x.news.detail: {kind: publicRead, contract: false, thing: news, providers: [x]}
+    x.post.analytics: {kind: publicRead, contract: false, providers: [x]}
+    x.post.comments:
+      kind: publicRead
+      contract: true
+      identity: [[tweetId]]
+      fields:
+        comments: {type: array, required: true}
+        nextCursor: {type: string}
+      fieldsFrom: {tweetId: tweet_id, nextCursor: next_cursor}
+      providers: [anyapi, crawl4ai, justoneapi, tikhub]
+    x.post.counts: {kind: publicRead, contract: false, providers: [x]}
+    x.post.detail:
+      kind: publicRead
+      contract: true
+      thing: post
+      identity: [[postId], [url]]
+      fields:
+        post: {type: object, required: true}
+      fieldsFrom: {postId: post_id}
+      providers: [brightdata, scrapecreators, tikhub, x]
+    x.post.likers: {kind: publicRead, contract: false, providers: [x]}
+    x.post.quotes: {kind: publicRead, contract: false, providers: [x]}
+    x.post.reposters: {kind: publicRead, contract: false, providers: [tikhub, x]}
+    x.post.stream: {kind: publicRead, contract: false, providers: [x]}
+    x.post.stream.rules: {kind: publicRead, contract: false, providers: [x]}
+    x.post.transcript: {kind: publicRead, contract: false, providers: [scrapecreators]}
+    x.search.news: {kind: publicRead, contract: false, providers: [x]}
+    x.search.posts:
+      kind: publicRead
+      contract: true
+      identity: [[q]]
+      fields:
+        posts: {type: array, required: true}
+        nextCursor: {type: string}
+      fieldsFrom: {nextCursor: next_cursor}
+      providers: [anyapi, crawl4ai, justoneapi, tikhub, x]
+    x.search.spaces: {kind: publicRead, contract: false, providers: [x]}
+    x.search.users: {kind: publicRead, contract: false, providers: [x]}
+    x.space.by_creator: {kind: publicRead, contract: false, providers: [x]}
+    x.space.detail: {kind: publicRead, contract: false, thing: space, providers: [x]}
+    x.space.posts: {kind: publicRead, contract: false, providers: [x]}
+    x.space.ticket_buyers: {kind: publicRead, contract: false, providers: [x]}
+    x.trending.personalized: {kind: publicRead, contract: false, providers: [x]}
+    x.trending.topics: {kind: publicRead, contract: false, providers: [tikhub, x]}
+    x.user.affiliates: {kind: publicRead, contract: false, providers: [x]}
+    x.user.followed_lists: {kind: publicRead, contract: false, providers: [x]}
+    x.user.followers: {kind: publicRead, contract: false, providers: [tikhub, x]}
+    x.user.following: {kind: publicRead, contract: false, providers: [tikhub, x]}
+    x.user.liked_posts: {kind: publicRead, contract: false, providers: [x]}
+    x.user.list_memberships: {kind: publicRead, contract: false, providers: [x]}
+    x.user.media: {kind: publicRead, contract: false, providers: [tikhub]}
+    x.user.mentions: {kind: publicRead, contract: false, providers: [x]}
+    x.user.owned_lists: {kind: publicRead, contract: false, providers: [x]}
+    x.user.pinned_lists: {kind: publicRead, contract: false, providers: [x]}
+    x.user.posts:
+      kind: publicRead
+      contract: true
+      identity: [[username], [userId]]
+      fields:
+        posts: {type: array, required: true}
+        nextCursor: {type: string}
+      fieldsFrom: {userId: user_id, nextCursor: next_cursor}
+      providers: [anyapi, crawl4ai, justoneapi, scrapecreators, tikhub, x]
+    x.user.profile:
+      kind: publicRead
+      contract: true
+      thing: user
+      identity: [[username], [userId]]
+      fields:
+        username: {type: string, required: true}
+        userId: {type: string}
+        name: {type: string}
+        followers: {type: integer}
+        following: {type: integer}
+        postsCount: {type: integer}
+        isVerified: {type: boolean}
+        description: {type: string}
+      fieldsFrom: {userId: user_id, postsCount: posts_count, isVerified: is_verified}
+      providers: [anyapi, brightdata, crawl4ai, justoneapi, scrapecreators, tikhub, x]
+    x.user.replies: {kind: publicRead, contract: false, providers: [tikhub]}
+    x.user.reposts_of_me: {kind: publicRead, contract: false, providers: [x]}

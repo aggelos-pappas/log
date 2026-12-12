@@ -1,0 +1,28 @@
+{
+ "log": {
+  "entries": [
+   {
+    "request": {
+     "method": "POST",
+     "url": "https://www.facebook.com/api/graphql/",
+     "postData": {
+      "mimeType": "application/x-www-form-urlencoded",
+      "params": [
+       {
+        "name": "fb_api_req_friendly_name",
+        "value": "GroupsCometMembersPageNewMembersSectionRefetchQuery"
+       }
+      ]
+     }
+    },
+    "response": {
+     "status": 200,
+     "content": {
+      "mimeType": "text/html; charset=\"utf-8\"",
+      "text": "{\"data\":{\"node\":{\"__typename\":\"Group\",\"id\":\"3549906855288164\",\"new_members\":{\"edges\":[{\"join_status_text\":{\"text\":\"Joined on Wednesday\"},\"node\":{\"__typename\":\"User\",\"id\":\"200000000000012\",\"name\":\"Lee Example\",\"url\":\"https://www.facebook.com/profile.php?id=200000000000012\",\"profile_plus_category_display_name\":null,\"follower_count\":0,\"bio_text\":{\"text\":\"Owner at Example Hauling 5\"}}},{\"join_status_text\":{\"text\":\"Joined on Wednesday\"},\"node\":{\"__typename\":\"User\",\"id\":\"200000000000013\",\"name\":\"Morgan Example\",\"url\":\"https://www.facebook.com/profile.php?id=200000000000013\",\"profile_plus_category_display_name\":\"Home removal company\",\"follower_count\":0,\"bio_text\":{\"text\":\"Example bio 6\"}}},{\"join_status_text\":{\"text\":\"Joined on Wednesday\"},\"node\":{\"__typename\":\"User\",\"id\":\"200000000000014\",\"name\":\"Noel Example\",\"url\":\"https://www.facebook.com/profile.php?id=200000000000014\",\"profile_plus_category_display_name\":null,\"follower_count\":0,\"bio_text\":{\"text\":\"Example bio 7\"}}},{\"join_status_text\":{\"text\":\"Joined on Wednesday\"},\"node\":{\"__typename\":\"User\",\"id\":\"200000000000015\",\"name\":\"Owen Example\",\"url\":\"https://www.facebook.com/profile.php?id=200000000000015\",\"profile_plus_category_display_name\":\"Product/service\",\"follower_count\":1,\"bio_text\":null}},{\"join_status_text\":{\"text\":\"Joined on Wednesday\"},\"node\":{\"__typename\":\"User\",\"id\":\"200000000000016\",\"name\":\"Parker Example\",\"url\":\"https://www.facebook.com/profile.php?id=200000000000016\",\"profile_plus_category_display_name\":null,\"follower_count\":0,\"bio_text\":null}},{\"join_status_text\":{\"text\":\"Joined on Wednesday\"},\"node\":{\"__typename\":\"User\",\"id\":\"200000000000017\",\"name\":\"Quinn Example\",\"url\":\"https://www.facebook.com/profile.php?id=200000000000017\",\"profile_plus_category_display_name\":\"Digital creator\",\"follower_count\":1208,\"bio_text\":{\"text\":\"Example bio 8\"}}},{\"join_status_text\":{\"text\":\"Joined on Wednesday\"},\"node\":{\"__typename\":\"User\",\"id\":\"200000000000018\",\"name\":\"Reese Example\",\"url\":\"https://www.facebook.com/profile.php?id=200000000000018\",\"profile_plus_category_display_name\":null,\"follower_count\":0,\"bio_text\":{\"text\":\"Example bio 9\"}}},{\"join_status_text\":{\"text\":\"Joined on Wednesday\"},\"node\":{\"__typename\":\"User\",\"id\":\"200000000000019\",\"name\":\"Sky Example\",\"url\":\"https://www.facebook.com/profile.php?id=200000000000019\",\"profile_plus_category_display_name\":null,\"follower_count\":0,\"bio_text\":null}},{\"join_status_text\":{\"text\":\"Joined on Tuesday\"},\"node\":{\"__typename\":\"User\",\"id\":\"200000000000020\",\"name\":\"Tatum Example\",\"url\":\"https://www.facebook.com/profile.php?id=200000000000020\",\"profile_plus_category_display_name\":null,\"follower_count\":0,\"bio_text\":null}},{\"join_status_text\":{\"text\":\"Joined on Tuesday\"},\"node\":{\"__typename\":\"User\",\"id\":\"200000000000021\",\"name\":\"Umi Example\",\"url\":\"https://www.facebook.com/profile.php?id=200000000000021\",\"profile_plus_category_display_name\":\"Digital creator\",\"follower_count\":961,\"bio_text\":{\"text\":\"Example bio 10\"}}}],\"page_info\":{\"has_next_page\":true,\"end_cursor\":\"AQHTsyntheticCursor2\"}}}},\"extensions\":{\"is_final\":true}}"
+     }
+    }
+   }
+  ]
+ }
+}

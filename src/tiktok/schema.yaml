@@ -1,0 +1,130 @@
+# What log can do and read on this platform. Format: docs/platforms/schemaYaml.md.
+# actions is written by hand (log's own tools; fills names the treg capability a tool does the job of).
+# treg is written by `bun scripts/schema/fromTreg.ts --treg <checkout>`: never edit it by hand.
+platform: tiktok
+actions:
+  - {tool: tiktokDelete, kind: account, effect: write}
+  - {tool: tiktokDeleteLive, kind: account, effect: write}
+  - {tool: tiktokPost, kind: account, effect: write}
+  - {tool: tiktokPostLive, kind: account, effect: write, fills: tiktok.video.publish}
+  - {tool: tiktokScrape, kind: account, effect: read}
+  - {tool: tiktokSearch, kind: account, effect: read}
+  - {tool: tiktokSessionCheck, kind: account, effect: read}
+  - {tool: tiktokStats, kind: account, effect: read}
+treg:
+  repo: superdesigndev/treg
+  commit: fb32dd26e475a584894deedefaf3c345413f91d4
+  platform: tiktok
+  reads:
+    tiktok.comment.replies:
+      kind: publicRead
+      contract: true
+      identity: [[videoId, commentId]]
+      fields:
+        replies: {type: array, required: true}
+        count: {type: integer}
+        nextCursor: {type: string}
+        hasMore: {type: boolean}
+      fieldsFrom: {videoId: video_id, commentId: comment_id, nextCursor: next_cursor, hasMore: has_more}
+      providers: [justoneapi, scrapecreators, tikhub]
+    tiktok.feed.explore: {kind: publicRead, contract: false, providers: [tikhub]}
+    tiktok.feed.home: {kind: publicRead, contract: false, providers: [scrapecreators, tikhub]}
+    tiktok.hashtag.detail: {kind: publicRead, contract: false, thing: hashtag, providers: [tikhub]}
+    tiktok.hashtag.videos: {kind: publicRead, contract: false, providers: [tikhub]}
+    tiktok.live.chat: {kind: publicRead, contract: false, providers: [tikhub]}
+    tiktok.live.detail: {kind: publicRead, contract: false, thing: live, providers: [scrapecreators, tikhub]}
+    tiktok.live.gifts: {kind: publicRead, contract: false, providers: [tikhub]}
+    tiktok.live.rankings: {kind: publicRead, contract: false, providers: [tikhub]}
+    tiktok.live.status: {kind: publicRead, contract: false, providers: [scrapecreators, tikhub]}
+    tiktok.music.charts: {kind: publicRead, contract: false, providers: [tikhub]}
+    tiktok.music.detail: {kind: publicRead, contract: false, thing: music, providers: [scrapecreators, tikhub]}
+    tiktok.music.videos: {kind: publicRead, contract: false, providers: [scrapecreators, tikhub]}
+    tiktok.search.general: {kind: publicRead, contract: false, providers: [anyapi, scrapecreators, tikhub]}
+    tiktok.search.hashtags: {kind: publicRead, contract: false, providers: [scrapecreators, tikhub]}
+    tiktok.search.insights: {kind: publicRead, contract: false, providers: [tikhub]}
+    tiktok.search.lives: {kind: publicRead, contract: false, providers: [tikhub]}
+    tiktok.search.music: {kind: publicRead, contract: false, providers: [tikhub]}
+    tiktok.search.photos: {kind: publicRead, contract: false, providers: [tikhub]}
+    tiktok.search.places: {kind: publicRead, contract: false, providers: [tikhub]}
+    tiktok.search.suggestions: {kind: publicRead, contract: false, providers: [scrapecreators, tikhub]}
+    tiktok.search.users:
+      kind: publicRead
+      contract: true
+      identity: [[q]]
+      fields:
+        users: {type: array, required: true}
+        nextCursor: {type: string}
+        hasMore: {type: boolean}
+      fieldsFrom: {nextCursor: next_cursor, hasMore: has_more}
+      providers: [anyapi, justoneapi, scrapecreators, tikhub]
+    tiktok.search.videos:
+      kind: publicRead
+      contract: true
+      identity: [[q]]
+      fields:
+        videos: {type: array, required: true}
+        nextCursor: {type: string}
+        hasMore: {type: boolean}
+      fieldsFrom: {nextCursor: next_cursor, hasMore: has_more}
+      providers: [anyapi, crawl4ai, justoneapi, scrapecreators, tikhub]
+    tiktok.trends.hashtags: {kind: publicRead, contract: false, providers: [anyapi]}
+    tiktok.trends.searches: {kind: publicRead, contract: false, providers: [tikhub]}
+    tiktok.user.country: {kind: publicRead, contract: false, providers: [scrapecreators, tikhub]}
+    tiktok.user.followers: {kind: publicRead, contract: false, providers: [scrapecreators, tikhub]}
+    tiktok.user.following: {kind: publicRead, contract: false, providers: [scrapecreators, tikhub]}
+    tiktok.user.liked_videos: {kind: publicRead, contract: false, providers: [tikhub]}
+    tiktok.user.music: {kind: publicRead, contract: false, providers: [tikhub]}
+    tiktok.user.playlists: {kind: publicRead, contract: false, providers: [tikhub]}
+    tiktok.user.profile:
+      kind: publicRead
+      contract: true
+      thing: user
+      identity: [[username], [userId], [secUid]]
+      fields:
+        username: {type: string, required: true}
+        userId: {type: string}
+        secUid: {type: string}
+        nickname: {type: string}
+        followers: {type: integer}
+        following: {type: integer}
+        likes: {type: integer}
+        videosCount: {type: integer}
+        isVerified: {type: boolean}
+        biography: {type: string}
+      fieldsFrom: {userId: user_id, secUid: sec_uid, videosCount: videos_count, isVerified: is_verified}
+      providers: [anyapi, brightdata, crawl4ai, justoneapi, scrapecreators, tikhub]
+    tiktok.user.reposts: {kind: publicRead, contract: false, providers: [tikhub]}
+    tiktok.user.similar: {kind: publicRead, contract: false, providers: [tikhub]}
+    tiktok.user.videos:
+      kind: publicRead
+      contract: true
+      identity: [[secUid]]
+      fields:
+        videos: {type: array, required: true}
+        nextCursor: {type: string}
+        hasMore: {type: boolean}
+      fieldsFrom: {secUid: sec_uid, nextCursor: next_cursor, hasMore: has_more}
+      providers: [anyapi, crawl4ai, justoneapi, scrapecreators, tikhub]
+    tiktok.video.captions: {kind: publicRead, contract: false, providers: [anyapi, scrapecreators]}
+    tiktok.video.comment_keywords: {kind: publicRead, contract: false, providers: [tikhub]}
+    tiktok.video.comments:
+      kind: publicRead
+      contract: true
+      identity: [[videoId], [url]]
+      fields:
+        comments: {type: array, required: true}
+        count: {type: integer}
+        nextCursor: {type: string}
+        hasMore: {type: boolean}
+      fieldsFrom: {videoId: video_id, nextCursor: next_cursor, hasMore: has_more}
+      providers: [anyapi, brightdata, crawl4ai, justoneapi, scrapecreators, tikhub]
+    tiktok.video.detail:
+      kind: publicRead
+      contract: true
+      thing: video
+      identity: [[videoId], [url]]
+      fields:
+        video: {type: object, required: true}
+      fieldsFrom: {videoId: video_id}
+      providers: [brightdata, crawl4ai, justoneapi, scrapecreators, tikhub]
+    tiktok.video.fake_views: {kind: publicRead, contract: false, providers: [tikhub]}

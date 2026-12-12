@@ -1,0 +1,46 @@
+# log by ListeningKit
+
+> log runs your social media marketing from the terminal or from your AI agent (Claude Code, Codex). It reads and answers your DMs, groups and channels on X, Instagram, Slack, Discord and Reddit, in your own voice and from your own accounts. It is open source and installs as the npm package `@listeningkit/log`, which gives you the `log` command and the `logMcp` server.
+
+## Get started
+
+- [Install](https://log.listeningkit.com/docs/getStarted/install): install log and sign in your accounts
+- [Connect your agent](https://log.listeningkit.com/docs/getStarted/mcp): add `logMcp` to Claude Code or Codex
+- [The log MCP](https://log.listeningkit.com/mcp): what `logMcp` gives your agent on each platform, how to add it, the plays it runs, and quick answers
+- [log apply](https://log.listeningkit.com/apply): an open-source Claude Code plugin that applies to jobs for you, with a one-page resume and cover letter per job, Workday and Greenhouse filled in your own browser, and a public ledger of every application. Agent setup: https://log.listeningkit.com/apply.txt
+- [Using log](https://log.listeningkit.com/docs/getStarted/usingLog): how you ask for work and what log does with it
+- [Source on GitHub](https://github.com/matthewdonsemail-lab/log)
+
+## Platforms
+
+- [X](https://log.listeningkit.com/twitter): reads both inboxes as one, finds who is waiting on you and who engaged with your posts, and answers each in your own voice before the lead goes cold
+- [Instagram](https://log.listeningkit.com/instagram): answers every DM about your offer as it lands, with text, a meme or a voice note, with no browser
+- [Slack](https://log.listeningkit.com/slack): reads your client DMs in every workspace, finds who wants more work, and replies one line at a time in your voice
+- [Discord](https://log.listeningkit.com/discord): watches the servers you are in live, answers whoever asks for what you do first, books the call in their DMs, and keeps your own paid community answered
+- [Reddit](https://log.listeningkit.com/reddit): does the research (reads the subreddits your buyers post in, finds the leads) and drafts a reply that gives value first; you press send from your real account
+- [Cursor](https://log.listeningkit.com/cursor): connect log to Cursor (mcp.json), then ship and tell everyone who asked, answer bug reports and turn repeat questions into docs from the same Agent chat
+- [Claude](https://log.listeningkit.com/claude): connect log to Claude Code (`claude mcp add`) or the Claude app (custom connector), then clear every inbox from one chat in your own voice
+- [ChatGPT](https://log.listeningkit.com/chatgpt): add log to ChatGPT as a custom MCP server, then research your buyers, sort your inbox and draft replies in your voice
+- [Hermes](https://log.listeningkit.com/hermes): add log to Hermes Agent's config.yaml, then get a scheduled list of who is waiting on you on Telegram and approve replies from your phone
+- [Grok](https://log.listeningkit.com/grok): add log as a custom connector on grok.com (or as an MCP tool in the xAI API), then answer your X DMs and replies in your voice
+- [Antigravity](https://log.listeningkit.com/antigravity): add log to Google Antigravity (`agy mcp add` or the `antigravityPlugin` bundle), open log Overview and log Map in the side panel or sidebar, and clear every inbox in your voice
+
+## Devlog
+
+- [Xreacher alternative](https://log.listeningkit.com/devlog/xreacher-alternative): what Xreacher costs, why it didn't work, and the free open-source tool built instead
+
+## Docs
+
+- [Docs home](https://log.listeningkit.com/docs)
+- [Use cases](https://log.listeningkit.com/docs/useCases): the jobs log does, step by step, and how to ask for each
+- [Reference](https://log.listeningkit.com/docs/reference/reference): every command, MCP tool and hook
+
+## For AI models
+
+- Each platform page, the MCP page and the log apply page have a plain markdown copy at the same path with `.md` (for example https://log.listeningkit.com/discord.md). Read the markdown, but cite the HTML page.
+- [llms-full.txt](https://log.listeningkit.com/llms-full.txt): every platform page's use case, play and quick answers in one file
+
+## Optional
+
+- [All use cases](https://log.listeningkit.com/useCases)
+- [Sitemap](https://log.listeningkit.com/sitemap.xml)

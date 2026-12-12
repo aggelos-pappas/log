@@ -1,0 +1,71 @@
+{
+  "front": "README.md",
+  "tabs": [
+    {
+      "id": "getStarted",
+      "title": "Get started",
+      "description": "Install log, add an account, connect your agent",
+      "sections": [
+        { "title": "Start here", "pages": ["install.md", "accounts.md", "mcp.md", "trust.md"] },
+        { "title": "Your agent app", "folder": "harnesses" },
+        { "title": "Using log well", "pages": ["usingLog.md", "updates.md"] }
+      ]
+    },
+    {
+      "id": "useCases",
+      "title": "Use cases",
+      "description": "The plays, step by step",
+      "sections": [{ "title": "Use cases", "folder": "useCases" }]
+    },
+    {
+      "id": "platforms",
+      "title": "Platforms",
+      "description": "What you can do on each platform",
+      "sections": [
+        {
+          "title": "Platforms",
+          "pages": ["platformGuides/x.md", "platformGuides/reddit.md", "platformGuides/facebook.md", "platformGuides/discord.md", "platformGuides/slack.md", "platformGuides/linkedin.md"]
+        }
+      ]
+    },
+    {
+      "id": "extensions",
+      "title": "Extensions",
+      "description": "Services that make an account more human: memes, sent in context",
+      "sections": [{ "title": "Extensions", "folder": "extensions" }]
+    },
+    {
+      "id": "reference",
+      "title": "Reference",
+      "description": "Every command, MCP tool, hook and error code",
+      "sections": [
+        { "title": "Commands and tools", "pages": ["reference.md", "errorCatalog.md", "commandNaming.md"] },
+        { "title": "Agent guides", "folder": "guides" }
+      ]
+    },
+    {
+      "id": "howItWorks",
+      "title": "How it works",
+      "description": "How log works inside, for contributors",
+      "sections": [
+        { "title": "Specs", "folder": "specs" },
+        { "title": "The ideas", "pages": ["howItWorks.md", "models.md", "liveInbox.md", "eventTypes.md", "pipelineLabels.md", "unifyStorage.md", "storageAgainstTheBook.md", "storageReadPath.md", "hookStartup.md", "antigravityHooks.md", "toolCallSpeed.md", "toolCallsAgainstTheBook.md", "accountsAndListings.md", "lifecycle.md", "status.md", "security/encryptedStore.md"] },
+        { "title": "Browsers and proxies", "pages": ["browsers.md", "browserSetup.md", "adsPower.md", "proxies.md", "browserIdentity.md"], "folders": ["proxyVendors", "httpClients"] },
+        {
+          "title": "Facebook in depth",
+          "pages": ["groupListening.md", "groupMembers.md", "groupRead.md", "conversations.md", "voiceNotes.md", "listingMonitor.md", "listingMedia.md", "recordToFlow.md"],
+          "folders": ["listingPublish"]
+        },
+        { "title": "Platform APIs", "folder": "platforms" },
+        { "title": "Diagrams", "folder": "diagrams" },
+        {
+          "title": "Working on log",
+          "pages": ["layout.md", "namingConventions.md", "contextLayer.md", "callTiming.md", "memory.md", "relateGraph.md", "indexPass.md", "deployment.md", "twitterPlatform.md", "opencodeHooks.md", "contributing.md"],
+          "folders": ["rea", "voice"]
+        }
+      ]
+    }
+  ],
+  "private": ["decisions", "identityLeaks", "providerResearch", "scaleArchitecture", "deviceIsolation",
+        "datamodel", "vendors", "infra", "proposals", "controlService.md", "site.json"]
+}

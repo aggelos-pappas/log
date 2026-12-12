@@ -1,0 +1,64 @@
+# What log can do and read on this platform. Format: docs/platforms/schemaYaml.md.
+# actions is written by hand (log's own tools; fills names the treg capability a tool does the job of).
+# treg is written by `bun scripts/schema/fromTreg.ts --treg <checkout>`: never edit it by hand.
+platform: reddit
+actions:
+  - {tool: redditPost, kind: account, effect: write}
+  - {tool: redditPostLive, kind: account, effect: write}
+  - {tool: redditReadHome, kind: account, effect: read}
+  - {tool: redditReadPost, kind: account, effect: read}
+  - {tool: redditReadPosts, kind: account, effect: read}
+  - {tool: redditReadSubreddits, kind: account, effect: read}
+  - {tool: redditReply, kind: account, effect: write}
+  - {tool: redditReplyLive, kind: account, effect: write}
+  - {tool: redditSessionCheck, kind: account, effect: read}
+  - {tool: redditVote, kind: account, effect: write}
+  - {tool: redditVoteLive, kind: account, effect: write}
+treg:
+  repo: superdesigndev/treg
+  commit: fb32dd26e475a584894deedefaf3c345413f91d4
+  platform: reddit
+  reads:
+    reddit.comment.replies: {kind: publicRead, contract: false, providers: [tikhub]}
+    reddit.feed.games: {kind: publicRead, contract: false, providers: [tikhub]}
+    reddit.feed.news: {kind: publicRead, contract: false, providers: [tikhub]}
+    reddit.feed.popular: {kind: publicRead, contract: false, providers: [tikhub]}
+    reddit.post.comments:
+      kind: publicRead
+      contract: true
+      identity: [[postId], [url]]
+      fields:
+        comments: {type: array, required: true}
+      fieldsFrom: {postId: post_id}
+      providers: [brightdata, crawl4ai, justoneapi, scrapecreators, tikhub]
+    reddit.post.detail:
+      kind: publicRead
+      contract: true
+      thing: post
+      identity: [[postId]]
+      fields:
+        post: {type: object, required: true}
+      fieldsFrom: {postId: post_id}
+      providers: [brightdata, justoneapi, tikhub]
+    reddit.search.posts:
+      kind: publicRead
+      contract: true
+      identity: [[q]]
+      fields:
+        posts: {type: array, required: true}
+      providers: [crawl4ai, justoneapi, scrapecreators, tikhub]
+    reddit.search.subreddits: {kind: publicRead, contract: false, providers: [tikhub]}
+    reddit.search.trending: {kind: publicRead, contract: false, providers: [tikhub]}
+    reddit.subreddit.info: {kind: publicRead, contract: false, thing: subreddit, providers: [scrapecreators, tikhub]}
+    reddit.subreddit.posts:
+      kind: publicRead
+      contract: true
+      identity: [[subreddit]]
+      fields:
+        posts: {type: array, required: true}
+        nextCursor: {type: string}
+      fieldsFrom: {nextCursor: next_cursor}
+      providers: [crawl4ai, scrapecreators, tikhub]
+    reddit.user.comments: {kind: publicRead, contract: false, providers: [tikhub]}
+    reddit.user.posts: {kind: publicRead, contract: false, providers: [crawl4ai, tikhub]}
+    reddit.user.profile: {kind: publicRead, contract: false, thing: user, providers: [tikhub]}

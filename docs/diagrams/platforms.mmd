@@ -1,0 +1,96 @@
+%% The platforms. log-cli is platform-agnostic: each platform is a row in `PLATFORMS` and `PLATFORM_SITES` (`src/cli/runner/helpers/platforms.ts`), with its direct-API client from `DIRECT_ROUTES` (`src/directApi/engine`) and its browser path, with or without a proxy. A new one is made by `log new platform <name>` (rule 83).
+%% Written by `bun run docs:build` from the code (rule 56). Not edited by hand.
+flowchart LR
+  accounts[("Account store socialAccounts: one row per account, its platform, session and proxy")]
+  api["The platform's internal API: its own answer decides (rule 73)"]
+  drivers["The account's browser: AdsPower or Camoufox, through the driver (The browser layer)"]
+  p_facebook["Facebook (FACEBOOK): 22 commands of its own"]
+  accounts --> p_facebook
+  p_facebook -->|"direct API: facebook read"| e_fbk["fbk (vendor/fbk): the saved session, a governor per account"]
+  e_fbk --> api
+  p_facebook -->|"browser: facebook doctor, facebook connect, facebook profile, facebook host, facebook join, facebook read, facebook poll, facebook check, facebook scan, facebook status, facebook watch, facebook publish, facebook campaign"| b_facebook["Facebook's browser path: its proxy in the account's home country (rule 12)"]
+  b_facebook --> drivers
+  p_twitter["X (TWITTER): 21 commands of its own"]
+  accounts --> p_twitter
+  p_twitter -->|"direct API: twitter session, twitter follows, twitter dms, twitter chat, twitter cookies, twitter followers, twitter posts, twitter own, twitter notifications, twitter reply, twitter quote, twitter post, twitter like, twitter list, twitter repost, twitter delete, twitter follow, twitter dm, twitter react, twitter queue, twitter voice"| e_twikit["twikit (vendor/twikit): the saved session, a governor per account"]
+  e_twikit --> api
+  p_twitter -.->|"no browser path (rule 80)"| nob_twitter["X runs on its direct API only"]
+  p_reddit["Reddit (REDDIT): 5 commands of its own"]
+  accounts --> p_reddit
+  p_reddit -->|"direct API: reddit session, reddit read, reddit post, reddit reply, reddit vote"| e_reverseChud["reverseChud (vendor/reverseChud): the saved session, a governor per account"]
+  e_reverseChud --> api
+  p_reddit -->|"browser: the any-platform commands"| b_reddit["Reddit's browser path: no proxy: this machine's own exit, the profile's timezone follows it (rule 84)"]
+  b_reddit --> drivers
+  p_discord["Discord (DISCORD): 16 commands of its own"]
+  accounts --> p_discord
+  p_discord -->|"direct API: discord session, discord secrets, discord chats, discord servers, discord channels, discord away, discord room, discord posts, discord search, discord read, discord watch, discord send, discord delete, discord friend, discord react, discord voice"| e_endcord["endcord (vendor/endcord): the saved session, a governor per account"]
+  e_endcord --> api
+  p_discord -->|"browser: the any-platform commands"| b_discord["Discord's browser path: no proxy: this machine's own exit, the profile's timezone follows it (rule 84)"]
+  b_discord --> drivers
+  p_linkedin["LinkedIn (LINKEDIN): 12 commands of its own"]
+  accounts --> p_linkedin
+  p_linkedin -->|"direct API: linkedin session, linkedin cookies, linkedin post, linkedin delete, linkedin suggestions, linkedin connect, linkedin like, linkedin repost, linkedin message, linkedin inbox, linkedin posts, linkedin messages"| e_openLinkedinApi["openLinkedinApi (vendor/openLinkedinApi): the saved session, a governor per account"]
+  e_openLinkedinApi --> api
+  p_linkedin -->|"browser: the any-platform commands"| b_linkedin["LinkedIn's browser path: no proxy: this machine's own exit, the profile's timezone follows it (rule 84)"]
+  b_linkedin --> drivers
+  p_slack["Slack (SLACK): 9 commands of its own"]
+  accounts --> p_slack
+  p_slack -->|"direct API: slack session, slack workspaces, slack chats, slack read, slack watch, slack send, slack cookies, slack react, slack voice"| e_gabrielSlack["gabrielSlack (vendor/gabrielSlack): the saved session, a governor per account"]
+  e_gabrielSlack --> api
+  p_slack -->|"browser: the any-platform commands"| b_slack["Slack's browser path: no proxy: this machine's own exit, the profile's timezone follows it (rule 84)"]
+  b_slack --> drivers
+  p_instagram["Instagram (INSTAGRAM): 9 commands of its own"]
+  accounts --> p_instagram
+  p_instagram -->|"direct API: instagram session, instagram dms, instagram send, instagram watch, instagram post, instagram profile, instagram comment, instagram react, instagram voice"| e_instagrapi["instagrapi (vendor/instagrapi): the saved session, a governor per account"]
+  e_instagrapi --> api
+  p_instagram -->|"browser: the any-platform commands"| b_instagram["Instagram's browser path: no proxy: this machine's own exit, the profile's timezone follows it (rule 84)"]
+  b_instagram --> drivers
+  p_tiktok["TikTok (TIKTOK): 6 commands of its own"]
+  accounts --> p_tiktok
+  p_tiktok -->|"direct API: tiktok session, tiktok stats, tiktok post, tiktok delete"| e_shared_inspect_browser["shared inspect browser"]
+  e_shared_inspect_browser --> api
+  p_tiktok -->|"direct API: tiktok session, tiktok stats, tiktok post, tiktok delete"| e_bundled_omkarcloud_tiktok_scraper["bundled omkarcloud/tiktok-scraper"]
+  e_bundled_omkarcloud_tiktok_scraper --> api
+  p_tiktok -->|"direct API: tiktok session, tiktok stats, tiktok post, tiktok delete"| e_tiktokApi__curl_cffi__TikTok_Studio_calls_["tiktokApi (curl_cffi, TikTok Studio calls)"]
+  e_tiktokApi__curl_cffi__TikTok_Studio_calls_ --> api
+  p_tiktok -->|"browser: the any-platform commands"| b_tiktok["TikTok's browser path: no proxy: this machine's own exit, the profile's timezone follows it (rule 84)"]
+  b_tiktok --> drivers
+  p_youtube["YouTube (YOUTUBE): 4 commands of its own"]
+  accounts --> p_youtube
+  p_youtube -->|"direct API: youtube session, youtube post, youtube delete, youtube cookies"| e_youtubeApi__curl_cffi__YouTube_Studio_calls_["youtubeApi (curl_cffi, YouTube Studio calls)"]
+  e_youtubeApi__curl_cffi__YouTube_Studio_calls_ --> api
+  p_youtube -->|"direct API: youtube session, youtube post, youtube delete, youtube cookies"| e_youtubeApi__curl_cffi__for_the_session_check__then_the_youtubeDelete_browser_flow["youtubeApi (curl_cffi) for the session check, then the youtubeDelete browser flow"]
+  e_youtubeApi__curl_cffi__for_the_session_check__then_the_youtubeDelete_browser_flow --> api
+  p_youtube -->|"direct API: youtube session, youtube post, youtube delete, youtube cookies"| e_youtubeApi__curl_cffi__for_the_session_check__then_the_youtubePublish_browser_flow["youtubeApi (curl_cffi) for the session check, then the youtubePublish browser flow"]
+  e_youtubeApi__curl_cffi__for_the_session_check__then_the_youtubePublish_browser_flow --> api
+  p_youtube -->|"browser: the any-platform commands"| b_youtube["YouTube's browser path: no proxy: this machine's own exit, the profile's timezone follows it (rule 84)"]
+  b_youtube --> drivers
+  p_fiverr["Fiverr (FIVERR): 1 command of its own"]
+  accounts --> p_fiverr
+  p_fiverr -->|"direct API: fiverr session"| e_no_client_vendored_yet["no client vendored yet"]
+  e_no_client_vendored_yet --> api
+  p_fiverr -->|"browser: the any-platform commands"| b_fiverr["Fiverr's browser path: no proxy: this machine's own exit, the profile's timezone follows it (rule 84)"]
+  b_fiverr --> drivers
+  p_telegram["Telegram (TELEGRAM): 7 commands of its own"]
+  accounts --> p_telegram
+  p_telegram -->|"direct API: telegram session, telegram chats, telegram read, telegram group, telegram api, telegram watch, telegram send"| e_telegramClient["telegramClient (vendor/telegramClient): the saved session, a governor per account"]
+  e_telegramClient --> api
+  p_telegram -->|"direct API: telegram session, telegram chats, telegram read, telegram group, telegram api, telegram watch, telegram send"| e_telegramClient__Telegram_Web_A_schema_["telegramClient (Telegram Web A schema)"]
+  e_telegramClient__Telegram_Web_A_schema_ --> api
+  p_telegram -->|"browser: the any-platform commands"| b_telegram["Telegram's browser path: no proxy: this machine's own exit, the profile's timezone follows it (rule 84)"]
+  b_telegram --> drivers
+  anyB["Any platform with a browser path: inspect, flow, #lt;platform#gt; warmup"]
+  anyB --> b_facebook
+  anyB --> b_reddit
+  anyB --> b_discord
+  anyB --> b_linkedin
+  anyB --> b_slack
+  anyB --> b_instagram
+  anyB --> b_tiktok
+  anyB --> b_youtube
+  anyB --> b_fiverr
+  anyB --> b_telegram
+  anyN["Any platform, no browser: launch, setup, console, credentials, adsPower, localAccount, accounts, repl, proxy, errors, graph, capture, router, runs, storage, version, update, models, relate, people, network, timing, tool, inbox, harness, appHost, media, browsers, browser, report, job, voice, search, index, facts, memory, runtime, memelord, treg, balance, governor, sessions, chats, messages, watchers, voiceNotes, clone, transcribe, new, platform, saidBy"]
+  anyN -.-> accounts
+  newP["log new platform name: one more platform, wired whole (rule 83)"] -.-> accounts
+  drivers --> api
