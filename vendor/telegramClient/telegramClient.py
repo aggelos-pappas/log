@@ -57,6 +57,7 @@ import json
 import os
 import pathlib
 import secrets
+import select
 import socket
 import struct
 import sys
@@ -810,17 +811,15 @@ class Session:
         return None
 
     def listen(self, seconds: float, typing_only: bool = False):
-        self.conn.sock.settimeout(1)
         deadline = time.time() + seconds
         last_ping = 0.0
         while time.time() < deadline:
             if time.time() - last_ping > 30:
                 self._send(encode({"_": "ping", "ping_id": secrets.randbits(63)}, "X"), True)
                 last_ping = time.time()
-            try:
+            readable, _, _ = select.select([self.conn.sock], [], [], 1)
+            if readable:
                 self._receive(None, None)
-            except (socket.timeout, TimeoutError):
-                pass
             self._flush_acks()
             while self.updates:
                 update = self.updates.pop(0)

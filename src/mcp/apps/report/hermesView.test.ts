@@ -119,7 +119,7 @@ describe("a report drawn for Hermes", () => {
       expect(hermes.structuredContent?.hermesView).toBe(TAG.exec(text)?.[1]);
       const other = await call("fakeHost", ui);
       expect(textOf(other)).not.toMatch(TAG);
-      expect(textOf(other)).toContain("is shown to the person");
+      expect(textOf(other)).toContain("Who messaged the test account");
     } finally {
       if (before === undefined) delete process.env.LOG_DB;
       else process.env.LOG_DB = before;

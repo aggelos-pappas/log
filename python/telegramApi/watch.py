@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 import secrets
-import socket
+import select
 import time
 from pathlib import Path
 from typing import Any, Callable
@@ -11,6 +11,8 @@ from telegramApi import chats as tg
 
 PING_EVERY_S = 30
 STATE_EVERY_S = 600
+WAIT_FOR_DATA_S = 1
+CALL_TIMEOUT_S = 20
 DIFFERENCE_PAGES = 20
 CHANNEL_DIALOGS = 100
 CHANNEL_READ = 100
@@ -132,7 +134,8 @@ def watch(client: Any, emit: Callable[[dict[str, Any]], None], seconds: float, t
     state = client.call({"_": "updates.getState"})
     session = client.session
     emit({"type": "open", "pts": state.get("pts"), "date": state.get("date"), "own": own})
-    session.conn.sock.settimeout(1)
+    sock = session.conn.sock
+    sock.settimeout(CALL_TIMEOUT_S)
     started = time.time()
     deadline = started + seconds if seconds else None
     last_ping = last_state = started
@@ -146,10 +149,9 @@ def watch(client: Any, emit: Callable[[dict[str, Any]], None], seconds: float, t
             if now - last_state > STATE_EVERY_S:
                 client.call({"_": "updates.getState"})
                 last_state = now
-            try:
+            readable, _, _ = select.select([sock], [], [], WAIT_FOR_DATA_S)
+            if readable:
                 session._receive(None, None)
-            except (socket.timeout, TimeoutError):
-                pass
             session._flush_acks()
             while session.updates:
                 for event in events_of(session.updates.pop(0), names, own):

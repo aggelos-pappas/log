@@ -13,6 +13,7 @@ import { SPAWNS_PROCESS_MS } from "../../../scripts/tests/timeouts.ts";
 const root = join(import.meta.dir, "..", "..", "..");
 const HERMES_HOME_WITH_LOG = mkdtempSync(join(tmpdir(), "harnessContract-hermesHome-"));
 writeFileSync(join(HERMES_HOME_WITH_LOG, "config.yaml"), ["mcp_servers:", "  log:", "    command: logMcp", ""].join("\n"));
+process.env.LOG_SELF_HEAL_FILE = join(HERMES_HOME_WITH_LOG, "selfHeal.jsonl");
 
 describe("the harness table", () => {
   test("names every harness once, with every capability and a doc page that exists", () => {

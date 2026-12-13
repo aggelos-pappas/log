@@ -391,12 +391,14 @@ def hook_env():
     return {**os.environ, "LOG_REPLIES": replies} if replies else None
 
 
-SELF_HEAL_FILE = Path.home() / ".logCli" / "mcp" / "selfHeal.jsonl"
+def self_heal_file():
+    override = os.environ.get("LOG_SELF_HEAL_FILE", "").strip()
+    return Path(override) if override else Path.home() / ".logCli" / "mcp" / "selfHeal.jsonl"
 
 
 def self_heal_note():
     try:
-        lines = [line for line in SELF_HEAL_FILE.read_text(encoding="utf-8").splitlines() if line.strip()]
+        lines = [line for line in self_heal_file().read_text(encoding="utf-8").splitlines() if line.strip()]
     except OSError:
         return ""
     entries = []

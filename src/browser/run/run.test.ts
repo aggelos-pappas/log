@@ -180,10 +180,12 @@ describe('launch budget (rule 24)', () => {
   test('too soon after the last launch, then too many in the local day', () => {
     const tz = 'America/New_York'
     const at = (iso: string) => new Date(iso)
-    expect(overLaunchBudget([at('2026-10-19T13:00:00Z')], at('2026-10-19T13:04:00Z'), tz)).toMatchObject({ code: 'launchTooSoon' })
-    expect(overLaunchBudget([at('2026-10-19T13:00:00Z')], at('2026-10-19T13:10:00Z'), tz)).toBeNull()
+    const limits = { minGapMinutes: 5, perDay: 8 }
+    expect(overLaunchBudget([at('2026-10-19T13:00:00Z')], at('2026-10-19T13:04:00Z'), tz, limits)).toMatchObject({ code: 'launchTooSoon' })
+    expect(overLaunchBudget([at('2026-10-19T13:00:00Z')], at('2026-10-19T13:10:00Z'), tz, limits)).toBeNull()
     const eight = Array.from({ length: 8 }, (_, i) => at(`2026-10-19T${String(12 + i).padStart(2, '0')}:00:00Z`))
-    expect(overLaunchBudget(eight, at('2026-10-19T21:00:00Z'), tz)).toMatchObject({ code: 'launchBudgetSpent' })
-    expect(overLaunchBudget(eight, at('2026-10-20T06:00:00Z'), tz)).toBeNull()
+    expect(overLaunchBudget(eight, at('2026-10-19T21:00:00Z'), tz, limits)).toMatchObject({ code: 'launchBudgetSpent' })
+    expect(overLaunchBudget(eight, at('2026-10-20T06:00:00Z'), tz, limits)).toBeNull()
+    expect(overLaunchBudget(eight, at('2026-10-19T21:00:00Z'), tz)).toBeNull()
   })
 })

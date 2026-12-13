@@ -56,7 +56,7 @@
   {"prompt": "browse the subreddits i am in", "expect": ["redditReadSubreddits"]},
   {"prompt": "are the listeners running", "expect": ["watchersStatus"]},
   {"prompt": "how much disk do the recordings use", "expect": ["runsSpace", "runsList"], "skills": ["runs"]},
-  {"prompt": "draw me a chart of who wrote to me this week", "expect": ["reportData"], "skills": ["report"]},
+  {"prompt": "draw me a chart of who wrote to me this week", "expect": ["report", "reportData"], "skills": ["report"]},
   {"prompt": "answer grace_ships with a funny picture", "expect": ["memelordSearch", "memelordTrending"], "skills": ["memelord", "log-discord-meme-reply"]},
   {"prompt": "write a blog page about a competitor for the site", "expect": [], "skills": ["devlogMaxxing"], "note": "a skill ask with no tool"},
   {"prompt": "which accounts are logged in on this machine", "expect": ["sessionsCheck", "accountsList"], "skills": ["console"]},

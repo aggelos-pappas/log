@@ -816,11 +816,16 @@ export function plainOf(value: unknown): unknown {
   return Object.fromEntries(Object.entries(held).map(([name, v]) => [name, plainOf(v)]))
 }
 
-export async function readOnlyRows(ask: Ask, conn: Connection, cypher: string, params: Record<string, unknown>): Promise<{ rows: Record<string, unknown>[]; truncated: boolean }> {
+export async function readOnlyGraphRows(ask: Ask, conn: Connection, cypher: string, params: Record<string, unknown>): Promise<{ rows: Record<string, unknown>[]; truncated: boolean }> {
   const kind = (await conn.queryAsync(`EXPLAIN ${cypher}`, params as never)).queryType
   if (kind !== 'r' && kind !== 's') throw new GraphReadOnly(`graphReadOnly: relate query runs reads only, and this statement would write (query type ${kind})`)
   const rows = await ask(cypher, params)
-  return { rows: rows.slice(0, QUERY_ROWS).map((r) => plainOf(r) as Record<string, unknown>), truncated: rows.length > QUERY_ROWS }
+  return { rows: rows.slice(0, QUERY_ROWS) as Record<string, unknown>[], truncated: rows.length > QUERY_ROWS }
+}
+
+export async function readOnlyRows(ask: Ask, conn: Connection, cypher: string, params: Record<string, unknown>): Promise<{ rows: Record<string, unknown>[]; truncated: boolean }> {
+  const answer = await readOnlyGraphRows(ask, conn, cypher, params)
+  return { rows: answer.rows.map((r) => plainOf(r) as Record<string, unknown>), truncated: answer.truncated }
 }
 
 export class GraphReadOnly extends Error {

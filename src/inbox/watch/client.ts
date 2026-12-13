@@ -463,9 +463,16 @@ export function cardsCall(messages: readonly InboxMessage[]): string {
 function compactContext(head: string, messages: readonly InboxMessage[], where: (m: InboxMessage) => string): string {
   return [
     `>>> ${head}${messages.length === 1 ? '' : 'S'} (${messages.length}). Show them to the owner as cards, not retold as text: ${cardsCall(messages)}`,
-    ...waitingChats(messages).map(({ last, count }) => `  ${where(last)} at ${localTime(last.at)} (chat ${last.conversationId}), ${count} ${count === 1 ? 'message' : 'messages'}`),
+    ...waitingChats(messages).map(({ last, count }) => `  ${where(last)} at ${localTime(last.at)} (chat ${last.conversationId}), ${count} ${count === 1 ? 'message' : 'messages'}${saidLine(last)}`),
   ].join('\n')
 }
+
+function saidLine(m: InboxMessage): string {
+  const said = (m.text ?? '').replace(/\s+/g, ' ').trim()
+  return said ? `, the last: "${said.length > PUSH_SAID_CHARS ? `${said.slice(0, PUSH_SAID_CHARS)}…` : said}"` : ''
+}
+
+const PUSH_SAID_CHARS = 140
 
 const GATE = 'draft from `voice` { to, with, context } (no text) in his words and length, using only facts the owner has said, and gate the draft with `voice` { to, with, context, text } until it passes'
 

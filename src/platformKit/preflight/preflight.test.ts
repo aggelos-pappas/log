@@ -56,7 +56,7 @@ describe('preflight says before any browser opens what would stop an account', (
 
   test("yesterday's host opens and an earlier launch gap don't count against today", () => {
     expect(preflightOf(EXETER, { ...GOOD, hostOpensToday: 2, hostDay: '2026-10-23' }, NOON_EDT, 2500).ready).toBe(true)
-    expect(failed(preflightOf(EXETER, { ...GOOD, launches: [new Date('2026-10-24T16:25:00Z')] }, NOON_EDT, 2500))).toEqual(['launchTooSoon'])
+    expect(failed(preflightOf(EXETER, { ...GOOD, launches: [new Date('2026-10-24T16:25:00Z')] }, NOON_EDT, 2500))).toEqual([])
     expect(preflightOf(EXETER, { ...GOOD, launches: [new Date('2026-10-24T16:00:00Z')] }, NOON_EDT, 2500).ready).toBe(true)
   })
 

@@ -285,7 +285,7 @@ describe('the meaning router', () => {
     expect(fused[0].score).toBeCloseTo(1 / 62 + 1 / 61, 10)
   })
 
-  test('on the 50 tool asks, words alone rank the tool first in 33 and in the top 3 in 34; fused with the recorded local meaning, 32 and 37; skills 8 and 9 of 18; no status or chat question gets a line', () => {
+  test('on the 50 tool asks, words alone rank the tool first in 33 and in the top 3 in 34; fused with the recorded local meaning, 33 and 37; skills 8 and 9 of 18; no status or chat question gets a line', () => {
     const facts = loadToolFacts()
     const skills = shippedSkills()
     const names = new Set(facts.map((f) => f.name))
@@ -302,7 +302,7 @@ describe('the meaning router', () => {
     }
     expect(asks.length).toBe(50)
     expect(count('lexical')).toEqual({ first: 33, three: 34 })
-    expect(count('rrf')).toEqual({ first: 32, three: 37 })
+    expect(count('rrf')).toEqual({ first: 33, three: 37 })
     const skillAsks = routerGolden.filter((g) => g.skills?.length)
     const chosen = (g: RouterGolden) => fuseSkills(g.prompt, recorded(g.prompt), skills, 'rrf')
     expect(skillAsks.filter((g) => g.skills!.includes(chosen(g)[0] ?? '')).length).toBe(8)

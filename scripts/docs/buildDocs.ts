@@ -11,7 +11,7 @@ import { commandBrowser } from "../../src/browser/run/index.ts";
 import { renderSurface, withSurface } from "../../src/surface/readme/index.ts";
 import { withStepsDiagrams } from "../../src/surface/stepsDiagram/index.ts";
 import { SPEC_ORDER, specDomains, specsIndex, specSummary } from "../../src/specs/index.ts";
-import { REPORT_DESCRIPTION, REPORT_TOOL, reportTool } from "../../src/mcp/apps/index.ts";
+import { REPORT_DESCRIPTION, REPORT_TOOL, reportTool, viewTool } from "../../src/mcp/apps/index.ts";
 import { blocksTools } from "../../src/mcp/apps/blocks/client.ts";
 import { logMapTool } from "../../src/mcp/apps/logMap/client.ts";
 import { kitCardsTool } from "../../src/mcp/apps/kitCards/client.ts";
@@ -170,7 +170,7 @@ put("docs/specs/README.md", specsIndex(specDomains(root).filter((d) => existsSyn
 const reportDef = reportTool();
 const reportFlags = Object.keys((reportDef.inputSchema as { properties?: Record<string, unknown> }).properties ?? {});
 const cardExtra: Record<string, { title: string; flags: string[]; required: string[] }> = { [reportDef.name]: { title: `${reportDef.title}: ${REPORT_DESCRIPTION.split(". ")[0]}`, flags: reportFlags, required: (reportDef.inputSchema as { required?: string[] }).required ?? [] } };
-for (const tool of [...blocksTools(), logMapTool(), kitCardsTool()]) cardExtra[tool.name] = { title: `${tool.title}: ${tool.description.split("\n")[0].split(". ")[0]}`, flags: Object.keys((tool.inputSchema as { properties?: Record<string, unknown> }).properties ?? {}), required: (tool.inputSchema as { required?: string[] }).required ?? [] };
+for (const tool of [...blocksTools(), logMapTool(), kitCardsTool(), viewTool()]) cardExtra[tool.name] = { title: `${tool.title}: ${tool.description.split("\n")[0].split(". ")[0]}`, flags: Object.keys((tool.inputSchema as { properties?: Record<string, unknown> }).properties ?? {}), required: (tool.inputSchema as { required?: string[] }).required ?? [] };
 put("src/useCases/router/fixtures/tools.json", `[\n${withCardAsks(toolFactsOf(commandTools(COMMANDS), isPlatform), cardExtra).map((f) => JSON.stringify(f)).join(",\n")}\n]\n`);
 
 put(HOSTED_INSTRUCTIONS_FILE, `${serverInstructions("hosted")}\n`);

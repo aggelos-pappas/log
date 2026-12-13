@@ -1,6 +1,6 @@
 import type { Database } from 'bun:sqlite'
 import type { Connection } from '@relate/relate'
-import { GraphReadOnly, readOnlyRows } from '../../graph/client'
+import { GraphReadOnly, readOnlyGraphRows } from '../../graph/client'
 import type { Ask } from '../../graph/types'
 import { ladderOf, MACHINE_BLOCK, MACHINE_LIMITS } from '../types'
 import type { MachineQuote, MachineState, MachineTone, MachineTransition, StateMachineBlock, SubgraphView } from '../types'
@@ -268,7 +268,7 @@ export async function cypherBlock(read: Ask, conn: Connection | null, cypher: st
   if (!conn) return { ok: false, code: 'relateMachineReadOnly', problem: 'a Cypher view needs the graph connection to check the query reads only' }
   let answer: { rows: Record<string, unknown>[]; truncated: boolean }
   try {
-    answer = await readOnlyRows(read, conn, cypher, {})
+    answer = await readOnlyGraphRows(read, conn, cypher, {})
   } catch (error) {
     if (error instanceof GraphReadOnly) return { ok: false, code: 'relateMachineReadOnly', problem: error.message }
     throw error

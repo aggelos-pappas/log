@@ -12,7 +12,7 @@ import { MACHINE_NOW, seedMachineWorld } from "../../relate/machine/fixtures/mac
 import { marketplaceFixture } from "../../accounts/store/index.ts";
 import { MCP_APP_MIME_TYPE, UI_EXTENSION_ID } from "../apps/browserView/index.ts";
 import { CARDS } from "../apps/cards.ts";
-import { REPORT_TOOL } from "../apps/report/index.ts";
+import { REPORT_TOOL, VIEW_TOOL } from "../apps/report/index.ts";
 import { LOG_MAP_KIT_ENV, LOG_MAP_TOOL } from "../apps/logMap/types.ts";
 import { KIT_CARDS_TOOL } from "../apps/kitCards/types.ts";
 import { createLogMcpServer, TOOL_RESULT_SCHEMA } from "./index.ts";
@@ -42,6 +42,10 @@ const SAMPLES: Record<string, { args: Record<string, unknown>; ok: boolean }[]> 
     { args: {}, ok: false },
   ],
   [REPORT_TOOL]: [
+    { args: { title: "Fake numbers", blocks: [{ type: "stat", items: [{ label: "Messages in", value: 3 }] }] }, ok: true },
+    { args: { title: "Fake numbers", blocks: [{ type: "nothing" }] }, ok: false },
+  ],
+  [VIEW_TOOL]: [
     { args: { title: "Fake numbers", blocks: [{ type: "stat", items: [{ label: "Messages in", value: 3 }] }] }, ok: true },
     { args: { title: "Fake numbers", blocks: [{ type: "nothing" }] }, ok: false },
   ],
@@ -98,7 +102,7 @@ describe("every view tool's structuredContent matches the outputSchema it lists"
         const check = validator.getValidator(tool!.outputSchema as JsonSchemaType);
         for (const sample of samples) {
           const result = await client.callTool({ name, arguments: sample.args });
-          expect(Boolean(result.isError)).toBe(!sample.ok);
+          expect({ name, args: sample.args, isError: Boolean(result.isError), said: result.isError ? JSON.stringify(result.content).slice(0, 300) : null }).toMatchObject({ name, args: sample.args, isError: !sample.ok });
           if (result.structuredContent === undefined) {
             expect(result.isError).toBe(true);
             continue;
