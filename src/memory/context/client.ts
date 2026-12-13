@@ -5,7 +5,7 @@ import { keptUntilChange, WAITING_FINGERPRINT } from '../../storage/version/inde
 import { cardFor } from '../../people/index'
 import { FACT_TITLES } from '../map/types'
 import { fitsSlot } from '../../people/facts/helpers/promise'
-import { contextKey, contextListOf, CONTEXT_LIMIT } from '../map/helpers/relationships'
+import { contextKey, contextListOf, CONTEXT_LIMIT, newestFirst } from '../map/helpers/relationships'
 import type { ContextItem, ContextKind, RelateContext } from '../map/helpers/relationships'
 import { GATHER_LIMITS } from './types'
 import type { GatherAsk, GatherDeps } from './types'
@@ -77,14 +77,13 @@ export async function gatherContext(handle: Database | null, ask: GatherAsk, dep
   const known = new Map(contexts.filter((c) => c.block.view === 'person').map((c) => [bare(c.about), c.block.states.find((s) => s.current)?.label ?? null]))
   for (const i of items) if (!i.how && i.who && known.has(bare(i.who))) i.how = known.get(bare(i.who)) ?? null
   const seen = new Set<string>()
-  const rank: Record<ContextKind, number> = { opportunity: 0, person: 1, message: 2, fact: 3, memory: 4, room: 5 }
   const deduped = items.filter((i) => {
     const key = contextKey(i)
     if (seen.has(key)) return false
     seen.add(key)
     return true
   })
-  return { items: deduped.sort((a, b) => rank[a.kind] - rank[b.kind] || (b.at ?? '').localeCompare(a.at ?? '')).slice(0, CONTEXT_LIMIT), relate: contexts }
+  return { items: newestFirst(deduped).slice(0, CONTEXT_LIMIT), relate: contexts }
 }
 
 function safe<T>(read: () => T[]): T[] {
