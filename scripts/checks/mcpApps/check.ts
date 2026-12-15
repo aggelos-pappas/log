@@ -99,7 +99,10 @@ function viewOf(answer: Answer): Record<string, unknown> | null {
 }
 
 function troubleOf(drawn: Drawn & { fonts?: { family: string; status: string }[] }, theme: "light" | "dark", trouble: { text: string }[], name: string): void {
-  for (const face of drawn.fonts ?? []) if (drawn.family?.includes(face.family) && face.status !== "loaded") note(`${name} (${theme}): the ${face.family} font it draws with did not load`);
+  for (const family of new Set((drawn.fonts ?? []).map((face) => face.family).filter((each) => drawn.family?.includes(each)))) {
+    const statuses = (drawn.fonts ?? []).filter((face) => face.family === family).map((face) => face.status);
+    if (statuses.includes("error") || !statuses.includes("loaded")) note(`${name} (${theme}): the ${family} font it draws with did not load`);
+  }
   if (!drawn.initialized) note(`${name} (${theme}): the view never finished ui/initialize`);
   if (drawn.textLength < 20) note(`${name} (${theme}): drew almost nothing (${JSON.stringify(drawn.text)})`);
   if (drawn.raw) note(`${name} (${theme}): shows a raw value ${drawn.raw}`);
@@ -138,11 +141,12 @@ async function main(): Promise<void> {
 
   const rendered = new Map<string, { html: string; csp: { connectDomains: string[]; resourceDomains: string[]; frameDomains?: string[] } }>();
   for (const uri of new Set(CASES.filter((spec) => spec.view).map((spec) => spec.uri))) {
-    if (!resources.has(uri)) {
+    const offered = resources.has(uri) ? uri : [...resources.keys()].find((each) => each.startsWith(`${uri}/`));
+    if (!offered) {
       note(`${uri}: not in resources/list`);
       continue;
     }
-    const read = (await client.readResource({ uri })) as { contents: { uri: string; mimeType?: string; text?: string; _meta?: Record<string, unknown> }[] };
+    const read = (await client.readResource({ uri: offered })) as { contents: { uri: string; mimeType?: string; text?: string; _meta?: Record<string, unknown> }[] };
     const content = read.contents[0];
     if (!content) {
       note(`${uri}: reads back empty`);
