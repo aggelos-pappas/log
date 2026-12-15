@@ -14,7 +14,10 @@ import { gateDeps } from "../../twitter/helpers/voice.ts";
 type HeldGuard = Extract<SendGuard, { ok: true }>;
 
 const ACCOUNT: FlagSpec = { name: "account", kind: "string", required: true, description: "The GMAIL socialAccount's accountName (its address)" };
-const THREAD: FlagSpec = { name: "thread", kind: "string", required: true, pattern: "^thread-[af]:[a-z]?-?[0-9]+$", takes: "a thread id from log gmail list", description: "The conversation's id, from log gmail list (thread-f:…)" };
+const THREAD: FlagSpec = { name: "thread", kind: "string", required: true, description: "The conversation's id, from log gmail list (thread-f:…)" };
+const THREAD_ID = /^thread-[af]:[a-z]?-?[0-9]+$/;
+
+const threadRefusal = (name: string, thread: string) => (THREAD_ID.test(thread) ? null : refuse(name, "chatNotFound", `"${thread}" is no Gmail conversation: take the thread-f:… id from log gmail list`));
 const APPROVED_BY: FlagSpec = { name: "approvedBy", kind: "string", approval: true, description: "Who approved it: needed with --live (rule 8)" };
 const OVER_GATE: FlagSpec = { name: "overGate", kind: "boolean", description: "the owner said to send this exact email over the voice gate's refusal: its SubQ read is skipped, the AI artifact check still runs; only when the owner said so for this email (rule 137)" };
 const FILES: FlagSpec = { name: "file", kind: "list", description: "Files to attach, comma-separated, at most 25 MB together" };
@@ -149,6 +152,8 @@ export const gmailReadCommand: Command = {
     if (!parsed.ok) return refuseInput("gmail read", parsed.error, GMAIL_READ_USAGE);
     if (parsed.positionals.length) return refuseInput("gmail read", "takes no words, only flags", GMAIL_READ_USAGE);
     try {
+      const unknown = threadRefusal("gmail read", String(parsed.flags["thread"]));
+      if (unknown) return unknown;
       const opened = await openAccount(context, "gmail read", parsed.flags["account"]);
       if (!opened.ok) return opened.result;
       const saveTo = typeof parsed.flags["saveTo"] === "string" ? resolve(parsed.flags["saveTo"]) : null;
@@ -321,6 +326,8 @@ export const gmailReplyCommand: Command = {
     const text = String(parsed.flags["text"]);
     const everyone = parsed.flags["all"] === true;
     try {
+      const unknown = threadRefusal("gmail reply", String(parsed.flags["thread"]));
+      if (unknown) return unknown;
       return await deliver(context, parsed.flags, { name: "gmail reply", spec: { action: "reply", thread, text, everyone }, to: thread, chat: thread, text, shown: [`in: ${thread}`, `to: the newest email's sender${everyone ? " and everyone on it" : ""}`] });
     } catch (error) {
       return refuseError("gmail reply", error);
@@ -363,6 +370,8 @@ export const gmailChangeCommand: Command = {
     const live = parsed.flags["live"] === true;
     if (live && !approvedBy) return refuse("gmail change", "notApproved", "--live needs --approvedBy <who> (rule 8)");
     try {
+      const unknown = threadRefusal("gmail change", String(parsed.flags["thread"]));
+      if (unknown) return unknown;
       const opened = await openAccount(context, "gmail change", parsed.flags["account"]);
       if (!opened.ok) return opened.result;
       if (!live) return { code: 0, stdout: `log gmail change: dry run: ${opened.account.accountName} would set ${thread} to ${change}. Nothing was changed. --live --approvedBy <who> does it (rule 8).` };

@@ -1,8 +1,4 @@
 import { describe, expect, test } from "bun:test";
-import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { marketplaceFixture } from "../../accounts/store/index.ts";
 import type { PlatformEngineRun } from "../../platformKit/session/index.ts";
 import { GMAIL_PLATFORM } from "../../gmail/account/session/index.ts";
@@ -10,7 +6,7 @@ import { runCli } from "../runner/index.ts";
 
 function fixture() {
   const store = marketplaceFixture();
-  store.rows.socialAccounts!.push({ id: "gmailOne", accountName: "gmailOne", platform: "GMAIL", cookies: { session: "x".repeat(20) }, proxy: null } as never);
+  store.rows.socialAccounts!.push({ id: "gmailOne", accountName: "gmailOne", platform: "GMAIL", cookies: Object.fromEntries(GMAIL_PLATFORM.sessionCookies.map((name) => [name, "x".repeat(20)])), proxy: null } as never);
   return store;
 }
 
@@ -44,16 +40,5 @@ describe("log gmail session check", () => {
     expect(r.code).toBe(1);
     expect(r.err).toContain("accountPlatformMismatch");
     expect(r.calls).toEqual([]);
-  });
-
-  test("the generated engine answers engineNotBuilt until its client is wired in", () => {
-    const dir = mkdtempSync(join(tmpdir(), "gmailEngine"));
-    const cookiesPath = join(dir, "cookies.json");
-    writeFileSync(cookiesPath, JSON.stringify({ session: "x" }));
-    const spec = join(dir, "spec.json");
-    writeFileSync(spec, JSON.stringify({ action: "ping", account: "gmailOne", platform: "gmail", route: { proxy: null }, stateRoot: join(dir, "state"), cookiesPath }));
-    const engine = spawnSync(process.env.LOG_PYTHON || "python", [GMAIL_PLATFORM.engine, spec], { encoding: "utf8" });
-    if (engine.error) return;
-    expect(JSON.parse(engine.stdout.trim().split("\n").pop()!)).toMatchObject({ ok: false, code: "engineNotBuilt" });
   });
 });

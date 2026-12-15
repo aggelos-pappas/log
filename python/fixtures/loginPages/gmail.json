@@ -1,0 +1,77 @@
+{
+  "platform": "gmail",
+  "pages": [
+    {
+      "name": "email",
+      "signals": {
+        "url": "https://accounts.google.com/v3/signin/identifier?continue=https%3A%2F%2Fmail.google.com%2Fmail%2Fu%2F0%2F&service=mail",
+        "heading": "Sign in",
+        "text": "Sign in to continue to Gmail. Email or phone. Next",
+        "password": false,
+        "code": false,
+        "width": 1280,
+        "height": 800,
+        "historyLength": 1
+      },
+      "expect": {
+        "state": "gmailSignIn",
+        "blocked": false,
+        "inputAllowed": true
+      }
+    },
+    {
+      "name": "login",
+      "signals": {
+        "url": "https://accounts.google.com/v3/signin/challenge/pwd?continue=https%3A%2F%2Fmail.google.com%2Fmail%2Fu%2F0%2F&service=mail",
+        "heading": "Welcome",
+        "text": "Welcome. Enter your password. Show password. Next",
+        "password": true,
+        "code": false,
+        "width": 1280,
+        "height": 800,
+        "historyLength": 2
+      },
+      "expect": {
+        "state": "gmailLogin",
+        "blocked": false,
+        "inputAllowed": true
+      }
+    },
+    {
+      "name": "twoStep",
+      "signals": {
+        "url": "https://accounts.google.com/v3/signin/challenge/totp?continue=https%3A%2F%2Fmail.google.com%2Fmail%2Fu%2F0%2F&service=mail",
+        "heading": "2-Step Verification",
+        "text": "2-Step Verification. Enter the code. Next",
+        "password": false,
+        "code": true,
+        "width": 1280,
+        "height": 800,
+        "historyLength": 3
+      },
+      "expect": {
+        "state": "gmailTwoStep",
+        "blocked": false,
+        "inputAllowed": true
+      }
+    },
+    {
+      "name": "signedIn",
+      "signals": {
+        "url": "https://mail.google.com/mail/u/0/#inbox",
+        "heading": "Inbox",
+        "text": "Compose. Inbox. Starred. Sent",
+        "password": false,
+        "code": false,
+        "width": 1280,
+        "height": 800,
+        "historyLength": 1
+      },
+      "expect": {
+        "state": "unknown",
+        "blocked": false,
+        "inputAllowed": false
+      }
+    }
+  ]
+}

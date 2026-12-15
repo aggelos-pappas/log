@@ -33,7 +33,7 @@ describe("the syntax-tree edits", () => {
 
 function copyOfRepo(): string {
   const root = mkdtempSync(join(tmpdir(), "newPlatform"));
-  for (const path of ["src/cli/runner/helpers/platforms.ts", "src/cli/runner/index.ts", "src/cli/runner/client.ts", "src/cli/runner/helpers/commandIndex.ts", "src/cli/runner/types.ts", "src/directApi/engine/client.ts", "src/mcp/server/helpers/agentRules.ts", "src/mcp/server/helpers/guides.ts", "src/storage/platform/helpers/extenders.ts", "site/apps/web/src/pages/console/ConnectionsPage.tsx", "site/apps/web/src/pages/console/EventLogo.tsx", "site/apps/web/src/landing/PlatformDemos.tsx", "site/apps/web/src/lib/brandIcons.ts"]) {
+  for (const path of ["src/cli/runner/helpers/platforms.ts", "src/cli/runner/index.ts", "src/cli/runner/client.ts", "src/cli/runner/helpers/commandIndex.ts", "src/cli/runner/types.ts", "src/directApi/engine/client.ts", "src/mcp/server/helpers/agentRules.ts", "src/mcp/server/helpers/guides.ts", "src/storage/platform/helpers/extenders.ts", "src/platformKit/signIn/helpers/sessionShapes.ts", "src/surface/scorecard/helpers/platformWords.ts", "site/apps/web/src/pages/console/ConnectionsPage.tsx", "site/apps/web/src/pages/console/EventLogo.tsx", "site/apps/web/src/landing/PlatformDemos.tsx", "site/apps/web/src/lib/brandIcons.ts"]) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     cpSync(join(REPO, path), join(root, path));
   }
@@ -55,6 +55,7 @@ describe("log new platform", () => {
     expect(read("src/cli/runner/index.ts")).toContain(`import { ${PROBE}SessionCommand } from "../${PROBE}/index.ts";`);
     expect(read("src/cli/runner/client.ts")).toContain("directScaffoldProbe: overrides.directScaffoldProbe ?? runScaffoldProbeEngine");
     expect(read("src/cli/runner/helpers/commandIndex.ts")).toContain(`{ name: "session", platform: "${PROBE}", module: "src/cli/${PROBE}/index.ts", exportName: "${PROBE}SessionCommand" }`);
+    expect(read("src/platformKit/signIn/helpers/sessionShapes.ts")).toContain(`${PROBE}: SCAFFOLD_PROBE_PLATFORM`);
     expect(read("src/cli/runner/types.ts")).toContain("directScaffoldProbe?: (account:");
     expect(read("src/directApi/engine/client.ts")).toContain(`${PROBE}Session: { platform: '${PROBE}'`);
     expect(read("src/mcp/server/helpers/agentRules.ts")).toContain(`${PROBE}Session: [13, 63, 64, 73, 83]`);
