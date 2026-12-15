@@ -31,6 +31,7 @@ log inspect start --account <a> --url <url> 2>&1 | tee <log>
 # terminal 2: one step at a time
 log repl snapshot
 log repl goto <url>
+log repl goto <url> --newPlatform <name> --live   # a site log doesn't know: makes the platform, then goes there
 log repl click e12 --live        # only when the owner asked
 log repl stop
 ```

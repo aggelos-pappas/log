@@ -4,7 +4,7 @@ title: "Specs"
 
 # Specs
 
-What log-cli must do, in order by domain: 62 domains, 726 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
+What log-cli must do, in order by domain: 63 domains, 732 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
 
 ## [Command shape](./commandShape.md)
 
@@ -894,6 +894,17 @@ What `log new platform fiverr` made, and what the platform's code must keep doin
 - **REQ-FIVERR-02** The engine runs the account through the shared platform kit
 - **REQ-FIVERR-03** Fiverr's own answer is what gets recorded
 - **REQ-FIVERR-04** The platform is wired into the CLI and the direct-API routes
+
+## [Gmail](./gmail.md)
+
+What `log new platform gmail` made, and what the platform's code must keep doing as it grows. Rules 83, 117 and 123.
+
+- **REQ-GMAIL-01** The account is found on its own platform's row and gated
+- **REQ-GMAIL-02** The engine runs the account through the shared platform kit
+- **REQ-GMAIL-03** Gmail's own answer is what gets recorded
+- **REQ-GMAIL-05** Reading leaves Gmail as it was
+- **REQ-GMAIL-06** Nothing goes out without a yes
+- **REQ-GMAIL-04** The platform is wired into the CLI and the direct-API routes
 
 ## [Instagram](./instagram.md)
 

@@ -13,6 +13,7 @@ const WORDS: Readonly<Record<Platform, readonly RegExp[]>> = {
   youtube: [/\byoutube\b/i],
   fiverr: [/\bfiverr\b/i],
   telegram: [/\btelegram\b/i],
+  gmail: [/\bgmail\b/i, /\be-?mails?\b/i],
 };
 
 export function platformsNamed(text: string): Platform[] {

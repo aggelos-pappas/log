@@ -4,7 +4,7 @@ export const REACH_OUT_BLOCK = 'reachOut'
 export const THREAD_BLOCK = 'thread'
 export const PEOPLE_CARD_BLOCKS = [PERSON_BLOCK, PEOPLE_BLOCK, REACH_OUT_BLOCK, THREAD_BLOCK] as const
 
-export const CARD_PLATFORMS = ['x', 'discord', 'instagram', 'slack', 'reddit', 'linkedin', 'facebook', 'web'] as const
+export const CARD_PLATFORMS = ['x', 'discord', 'instagram', 'slack', 'reddit', 'linkedin', 'facebook', 'gmail', 'web'] as const
 export type CardPlatform = (typeof CARD_PLATFORMS)[number]
 
 export const CARD_TONES = ['talking', 'yourTurn', 'new', 'quiet', 'unread', 'intro', 'followUp'] as const

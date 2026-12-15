@@ -27,6 +27,7 @@ What log-cli is built to do, one page each, by platform. Each page gives the ide
 | Discord | [Reading a Discord group chat](discord/groupChatRead.md) | catches up on a group over the last few hours with a local account, sends nothing |
 | Discord | [Replying with a meme in a Discord chat](discord/memeReply.md) | reads the chat, finds a [Memelord](https://www.memelord.com/sign-up?ref=kfwut9wc) meme that fits the moment, gates it and sends it inline |
 | Slack | [Reading and answering a Slack DM](slack/dmReply.md) | finds the chat by who it is with, reads it, drafts in the owner's voice, gates it and sends it one line at a time |
+| Gmail | [Reading and answering an email](gmail/emailReply.md) | finds the email, reads it, drafts the answer, shows it, sends it once the owner says so and checks it is in Sent |
 | Telegram | [Reading Telegram chats and leaving a group](telegram/leaveGroup.md) | lists the chats, reads the one the owner names, then leaves it live and confirms it from Telegram's read-back |
 | Telegram | [@log from Telegram](telegram/logMention.md) | the account's one live watcher keeps the owner's own messages, so an @log he writes in Telegram reaches the session in focus |
 | Telegram | [Reading and answering a Telegram message](telegram/dmReply.md) | reads the chat from log.db once the watcher keeps it current, drafts in the owner's voice, gates it and sends it one line at a time |

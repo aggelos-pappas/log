@@ -1,0 +1,19 @@
+# What log can do and read on this platform. Format: docs/platforms/schemaYaml.md.
+# actions is written by hand (log's own tools; fills names the treg capability a tool does the job of).
+# treg is written by `bun scripts/schema/fromTreg.ts --treg <checkout>`: never edit it by hand.
+platform: gmail
+actions:
+  - {tool: gmailChange, kind: account, effect: write}
+  - {tool: gmailChangeLive, kind: account, effect: write}
+  - {tool: gmailList, kind: account, effect: read}
+  - {tool: gmailRead, kind: account, effect: read}
+  - {tool: gmailReply, kind: account, effect: write}
+  - {tool: gmailReplyLive, kind: account, effect: write}
+  - {tool: gmailSend, kind: account, effect: write}
+  - {tool: gmailSendLive, kind: account, effect: write}
+  - {tool: gmailSessionCheck, kind: account, effect: read}
+treg:
+  repo: superdesigndev/treg
+  commit: fb32dd26e475a584894deedefaf3c345413f91d4
+  platform: null
+  reads: {}

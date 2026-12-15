@@ -6,12 +6,18 @@ export const ARITY: Record<InspectAction, number> = { goto: 1, snapshot: 0, clic
 
 export const LIVE_ACTIONS: readonly InspectAction[] = ['click', 'clickEach', 'type', 'press', 'solve', 'upload', 'signIn', 'code', 'pin', 'clickRole', 'fillRole', 'uploadRole', 'rowMenu', 'clickAny', 'setLocation', 'likePost', 'postButton']
 
-export function parseInspectAction(argv: string[]): { ok: true; action: InspectAction; args: string[] } | { ok: false; error: string } {
+export function newPlatformHost(url: string | undefined): string | null {
+  if (!url || !URL.canParse(url) || hostOnPlatforms(url)) return null
+  const { protocol, hostname } = new URL(url)
+  return protocol === 'https:' ? hostname.toLowerCase() : null
+}
+
+export function parseInspectAction(argv: string[], madeHost: string | null = null): { ok: true; action: InspectAction; args: string[] } | { ok: false; error: string } {
   const [name, ...args] = argv
   if (!name || !(name in ARITY)) return { ok: false, error: `unknown action "${name ?? ''}" (one of ${Object.keys(ARITY).join(', ')})` }
   const action = name as InspectAction
   if (args.length < ARITY[action]) return { ok: false, error: `${action} needs ${ARITY[action]} argument(s)` }
-  if (action === 'goto' && !hostOnPlatforms(args[0])) return { ok: false, error: 'goto takes a https URL on a platform log-cli knows (facebook.com, x.com, …)' }
+  if (action === 'goto' && !hostOnPlatforms(args[0]) && (madeHost === null || newPlatformHost(args[0]) !== madeHost)) return { ok: false, error: 'goto takes a https URL on a platform log-cli knows (facebook.com, x.com, …); for a new one add --newPlatform <name> --live: it makes the platform, then goes there' }
   if (action === 'setLocation') {
     const place = placeProblem(args.join(' '))
     if (place) return { ok: false, error: `${place.code}: ${place.detail}` }

@@ -40,7 +40,7 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 | `inspectGoal` | The session's goal, whether a step's reading says it is reached, and… | `log inspect goal [--set <text>] [--account <accountName>] [--json]   (the session's goal, whether a step's reading says it is reached, and its P.E.E. findings: what went wrong, the evidence, why, and how it was fixed; rule 73)` |
 | `inspectFinding` | Write a P.E.E | `log inspect finding --step <step> --point <text> --explain <text> [--evidence <text>] [--account <accountName>]   (a step that went wrong: Point, the issue in one sentence; Evidence, quoted from the step's reading, plus your own; Explain, why the evidence shows it and what caused it)` |
 | `inspectSessions` | The open sessions | `log inspect sessions   (the open sessions)` |
-| `repl` | One step into the account's open browser, live on the platform | `log repl <goto <url>\|snapshot\|back\|wait [s]\|click <ref>\|clickEach <refs>\|type <ref> <text>\|press <key>\|upload <ref> <file>\|highlight <role> <name>\|solve\|signIn\|code\|pin\|stop> [--live] [--goal <text>] [--timeout <s>] [--quick] [--json] [--account <accountName>]` |
+| `repl` | One step into the account's open browser, live on the platform | `log repl <goto <url>\|snapshot\|back\|wait [s]\|click <ref>\|clickEach <refs>\|type <ref> <text>\|press <key>\|upload <ref> <file>\|highlight <role> <name>\|solve\|signIn\|code\|pin\|stop> [--live] [--newPlatform <name>] [--goal <text>] [--timeout <s>] [--quick] [--json] [--account <accountName>]` |
 | `browsers` | Where every open browser is, and what resolves its page | `log browsers [--json]   (every open browser: its step and page, the known page state it sits on, the call that resolves it, and what only the owner can clear)` |
 | `browserView` | The account's live browser | `log browser view --account <accountName> [--json]   (the account's live browser: whether it needs a person to sign in, the page state and its revision; an MCP Apps host or Hermes shows it live inline, streamed from the page)` |
 | `browserMove` | Move accounts to another browser with their signed-in session… | `log browser move [<account>] [--to camoufox\|brave] [--all] [--apply --approvedBy <who>] [--release] [--json]   (a dry run unless --apply)` |
@@ -78,6 +78,7 @@ log inspect start --account <a> --url <url> 2>&1 | tee <log>
 ## terminal 2: one step at a time
 log repl snapshot
 log repl goto <url>
+log repl goto <url> --newPlatform <name> --live   # a site log doesn't know: makes the platform, then goes there
 log repl click e12 --live        # only when the owner asked
 log repl stop
 ```

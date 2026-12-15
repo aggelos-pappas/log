@@ -52,6 +52,7 @@ export const GUIDE_TOPICS: Readonly<Record<string, GuideTopic>> = {
   youtube: { about: "A YouTube account's session, its cookies, and posting or deleting a video through YouTube Studio", commands: ["youtube:session", "youtube:post", "youtube:delete", "youtube:cookies"], skills: [] },
   fiverr: { about: "A Fiverr account's session", commands: ["fiverr:session"], skills: [] },
   telegram: { about: "A Telegram account: its session, its chats, reading a chat, the live watch, sending, a group's info, leaving or joining a group, and any Telegram Web A method through the account's governor", commands: ["telegram:session", "telegram:chats", "telegram:read", "telegram:group", "telegram:api", "telegram:watch", "telegram:send"], skills: [], next: ["sessions", "accountBrowser"] },
+  gmail: { about: "A Gmail account: its session, listing and searching its emails, reading a conversation with its files, sending and answering emails or saving them as drafts, and marking, archiving, trashing or taking one out of Spam", commands: ["gmail:session", "gmail:list", "gmail:read", "gmail:send", "gmail:reply", "gmail:change"], skills: [] },
 };
 
 export const guideKey = (command: Pick<Command, "platform" | "name">): string => `${command.platform}:${command.name}`;

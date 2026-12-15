@@ -66,7 +66,7 @@ Checked by: code (anchors)
 
 ### REQ-PLATFORM-11: Inspect goes only to known platforms' hosts
 
-`log repl goto` takes only a https URL whose host is one of a known platform's hosts, or under one.
+`log repl goto` takes only a https URL whose host is one of a known platform's hosts, or under one. With `--newPlatform <name> --live`, a https URL on any other host first runs `log new platform <name> --apply` with that host (`makePlatformFor`), its root as the home page and no proxy, then goes there in the same call. Without `--live` nothing is written, a refused or failed scaffold stops the step, and no platform is made when no browser session is open.
 
 Checked by: code and SubQ
 

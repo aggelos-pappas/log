@@ -56,4 +56,4 @@ One doc per request, built by `log capture docs --platform fiverr` from the Five
 
 - Up: [All use cases](../../useCases/README.md)
 - [Fiverr spec](../../specs/fiverr.md) · [Fiverr guide](../../guides/fiverr.md) · [Browsers](../../browsers.md)
-- Across: [YouTube](../youtube/README.md) · [TikTok](../tiktok/README.md)
+- Across: [YouTube](../youtube/README.md) · [TikTok](../tiktok/README.md) · [Gmail](../gmail/README.md)

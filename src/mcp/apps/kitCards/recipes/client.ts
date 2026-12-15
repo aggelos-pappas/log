@@ -48,7 +48,7 @@ export function contextFor(contexts: readonly ConnectedContext[], thread: Person
 }
 
 const ID_LIKE = /^[a-z]?\d{6,}$/i;
-const APP_WORDS: Readonly<Record<string, string>> = { x: "X", twitter: "X", instagram: "Instagram", discord: "Discord", slack: "Slack", facebook: "Facebook", reddit: "Reddit", linkedin: "LinkedIn", tiktok: "TikTok", youtube: "YouTube" };
+const APP_WORDS: Readonly<Record<string, string>> = { x: "X", twitter: "X", instagram: "Instagram", discord: "Discord", slack: "Slack", facebook: "Facebook", reddit: "Reddit", linkedin: "LinkedIn", tiktok: "TikTok", youtube: "YouTube", gmail: "Gmail" };
 
 export function sharedRoomsText(context: ConnectedContext | null, room: (account: string, room: string) => KitRoomName | null, people: readonly string[]): string {
   const skip = new Set(people.map(nameKey).filter(Boolean));

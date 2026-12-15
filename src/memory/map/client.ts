@@ -72,7 +72,7 @@ interface ChatSpot {
   conversationId: string
 }
 
-const APP_WORDS: Readonly<Record<string, string>> = { twitter: 'X', discord: 'Discord', instagram: 'Instagram', slack: 'Slack', linkedin: 'LinkedIn', reddit: 'Reddit', facebook: 'Facebook', tiktok: 'TikTok', youtube: 'YouTube', fiverr: 'Fiverr', local: 'This computer' }
+const APP_WORDS: Readonly<Record<string, string>> = { twitter: 'X', discord: 'Discord', instagram: 'Instagram', slack: 'Slack', linkedin: 'LinkedIn', reddit: 'Reddit', facebook: 'Facebook', tiktok: 'TikTok', youtube: 'YouTube', fiverr: 'Fiverr', gmail: 'Gmail', local: 'This computer' }
 
 const cut = (text: string, most: number): string => {
   const flat = text.replace(/\s+/g, ' ').trim()

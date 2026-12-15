@@ -34,6 +34,7 @@ const BRAND: Record<CardPlatform, ReactNode> = {
   reddit: <g fill="currentColor"><circle cx="12" cy="13" r="8" /><circle cx="18.5" cy="5" r="1.8" /></g>,
   linkedin: <path fill="currentColor" d="M3 3h18v18H3zM7 10v7h2v-7zm1-3.5a1.2 1.2 0 1 0 0 2.4 1.2 1.2 0 0 0 0-2.4zM11 10v7h2v-3.8c0-1 .7-1.6 1.5-1.6s1.5.6 1.5 1.6V17h2v-4.2c0-2-1.3-3-2.9-3-1 0-1.7.5-2.1 1V10z" />,
   facebook: <path fill="currentColor" d="M24 12a12 12 0 1 0-13.9 11.9v-8.4H7.1V12h3V9.4c0-3 1.8-4.7 4.5-4.7 1.3 0 2.7.2 2.7.2v3h-1.5c-1.5 0-2 .9-2 1.9V12h3.4l-.5 3.5h-2.9v8.4A12 12 0 0 0 24 12z" />,
+  gmail: <path fill="currentColor" d="M24 5.457v13.909c0 .904-.732 1.636-1.636 1.636h-3.819V11.73L12 16.64l-6.545-4.91v9.273H1.636A1.636 1.636 0 0 1 0 19.366V5.457c0-2.023 2.309-3.178 3.927-1.964L5.455 4.64 12 9.548l6.545-4.91 1.528-1.145C21.69 2.28 24 3.434 24 5.457z" />,
   web: <g fill="none" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="12" r="9.5" /><path d="M2.5 12h19M12 2.5c2.6 2.7 3.8 6 3.8 9.5s-1.2 6.8-3.8 9.5c-2.6-2.7-3.8-6-3.8-9.5s1.2-6.8 3.8-9.5z" /></g>,
 };
 

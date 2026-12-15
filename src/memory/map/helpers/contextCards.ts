@@ -20,7 +20,7 @@ const linesOf = (text: string): number => Math.max(1, Math.ceil(text.length / CA
 
 const personLead = (item: ContextItem) => (item.who ? { kind: 'person', name: item.who, ...(item.platform ? { platform: item.platform } : {}) } : item.platform ? { kind: 'app', platform: item.platform } : { kind: 'glyph', glyph: 'unknown' })
 
-const APP_NAMES: Readonly<Record<string, string>> = { twitter: 'X', discord: 'Discord', instagram: 'Instagram', telegram: 'Telegram', slack: 'Slack', reddit: 'Reddit', linkedin: 'LinkedIn' }
+const APP_NAMES: Readonly<Record<string, string>> = { twitter: 'X', discord: 'Discord', instagram: 'Instagram', telegram: 'Telegram', slack: 'Slack', reddit: 'Reddit', linkedin: 'LinkedIn', gmail: 'Gmail' }
 
 const subtitleOf = (item: ContextItem): string[] => {
   const app = item.platform ? APP_NAMES[item.platform] ?? item.platform : null
@@ -69,7 +69,7 @@ interface KitMapWithCards {
   items: { key: string; kind: string; at: number; topic: string; title: string; preview: string; by: string | null; shape?: number; logCard?: LogMapCard }[]
 }
 
-const PLATFORM_OF_KIND: Readonly<Record<string, string>> = { x: 'twitter', twitter: 'twitter', discord: 'discord', slack: 'slack', instagram: 'instagram', telegram: 'telegram', reddit: 'reddit', linkedin: 'linkedin', tiktok: 'tiktok', youtube: 'youtube' }
+const PLATFORM_OF_KIND: Readonly<Record<string, string>> = { x: 'twitter', twitter: 'twitter', discord: 'discord', slack: 'slack', instagram: 'instagram', telegram: 'telegram', reddit: 'reddit', linkedin: 'linkedin', tiktok: 'tiktok', youtube: 'youtube', gmail: 'gmail' }
 
 interface KitMapItem {
   title: string

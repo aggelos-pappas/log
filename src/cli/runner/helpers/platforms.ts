@@ -12,7 +12,7 @@ export function commandWordOfKey(key: string, platform: string): string {
   return rest[0].toLowerCase() + rest.slice(1);
 }
 
-export const PLATFORMS = ["facebook", "twitter", "reddit", "discord", "linkedin", "slack", "instagram", "tiktok", "youtube", "fiverr", "telegram"] as const;
+export const PLATFORMS = ["facebook", "twitter", "reddit", "discord", "linkedin", "slack", "instagram", "tiktok", "youtube", "fiverr", "telegram", "gmail"] as const;
 export type Platform = (typeof PLATFORMS)[number];
 
 export const PLATFORM_LABELS: Readonly<Record<Platform, string>> = {
@@ -27,6 +27,7 @@ export const PLATFORM_LABELS: Readonly<Record<Platform, string>> = {
   youtube: "YouTube",
   fiverr: "Fiverr",
   telegram: "Telegram",
+  gmail: "Gmail",
 };
 
 export interface PlatformSite {
@@ -50,6 +51,7 @@ export const PLATFORM_SITES: Readonly<Record<Platform, PlatformSite>> = {
   youtube: { accountPlatform: "YOUTUBE", domain: ".youtube.com", hosts: ["youtube.com", "studio.youtube.com", "upload.youtube.com", "accounts.google.com"], home: "https://studio.youtube.com/", proxy: "none", browser: true },
   fiverr: { accountPlatform: "FIVERR", domain: ".fiverr.com", hosts: ["fiverr.com"], home: "https://www.fiverr.com/", proxy: "none", browser: true },
   telegram: { accountPlatform: "TELEGRAM", domain: ".telegram.org", hosts: ["telegram.org", "web.telegram.org"], home: "https://web.telegram.org/", proxy: "none", browser: true },
+  gmail: { accountPlatform: "GMAIL", domain: ".google.com", hosts: ["mail.google.com", "accounts.google.com"], home: "https://accounts.google.com/ServiceLogin?service=mail&continue=https://mail.google.com/mail/u/0/", proxy: "none", browser: true },
 };
 
 export function knownPlatformOfAccount(account: { platform?: string | null }): Platform | null {

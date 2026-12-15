@@ -18,7 +18,10 @@ PLATFORM_HOSTS: dict[str, tuple[str, ...]] = {
     "youtube": ("youtube.com", "studio.youtube.com", "upload.youtube.com", "accounts.google.com"),
     "fiverr": ("fiverr.com",),
     "telegram": ("telegram.org", "web.telegram.org"),
+    "gmail": ("mail.google.com",),
 }
+
+GOOGLE_SIGN_IN = re.compile(r"^https://accounts\.google\.com/(?:v\d+/)?(?:signin|ServiceLogin)", re.I)
 
 FACEBOOK_INPUT = {"loginForm", "wrongPassword", "findAccount", "twoStepCode", "twoStepMethod", "trustDevice", "saveLogin", "continueAs"}
 FACEBOOK_BLOCKED = {"disabled", "checkpoint", "videoSelfie", "automatedBehaviour", "captcha"}
@@ -46,6 +49,8 @@ def facebook_state(signals: dict[str, Any]) -> dict[str, Any]:
 
 
 def viewer_state(signals: dict[str, Any]) -> dict[str, Any]:
+    if GOOGLE_SIGN_IN.search(signals["url"]):
+        return {"state": "googleSignIn", "blocked": False, "inputAllowed": True}
     platform = platform_of(signals["url"])
     if platform is None or platform == "facebook":
         return facebook_state(signals)

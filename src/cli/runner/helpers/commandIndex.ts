@@ -174,4 +174,10 @@ export const COMMAND_INDEX: CommandIndexEntry[] = [
   { name: "api", platform: "telegram", module: "src/cli/telegram/index.ts", exportName: "telegramApiCommand" },
   { name: "watch", platform: "telegram", module: "src/cli/telegram/index.ts", exportName: "telegramWatchCommand", longRunning: true },
   { name: "send", platform: "telegram", module: "src/cli/telegram/index.ts", exportName: "telegramSendCommand" },
+  { name: "session", platform: "gmail", module: "src/cli/gmail/index.ts", exportName: "gmailSessionCommand" },
+  { name: "list", platform: "gmail", module: "src/cli/gmail/index.ts", exportName: "gmailListCommand" },
+  { name: "read", platform: "gmail", module: "src/cli/gmail/index.ts", exportName: "gmailReadCommand" },
+  { name: "send", platform: "gmail", module: "src/cli/gmail/index.ts", exportName: "gmailSendCommand" },
+  { name: "reply", platform: "gmail", module: "src/cli/gmail/index.ts", exportName: "gmailReplyCommand" },
+  { name: "change", platform: "gmail", module: "src/cli/gmail/index.ts", exportName: "gmailChangeCommand" },
 ]

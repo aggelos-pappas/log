@@ -41,6 +41,7 @@ const PLATFORM_HOSTS: Readonly<Record<string, readonly string[]>> = {
   facebook: ['facebook.com', 'messenger.com', 'fb.com'],
   linkedin: ['linkedin.com'],
   tiktok: ['tiktok.com'],
+  gmail: ['mail.google.com'],
 }
 
 const API_PATH = /\/(?:i\/api|api|graphql|voyager|oauth)\b|\.json(?:\?|$)/i

@@ -114,6 +114,7 @@ export const EXTENDERS: Readonly<Record<string, PlatformExtender>> = {
   youtube: makeExtender({ platform: 'youtube', chatKind: () => 'dm' }),
   fiverr: makeExtender({ platform: 'fiverr', chatKind: () => 'dm' }),
   telegram: telegramExtender,
+  gmail: makeExtender({ platform: 'gmail', chatKind: () => 'dm' }),
 }
 
 export function extenderOf(platform: string): PlatformExtender {
