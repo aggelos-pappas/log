@@ -1,5 +1,5 @@
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
-import { siFiverr } from 'simple-icons'
+import { siFiverr, siGmail } from 'simple-icons'
 import { siTelegram } from 'simple-icons'
 
 export function brandIconOf(icon: { slug: string; hex: string; path: string }): IconDefinition {
@@ -7,4 +7,5 @@ export function brandIconOf(icon: { slug: string; hex: string; path: string }): 
 }
 
 export const faFiverr = brandIconOf(siFiverr)
+export const faGmail = brandIconOf(siGmail)
 export const faTelegram = brandIconOf(siTelegram)

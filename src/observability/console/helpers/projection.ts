@@ -38,7 +38,7 @@ function kindOf(row: EventRow, sends: LogSends): Pick<ConsoleEvent, 'kind' | 'ab
 
 function platformOf(value: string): ConsoleEvent['platform'] {
   if (value === 'x') return 'twitter'
-  return ['facebook', 'twitter', 'discord', 'slack', 'instagram', 'reddit', 'linkedin', 'tiktok', 'youtube', 'fiverr'].includes(value) ? value : null
+  return ['facebook', 'twitter', 'discord', 'slack', 'instagram', 'reddit', 'linkedin', 'tiktok', 'youtube', 'fiverr', 'gmail'].includes(value) ? value : null
 }
 
 function modelOf(attrs: Record<string, unknown>): Pick<ConsoleEvent, 'model' | 'provider' | 'purpose'> | null {

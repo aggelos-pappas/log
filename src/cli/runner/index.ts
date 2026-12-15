@@ -78,6 +78,7 @@ import { tiktokSearchCommand, tiktokScrapeCommand } from "../tiktok/index.ts";
 import { youtubeCookiesCommand, youtubeDeleteCommand, youtubePostCommand, youtubeSessionCommand } from "../youtube/index.ts";
 import { fiverrSessionCommand } from "../fiverr/index.ts";
 import { telegramApiCommand, telegramChatsCommand, telegramGroupCommand, telegramReadCommand, telegramSendCommand, telegramSessionCommand, telegramWatchCommand } from "../telegram/index.ts";
+import { gmailChangeCommand, gmailListCommand, gmailReadCommand, gmailReplyCommand, gmailSendCommand, gmailSessionCommand } from "../gmail/index.ts";
 
 export * from "./helpers/index.ts";
 export { ALIASES, createContext, defaultSendInspect, runFast, takeProxyMs } from "./client.ts";
@@ -250,6 +251,12 @@ export const COMMANDS: Command[] = [
   telegramApiCommand,
   telegramWatchCommand,
   telegramSendCommand,
+  gmailSessionCommand,
+  gmailListCommand,
+  gmailReadCommand,
+  gmailSendCommand,
+  gmailReplyCommand,
+  gmailChangeCommand,
 ];
 
 export async function runCli(argv: string[], context?: Partial<CommandContext>): Promise<number> {

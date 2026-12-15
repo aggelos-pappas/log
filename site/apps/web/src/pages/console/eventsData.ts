@@ -70,7 +70,7 @@ export async function loadConsoleEvents(target: ConsoleTarget, signal?: AbortSig
   return { schemaVersion: 1, source: 'workspace', generatedAt: body.generatedAt, events }
 }
 
-const PLATFORM_LABELS: Record<string, string> = { facebook: 'Facebook', twitter: 'X', discord: 'Discord', slack: 'Slack', instagram: 'Instagram', reddit: 'Reddit', linkedin: 'LinkedIn', tiktok: 'TikTok', youtube: 'YouTube', fiverr: 'Fiverr' }
+const PLATFORM_LABELS: Record<string, string> = { facebook: 'Facebook', twitter: 'X', discord: 'Discord', slack: 'Slack', instagram: 'Instagram', reddit: 'Reddit', linkedin: 'LinkedIn', tiktok: 'TikTok', youtube: 'YouTube', fiverr: 'Fiverr', gmail: 'Gmail' }
 export const platformLabel = (platform: string) => PLATFORM_LABELS[platform] ?? platform
 
 export const EFFECT_TEXT: Record<string, string> = { read: 'Reads from the account', write: 'Changes something on the account', delete: 'Deletes from the account', browser: 'Drives the account in its browser', spend: 'Spends credit' }

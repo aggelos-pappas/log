@@ -219,6 +219,12 @@ const SOURCE_COMMAND_RULES: Readonly<Record<string, number[]>> = {
   telegramApi: [8, 13, 63, 64, 73, 83, 94, 105],
   telegramWatch: [13, 26, 63, 64, 73, 83, 94, 105, 123],
   telegramSend: [8, 13, 63, 64, 73, 83, 90, 94, 105, 109, 111, 133, 137],
+  gmailSession: [13, 63, 64, 73, 83],
+  gmailList: [63, 64, 73, 94],
+  gmailRead: [63, 64, 73, 94, 138],
+  gmailSend: [8, 63, 64, 73, 94, 109, 133, 137],
+  gmailReply: [8, 63, 64, 73, 94, 109, 133, 137],
+  gmailChange: [8, 63, 64, 73, 94],
 };
 
 const CONSOLIDATED_RULES: Readonly<Record<number, number | null>> = {

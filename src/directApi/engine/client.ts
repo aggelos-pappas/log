@@ -115,7 +115,13 @@ export const DIRECT_ROUTES: Readonly<Record<string, DirectRoute>> = {
   telegramGroup: { platform: 'telegram', library: 'telegramClient (Telegram Web A schema)', only: true, surface: 'groups', method: 'channels.leaveChannel', when: 'group info (channels.getFullChannel), leave --live (channels.leaveChannel or messages.deleteChatUser, then read back) and join --live (channels.joinChannel or messages.importChatInvite)', seam: 'directTelegram' },
   telegramApi: { platform: 'telegram', library: 'telegramClient (Telegram Web A schema)', only: true, surface: 'api', method: 'any Telegram Web A method', when: 'api call (reads straight away, a method that acts only with --live)', seam: 'directTelegram' },
   telegramWatch: { platform: 'telegram', library: 'telegramClient (Telegram Web A schema)', only: true, surface: 'updates', method: 'updates.getState', when: 'watch (Telegram pushes each update on the account\'s MTProto connection, nothing polled; catch-up with updates.getDifference)', seam: 'directTelegramLive' },
-  telegramSend: { platform: 'telegram', library: 'telegramClient (Telegram Web A schema)', only: true, surface: 'messages', method: 'messages.sendMessage', when: 'send --live (one message per line)', seam: 'directTelegram' }
+  telegramSend: { platform: 'telegram', library: 'telegramClient (Telegram Web A schema)', only: true, surface: 'messages', method: 'messages.sendMessage', when: 'send --live (one message per line)', seam: 'directTelegram' },
+  gmailSession: { platform: 'gmail', library: 'working (workingGmail, a Python port)', only: true, surface: 'account', method: 'ping', when: 'session check', seam: 'directGmail' },
+  gmailList: { platform: 'gmail', library: 'working (workingGmail, a Python port)', only: true, surface: 'messages', method: 'threads', when: 'list', seam: 'directGmail' },
+  gmailRead: { platform: 'gmail', library: 'working (workingGmail, a Python port)', only: true, surface: 'messages', method: 'thread', when: 'read', seam: 'directGmail' },
+  gmailSend: { platform: 'gmail', library: 'working (workingGmail, a Python port)', only: true, surface: 'messages', method: 'compose', when: 'send --live (saves the draft, then sends it)', seam: 'directGmail' },
+  gmailReply: { platform: 'gmail', library: 'working (workingGmail, a Python port)', only: true, surface: 'messages', method: 'reply', when: 'reply --live (saves the draft, then sends it)', seam: 'directGmail' },
+  gmailChange: { platform: 'gmail', library: 'working (workingGmail, a Python port)', only: true, surface: 'messages', method: 'change', when: 'change --live', seam: 'directGmail' }
 }
 
 export function commandEngine(command: string, name: string = command): CommandEngine {

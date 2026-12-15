@@ -15,7 +15,7 @@ import { ConnectionList, type ConnectionItem } from './ConnectionList'
 import { ConnectionPlatformFilter } from './ConnectionPlatformFilter'
 import { PlatformSignInDialog } from './PlatformSignInDialog'
 import { PlatformConnectionTongue } from './PlatformConnectionTongue'
-import { faFiverr } from '@/lib/brandIcons'
+import { faFiverr, faGmail } from '@/lib/brandIcons'
 import { BrowserCheckDialog } from './BrowserCheckDialog'
 import { checkConnection, loadConnections, moveConnectionBrowser, openSignInLink, saveConnectionKeys, setConnectionBrowser, type LocalConnections } from './connectionsData'
 import { targetKey } from './consoleClient'
@@ -36,6 +36,7 @@ const PLATFORMS: Platform[] = [
   { service: 'youtube', label: 'YouTube', icon: faYoutube, summary: 'Publish and delete videos from the account’s channel.' },
   { service: 'fiverr', label: 'Fiverr', icon: faFiverr, summary: 'Keep the account’s Fiverr session and check it.' },
   { service: 'telegram', label: 'Telegram', icon: faTelegram, summary: 'Keep the account’s Telegram session and check it.' },
+  { service: 'gmail', label: 'Gmail', icon: faGmail, summary: 'List, search and read email, reply, send and save drafts, and tidy the inbox.' },
 ]
 
 type ExtensionProvider = { key: string; label: string; logo: string; meta: string; category: string }

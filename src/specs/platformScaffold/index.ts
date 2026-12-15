@@ -73,6 +73,8 @@ export const platformScaffold = {
     'REQ-PLATFORM-11': [
       { kind: 'symbol', file: PLATFORMS, name: 'hostOnPlatforms' },
       { kind: 'symbol', file: 'src/browser/inspect/helpers/parseInspectAction.ts', name: 'parseInspectAction' },
+      { kind: 'symbol', file: 'src/browser/inspect/helpers/parseInspectAction.ts', name: 'newPlatformHost' },
+      { kind: 'symbol', file: 'src/cli/inspect/index.ts', name: 'makePlatformFor' },
     ],
     'REQ-PLATFORM-12': [{ kind: 'symbol', file: 'src/platformKit/socialAccount/helpers/checkRunnable.ts', name: 'checkRunnable' }],
     'REQ-PLATFORM-13': [
@@ -89,7 +91,7 @@ export const platformScaffold = {
     'REQ-PLATFORM-06': noul('Does planNewPlatform throw before planning anything when the name does not match PLATFORM_NAME, a camelCase name starting with a lowercase letter?'),
     'REQ-PLATFORM-08': noul('Does namesOf set hosts from the hosts option (default <name>.com), home from the home option (default https://www.<first host>/), proxy to none when noProxy is set and required otherwise, and browser to false when noBrowser is set, and does planNewPlatform refuse a home that is not https on one of the hosts?'),
     'REQ-PLATFORM-09': noul('Does checkPlatforms add a problem for a platform with no PLATFORM_SITES entry, no PLATFORM_LABELS entry, no src/<platform>, no src/cli/<platform>/index.ts, no python/<platform>Api/engine.py, no docs, no session command, no DIRECT_ROUTES.<platform>Session, or a command without its COMMAND_RULES or DIRECT_ROUTES entry under commandKey, and exit 1 when there is any problem?'),
-    'REQ-PLATFORM-11': noul('Does parseInspectAction refuse goto when hostOnPlatforms is false, and does hostOnPlatforms return true only for an https URL whose hostname equals, or ends with a dot and, a host in PLATFORM_SITES?'),
+    'REQ-PLATFORM-11': noul('Does parseInspectAction refuse goto when hostOnPlatforms is false, unless runStep was given newPlatform and live and has that host made a platform first, and does hostOnPlatforms return true only for an https URL whose hostname equals, or ends with a dot and, a host in PLATFORM_SITES?'),
     'REQ-PLATFORM-12': noul('For an account that is not FACEBOOK, does checkRunnable refuse it when its site has no browser path, and return ok with a direct connection and no proxy server when its site proxy is none, while a FACEBOOK account still needs a proxy and a homeCountry?'),
     'REQ-PLATFORM-13': noul('Does planSync skip the homes check and the home locale check for an account whose site proxy is none, and does profileRequest use the US home (en-US) when such an account has no home?'),
     'REQ-PLATFORM-14': noul('Does planNewPlatform add docs/specs/<name>.md from specDoc and src/specs/<name>/index.ts from specIndex to the files it writes, and does specIndex give every requirement in specDoc anchors on symbols or strings in the session client, the cli command, PLATFORMS and DIRECT_ROUTES that the plan writes or edits, with a rubric for each and MET assertions?'),

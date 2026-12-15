@@ -7,7 +7,7 @@ export const RELATE_SOURCE = 'Relate graph'
 
 export const RELATE_CONTEXT_PEOPLE = 3
 
-const APP_NAMES: Readonly<Record<string, string>> = { twitter: 'X', discord: 'Discord', instagram: 'Instagram', slack: 'Slack', reddit: 'Reddit', facebook: 'Facebook', linkedin: 'LinkedIn', telegram: 'Telegram' }
+const APP_NAMES: Readonly<Record<string, string>> = { twitter: 'X', discord: 'Discord', instagram: 'Instagram', slack: 'Slack', reddit: 'Reddit', facebook: 'Facebook', linkedin: 'LinkedIn', telegram: 'Telegram', gmail: 'Gmail' }
 
 const cut = (text: string, n: number): string => {
   const flat = text.replace(/\s+/g, ' ').trim()

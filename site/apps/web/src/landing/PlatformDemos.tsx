@@ -597,5 +597,6 @@ export const PLATFORM_DEMOS: Record<string, () => ReactNode> = {
   fiverr: sessionCheckDemo({ label: 'Fiverr', site: 'fiverr.com', color: '#1DBF73', brand: FIVERR_MARK }),
   ...Object.fromEntries(HARNESS_PAGES.map((page) => [page.platformId, () => <HarnessDemo page={page} />])),
   telegram: sessionCheckDemo({ label: 'Telegram', site: 'telegram.org', color: `#${siTelegram.hex}` }),
+  gmail: sessionCheckDemo({ label: 'Gmail', site: 'mail.google.com', color: '#2A8CFF' }),
 }
 

@@ -3,7 +3,7 @@ import { spawn } from "node:child_process";
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, statSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { ARITY, addGoalEvent, clearCurrentInspect, currentInspectPath, evidenceOf, GOAL_FINDINGS_FILE, goalEvents, goalLine, goalProgress, goalProgressOf, INSPECT_ACTIONS, lastStepOf, stepBefore, LIVE_ACTIONS, openInspects, parseInspectAction, peeMarkdown, readCurrentInspect, renderInspectStep, runReadings, writeCurrentInspect } from "../../browser/inspect/index.ts";
+import { ARITY, addGoalEvent, clearCurrentInspect, currentInspectPath, evidenceOf, GOAL_FINDINGS_FILE, goalEvents, goalLine, goalProgress, goalProgressOf, INSPECT_ACTIONS, lastStepOf, stepBefore, LIVE_ACTIONS, newPlatformHost, openInspects, parseInspectAction, peeMarkdown, readCurrentInspect, renderInspectStep, runReadings, writeCurrentInspect } from "../../browser/inspect/index.ts";
 import type { CurrentInspect } from "../../browser/inspect/index.ts";
 import { findAccount } from "../../platformKit/socialAccount/index.ts";
 import { inspectRuns, mapAllInspectRuns, mapInspectRun } from "../../rea/inspectMap/index.ts";
@@ -182,8 +182,18 @@ export async function readInspectStep(context: CommandContext, accountName: stri
 
 type ParsedArgsOk = Extract<ReturnType<typeof parseArgs>, { ok: true }>;
 
+async function makePlatformFor(context: CommandContext, platform: string, host: string): Promise<CommandResult> {
+  const { newCommand } = await import("../new/index.ts");
+  context.err(`${host} is on no platform log knows: log new platform ${platform} --hosts ${host} --apply`);
+  return newCommand.run(context, ["platform", platform, "--hosts", host, "--home", `https://${host}/`, "--noProxy", "--apply"]);
+}
+
 async function runStep(context: CommandContext, parsed: ParsedArgsOk, rest: string[], name: string, usage: string): Promise<CommandResult> {
-  const action = parseInspectAction(rest);
+  const platform = typeof parsed.flags["newPlatform"] === "string" ? parsed.flags["newPlatform"] : null;
+  if (platform !== null && rest[0] !== "goto") return { code: 1, stderr: `log ${name}: --newPlatform goes with goto <url>\n${usage}` };
+  const madeHost = platform === null ? null : newPlatformHost(rest[1]);
+  if (madeHost !== null && !parsed.flags["live"]) return { code: 1, stderr: `log ${name}: --newPlatform writes a new platform into log: add --live when the owner asked for it (rule 8)` };
+  const action = parseInspectAction(rest, madeHost);
   if (!action.ok) return { code: 1, stderr: `log ${name}: ${action.error}\n${usage}` };
   if (LIVE_ACTIONS.includes(action.action) && !parsed.flags["live"]) {
     return { code: 1, stderr: `log ${name}: ${action.action} acts on the platform: add --live when the owner asked for it (rule 8)` };
@@ -197,6 +207,8 @@ async function runStep(context: CommandContext, parsed: ParsedArgsOk, rest: stri
     if (accountName) return { code: 1, stderr: `log ${name}: no session is open for ${accountName} (open: ${open.map((s) => s.account).join(", ")})` };
     return { code: 1, stderr: `log ${name}: ${open.length} sessions are open (${open.map((s) => s.account).join(", ")}): add --account <name>` };
   }
+  const made = platform !== null && madeHost !== null ? await makePlatformFor(context, platform, madeHost) : null;
+  if (made?.stderr) return made;
   const timeout = numberOf(parsed, "timeout") ?? 120;
   const quick = parsed.flags["quick"] === true;
   const reply = await context.sendInspect(current, action.action, action.args, timeout * 1000, undefined, { findMs: AGENT_FIND_MS, ...(quick ? { reaLater: true, quietMs: 0, settleMaxMs: 1 } : {}) });
@@ -206,7 +218,7 @@ async function runStep(context: CommandContext, parsed: ParsedArgsOk, rest: stri
   const read = reply.stopped || quick ? null : await readInspectStep(context, current.account, reply.folder ?? null, goal, since);
   if (parsed.flags["json"]) return { code: reply.ok === false ? 1 : 0, stdout: JSON.stringify({ ...reply, reading: read?.reading ?? null }, null, 2) };
   const rendered = renderInspectStep(reply);
-  return { code: reply.ok === false ? 1 : 0, stdout: read ? `${read.text}\n\n${rendered}` : rendered };
+  return { code: reply.ok === false ? 1 : 0, stdout: [made?.stdout, read?.text, rendered].filter(Boolean).join("\n\n") };
 }
 
 export const inspectCommand: Command = {
@@ -343,9 +355,10 @@ export const inspectCommand: Command = {
 };
 
 export const REPL_USAGE = [
-  "Usage: log repl <goto <url>|snapshot|back|wait [s]|click <ref>|clickEach <refs>|type <ref> <text>|press <key>|upload <ref> <file>|highlight <role> <name>|solve|signIn|code|pin|stop> [--live] [--goal <text>] [--timeout <s>] [--quick] [--json] [--account <accountName>]",
+  "Usage: log repl <goto <url>|snapshot|back|wait [s]|click <ref>|clickEach <refs>|type <ref> <text>|press <key>|upload <ref> <file>|highlight <role> <name>|solve|signIn|code|pin|stop> [--live] [--newPlatform <name>] [--goal <text>] [--timeout <s>] [--quick] [--json] [--account <accountName>]",
   "  one step into the account's open browser (log inspect start), and its answer is the action's result plus a fresh snapshot of where the page is now: element refs, the requests the step made, and rea's reading of them",
   "  --live        for the steps that act on the platform: click, clickEach, type, press, solve, upload, signIn, code, pin, clickRole, fillRole, uploadRole, rowMenu, clickAny, setLocation, likePost, postButton; only when the owner asked (rule 8)",
+  "  --newPlatform with goto, when log doesn't know the URL's site: makes it a platform under this name (as log new platform does, its host from the URL, no proxy), then goes there. Needs --live, since it writes into log; on a known site it does nothing",
   "  --quick       return once the step ran, with no wait for the page to go quiet: rea and the reading finish later from the recorded step",
   "  --goal        what this step is for, if not the session's goal (rule 74)",
   "  --timeout     seconds to wait for the step, 5 to 900 (default 120)",
@@ -367,6 +380,7 @@ export const REPL_INPUT: CommandInput = {
       ],
       flags: [
         { name: "live", kind: "boolean", live: true, description: `Needed for ${LIVE_ACTIONS.join(", ")}: they act on the platform, only when the owner asked (rule 8)` },
+        { name: "newPlatform", kind: "string", description: "With goto on a site log doesn't know: make it a platform under this camelCase name, then go there. Needs live" },
         { name: "goal", kind: "string", description: "What this step is for, if not the session's goal (rule 74)" },
         { name: "timeout", kind: "integer", min: 5, max: 900, description: "Seconds to wait for the step, 5 to 900 (default 120)" },
         { name: "account", kind: "string", description: "Picks the session when more than one is open" },

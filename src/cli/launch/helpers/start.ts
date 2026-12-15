@@ -4,7 +4,7 @@ import type { Platform } from "../../runner/helpers/platforms.ts";
 export const START_ACTIONS = ["setup", "add", "signIn", "check", "agent", "console"] as const;
 export type StartAction = (typeof START_ACTIONS)[number];
 
-export const START_PLATFORMS: readonly Platform[] = ["twitter", "linkedin", "slack", "reddit", "discord", "instagram", "facebook"];
+export const START_PLATFORMS: readonly Platform[] = ["twitter", "linkedin", "slack", "reddit", "discord", "instagram", "facebook", "gmail"];
 
 export type SignInRoute = { kind: "cookies"; hint: string } | { kind: "connect" } | { kind: "browser" };
 

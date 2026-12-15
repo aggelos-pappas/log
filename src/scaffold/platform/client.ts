@@ -19,6 +19,8 @@ const FILES = {
   rules: "src/mcp/server/helpers/agentRules.ts",
   guides: "src/mcp/server/helpers/guides.ts",
   extenders: "src/storage/platform/helpers/extenders.ts",
+  sessionShapes: "src/platformKit/signIn/helpers/sessionShapes.ts",
+  platformWords: "src/surface/scorecard/helpers/platformWords.ts",
 } as const;
 
 export function namesOf(options: NewPlatformOptions): PlatformNames {
@@ -90,6 +92,9 @@ export function planNewPlatform(root: string, options: NewPlatformOptions): Plat
     { path: FILES.routes, what: `DIRECT_ROUTES gains ${n.sessionKey}`, apply: (s) => addToObject(s, "DIRECT_ROUTES", n.sessionKey, `{ platform: '${n.name}', library: '${n.libraryText}', only: true, surface: 'account', method: 'ping', when: 'session check', seam: '${n.seam}' }`), landed: (s) => objectHasKey(s, "DIRECT_ROUTES", n.sessionKey) },
     { path: FILES.rules, what: `COMMAND_RULES gains ${n.sessionKey}`, apply: (s) => addToObject(s, "SOURCE_COMMAND_RULES", n.sessionKey, `[13, 63, 64, 73, ${NEW_PLATFORM_RULE}]`), landed: (s) => objectHasKey(s, "SOURCE_COMMAND_RULES", n.sessionKey) },
     { path: FILES.extenders, what: `EXTENDERS gains ${n.name}, writing its events into the shared tables (#97)`, apply: (s) => addToObject(s, "EXTENDERS", n.name, `makeExtender({ platform: '${n.name}', chatKind: () => 'dm' })`), landed: (s) => objectHasKey(s, "EXTENDERS", n.name) },
+    { path: FILES.sessionShapes, what: `imports ${n.constant}_PLATFORM`, apply: (s) => addImport(s, `../../../${n.name}/account/session/client.ts`, `${n.constant}_PLATFORM`), landed: (s) => hasImport(s, `../../../${n.name}/account/session/client.ts`, `${n.constant}_PLATFORM`) },
+    { path: FILES.sessionShapes, what: `BROWSER_SESSION_NEEDS gains ${n.name}, so a sign-in in its browser is saved`, apply: (s) => addToObject(s, "BROWSER_SESSION_NEEDS", n.name, `${n.constant}_PLATFORM`), landed: (s) => objectHasKey(s, "BROWSER_SESSION_NEEDS", n.name) },
+    { path: FILES.platformWords, what: `WORDS gains ${n.name}`, apply: (s) => addToObject(s, "WORDS", n.name, `[/\\b${n.name.toLowerCase()}\\b/i]`), landed: (s) => objectHasKey(s, "WORDS", n.name) },
     { path: FILES.guides, what: `GUIDE_TOPICS gains ${n.name}`, apply: (s) => addToObject(s, "GUIDE_TOPICS", n.name, `{ about: ${JSON.stringify(`A ${n.label} account's session`)}, commands: ["${n.name}:session"], skills: [] }`), landed: (s) => objectHasKey(s, "GUIDE_TOPICS", n.name) },
   ];
   edits.push(...consoleEdits(root, n));

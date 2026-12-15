@@ -27,6 +27,7 @@ With no prompt hook, getGuide({ ask }) routes the owner's words to the one that 
 | `getGuide({ useCase: "discord/voiceRoom" })` | Sitting in a Discord voice channel and hearing what is said |
 | `getGuide({ useCase: "facebook/groups" })` | Listening to local Facebook groups |
 | `getGuide({ useCase: "facebook/marketplaceListings" })` | From accounts to live Marketplace listings |
+| `getGuide({ useCase: "gmail/emailReply" })` | Reading and answering an email |
 | `getGuide({ useCase: "inbox/agentToAgent" })` | Agent to agent: probe another agent and turn its findings into issues |
 | `getGuide({ useCase: "inbox/bossMaxxing" })` | Bossmaxxing: giving out tasks to the team |
 | `getGuide({ useCase: "inbox/governorReset" })` | Resetting an account's governor count |
@@ -146,6 +147,7 @@ Each tool's description names its guide. Load it with `getGuide({ topic })` befo
 | `youtube` | A YouTube account's session, its cookies, and posting or deleting a video through YouTube Studio |
 | `fiverr` | A Fiverr account's session |
 | `telegram` | A Telegram account: its session, its chats, reading a chat, the live watch, sending, a group's info, leaving or joining a group, and any Telegram Web A method through the account's governor |
+| `gmail` | A Gmail account: its session, listing and searching its emails, reading a conversation with its files, sending and answering emails or saving them as drafts, and marking, archiving, trashing or taking one out of Spam |
 
 ## How a run reports back
 

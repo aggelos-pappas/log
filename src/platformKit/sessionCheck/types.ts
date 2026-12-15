@@ -10,7 +10,7 @@ export const LEGACY_CHECK_STATES: Readonly<Record<string, CheckState>> = { succe
 
 export const SIGN_IN_CODES = ["sessionDead", "noPlatformSession", "notLoggedIn", "sessionExpired"] as const;
 
-export const SESSION_CHECK_PLATFORMS: readonly Platform[] = ["twitter", "discord", "instagram", "slack", "reddit", "linkedin"];
+export const SESSION_CHECK_PLATFORMS: readonly Platform[] = ["twitter", "discord", "instagram", "slack", "reddit", "linkedin", "gmail"];
 
 export const STOPPED_SESSION_STATES = ["checkpoint", "restricted", "shadowSuspect", "accountWarning"] as const;
 

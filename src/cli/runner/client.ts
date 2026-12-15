@@ -20,6 +20,7 @@ import { runTiktokEngine } from "../../tiktok/account/session/index.ts";
 import { runYoutubeEngine } from "../../youtube/account/session/index.ts";
 import { runFiverrEngine } from "../../fiverr/account/session/index.ts";
 import { runTelegramEngine, runTelegramEngineLive } from "../../telegram/account/session/index.ts";
+import { runGmailEngine } from "../../gmail/account/session/index.ts";
 
 export const ALIASES: Record<string, string> = {
   firefoxCapture: "capture",
@@ -68,6 +69,7 @@ export function createContext(overrides: Partial<CommandContext> = {}): CommandC
     directFiverr: overrides.directFiverr ?? runFiverrEngine,
     directTelegram: overrides.directTelegram ?? runTelegramEngine,
     directTelegramLive: overrides.directTelegramLive ?? runTelegramEngineLive,
+    directGmail: overrides.directGmail ?? runGmailEngine,
   };
 }
 

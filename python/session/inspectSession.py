@@ -30,6 +30,8 @@ from browser.browserDriver import open_browser
 from browser.harRecorder import MAX_BODY, STATIC, TEXT_TYPES, Recorder
 
 IDLE_SECONDS = 30 * 60
+KEEP_LOGIN_SECONDS = 3
+CLOSE_SECONDS = 15
 QUIET_MS = 1500
 NO_WORK_GRACE_MS = 400
 SETTLE_MAX_MS = 15_000
@@ -896,6 +898,25 @@ class Inspector:
 
         page.on("framenavigated", navigated)
 
+    async def keep_login(self) -> None:
+        path = Path(self.config["storageStatePath"])
+        try:
+            cookies = await asyncio.wait_for(self.context.cookies(), CLOSE_SECONDS)
+        except Exception:
+            return
+        held = json.dumps(cookies, sort_keys=True)
+        if not cookies or held == getattr(self, "heldLogin", None):
+            return
+        try:
+            origins = json.loads(path.read_text(encoding="utf8")).get("origins", [])
+        except (OSError, ValueError):
+            origins = []
+        fresh = path.with_suffix(".next")
+        fresh.touch(mode=0o600)
+        fresh.write_text(json.dumps({"cookies": cookies, "origins": origins}), encoding="utf8")
+        fresh.replace(path)
+        self.heldLogin = held
+
     async def serve(self) -> int:
         commands = Path(self.config["commandsPath"])
         replies = Path(self.config["repliesPath"])
@@ -930,11 +951,15 @@ class Inspector:
                     with replies.open("a", encoding="utf8") as out:
                         out.write(json.dumps({"id": "start", "result": reply}) + "\n")
                 last = time.monotonic()
+                kept = last
                 while time.monotonic() - max(last, self.ownerInputAt) < IDLE_SECONDS:
                     await asyncio.sleep(0.3)
                     if self.closed:
                         log("The browser window was closed: stopping.")
                         return 0
+                    if time.monotonic() - kept >= KEEP_LOGIN_SECONDS:
+                        await self.keep_login()
+                        kept = time.monotonic()
                     size = commands.stat().st_size
                     if size <= offset:
                         continue
@@ -972,7 +997,7 @@ class Inspector:
                     log(f"waiting for rea on {len(self.rea_tasks)} step(s) before closing")
                     await asyncio.wait(set(self.rea_tasks), timeout=180)
                 try:
-                    await self.context.storage_state(path=str(self.config["storageStatePath"]))
+                    await asyncio.wait_for(self.context.storage_state(path=str(self.config["storageStatePath"])), CLOSE_SECONDS)
                 except Exception as exc:
                     log(f"could not save the session state ({type(exc).__name__})")
                 await self.context.close()

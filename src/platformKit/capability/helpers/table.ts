@@ -31,6 +31,7 @@ export const CAPABILITIES: readonly CapabilityDefinition[] = [
       slack: { command: "slackChats", words: [], inputs: { account: { flag: "account" }, space: { flag: "workspace" }, limit: { flag: "limit" } } },
       instagram: { command: "instagramDms", words: [], inputs: { account: { flag: "account" }, limit: { flag: "limit" } } },
       facebook: { command: "facebookConversations", words: [], inputs: { account: { flag: "account" } } },
+      gmail: { command: "gmailList", words: [], inputs: { account: { flag: "account" }, limit: { flag: "limit" } } },
     },
   },
   {
@@ -45,6 +46,7 @@ export const CAPABILITIES: readonly CapabilityDefinition[] = [
       slack: { command: "slackRead", words: [], inputs: { account: { flag: "account" }, chat: { flag: "chat" }, space: { flag: "workspace" }, limit: { flag: "limit" } } },
       instagram: { command: "instagramDms", words: [], inputs: { account: { flag: "account" }, chat: { flag: "with" }, limit: { flag: "limit" } } },
       facebook: { command: "facebookConversation", words: ["show"], inputs: { chat: { positional: true } } },
+      gmail: { command: "gmailRead", words: [], inputs: { account: { flag: "account" }, chat: { flag: "thread" } } },
     },
   },
   {
@@ -71,6 +73,7 @@ export const CAPABILITIES: readonly CapabilityDefinition[] = [
       twitter: { command: "twitterDm", words: [], inputs: { account: { flag: "account" }, chat: { flag: "userId" }, text: { flag: "text" }, asOne: { flag: "asOne" }, overGate: { flag: "overGate" },approvedBy: { flag: "approvedBy" } } },
       discord: { command: "discordSend", words: [], inputs: { account: { flag: "account" }, chat: { flag: "channel" }, text: { flag: "text" }, asOne: { flag: "asOne" }, brief: { flag: "brief" }, overGate: { flag: "overGate" },approvedBy: { flag: "approvedBy" } } },
       slack: { command: "slackSend", words: [], inputs: { account: { flag: "account" }, chat: { flag: "chat" }, text: { flag: "text" }, space: { flag: "workspace" }, asOne: { flag: "asOne" }, approvedBy: { flag: "approvedBy" } } },
+      gmail: { command: "gmailReply", words: [], inputs: { account: { flag: "account" }, chat: { flag: "thread" }, text: { flag: "text" }, overGate: { flag: "overGate" }, approvedBy: { flag: "approvedBy" } } },
       instagram: { command: "instagramSend", words: [], inputs: { account: { flag: "account" }, chat: { flag: "with" }, text: { flag: "text" }, asOne: { flag: "asOne" }, approvedBy: { flag: "approvedBy" } } },
     },
   },

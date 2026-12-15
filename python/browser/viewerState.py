@@ -18,7 +18,11 @@ PLATFORM_HOSTS: dict[str, tuple[str, ...]] = {
     "youtube": ("youtube.com", "studio.youtube.com", "upload.youtube.com", "accounts.google.com"),
     "fiverr": ("fiverr.com",),
     "telegram": ("telegram.org", "web.telegram.org"),
+    "gmail": ("mail.google.com", "accounts.google.com"),
 }
+
+GOOGLE_SIGN_IN = re.compile(r"^https://accounts\.google\.com/(?:v\d+/)?(?:signin|ServiceLogin)", re.I)
+GMAIL_SIGN_IN = re.compile(r"[?&](?:service=mail\b|continue=https(?:://|%3A%2F%2F)mail\.google\.com)", re.I)
 
 FACEBOOK_INPUT = {"loginForm", "wrongPassword", "findAccount", "twoStepCode", "twoStepMethod", "trustDevice", "saveLogin", "continueAs"}
 FACEBOOK_BLOCKED = {"disabled", "checkpoint", "videoSelfie", "automatedBehaviour", "captcha"}
@@ -33,6 +37,8 @@ def platform_of(url: str) -> str | None:
         host = (urlparse(url).hostname or "").lower()
     except ValueError:
         return None
+    if host == "accounts.google.com" and GMAIL_SIGN_IN.search(url):
+        return "gmail"
     for platform, hosts in PLATFORM_HOSTS.items():
         if any(host == known or host.endswith(f".{known}") for known in hosts):
             return platform
@@ -53,6 +59,8 @@ def viewer_state(signals: dict[str, Any]) -> dict[str, Any]:
         return {"state": f"{platform}Login", "blocked": False, "inputAllowed": True}
     if signals["code"]:
         return {"state": f"{platform}TwoStep", "blocked": False, "inputAllowed": True}
+    if GOOGLE_SIGN_IN.search(signals["url"]):
+        return {"state": f"{platform}SignIn", "blocked": False, "inputAllowed": True}
     if STOPPED_URL.search(signals["url"]):
         return {"state": f"{platform}Stopped", "blocked": True, "inputAllowed": False}
     return {"state": "unknown", "blocked": False, "inputAllowed": False}

@@ -197,6 +197,14 @@ flowchart TB
     c_telegramWatch["watch"]
     c_telegramSend["send"]
   end
+  subgraph g_gmail["Gmail"]
+    c_gmailSession["session"]
+    c_gmailList["list"]
+    c_gmailRead["read"]
+    c_gmailSend["send"]
+    c_gmailReply["reply"]
+    c_gmailChange["change"]
+  end
   cli --> c_launch
   c_launch -.- terminal
   cli --> c_setup
@@ -557,6 +565,18 @@ flowchart TB
   c_telegramWatch --> live
   cli --> c_telegramSend
   mcp --> c_telegramSend
+  cli --> c_gmailSession
+  mcp --> c_gmailSession
+  cli --> c_gmailList
+  mcp --> c_gmailList
+  cli --> c_gmailRead
+  mcp --> c_gmailRead
+  cli --> c_gmailSend
+  mcp --> c_gmailSend
+  cli --> c_gmailReply
+  mcp --> c_gmailReply
+  cli --> c_gmailChange
+  mcp --> c_gmailChange
   f_deletePost["facebookFlowDeletePost: flow run deletePost"]
   mcp --> f_deletePost
   f_deletePost --> c_flow

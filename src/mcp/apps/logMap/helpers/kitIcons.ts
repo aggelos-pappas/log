@@ -8,6 +8,8 @@ interface KitIcon {
   color: string;
 }
 
+const gmailIcon = { prefix: "fab", iconName: "gmail", icon: [24, 24, [], "", "M24 5.457v13.909c0 .904-.732 1.636-1.636 1.636h-3.819V11.73L12 16.64l-6.545-4.91v9.273H1.636A1.636 1.636 0 0 1 0 19.366V5.457c0-2.023 2.309-3.178 3.927-1.964L5.455 4.64 12 9.548l6.545-4.91 1.528-1.145C21.69 2.28 24 3.434 24 5.457z"] } as unknown as IconDefinition;
+
 export const KIT_ICONS: Readonly<Record<string, KitIcon>> = {
   x: { icon: faXTwitter, color: "#000000" },
   twitter: { icon: faXTwitter, color: "#000000" },
@@ -22,7 +24,7 @@ export const KIT_ICONS: Readonly<Record<string, KitIcon>> = {
   spotify: { icon: faSpotify, color: "#1DB954" },
   amazon: { icon: faAmazon, color: "#232F3E" },
   google: { icon: faGoogle, color: "#4285F4" },
-  gmail: { icon: faGoogle, color: "#EA4335" },
+  gmail: { icon: gmailIcon, color: "#EA4335" },
   googlecalendar: { icon: faGoogle, color: "#1A73E8" },
   uber: { icon: faUber, color: "#000000" },
   lyft: { icon: faLyft, color: "#FF00BF" },
