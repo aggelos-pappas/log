@@ -107,6 +107,8 @@ export type ContextKind = (typeof CONTEXT_KINDS)[number]
 
 export const CONTEXT_LIMIT = 80
 
+export const newestFirst = <T extends { at: string | null }>(items: readonly T[]): T[] => [...items].sort((a, b) => (a.at ? 0 : 1) - (b.at ? 0 : 1) || (b.at ?? '').localeCompare(a.at ?? ''))
+
 export interface ContextItem {
   kind: ContextKind
   title: string
@@ -162,8 +164,7 @@ export function contextListOf(contexts: readonly RelateContext[], map: LogMap | 
     if (item.kind === 'chat') add({ kind: 'message', title: item.title, text: item.preview, who: item.mine ? 'You' : item.person, where: item.source, platform: item.chat?.platform ?? null, at: item.at, how: knownOf(item.person)?.how ?? null, introducers: knownOf(item.person)?.introducers ?? [], source: item.app })
     else if (item.kind === 'fact') add({ kind: item.slot && OPEN_SLOTS.has(item.slot) ? 'opportunity' : 'fact', title: (item.slot && FACT_TITLES[item.slot]?.(item.person ?? 'them')) || FACT_TOPICS[item.slot ?? ''] || 'What log knows', text: item.title, who: item.person, where: item.source, platform: item.chat?.platform ?? null, at: item.at, how: knownOf(item.person)?.how ?? null, introducers: knownOf(item.person)?.introducers ?? [], source: item.app })
   }
-  const rank: Record<ContextKind, number> = { opportunity: 0, person: 1, message: 2, fact: 3, memory: 4, room: 5 }
-  return out.sort((a, b) => rank[a.kind] - rank[b.kind] || (b.at ?? '').localeCompare(a.at ?? '')).slice(0, limit)
+  return newestFirst(out).slice(0, limit)
 }
 
 export function contextText(list: readonly ContextItem[]): string {
