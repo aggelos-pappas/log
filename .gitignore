@@ -43,3 +43,4 @@ vendor/juicebox-sdk/
 /log/
 /log.md
 .wrangler/
+vendor/liquidDom/demo/

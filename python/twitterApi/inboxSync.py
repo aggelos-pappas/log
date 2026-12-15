@@ -70,6 +70,8 @@ def merge_states(into: dict[str, Any], other: dict[str, Any]) -> None:
         mine = into["xchat"].setdefault(cid, {"participants": conv.get("participants") or [], "handles": {}, "lastMs": None, "lastSender": None, "messages": []})
         for uid, handle in (conv.get("handles") or {}).items():
             mine["handles"].setdefault(uid, handle)
+        if "request" in conv and "request" not in mine:
+            mine["request"] = conv["request"]
         add_messages(mine, conv.get("messages") or [])
         mark_last(mine, conv.get("lastMs"), conv.get("lastSender"))
     merge_pool(into["legacy"], other.get("legacy") or {}, keep_newer=False)
@@ -147,6 +149,14 @@ def merge_xchat(state: dict[str, Any], me: str, heads: list[dict[str, Any]], ope
     return added
 
 
+def mark_requests(state: dict[str, Any], requests: dict[str, dict[str, Any]], finished: bool) -> None:
+    for cid, conv in state["xchat"].items():
+        if cid in requests:
+            conv["request"] = str(requests[cid]["type"])
+        elif finished and conv.get("request"):
+            conv["request"] = None
+
+
 def merge_pool(into: dict[str, Any], fresh: dict[str, Any], keep_newer: bool = True) -> int:
     added = 0
     for cid, c in (fresh.get("conversations") or {}).items():
@@ -207,6 +217,7 @@ def xchat_threads(state: dict[str, Any], me: str, decrypted: bool) -> list[dict[
             "lastFromMe": from_me,
             "lastText": text,
             "unread": bool(last_ms is not None and not from_me),
+            **({"request": conv["request"]} if conv.get("request") else {}),
             "openedByThem": opened,
             "messagesLoaded": len(said),
         })

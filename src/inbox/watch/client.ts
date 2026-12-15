@@ -162,6 +162,9 @@ export function releasePoll(): void {
 }
 
 const WATCHER_FATAL = /: (accountNotFound|sessionDead): |didn't send READY/
+const WATCHER_UNANSWERED = /didn't send READY/
+
+export const UNANSWERED_RETRY_MS = 5 * 60_000
 
 export function sessionCheckedSince(platform: string, account: string, since: number): boolean {
   const session = readJson<{ sessionState?: string; checkedAt?: string }>(join(dirname(inboxRoot()), platform, account, 'session.json'), {})
@@ -173,13 +176,14 @@ export function watchLogMark(platform: string, account: string): { log: string; 
   return { log, offset: existsSync(log) ? statSync(log).size : 0 }
 }
 
-export function watcherGone(platform: string, account: string): boolean {
+export function watcherGone(platform: string, account: string, now: number = Date.now()): boolean {
   const session = readJson<{ sessionState?: string }>(join(dirname(inboxRoot()), platform, account, 'session.json'), {})
   if (session.sessionState === 'loggedOut') return true
   const path = join(inboxRoot(), platform, account, 'watch.log')
   if (!existsSync(path)) return false
   const lines = readFileSync(path, 'utf8').trim().split('\n').filter((l) => l.includes(': '))
   if (!lines.length || !WATCHER_FATAL.test(lines[lines.length - 1])) return false
+  if (session.sessionState === 'loggedIn' && WATCHER_UNANSWERED.test(lines[lines.length - 1]) && now - statSync(path).mtimeMs > UNANSWERED_RETRY_MS) return false
   return !sessionCheckedSince(platform, account, statSync(path).mtimeMs)
 }
 

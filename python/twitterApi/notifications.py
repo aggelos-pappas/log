@@ -76,7 +76,7 @@ def post_url(handle: Any, tweet_id: Any) -> str | None:
 
 
 def person(user: dict[str, Any]) -> dict[str, Any]:
-    return {"userId": str(user.get("user_id") or ""), "handle": user.get("screen_name"), "name": user.get("name"), "followsYou": user.get("followed_by"), "youFollow": user.get("following"), "followers": user.get("followers_count"), "bio": user.get("description"), "pictureUrl": user.get("profile_image_url_https")}
+    return {"userId": str(user.get("user_id") or ""), "handle": user.get("screen_name"), "name": user.get("name"), "followsYou": user.get("followed_by"), "youFollow": user.get("following"), "followers": user.get("followers_count"), "bio": user.get("description"), "pictureUrl": user.get("profile_image_url_https"), "verified": user.get("verified")}
 
 
 def rows_of(page: dict[str, Any], me: str, my_handle: str | None) -> list[dict[str, Any]]:
@@ -97,6 +97,8 @@ def rows_of(page: dict[str, Any], me: str, my_handle: str | None) -> list[dict[s
                     **who,
                     "postId": post_id,
                     "postText": (target or {}).get("text"),
+                    "postMedia": (target or {}).get("media") or [],
+                    "postReplyTo": (target or {}).get("in_reply_to_status_id"),
                     "postUrl": post_url(my_handle if (target or {}).get("user_id") == me else None, post_id),
                     "notificationId": note["id"],
                     "message": note.get("message") or "",
@@ -122,6 +124,7 @@ def rows_of(page: dict[str, Any], me: str, my_handle: str | None) -> list[dict[s
             **who,
             "postId": target.get("id"),
             "postText": target.get("text"),
+            "postMedia": target.get("media") or [],
             "postUrl": post_url(my_handle, target.get("id")),
             "tweetId": tweet["id"],
             "tweetUrl": post_url(who["handle"], tweet["id"]),
@@ -146,7 +149,7 @@ def add_rows(store: dict[str, Any], rows: list[dict[str, Any]]) -> int:
             continue
         if row.get("at") and (not held.get("at") or row["at"] < held["at"]):
             held["at"] = row["at"]
-        for field in ("handle", "name", "followsYou", "youFollow", "followers", "bio", "postText", "text", "thread"):
+        for field in ("handle", "name", "followsYou", "youFollow", "followers", "bio", "pictureUrl", "verified", "postText", "postMedia", "postReplyTo", "text", "thread"):
             if row.get(field) is not None:
                 held[field] = row[field]
         if row.get("source") == "notification" and held.get("source") == "engagements":

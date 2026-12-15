@@ -22,6 +22,7 @@ export interface CatalogEntry {
   name: string | null
   server: string | null
   serverId: string | null
+  serverIcon: string | null
 }
 
 export interface ChatPlace {
@@ -49,7 +50,7 @@ export function roomCatalog(handle: Database): Map<string, CatalogEntry> {
       for (const e of entries) {
         const id = text(e.id)
         if (!id) continue
-        const entry: CatalogEntry = { id, platform, kind: text(e.kind), name: text(e.name), server: text(e.server), serverId: text(e.serverId) }
+        const entry: CatalogEntry = { id, platform, kind: text(e.kind), name: text(e.name), server: text(e.server), serverId: text(e.serverId), serverIcon: text(e.serverIcon) }
         out.set(`${account}:${id}`, entry)
         if (!out.has(id)) out.set(id, entry)
       }

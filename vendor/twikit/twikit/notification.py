@@ -65,7 +65,29 @@ def _user_brief(users: dict, user_id: str) -> dict:
         'following': data.get('following'),
         'followed_by': data.get('followed_by'),
         'profile_image_url_https': data.get('profile_image_url_https') or (data.get('avatar') or {}).get('image_url'),
+        'verified': _verified(data),
     }
+
+
+def _verified(data: dict) -> bool | None:
+    marks = [data[key] for key in ('ext_is_blue_verified', 'is_blue_verified', 'verified') if key in data]
+    return any(bool(mark) for mark in marks) if marks else None
+
+
+def _media(data: dict) -> list[dict]:
+    items = (data.get('extended_entities') or {}).get('media') or (data.get('entities') or {}).get('media') or []
+    media = []
+    for item in items:
+        if not item.get('media_url_https'):
+            continue
+        size = item.get('original_info') or {}
+        media.append({
+            'type': item.get('type'),
+            'url': item['media_url_https'],
+            'width': size.get('width'),
+            'height': size.get('height'),
+        })
+    return media
 
 
 def _tweet_brief(tweets: dict, tweet_id: str | None) -> dict | None:
@@ -80,6 +102,7 @@ def _tweet_brief(tweets: dict, tweet_id: str | None) -> dict | None:
         'in_reply_to_status_id': data.get('in_reply_to_status_id_str'),
         'in_reply_to_user_id': data.get('in_reply_to_user_id_str'),
         'quoted_status_id': data.get('quoted_status_id_str'),
+        'media': _media(data),
     }
 
 

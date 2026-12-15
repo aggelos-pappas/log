@@ -68,6 +68,7 @@ export function mergeThreads(threads: readonly TwitterDmThread[]): TwitterDmThre
         messagesLoaded: group.reduce((n, t) => n + t.messagesLoaded, 0),
         conversationIds: group.map((t) => t.conversationId),
         boxes: [...new Set(group.map((t) => t.box))],
+        ...(group.find((t) => t.request) ? { request: group.find((t) => t.request)!.request } : {}),
       }
     })
     .sort((x, y) => (y.lastAt ?? '').localeCompare(x.lastAt ?? ''))

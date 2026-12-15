@@ -66,6 +66,7 @@ class Endpoint:
     XCHAT_HOST = f'https://api.{DOMAIN}/graphql/'
     XCHAT_INITIAL_PAGE = XCHAT_HOST + 'Q4Mw0C6YcnjJac21wq-5NA/GetInitialXChatPageQuery'
     XCHAT_INBOX_PAGE = XCHAT_HOST + 'txrXftx8RcSvw9jCjwRZWA/GetInboxPageRequestQuery'
+    XCHAT_MESSAGE_REQUESTS = XCHAT_HOST + '9ZPeVUiUU2_iLiGecVDydg/GetMessageRequestsPageQuery'
     XCHAT_CONVERSATION_PAGE = XCHAT_HOST + 'GX9ZijkxG8AqRMQVD7hMnQ/GetConversationPageQuery'
     XCHAT_CONVERSATION_DATA = XCHAT_HOST + '4T3Z2Rwf_1SdOA6b-Oi5-w/GetInboxPageConversationDataQuery'
     XCHAT_MESSAGE_EVENTS_PAGE = XCHAT_HOST + '8ds29Y40jrxh_MZDbqWy0A/GetMessageEventsPageQuery'
@@ -167,6 +168,12 @@ class GQLClient:
     async def get_xchat_inbox_page(self, cursor_id: str, graph_snapshot_id: str | None):
         variables = {'continue_cursor': {'cursor_id': cursor_id, 'graph_snapshot_id': graph_snapshot_id}}
         return await self.gql_get(Endpoint.XCHAT_INBOX_PAGE, variables)
+
+    async def get_xchat_message_requests_page(self, cursor_id: str | None = None, inbox_type: str | None = None):
+        variables = {'cursor': {'cursor_id': cursor_id, 'descending': True}}
+        if inbox_type:
+            variables['inbox_type'] = inbox_type
+        return await self.gql_get(Endpoint.XCHAT_MESSAGE_REQUESTS, variables)
 
     async def get_xchat_conversation_data(self, conversation_ids: list[str]):
         variables = {'conversation_ids': [str(i) for i in conversation_ids], 'include_user_public_keys': False}

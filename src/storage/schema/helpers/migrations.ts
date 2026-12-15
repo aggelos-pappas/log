@@ -524,6 +524,13 @@ export const MIGRATIONS: readonly Migration[] = [
       if (!hasColumn(handle, 'personFacts', 'deal')) handle.exec('ALTER TABLE personFacts ADD COLUMN deal TEXT')
     },
   },
+  {
+    version: 39,
+    name: 'serverProfiles',
+    apply(handle) {
+      handle.exec('CREATE TABLE IF NOT EXISTS serverProfiles (platform TEXT NOT NULL, serverId TEXT NOT NULL, name TEXT, iconUrl TEXT, iconHash TEXT REFERENCES blobs (hash), fetchedAt TEXT NOT NULL, PRIMARY KEY (platform, serverId)) WITHOUT ROWID')
+    },
+  },
 ]
 
 export const SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version

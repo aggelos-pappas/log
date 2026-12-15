@@ -3313,14 +3313,23 @@ class Client:
         cached = getattr(self, '_xchat_items', None)
         if cached is not None:
             return cached
+        async def read(call, *args):
+            try:
+                return await call(*args)
+            except Exception as e:
+                if 'curl: (' not in str(e):
+                    raise
+                await asyncio.sleep(2)
+                return await call(*args)
+
         items = []
-        response, _ = await self.gql.get_initial_xchat_page()
+        response, _ = await read(self.gql.get_initial_xchat_page)
         page = (response or {}).get('data', {}).get('get_initial_chat_page') or {}
         items += page.get('items') or []
         cursor_obj = page.get('inboxCursor') or {}
         cursor, snapshot, pages = cursor_obj.get('cursor_id'), cursor_obj.get('graph_snapshot_id'), 1
         while cursor and pages < max_pages:
-            response, _ = await self.gql.get_xchat_inbox_page(cursor, snapshot)
+            response, _ = await read(self.gql.get_xchat_inbox_page, cursor, snapshot)
             data = (response or {}).get('data', {})
             box = data.get('get_inbox_page') or data.get('get_inbox_page_request') or {}
             if not box.get('items'):
@@ -3507,6 +3516,40 @@ class Client:
         opened = await self._xchat_decrypt(events, people)
         return {'messages': opened.get(conversation_id, []), 'has_more': has_more, 'older_pages': pages}
 
+    async def get_xchat_message_requests(self, known: set[str] | None = None, max_pages: int = 10) -> dict:
+        found, finished, pages = {}, True, 0
+        for inbox_type in ('YouMayKnow', 'LowQuality'):
+            cursor = None
+            for turn in range(max(1, max_pages)):
+                if turn:
+                    await asyncio.sleep(1.5)
+                response, _ = await self.gql.get_xchat_message_requests_page(cursor, inbox_type)
+                page = ((response or {}).get('data') or {}).get('get_message_requests_page')
+                if page is None:
+                    raise ValueError(f"GetMessageRequestsPageQuery answered without a page: {json.dumps((response or {}).get('errors'))[:300]}")
+                pages += 1
+                fresh = 0
+                for item in page.get('message_request_items') or []:
+                    cid = str(item.get('conversation_id') or '')
+                    if not cid or cid in found:
+                        continue
+                    events = list(item.get('encoded_conversation_key_change_events') or [])
+                    for event in [item.get('encoded_message_create_event'), *(item.get('latest_message_events') or [])]:
+                        if event and event not in events:
+                            events.append(event)
+                    found[cid] = {'type': item.get('message_request_type') or inbox_type, 'events': events}
+                    fresh += cid not in (known or set())
+                following = (page.get('cursor') or {}).get('cursor_id')
+                if not following or following == cursor:
+                    break
+                cursor = following
+                if known is not None and not fresh:
+                    finished = False
+                    break
+            else:
+                finished = False
+        return {'requests': found, 'finished': finished, 'pages': pages}
+
     async def get_xchat_updates(self, max_local_sequence_id: str, max_pages: int = 10) -> dict:
         """
         Reads every X Chat event newer than a sequence id, the way X's own
@@ -3600,6 +3643,36 @@ class Client:
         opened = await self._xchat_decrypt(keys + [e for e in events if e not in known], people) if events else {}
         return {'messages': opened, 'conversations': details}
 
+    def _xchat_sealed(self, encoded: str) -> dict:
+        from ..xchat import contents_version_of, decode_event, key_version_of, message_id_of, message_key
+
+        if contents_version_of(encoded) < 1:
+            raise ValueError('the message is not under a message key')
+        version = str(key_version_of(encoded) or '')
+        key = (getattr(self, '_xchat_conversation_keys', None) or {}).get(version)
+        if key is None:
+            raise ValueError(f"Message encrypted with key version '{version}' but no matching key found. Available versions: []")
+        own = message_key(key, str(decode_event(encoded)['sender_id']), str(message_id_of(encoded)))
+        return self._xchat.decrypt_event(encoded, conversation_keys={version: own})
+
+    def _xchat_decrypt_batch(self, events: list) -> dict:
+        from ..xchat import contents_version_of
+
+        result = self._xchat.decrypt_events(events)
+        self._keep_xchat_keys(result)
+        errors = dict(result.get('errors') or {})
+        messages = list(result.get('messages') or [])
+        for index in list(errors):
+            raw = events[int(index)] if str(index).isdigit() and int(index) < len(events) else None
+            if not raw or contents_version_of(raw) < 1:
+                continue
+            try:
+                messages.append({'event': self._xchat_sealed(raw), 'original_b64': raw})
+                del errors[index]
+            except Exception as error:
+                errors[index] = str(error)
+        return {**result, 'messages': messages, 'errors': errors}
+
     async def _xchat_decrypt(self, events: list, people: set) -> dict[str, list[dict]]:
         from ..xchat import decode_event, message_of, signing_key_entry, unopened_of
 
@@ -3608,7 +3681,7 @@ class Client:
         keys = await self.get_xchat_public_keys(sorted(people))
         chat.set_signing_keys([e for e in (signing_key_entry(k) for k in keys) if all(isinstance(v, str) and v for v in e.values())])
         chat.set_reject_unverified(False)
-        result = chat.decrypt_events(events)
+        result = self._xchat_decrypt_batch(events)
         missing = self._xchat_missing_keys(events, result)
         if missing:
             found = await self._xchat_fetch_key_changes(missing)
@@ -3616,7 +3689,7 @@ class Client:
             if found:
                 known = set(found)
                 events = found + [e for e in events if e not in known]
-                result = chat.decrypt_events(events)
+                result = self._xchat_decrypt_batch(events)
         self._keep_xchat_keys(result)
         out: dict[str, list[dict]] = {}
         for decrypted in result.get('messages') or []:
@@ -3765,7 +3838,7 @@ class Client:
         sent = await self.send_xchat_message(conversation_id, text, [attachment], key, message_id)
         return {**sent, 'media': uploaded, 'filename': filename, 'media_type': int(media_type)}
 
-    async def get_xchat_media(self, conversation_id: str, media_hash_key: str, key_version: str) -> bytes:
+    async def get_xchat_media(self, conversation_id: str, media_hash_key: str, key_version: str, sealed: list | None = None) -> bytes:
         """
         Downloads one X Chat media attachment and opens it, the way X's chat
         app does (``resolveMediaImmediately``): the encrypted blob from
@@ -3786,11 +3859,13 @@ class Client:
         :class:`bytes`
             The decrypted file.
         """
-        from ..xchat import XCHAT_MEDIA_URL
+        from ..xchat import XCHAT_MEDIA_URL, attachment_key
 
         key = (getattr(self, '_xchat_conversation_keys', None) or {}).get(str(key_version))
         if key is None:
             raise TwitterException(f'no X Chat conversation key {key_version} opened yet for {conversation_id}')
+        if sealed:
+            key = attachment_key(key, *(str(part) for part in sealed))
         url = XCHAT_MEDIA_URL.format(conversation_id=conversation_id, media_hash_key=quote(media_hash_key, safe=''))
         response = await self.http.request('GET', url, headers={'Referer': f'https://{DOMAIN}/', 'User-Agent': self._user_agent})
         if response.status_code >= 400:
@@ -3922,24 +3997,28 @@ class Client:
             people.update(p for p in cid.split(':') if p.isdigit())
         await self._xchat_signers(people)
         if events:
-            self._xchat.decrypt_events(events)
+            self._keep_xchat_keys(self._xchat.decrypt_events(events))
 
     async def _xchat_open(self, encoded: str) -> dict:
-        from ..xchat import decode_event, message_of, unopened_of
+        from ..xchat import contents_version_of, decode_event, message_of, unopened_of
 
         head = decode_event(encoded)
         chat = getattr(self, '_xchat', None)
         if chat is None:
             return {**head, 'type': None, 'text': None, 'encrypted': True}
+
+        def opened_event():
+            return self._xchat_sealed(encoded) if contents_version_of(encoded) >= 1 else chat.decrypt_event(encoded)
+
         await self._xchat_signers({head.get('sender_id') or ''})
         try:
-            event = chat.decrypt_event(encoded)
+            event = opened_event()
         except Exception as error:
             if 'signature' in str(error).lower() and head.get('sender_id'):
                 getattr(self, '_xchat_signing', {}).pop(str(head['sender_id']), None)
                 await self._xchat_signers({str(head['sender_id'])})
                 try:
-                    return message_of({'event': chat.decrypt_event(encoded), 'original_b64': encoded})
+                    return message_of({'event': opened_event(), 'original_b64': encoded})
                 except Exception as error_again:
                     error = error_again
             if 'no matching key' not in str(error):
@@ -3947,15 +4026,15 @@ class Client:
             self._xchat_items = None
             try:
                 await self._xchat_prime_keys(pages=1)
-                event = chat.decrypt_event(encoded)
+                event = opened_event()
             except Exception as again:
                 missing = self._xchat_missing_keys([encoded], {'errors': {'0': str(again)}})
                 found = await self._xchat_fetch_key_changes(missing) if missing else []
                 if not found:
                     return unopened_of(encoded, again)
                 try:
-                    chat.decrypt_events(found)
-                    event = chat.decrypt_event(encoded)
+                    self._keep_xchat_keys(chat.decrypt_events(found))
+                    event = opened_event()
                 except Exception as last:
                     return unopened_of(encoded, last)
         return message_of({'event': event, 'original_b64': encoded})

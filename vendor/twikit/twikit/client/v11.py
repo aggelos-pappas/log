@@ -509,7 +509,12 @@ class V11Client:
         )
 
     async def _notifications(self, endpoint, count, cursor):
-        params = {'count': count}
+        params = {
+            'count': count,
+            'include_entities': 1,
+            'include_ext_is_blue_verified': 1,
+            'tweet_mode': 'extended',
+        }
         if cursor is not None:
             params['cursor'] = cursor
 

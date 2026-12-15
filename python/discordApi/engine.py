@@ -253,13 +253,13 @@ def server_channels_of(client: Any, spec: dict[str, Any]) -> tuple[list[dict[str
         if found is None:
             skipped.append(str(guild.get("name")))
             continue
-        channels += [{"id": c["id"], "kind": "channel", "name": f"{guild.get('name')} #{c['name']}", "members": [], "server": guild.get("name"), "serverId": guild["id"]} for c in found if c.get("type") in TEXT_CHANNELS]
+        channels += [{"id": c["id"], "kind": "channel", "name": f"{guild.get('name')} #{c['name']}", "members": [], "server": guild.get("name"), "serverId": guild["id"], "serverIcon": guild.get("icon")} for c in found if c.get("type") in TEXT_CHANNELS]
     engineStore.save("discordServers", path, {"savedAt": time.time() if not skipped else 0, "channels": channels})
     return channels, (f"Discord didn't answer the channels of {', '.join(skipped)}, so those servers are left out until the next read" if skipped else None)
 
 
 def save_servers_from(socket: Any, spec: dict[str, Any]) -> int:
-    channels = [{"id": str(c["id"]), "kind": "channel", "name": f"{g.get('name')} #{c['name']}", "members": [], "server": g.get("name"), "serverId": str(g.get("guild_id"))} for g in (getattr(socket, "guilds", None) or []) for c in (g.get("channels") or []) if c.get("type") in TEXT_CHANNELS]
+    channels = [{"id": str(c["id"]), "kind": "channel", "name": f"{g.get('name')} #{c['name']}", "members": [], "server": g.get("name"), "serverId": str(g.get("guild_id")), "serverIcon": g.get("icon")} for g in (getattr(socket, "guilds", None) or []) for c in (g.get("channels") or []) if c.get("type") in TEXT_CHANNELS]
     if not channels:
         return 0
     from logDb import engineStore
@@ -915,7 +915,7 @@ def servers_of(token: str) -> dict[str, Any]:
     guilds, refused = get_json(client, "/api/v9/users/@me/guilds", "/users/@me/guilds")
     if refused:
         return refused
-    return {"ok": True, "loginState": "loggedIn", "servers": [{"id": g["id"], "name": g.get("name"), "owner": bool(g.get("owner"))} for g in guilds]}
+    return {"ok": True, "loginState": "loggedIn", "servers": [{"id": g["id"], "name": g.get("name"), "owner": bool(g.get("owner")), "icon": g.get("icon")} for g in guilds]}
 
 
 MEMBER_PAGE = 1000

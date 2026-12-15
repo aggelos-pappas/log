@@ -543,6 +543,7 @@ class Gateway():
             "guild_id": guild_id,
             "owned": self.my_id == properties["owner_id"],
             "name": properties["name"],
+            "icon": properties.get("icon"),
             "description": properties["description"],
             "member_count": guild["member_count"],
             "channels": guild_channels,

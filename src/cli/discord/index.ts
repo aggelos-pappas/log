@@ -911,7 +911,7 @@ export const discordSendCommand: Command = {
 
 export type DirectDiscord = NonNullable<Parameters<Command["run"]>[0]["directDiscord"]>;
 export type DiscordAccount = Awaited<ReturnType<typeof findDiscordAccount>>;
-interface ServerRow { id: string; name: string | null; owner: boolean }
+interface ServerRow { id: string; name: string | null; owner: boolean; icon?: string | null }
 interface KeptChannel extends DiscordChat { server?: string | null; serverId?: string }
 
 export function matchServer(servers: readonly ServerRow[], said: string): { ok: true; server: ServerRow } | { ok: false; code: "chatNotFound" | "chatAmbiguous"; detail: string } {
@@ -986,6 +986,12 @@ export const discordServersCommand: Command = {
       const run = start.direct(start.account, { action: "servers" });
       const servers = (run.answer.servers as ServerRow[] | undefined) ?? [];
       const code = run.answer.ok ? 0 : 1;
+      if (run.answer.ok && servers.length) {
+        const { keepServerList } = await import("../../inbox/profiles/serverIcons.ts");
+        const { db } = await import("../../inbox/store/index.ts");
+        const icons = await keepServerList(db(), "discord", servers.map((s) => ({ id: String(s.id), name: s.name ?? null, icon: s.icon ?? null })));
+        run.answer.icons = icons;
+      }
       if (parsed.flags["json"]) return { code, stdout: JSON.stringify({ engine: "directApi", platform: "discord", account: start.account.accountName, ...run.answer }, null, 2) };
       if (!run.answer.ok) return { code, stdout: `log discord servers: ${start.account.accountName}: ${run.answer.code}: ${run.answer.detail ?? ""}` };
       return { code, stdout: [`log discord servers: ${start.account.accountName} is in ${servers.length} server(s)`, ...servers.map((s) => `  ${s.name ?? "(no name)"}${s.owner ? " (its owner)" : ""}`)].join("\n") };

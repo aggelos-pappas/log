@@ -59,6 +59,13 @@ export interface TwitterInboxSync {
   xchatPages?: number
   xchatConversations?: number
   legacyPages: number
+  requests?: number
+  requestMessages?: number
+  requestPages?: number
+  requestsError?: string
+  unopenedMessages?: number
+  unopenedChats?: number
+  xchatFinished?: boolean
   since?: string
   seconds: number
   maxSequenceId: string
@@ -109,6 +116,7 @@ export interface TwitterDmThread {
   unread: boolean
   openedByThem?: boolean
   youReactedOnly?: boolean
+  request?: string
   messagesLoaded: number
   conversationIds?: string[]
   boxes?: TwitterDmThread['box'][]

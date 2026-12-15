@@ -25,6 +25,14 @@ export function backfillThread(account: string, messages: readonly TwitterDmMess
   return stored;
 }
 
+const RECENT_DAYS = 30;
+const PLACEHOLDER = /^\((could not open|encrypted X Chat message)/;
+
+export function backfillInbox(account: string, answer: TwitterSessionAnswer, now: Date): number {
+  const since = now.getTime() - RECENT_DAYS * 86_400_000;
+  return (answer.conversations ?? []).reduce((n, c) => n + backfillThread(account, c.messages.filter((m) => m.time && Date.parse(m.time) >= since && !PLACEHOLDER.test(m.text)).map((m) => ({ ...m, conversationId: m.conversationId || c.conversationId })), now), 0);
+}
+
 export const DMS_USAGE = [
   "Usage: log twitter dms --account <accountName> [--limit <n>] [--waiting] [--with <handle>] [--conversation <id>] [--full] [--force] [--json]",
   "Reads the account's X direct messages on the direct-API engine (no browser; direct unless it has a proxy, rule 80). Sends nothing and marks nothing read.",
@@ -60,7 +68,7 @@ const oneLine = (text: string | null | undefined, max = 140): string => {
 const whoOf = (thread: TwitterDmThread): string => thread.name || thread.with.map((p) => (p.handle ? `@${p.handle}` : p.userId)).join(", ") || "?";
 
 function threadLine(thread: TwitterDmThread, index: number): string {
-  const flags = [thread.box === "request" ? "request" : null, thread.unread ? "unread" : null, openedNoReply(thread) ? "they opened it, no reply yet: follow up" : thread.lastFromMe ? "you sent last" : reactedOnly(thread) ? "reacted, so they opened it: follow up" : thread.youReactedOnly ? "waiting on you (you only reacted)" : "waiting on you"].filter(Boolean).join(", ");
+  const flags = [thread.box === "request" || thread.request ? "request" : null, thread.unread ? "unread" : null, openedNoReply(thread) ? "they opened it, no reply yet: follow up" : thread.lastFromMe ? "you sent last" : reactedOnly(thread) ? "reacted, so they opened it: follow up" : thread.youReactedOnly ? "waiting on you (you only reacted)" : "waiting on you"].filter(Boolean).join(", ");
   return `  ${index + 1}. ${whoOf(thread)} · ${thread.lastAt ?? "?"} · ${flags}\n     ${thread.lastFromMe ? "you" : "them"}: ${oneLine(thread.lastText) || "(no text)"}\n     conversation ${(thread.conversationIds ?? [thread.conversationId]).join(" + ")}`;
 }
 
@@ -86,6 +94,17 @@ export const twitterDmsDeps: { reindex: () => void } = {
     child.unref();
   },
 };
+
+export function requestsLine(account: string, sync: TwitterInboxSync): string | null {
+  if (sync.requestsError) return `${account}: message requests NOT read, so people in them are missing here: ${sync.requestsError}`;
+  if (sync.requests === undefined) return null;
+  return `${account}: ${sync.requests} message request${sync.requests === 1 ? "" : "s"} read (${sync.requestPages ?? 0} X Chat pages), ${sync.requestMessages ?? 0} new message${sync.requestMessages === 1 ? "" : "s"} in them${sync.xchatFinished === false ? "; X has more new events than this read took, so read again" : ""}`;
+}
+
+export function unopenedLine(account: string, sync: TwitterInboxSync): string | null {
+  if (!sync.unopenedMessages) return null;
+  return `${account}: ${sync.unopenedMessages} message${sync.unopenedMessages === 1 ? "" : "s"} in ${sync.unopenedChats} chat${sync.unopenedChats === 1 ? "" : "s"} arrived in the last 14 days but could NOT be opened, so those people wrote more than this list shows`;
+}
 
 export function syncLine(account: string, sync: TwitterInboxSync): string {
   if (sync.mode === "full") return `${account}: full inbox read in ${sync.seconds} s (${sync.xchatConversations ?? 0} X Chat conversations, ${sync.legacyPages} old DM page${sync.legacyPages === 1 ? "" : "s"}), kept from sequence ${sync.maxSequenceId}`;
@@ -225,7 +244,13 @@ export const dmsCommand: Command = {
       context.err(`${opened.account.accountName}: ${convoId ? `conversation ${convoId}` : "inbox"} read on the direct-API engine, X called directly${chatPin ? ", X Chat opened with the saved PIN" : ""}`);
       const raw = await read({ limit, ...(typeof convoId === "string" ? { conversationId: convoId } : { export: true, ...(full ? { full } : {}) }) });
       if (raw.answer.sync) context.err(syncLine(opened.account.accountName, raw.answer.sync));
+      const requestsRead = raw.answer.sync ? requestsLine(opened.account.accountName, raw.answer.sync) : null;
+      if (requestsRead) context.err(requestsRead);
+      const unopened = raw.answer.sync ? unopenedLine(opened.account.accountName, raw.answer.sync) : null;
+      if (unopened) context.err(unopened);
       if (raw.answer.ok && raw.answer.conversations) {
+        const added = backfillInbox(opened.account.accountName, raw.answer, context.now?.() ?? new Date());
+        if (added) context.err(`${opened.account.accountName}: ${added} message${added === 1 ? "" : "s"} X had that log.db didn't, added now`);
         const kept = keepForSearch(opened.account.accountName, raw.answer);
         if (kept) context.err(`${opened.account.accountName}: ${kept} conversations kept for log search${raw.answer.sync?.mode === "full" || (raw.answer.sync?.newMessages ?? 0) > 0 ? ", the index updating in the background with what changed" : ", nothing new to index"}`);
       }

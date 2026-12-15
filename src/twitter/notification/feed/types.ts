@@ -17,6 +17,13 @@ export const ENGAGER_KINDS = ['like', 'repost'] as const satisfies readonly Noti
 
 export type EngagerKind = (typeof ENGAGER_KINDS)[number]
 
+export interface NotificationMedia {
+  type: 'photo' | 'video' | 'animated_gif' | string
+  url: string
+  width?: number | null
+  height?: number | null
+}
+
 export interface TwitterNotification {
   key: string
   kind: NotificationKind
@@ -29,8 +36,11 @@ export interface TwitterNotification {
   followers?: number | null
   bio?: string | null
   pictureUrl?: string | null
+  verified?: boolean | null
   postId?: string | null
   postText?: string | null
+  postMedia?: NotificationMedia[]
+  postReplyTo?: string | null
   postUrl?: string | null
   tweetId?: string
   tweetUrl?: string | null

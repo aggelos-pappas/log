@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import base64
+import hashlib
+import hmac
 import json
 import struct
 
@@ -119,6 +121,42 @@ def key_version_of(encoded: str) -> str | None:
     except (ValueError, struct.error, IndexError):
         return None
     return None
+
+
+MESSAGE_KEY_SALT = b'xchat-message-key'
+ATTACHMENT_KEY_SALT = b'xchat-attachment-key'
+
+
+def contents_version_of(encoded: str) -> int:
+    try:
+        data = base64.b64decode(encoded)
+        detail = _struct_at(data, 0).get(7)
+        if not detail or detail[0] != 12:
+            return 0
+        created = _struct_at(data, detail[1]).get(1)
+        if not created or created[0] != 12:
+            return 0
+        found = _struct_at(data, created[1]).get(112)
+        return struct.unpack('>h', data[found[1]:found[1] + 2])[0] if found and found[0] == 6 else 0
+    except (ValueError, struct.error, IndexError):
+        return 0
+
+
+def message_id_of(encoded: str) -> str | None:
+    return _as_text(_read_fields(base64.b64decode(encoded)).get(2))
+
+
+def derived_key(secret: bytes, salt: bytes, info: str) -> bytes:
+    extracted = hmac.new(salt, secret, hashlib.sha256).digest()
+    return hmac.new(extracted, info.encode('utf-8') + b'\x01', hashlib.sha256).digest()
+
+
+def message_key(conversation_key: bytes, sender_id: str, message_id: str) -> bytes:
+    return derived_key(conversation_key, MESSAGE_KEY_SALT, f'{int(sender_id)}:{message_id}')
+
+
+def attachment_key(conversation_key: bytes, sender_id: str, message_id: str, attachment_id: str) -> bytes:
+    return derived_key(message_key(conversation_key, sender_id, message_id), ATTACHMENT_KEY_SALT, attachment_id)
 
 
 EVENT_KINDS = {1: 'messageCreate', 3: 'conversationKeyChange', 4: 'groupChange', 5: 'messageFailure', 6: 'messageTyping', 7: 'messageDelete', 8: 'conversationDelete', 9: 'conversationMetadataChange', 10: 'grokSearchResponse', 12: 'markConversationRead', 13: 'markConversationUnread', 14: 'memberAccountDelete'}
@@ -296,7 +334,17 @@ def message_of(decrypted: dict) -> dict:
         said = content.get('text') or ''
         shared = [a for a in (attachment_text(x) for x in content.get('attachments') or []) if a and a not in said]
         out['text'] = ' '.join([said, *shared]).strip()
-        media = [m for m in (media_of(x) for x in content.get('attachments') or []) if m]
+        sealed = bool(raw) and contents_version_of(raw) >= 1
+        message_id = message_id_of(raw) if sealed else None
+        media = []
+        for index, attachment in enumerate(content.get('attachments') or []):
+            found = media_of(attachment)
+            if not found:
+                continue
+            if sealed:
+                own = (attachment.get('media') or {}).get('attachment_id')
+                found['sealed'] = [out['sender_id'], message_id, own if own is not None else message_id if index == 0 else f'{message_id}#{index}']
+            media.append(found)
         if media:
             out['media'] = media
             out['key_version'] = str(event.get('key_version') or head.get('key_version') or '') or None

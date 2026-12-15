@@ -17,8 +17,9 @@ calls = []
 
 class FakeClient:
     _base_headers = {}
-    def __init__(self, updates):
+    def __init__(self, updates, requests=None):
         self.updates = updates
+        self.requests = requests or {}
         self._xchat_items = None
     async def get(self, url, params=None, headers=None):
         calls.append("legacy")
@@ -31,15 +32,22 @@ class FakeClient:
         return {"7:100": [{"event_id": "10", "sender_id": "100", "time_ms": 1000, "text": "yo lad", "type": "Message"}]}
     async def get_xchat_conversations(self):
         return [{"conversation_id": "7:100", "participant_ids": ["7"], "handles": {"7": "seven"}, "last_sender_id": "100", "last_time_ms": 1000}]
-    async def get_xchat_updates(self, since):
+    async def get_xchat_message_requests(self, known=None):
+        calls.append("requests")
+        return {"requests": self.requests, "finished": True, "pages": 1}
+    async def get_xchat_updates(self, since, max_pages=10):
         calls.append(("updates", since))
         return {"events": self.updates, "max_sequence_id": "11" if self.updates else since, "pages": 1, "finished": True}
     async def open_xchat_events(self, events, ids):
         calls.append(("open", ids))
+        if ids == ["9:100"]:
+            return {"messages": {"9:100": [{"event_id": "21", "sender_id": "9", "time_ms": 7000, "text": "can we talk", "type": "Message"}]}, "conversations": {}}
         return {"messages": {"7:100": [{"event_id": "11", "sender_id": "7", "time_ms": 2000, "text": "sounds good", "type": "Message"}]}, "conversations": {}}
 
 def fake_decode(e):
     n = e[1:]
+    if n == "21":
+        return {"event_id": n, "sender_id": "9", "conversation_id": "9:100", "time_ms": 7000}
     return {"event_id": n, "sender_id": "7", "conversation_id": "7:100", "time_ms": 2000}
 
 import twikit.xchat
@@ -78,6 +86,9 @@ async def main():
     marked["xchat"]["7:100"]["lastMs"], marked["xchat"]["7:100"]["lastSender"] = 6000, "7"
     out["unstoredRead"] = inboxSync.xchat_threads(marked, ME, True)[0]
     out["groupRoutes"] = [engine.is_xchat_id(c) for c in ("g2004865989830476207", "7:100", "1234-5678")]
+    calls.clear()
+    out["asked"] = await engine.synced_inbox(FakeClient([], {"9:100": {"type": "YouMayKnow", "events": ["e21"]}}), cookies, spec, 20, True)
+    out["askedCalls"] = list(calls)
 
 asyncio.run(main())
 print(json.dumps(out, default=str))
@@ -91,18 +102,18 @@ describe("log twitter dms syncs the inbox the way X's app does: everything once,
   test("the first read pulls the whole inbox once and keeps it, with the newest sequence id", () => {
     expect(run.status).toBe(0);
     expect(out.full.sync).toMatchObject({ mode: "full", maxSequenceId: "10" });
-    expect(out.fullCalls).toEqual(["unlock", "inboxPages", "legacy"]);
+    expect(out.fullCalls).toEqual(["unlock", "inboxPages", "legacy", "requests"]);
     expect(out.full.threads[0]).toMatchObject({ conversationId: "7:100", lastText: "yo lad", lastFromMe: true, with: [{ userId: "7", handle: "seven" }] });
   });
 
   test("with nothing new it is one updates call from the newest held, no PIN unlock and no inbox pages", () => {
-    expect(out.quietCalls).toEqual([["updates", "10"], "legacy"]);
+    expect(out.quietCalls).toEqual([["updates", "10"], "legacy", "requests"]);
     expect(out.quiet.sync).toMatchObject({ mode: "delta", newEvents: 0 });
     expect(out.quiet.threads[0].lastText).toBe("yo lad");
   });
 
   test("a new message unlocks once, opens only its conversation, and moves the sequence id on", () => {
-    expect(out.freshCalls).toEqual([["updates", "10"], "legacy", "unlock", ["open", ["7:100"]]]);
+    expect(out.freshCalls).toEqual([["updates", "10"], "legacy", "unlock", ["open", ["7:100"]], "requests"]);
     expect(out.fresh.sync).toMatchObject({ mode: "delta", newEvents: 1, newMessages: 1, maxSequenceId: "11" });
     expect(out.fresh.threads[0]).toMatchObject({ lastText: "sounds good", lastFromMe: false, unread: true });
     expect(out.fresh.conversations[0].messages.map((m: { text: string }) => m.text)).toEqual(["yo lad", "sounds good"]);
@@ -131,5 +142,11 @@ describe("log twitter dms syncs the inbox the way X's app does: everything once,
   test("one person's chat shows every message the store holds, even when X answers with only the newest", () => {
     expect(out.oneChat.fromStore).toBe(4);
     expect(out.oneChat.messages.map((m: { text: string; from: string | null }) => [m.text, m.from])).toEqual([["yo lad", null], ["sounds good", "seven"], ["you there", "seven"], ["on it", null]]);
+  });
+
+  test("a message request from someone new is opened and listed as a request", () => {
+    expect(out.askedCalls).toContainEqual(["open", ["9:100"]]);
+    expect(out.asked.sync).toMatchObject({ requests: 1, requestMessages: 1 });
+    expect(out.asked.threads.find((t: { conversationId: string }) => t.conversationId === "9:100")).toMatchObject({ lastText: "can we talk", lastFromMe: false, request: "YouMayKnow" });
   });
 });

@@ -4,6 +4,7 @@ import asyncio
 import contextvars
 import json
 import os
+import random
 import re
 import sys
 import time
@@ -316,8 +317,6 @@ def xchat_imports_of(code: str, url: str) -> list[str]:
 
 
 async def save_xchat_build(client: Any, folder: Path, spacing: tuple[float, float]) -> dict[str, Any]:
-    import random
-
     headers = {"Referer": "https://x.com/", "Origin": "https://x.com", "User-Agent": client._user_agent}
     out = folder / "xchat"
     out.mkdir(parents=True, exist_ok=True)
@@ -383,7 +382,6 @@ def last_call_path(account: str) -> Path:
 
 
 def spacing_wait(account: str, now: float | None = None, draw: Any = None, action: str | None = None) -> float:
-    import random
     from logDb import engineStore
 
     try:
@@ -572,7 +570,6 @@ async def upload_dm_media(client: Any, path: str) -> str:
 
 
 def typing_seconds(text: str) -> float:
-    import random
     return random.uniform(min(12.0, 1.5 + len(text) / 9), min(20.0, 3.0 + len(text) / 6))
 
 
@@ -779,23 +776,41 @@ async def xchat_threads(client: Any, me: str, opened: dict[str, list[dict[str, A
     return out
 
 
-async def legacy_pool(client: Any, limit: int, max_pages: int = 8) -> tuple[dict[str, Any], Any, int]:
+REQUEST_BOXES = ("untrusted", "untrusted_low_quality")
+
+
+def reached_held(state: dict[str, Any], held: dict[str, Any], box: str) -> bool:
+    for cid, c in (state.get("conversations") or {}).items():
+        if (c.get("trusted") is False) != (box in REQUEST_BOXES):
+            continue
+        old = held.get(cid)
+        if old is not None and id_key(c.get("sort_timestamp")) <= id_key(old.get("sort_timestamp")):
+            return True
+    return False
+
+
+async def legacy_pool(client: Any, limit: int, max_pages: int = 8, held: dict[str, Any] | None = None) -> tuple[dict[str, Any], Any, int]:
     data, response = await client.get(DM_INBOX, params=INBOX_PARAMS, headers=client._base_headers)
     state = (data or {}).get("inbox_initial_state") or {}
     pool: dict[str, Any] = {"conversations": {}, "users": {}, "messages": [], "boxes": {}}
     merge_state(pool, state, None)
     timelines = state.get("inbox_timelines") or {}
     pages = 1
-    for box, label in (("trusted", "inbox"), ("untrusted", "request")):
+    for box, label in (("trusted", "inbox"), *((name, "request") for name in REQUEST_BOXES)):
         timeline = timelines.get(box) or {}
         cursor = timeline.get("min_entry_id")
-        while timeline.get("status") == "HAS_MORE" and cursor and len(pool["conversations"]) < limit and pages < max_pages:
+        box_pages, page = 1, state
+        while timeline.get("status") == "HAS_MORE" and cursor and box_pages < max_pages and sum(1 for b in pool["boxes"].values() if b == label) < limit:
+            if held is not None and reached_held(page, held, box):
+                break
             await asyncio.sleep(1.5)
-            page, _ = await client.get(DM_TIMELINE.format(box), params={**INBOX_PARAMS, "max_id": cursor}, headers=client._base_headers)
-            timeline = (page or {}).get("inbox_timeline") or {}
+            answer, _ = await client.get(DM_TIMELINE.format(box), params={**INBOX_PARAMS, "max_id": cursor}, headers=client._base_headers)
+            timeline = (answer or {}).get("inbox_timeline") or {}
+            page = timeline
             added = merge_state(pool, timeline, label)
             cursor = timeline.get("min_entry_id")
             pages += 1
+            box_pages += 1
             if not added:
                 break
     return pool, response, pages
@@ -807,6 +822,40 @@ def is_xchat_id(conversation_id: str) -> bool:
 
 REOPEN_PER_SYNC = 3
 REOPEN_AGAIN_MS = 24 * 3600 * 1000
+OPENER = "messageKeys1"
+UNOPENED_DAYS = 14
+
+
+async def reopen_kept(client: Any, spec: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
+    from twitterApi import inboxSync
+
+    due = {cid: [m for m in conv["messages"] if m.get("text") is None and m.get("error") and m.get("original_b64") and m.get("opener") != OPENER] for cid, conv in state["xchat"].items()}
+    due = {cid: messages for cid, messages in due.items() if messages}
+    if not due:
+        return {"opened": 0, "conversations": []}
+    if getattr(client, "_xchat", None) is None:
+        await xchat_read_keys(client, spec)
+    got = await client.open_xchat_events([m["original_b64"] for messages in due.values() for m in messages], list(due))
+    opened = 0
+    for cid, messages in due.items():
+        for m in messages:
+            m["opener"] = OPENER
+        conv = state["xchat"][cid]
+        said = [m for m in got["messages"].get(cid) or [] if m.get("text") is not None]
+        inboxSync.add_messages(conv, said)
+        opened += len(said)
+        for m in said:
+            inboxSync.mark_last(conv, m.get("time_ms"), m.get("sender_id"))
+    return {"opened": opened, "conversations": list(due)}
+
+
+def unopened_in(state: dict[str, Any], me: str) -> dict[str, int]:
+    from twitterApi import inboxSync
+
+    since = (time.time() - UNOPENED_DAYS * 86400) * 1000
+    missed = {cid: sum(1 for m in conv["messages"] if m.get("text") is None and m.get("error") and inboxSync.shown(m) and str(m.get("sender_id")) != me and int(m.get("time_ms") or 0) >= since) for cid, conv in state["xchat"].items()}
+    missed = {cid: n for cid, n in missed.items() if n}
+    return {"unopenedMessages": sum(missed.values()), "unopenedChats": len(missed)}
 
 
 async def reopen_unopened(client: Any, spec: dict[str, Any], state: dict[str, Any], unlocked: bool) -> dict[str, Any]:
@@ -840,6 +889,38 @@ async def reopen_unopened(client: Any, spec: dict[str, Any], state: dict[str, An
     return out
 
 
+async def read_requests(client: Any, spec: dict[str, Any], state: dict[str, Any], me: str, full: bool) -> dict[str, Any]:
+    from twikit.xchat import decode_event
+    from twitterApi import inboxSync
+
+    try:
+        answer = await client.get_xchat_message_requests(None if full else set(state["xchat"]))
+        requests = answer["requests"]
+        held = {cid: {str(m.get("event_id")) for m in conv["messages"] if m.get("text") is not None} for cid, conv in state["xchat"].items()}
+        fresh, events, heads = [], [], []
+        for cid, request in requests.items():
+            decoded = [decode_event(e) for e in request["events"]]
+            if cid in held and all(str(h.get("event_id")) in held[cid] for h in decoded if h.get("time_ms") is not None):
+                continue
+            fresh.append(cid)
+            events += request["events"]
+            heads += decoded
+        added = 0
+        if fresh:
+            opened, details = {}, {}
+            if spec.get("pinPath"):
+                await xchat_read_keys(client, spec)
+                got = await client.open_xchat_events(events, fresh)
+                opened, details = got["messages"], got["conversations"]
+            added = inboxSync.merge_xchat(state, me, heads, opened, details, bool(spec.get("pinPath")))
+        inboxSync.mark_requests(state, requests, answer["finished"])
+        return {"requests": len(requests), "requestMessages": added, "requestPages": answer["pages"], "touched": fresh}
+    except Exception as e:
+        if not network_only(str(e)):
+            raise
+        return {"requestsError": str(e)[:200], "touched": []}
+
+
 def sync_path(spec: dict[str, Any]) -> Path:
     return state_dir(str(spec["account"])) / "inboxSync.json"
 
@@ -871,7 +952,7 @@ async def synced_inbox(client: Any, cookies: dict[str, str], spec: dict[str, Any
     else:
         state = held
         since = str(held["maxSequenceId"])
-        updates, (pool, response, pages) = await asyncio.gather(client.get_xchat_updates(state["maxSequenceId"]), legacy_pool(client, limit, max_pages=1))
+        updates, (pool, response, pages) = await asyncio.gather(client.get_xchat_updates(state["maxSequenceId"], max_pages=40), legacy_pool(client, limit, held=dict(state["legacy"]["conversations"])))
         heads = [decode_event(e) for e in updates["events"]]
         opened, details = {}, {}
         if updates["events"] and decrypted:
@@ -888,11 +969,20 @@ async def synced_inbox(client: Any, cookies: dict[str, str], spec: dict[str, Any
         pool_messages = pool.get("messages") or []
         pool_items = pool_messages.values() if isinstance(pool_messages, dict) else pool_messages
         touched |= {str(c) for c in (pool.get("conversations") or {})} | {str(m.get("conversation_id")) for m in pool_items if isinstance(m, dict) and m.get("conversation_id")}
-        sync = {"mode": "delta", "newEvents": len(updates["events"]), "newMessages": added, "xchatPages": updates["pages"], "legacyPages": pages, "since": since}
+        sync = {"mode": "delta", "newEvents": len(updates["events"]), "newMessages": added, "xchatPages": updates["pages"], "xchatFinished": updates["finished"], "legacyPages": pages, "since": since}
         if decrypted:
             repaired = await reopen_unopened(client, spec, state, bool(updates["events"]))
             touched |= set(repaired["conversations"])
             sync["reopened"] = repaired["opened"]
+    asked = await read_requests(client, spec, state, me, held is None)
+    touched = None if touched is None else touched | set(asked.pop("touched"))
+    asked.pop("touched", None)
+    sync.update(asked)
+    if decrypted:
+        kept_open = await reopen_kept(client, spec, state)
+        touched = None if touched is None else touched | set(kept_open["conversations"])
+        sync["reopened"] = int(sync.get("reopened") or 0) + kept_open["opened"]
+    sync.update(unopened_in(state, me))
     from datetime import datetime, timezone
 
     state["syncedAt"] = datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
@@ -1035,7 +1125,7 @@ async def save_xchat_media(client: Any, spec: dict[str, Any], conversation_id: s
                 attachment["error"] = "no key version on its message"
                 continue
             try:
-                data = await client.get_xchat_media(conversation_id, attachment["media_hash_key"], m["key_version"])
+                data = await client.get_xchat_media(conversation_id, attachment["media_hash_key"], m["key_version"], **({"sealed": attachment["sealed"]} if attachment.get("sealed") else {}))
             except Exception as e:
                 attachment["error"] = str(e)[:160]
                 continue
@@ -1282,7 +1372,6 @@ async def notifications(client: Any, cookies: dict[str, str], spec: dict[str, An
         return await client.get_notifications_page("All", PAGE_SIZE, cursor)
 
     async def pace() -> None:
-        import random
         await asyncio.sleep(random.uniform(*READ_SPACING_SECONDS))
         if governor is not None:
             governor.before_request(is_mutation=False, quiet=True)
@@ -1331,7 +1420,6 @@ async def post_engagers(client: Any, cookies: dict[str, str], spec: dict[str, An
         return await read(post_id, ENGAGER_PAGE_SIZE, cursor)
 
     async def pace() -> None:
-        import random
         await asyncio.sleep(random.uniform(*READ_SPACING_SECONDS))
         if governor is not None:
             governor.before_request(is_mutation=False, quiet=True)
@@ -1382,7 +1470,6 @@ async def handle_of(client: Any, user_id: str, handles: dict[str, str | None]) -
 
 
 async def web_client(client: Any, spec: dict[str, Any]) -> dict[str, Any]:
-    import random
     from datetime import datetime, timezone
 
     folder = state_dir(str(spec["account"])) / "webClient" / datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
@@ -1495,8 +1582,6 @@ def tick(beat: dict[str, float] | None, name: str) -> None:
 
 
 async def badge_poll(client: Any, cookies: dict[str, str], spec: dict[str, Any], governor: Any, every: float = BADGE_POLL_SECONDS, beat: dict[str, float] | None = None) -> str | None:
-    import random
-
     account = str(spec["account"])
     last: dict[str, Any] | None = None
     while True:
