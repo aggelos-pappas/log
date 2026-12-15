@@ -148,7 +148,8 @@ export class Tab {
       if (first) return first;
       await Bun.sleep(120);
     }
-    throw new Error("mcpApps: the page has no app frame running");
+    const page = await this.evaluate<string>("location.href + ' answered: ' + (document.body?.innerText ?? '').slice(0, 200)").catch((error) => String(error));
+    throw new Error(`mcpApps: the page has no app frame running: ${page}`);
   }
 
   async within<T>(expression: string): Promise<T> {
