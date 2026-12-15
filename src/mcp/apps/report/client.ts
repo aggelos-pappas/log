@@ -153,8 +153,7 @@ export async function runReportCards(input: unknown, ui: boolean, given: Partial
   if (!blocks.length) return refused("reportFieldInvalid", ["report: send data or blocks"]);
   const built = reportCards({ ...head, blocks }, platform);
   const drawn = await runKitCards({ title: built.title, cards: built.cards }, ui);
-  const text = reportText({ ...head, blocks });
-  if (!drawn._meta) return { content: [{ type: "text", text }], structuredContent: { ...head, shown: false, rows: rowCounts(data) } };
+  if (!drawn._meta) return runReport(input, ui, given, host);
   return { content: [{ type: "text", text: `The view "${spec.title}" is shown to the person as log's cards. It already carries the data, so reply with what it means in a sentence or two, not the numbers again.` }], structuredContent: { ...head, shown: true, rows: rowCounts(data) }, _meta: drawn._meta };
 }
 
