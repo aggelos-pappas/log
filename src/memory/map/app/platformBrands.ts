@@ -1,5 +1,5 @@
 import { faLinkedinIn, faSlack } from "@fortawesome/free-brands-svg-icons";
-import { siDiscord, siFacebook, siFiverr, siInstagram, siReddit, siTelegram, siTiktok, siX, siYoutube } from "simple-icons";
+import { siDiscord, siFacebook, siFiverr, siGmail, siInstagram, siReddit, siTelegram, siTiktok, siX, siYoutube } from "simple-icons";
 import { PLATFORMS, PLATFORM_LABELS, type Platform } from "../../../cli/runner/helpers/platforms.ts";
 
 export interface BrandIcon {
@@ -33,6 +33,7 @@ const brands: Readonly<Record<Platform, Omit<PlatformBrand, "platform" | "label"
   youtube: { background: "#FF0000", glow: "rgba(255,0,0,.35)", icon: simple(siYoutube) },
   fiverr: { background: "#1DBF73", glow: "rgba(29,191,115,.35)", icon: simple(siFiverr) },
   telegram: { background: "#26A5E4", glow: "rgba(38,165,228,.35)", icon: simple(siTelegram) },
+  gmail: { background: "#EA4335", glow: "rgba(234,67,53,.35)", icon: simple(siGmail) },
 };
 
 export const PLATFORM_BRANDS: readonly PlatformBrand[] = PLATFORMS.map((platform) => ({ platform, label: PLATFORM_LABELS[platform], ...brands[platform] }));
