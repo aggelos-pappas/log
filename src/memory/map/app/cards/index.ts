@@ -3,6 +3,7 @@ import { renderTwitterLike, twitterLikeCss } from "./twitterLike.ts";
 import { chatMessageCss, renderChatMessage } from "./chatMessage.ts";
 import { personContextCss, renderPersonContext } from "./personContext.ts";
 import { linkEmbedCss } from "./linkEmbed.ts";
+import { miniProfileCss } from "./miniProfile.ts";
 import { glassCss } from "../../../../mcp/apps/widgetKit/glass.ts";
 import type { Platform } from "../../../../cli/runner/helpers/platforms.ts";
 
@@ -13,6 +14,7 @@ ${twitterLikeCss}
 ${chatMessageCss}
 ${personContextCss}
 ${linkEmbedCss}
+${miniProfileCss}
 ${glassCss({ avatar: ".likePicture, .xPostPicture, .chatPicture, .chatBadge, .personSpeakerPicture, .personRoomIcon, .personRoomFace", dark: [`html[data-kit-theme="dark"] body`] })}`;
 
 async function fetchCards(url: string): Promise<MapCard[]> {

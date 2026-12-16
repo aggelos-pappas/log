@@ -99,6 +99,17 @@ function cardsApi(): Plugin {
           response.end(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }));
         }
       });
+      server.middlewares.use("/api/cards/person", async (request, response) => {
+        const query = new URL(request.url ?? "", "http://map").searchParams;
+        response.setHeader("content-type", "application/json");
+        try {
+          const { personContextFor } = await server.ssrLoadModule(personServerPath);
+          response.end(JSON.stringify({ card: personContextFor((query.get("platform") ?? "twitter") as unknown, query.get("handle") ?? "") }));
+        } catch (error) {
+          response.statusCode = 500;
+          response.end(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }));
+        }
+      });
       server.middlewares.use("/api/x/link", async (request, response) => {
         response.setHeader("content-type", "application/json");
         try {

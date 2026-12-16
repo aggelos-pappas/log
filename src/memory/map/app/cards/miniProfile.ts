@@ -1,0 +1,141 @@
+import { cssUrl } from "./imageUrl.ts";
+import type { CardPerson, PersonContextCard } from "./types.ts";
+
+export const miniProfileCss = `.miniProfile{position:fixed;z-index:50;width:300px;box-sizing:border-box;padding:14px 16px 15px;border-radius:20px;background:rgba(22,22,26,.92);box-shadow:0 18px 50px rgba(0,0,0,.5),inset 0 0 0 .75px rgba(255,255,255,.14);color:#fff;font-family:"Satoshi",sans-serif;opacity:0;transform:translateY(6px);transition:opacity .14s ease,transform .14s ease;pointer-events:none}
+.miniProfile[data-open="true"]{opacity:1;transform:translateY(0);pointer-events:auto}
+.miniHead{display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:12px;align-items:center}
+.miniPicture{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.14) center/cover no-repeat;display:grid;place-items:center;font-size:18px;font-weight:700;color:rgba(255,255,255,.8)}
+.miniNames{min-width:0}
+.miniName{display:flex;align-items:center;gap:4px;font-size:16px;font-weight:700;line-height:20px}
+.miniNameText{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.miniVerified{flex:none;width:15px;height:15px;fill:#1D9BF0}
+.miniHandle{font-size:13px;font-weight:500;line-height:17px;color:rgba(235,235,245,.6);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.miniMeta{margin-top:10px;font-size:13px;font-weight:600;line-height:17px;color:rgba(235,235,245,.7)}
+.miniMeta b{color:#fff}
+.miniFact{margin-top:10px;padding:8px 11px;border-radius:12px;background:rgba(255,255,255,.06);box-shadow:inset 0 0 0 .75px rgba(255,255,255,.12)}
+.miniFactLabel{font-size:11px;font-weight:700;line-height:15px;color:rgba(235,235,245,.55)}
+.miniFactValue{margin-top:1px;font-size:14px;font-weight:500;line-height:19px;overflow-wrap:anywhere}
+.miniSaid{margin-top:10px;font-size:14px;font-weight:500;line-height:19px;color:rgba(255,255,255,.82);overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}`;
+
+const verifiedPath = "M20.396 11c-.018-.646-.215-1.275-.57-1.816-.354-.54-.852-.972-1.438-1.246.223-.607.27-1.264.14-1.897-.131-.634-.437-1.218-.882-1.687-.47-.445-1.053-.75-1.687-.882-.633-.13-1.29-.083-1.897.14-.273-.587-.704-1.086-1.245-1.44S11.647 1.62 11 1.604c-.646.017-1.273.213-1.813.568s-.969.854-1.24 1.44c-.608-.223-1.267-.272-1.902-.14-.635.13-1.22.436-1.69.882-.445.47-.749 1.055-.878 1.688-.13.633-.08 1.29.144 1.896-.587.274-1.087.705-1.443 1.245-.356.54-.555 1.17-.574 1.817.02.647.218 1.276.574 1.817.356.54.856.972 1.443 1.245-.224.606-.274 1.263-.144 1.896.13.634.433 1.218.877 1.688.47.443 1.054.747 1.687.878.633.132 1.29.084 1.897-.136.274.586.705 1.084 1.246 1.439.54.354 1.17.551 1.816.569.647-.016 1.276-.213 1.817-.567s.972-.854 1.245-1.44c.604.239 1.266.296 1.903.164.636-.132 1.22-.447 1.68-.907.46-.46.776-1.044.908-1.681s.075-1.299-.165-1.903c.586-.274 1.084-.705 1.439-1.246.354-.54.551-1.17.569-1.816zM9.662 14.85l-3.429-3.428 1.293-1.302 2.072 2.072 4.4-4.794 1.347 1.246z";
+
+const compact = new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 });
+const cache = new Map<string, Promise<PersonContextCard | null>>();
+
+function loadContext(platform: string, handle: string): Promise<PersonContextCard | null> {
+  const key = `${platform}:${handle}`;
+  const kept = cache.get(key);
+  if (kept) return kept;
+  const pending = fetch(`/api/cards/person?platform=${encodeURIComponent(platform)}&handle=${encodeURIComponent(handle)}`)
+    .then((answer) => (answer.ok ? (answer.json() as Promise<{ card?: PersonContextCard | null }>) : null))
+    .then((body) => body?.card ?? null)
+    .catch(() => null);
+  cache.set(key, pending);
+  return pending;
+}
+
+function part(tag: string, className: string, text?: string): HTMLElement {
+  const element = document.createElement(tag);
+  element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
+}
+
+function metaOf(person: CardPerson, context: PersonContextCard | null): string {
+  const bits: string[] = [];
+  if (typeof person.followers === "number") bits.push(`${compact.format(person.followers)} followers`);
+  if (person.followsYou) bits.push("follows you");
+  if (context?.how) bits.push(context.how);
+  return bits.join(" · ");
+}
+
+let popover: HTMLElement | null = null;
+let overPopover = false;
+let hideTimer = 0;
+
+function ensurePopover(): HTMLElement {
+  if (popover) return popover;
+  popover = part("div", "miniProfile");
+  popover.addEventListener("pointerenter", () => {
+    overPopover = true;
+    window.clearTimeout(hideTimer);
+  });
+  popover.addEventListener("pointerleave", () => {
+    overPopover = false;
+    scheduleHide();
+  });
+  document.body.append(popover);
+  return popover;
+}
+
+function scheduleHide(): void {
+  window.clearTimeout(hideTimer);
+  hideTimer = window.setTimeout(() => {
+    if (!overPopover && popover) popover.dataset.open = "false";
+  }, 140);
+}
+
+function place(anchor: HTMLElement): void {
+  if (!popover) return;
+  const rect = anchor.getBoundingClientRect();
+  const width = 300;
+  const left = Math.max(12, Math.min(window.innerWidth - width - 12, rect.left - 8));
+  popover.style.left = `${left}px`;
+  const height = popover.offsetHeight || 150;
+  const below = rect.bottom + 10;
+  popover.style.top = below + height < window.innerHeight - 12 ? `${below}px` : `${Math.max(12, rect.top - height - 10)}px`;
+}
+
+function fill(person: CardPerson, context: PersonContextCard | null): void {
+  const node = ensurePopover();
+  const head = part("div", "miniHead");
+  const picture = part("div", "miniPicture", person.pictureUrl || context?.person.pictureUrl ? "" : (person.name ?? person.handle ?? "?").slice(0, 1).toUpperCase());
+  const pictureUrl = person.pictureUrl ?? context?.person.pictureUrl;
+  if (pictureUrl) picture.style.backgroundImage = cssUrl(pictureUrl);
+  const names = part("div", "miniNames");
+  const nameRow = part("div", "miniName");
+  nameRow.append(part("span", "miniNameText", person.name ?? person.handle ?? "Someone"));
+  if (person.verified || context?.person) {
+    if (person.verified) {
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 24 24");
+      svg.setAttribute("class", "miniVerified");
+      svg.setAttribute("aria-hidden", "true");
+      const shape = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      shape.setAttribute("d", verifiedPath);
+      svg.append(shape);
+      nameRow.append(svg);
+    }
+  }
+  names.append(nameRow);
+  if (person.handle) names.append(part("div", "miniHandle", `@${person.handle}`));
+  head.append(picture, names);
+  node.replaceChildren(head);
+  const meta = metaOf(person, context);
+  if (meta) node.append(part("div", "miniMeta", meta));
+  const fact = context?.facts[0];
+  if (fact) {
+    const box = part("div", "miniFact");
+    box.append(part("div", "miniFactLabel", fact.label), part("div", "miniFactValue", fact.value));
+    node.append(box);
+  } else if (context?.said) {
+    node.append(part("div", "miniSaid", context.said.text));
+  }
+}
+
+export function attachMiniProfile(anchor: HTMLElement, person: CardPerson, platform: string): void {
+  if (!person.handle) return;
+  anchor.addEventListener("pointerenter", () => {
+    window.clearTimeout(hideTimer);
+    fill(person, null);
+    const node = ensurePopover();
+    node.dataset.open = "true";
+    place(anchor);
+    void loadContext(platform, person.handle!).then((context) => {
+      if (node.dataset.open !== "true") return;
+      fill(person, context);
+      place(anchor);
+    });
+  });
+  anchor.addEventListener("pointerleave", scheduleHide);
+}

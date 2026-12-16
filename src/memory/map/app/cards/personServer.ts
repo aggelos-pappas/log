@@ -76,6 +76,33 @@ function recentSenders(platform: Platform, limit: number): SenderRow[] {
     .all(platform, limit) as SenderRow[];
 }
 
+type PersonCard = Extract<ReturnType<typeof cardFor>, { ok: true }>["card"];
+
+function contextOf(platform: Platform, card: PersonCard, userId: string, handle: string | null, lastMs: number, ownerPictureUrl: string | null, ownerId: string | null): PersonContextCard {
+  const name = card.name ?? card.identities.find((identity) => identity.platform === platform)?.name ?? handle ?? "Someone";
+  const here = card.perPlatform.find((stats) => stats.platform === platform);
+  const how = here ? [`${here.theirs} from them`, `${here.ours} from you`, here.groups ? `${here.groups} group${here.groups === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ") : null;
+  const said = [...card.last].reverse().find((line) => !line.fromOwner && line.platform === platform && line.text.trim());
+  return {
+    type: "personContext",
+    platform,
+    id: `${platform}:${userId || handle || name}`,
+    at: lastMs ? new Date(lastMs).toISOString() : null,
+    person: { name, handle, pictureUrl: userId ? pictureOf(platform, userId) : null, waitingOnYou: card.waitingOn === "owner" },
+    ownerPictureUrl,
+    how,
+    facts: card.facts.slice(0, factLimit).map((fact) => ({ label: FACT_TITLES[fact.slot]?.(name) ?? fact.slot, value: cut(fact.quote || fact.text, 160), by: ownerSlots.has(fact.slot) ? "owner" : "them" })),
+    said: said ? { text: cut(said.text, saidLimit), at: said.at } : null,
+    rooms: card.chats
+      .filter((chat) => chat.platform === platform && !chat.oneToOne && chat.name)
+      .slice(0, roomLimit)
+      .map((chat) => {
+        const server = serverOf(chat.chatId);
+        return { name: chat.name!.replace(/^#/, ""), server: server.name, serverIconUrl: server.iconUrl, others: chat.others, members: server.name ? [] : membersOf(platform, chat.chatId, [ownerId, userId]) };
+      }),
+  };
+}
+
 export function personContextCards(platform: Platform, limit: number): PersonContextCard[] {
   const handle = database();
   refreshServerIcons();
@@ -86,29 +113,16 @@ export function personContextCards(platform: Platform, limit: number): PersonCon
     if (cards.length >= limit) break;
     const found = cardFor(handle, `${platform}:${sender.handle ?? sender.userId}`);
     if (!found.ok) continue;
-    const card = found.card;
-    const name = card.name ?? card.identities.find((identity) => identity.platform === platform)?.name ?? sender.handle ?? "Someone";
-    const here = card.perPlatform.find((stats) => stats.platform === platform);
-    const how = here ? [`${here.theirs} from them`, `${here.ours} from you`, here.groups ? `${here.groups} group${here.groups === 1 ? "" : "s"}` : ""].filter(Boolean).join(" · ") : null;
-    const said = [...card.last].reverse().find((line) => !line.fromOwner && line.platform === platform && line.text.trim());
-    cards.push({
-      type: "personContext",
-      platform,
-      id: `${platform}:${sender.userId}`,
-      at: sender.lastMs ? new Date(sender.lastMs).toISOString() : null,
-      person: { name, handle: sender.handle, pictureUrl: pictureOf(platform, sender.userId), waitingOnYou: card.waitingOn === "owner" },
-      ownerPictureUrl,
-      how,
-      facts: card.facts.slice(0, factLimit).map((fact) => ({ label: FACT_TITLES[fact.slot]?.(name) ?? fact.slot, value: cut(fact.quote || fact.text, 160), by: ownerSlots.has(fact.slot) ? "owner" : "them" })),
-      said: said ? { text: cut(said.text, saidLimit), at: said.at } : null,
-      rooms: card.chats
-        .filter((chat) => chat.platform === platform && !chat.oneToOne && chat.name)
-        .slice(0, roomLimit)
-        .map((chat) => {
-          const server = serverOf(chat.chatId);
-          return { name: chat.name!.replace(/^#/, ""), server: server.name, serverIconUrl: server.iconUrl, others: chat.others, members: server.name ? [] : membersOf(platform, chat.chatId, [ownerId, sender.userId]) };
-        }),
-    });
+    cards.push(contextOf(platform, found.card, sender.userId, sender.handle, sender.lastMs, ownerPictureUrl, ownerId));
   }
   return cards;
+}
+
+export function personContextFor(platform: Platform, handle: string): PersonContextCard | null {
+  const db = database();
+  refreshServerIcons();
+  const found = cardFor(db, `${platform}:${handle.replace(/^@/, "")}`);
+  if (!found.ok) return null;
+  const userId = found.card.identities.find((identity) => identity.platform === platform)?.userId ?? "";
+  return contextOf(platform, found.card, userId, handle.replace(/^@/, ""), 0, ownerPictureOf(platform), ownerIdOf(platform));
 }

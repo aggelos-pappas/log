@@ -1,6 +1,7 @@
 import type { CardPerson, TwitterLikeCard } from "./types.ts";
 import { xEmbed, xEmbedCss, xEmbedReady } from "./xEmbed.ts";
 import { firstLink, linkEmbed } from "./linkEmbed.ts";
+import { attachMiniProfile } from "./miniProfile.ts";
 import { cssUrl } from "./imageUrl.ts";
 
 export const likePink = "#F91880";
@@ -83,6 +84,7 @@ function nameOf(person: CardPerson): HTMLElement[] {
   name.className = "likeName";
   name.textContent = person.name ?? person.handle ?? "Someone";
   link(name, person.handle ? `https://x.com/${encodeURIComponent(person.handle)}` : null);
+  attachMiniProfile(name, person, "twitter");
   return person.verified ? [name, svg("likeVerified", verifiedPath) as unknown as HTMLElement] : [name];
 }
 
