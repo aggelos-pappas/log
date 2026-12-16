@@ -24,7 +24,7 @@ async function startWebGpu(canvas: HTMLCanvasElement, glassScene: Scene, frame: 
   const { installHtmlInCanvasPolyfill } = await import("three-html-render/polyfill");
   ignoreHostMoves();
   scopePictureLoads();
-  installHtmlInCanvasPolyfill();
+  installHtmlInCanvasPolyfill({ force: true });
   routeCanvasAppend();
   const stopSkipping = copyOnlyChanged(canvas);
   const { WebGpuDomContentSource } = await import("@liquid-dom/core");
