@@ -1,5 +1,6 @@
 import { cancel, intro, isCancel, outro, password, text } from "@clack/prompts";
 import { TYPING_HOLD_MS, clearTyping, recordTyping, typingNow, waitOutTyping } from "../../inbox/typing/index.ts";
+import { chatTitleOf, namedMentions, readHeadOf, replyNameOf } from "../../inbox/readNames/index.ts";
 import { shouldPrompt } from "../launch/helpers/index.ts";
 import type { LaunchTTY } from "../launch/helpers/index.ts";
 import { existsSync, readFileSync, statSync } from "node:fs";
@@ -219,6 +220,9 @@ interface DiscordRead {
   bot: boolean;
   fromMe: boolean;
   replyTo: string | null;
+  replyFrom?: string | null;
+  replyText?: string;
+  mentioned?: Record<string, string>;
   text: string;
   embeds: { title?: string; description?: string; url?: string }[];
   attachments?: { name: string; type?: string; url?: string; duration?: number; path?: string; error?: string }[];
@@ -320,7 +324,7 @@ export const discordReadCommand: Command = {
         const messages: DiscordRead[] = stored.map((m) => ({ id: m.id, at: m.at, from: m.from, bot: false, fromMe: m.fromMe, replyTo: null, text: m.text, embeds: [], ...(m.attachments?.length ? { attachments: m.attachments, images: m.attachments.filter((a) => isVisualAttachment(a)), files: filesOfStored(m.attachments) } : {}) }));
         context.err(sourceLine(source, "Discord", account.accountName, performance.now() - started));
         if (parsed.flags["json"]) return { code: 0, stdout: JSON.stringify({ engine: "db", platform: "discord", account: account.accountName, ok: true, source, messages }, null, 2) };
-        return { code: 0, stdout: [`log discord read: ${messages.length} message(s) in ${target}${after ? ` after ${after}` : ""}, from the .db`, ...messages.map((m) => [`  ${m.at} ${m.from}${m.fromMe ? " (me)" : ""} · ${m.id}`, ...(m.text ? m.text.split("\n").map((l) => `    ${l}`) : []), ...attachmentLines(m, { account: account.accountName, conversationId: target })].join("\n"))].join("\n") };
+        return { code: 0, stdout: [`log discord read: ${messages.length} message(s) in ${readHeadOf("discord", account.accountName, target)}${after ? ` after ${after}` : ""}, from the .db`, ...messages.map((m) => [`  ${m.at} ${m.from}${m.fromMe ? " (me)" : ""} · ${m.id}`, ...(m.text ? namedMentions("discord", account.accountName, m.text).split("\n").map((l) => `    ${l}`) : []), ...attachmentLines(m, { account: account.accountName, conversationId: target })].join("\n"))].join("\n") };
       }
       context.err(sourceLine(source, "Discord", account.accountName, 0));
       const run = direct(account, { action: "read", channel: target, limit, ...(after ? { after } : {}), ...(parsed.flags["noMedia"] ? { saveAudio: false, saveImages: false } : {}) });
@@ -333,8 +337,8 @@ export const discordReadCommand: Command = {
       return {
         code,
         stdout: [
-          `log discord read: ${messages.length} message(s) in ${target}${after ? ` after ${after}` : ""}`,
-          ...messages.map((m) => [`  ${m.at} ${m.from}${m.bot ? " [bot]" : ""}${m.fromMe ? " (me)" : ""}${m.replyTo ? ` replying to ${m.replyTo}` : ""} · ${m.id}`, ...(m.text ? m.text.split("\n").map((l) => `    ${l}`) : []), ...m.embeds.map((e) => `    [embed] ${[e.title, e.description, e.url].filter(Boolean).join(" · ")}`), ...attachmentLines(m, { account: account.accountName, conversationId: target })].join("\n")),
+          `log discord read: ${messages.length} message(s) in ${readHeadOf("discord", account.accountName, target)}${after ? ` after ${after}` : ""}`,
+          ...messages.map((m) => [`  ${m.at} ${m.from}${m.bot ? " [bot]" : ""}${m.fromMe ? " (me)" : ""}${m.replyTo ? ` replying to ${replyNameOf("discord", account.accountName, target, m.replyTo, m.replyFrom ? [...messages, { id: m.replyTo, from: m.replyFrom, fromMe: m.replyFrom === "you", text: m.replyText ?? "" }] : messages)}` : ""} · ${m.id}`, ...(m.text ? namedMentions("discord", account.accountName, m.text, undefined, m.mentioned).split("\n").map((l) => `    ${l}`) : []), ...m.embeds.map((e) => `    [embed] ${[e.title, e.description, e.url].filter(Boolean).join(" · ")}`), ...attachmentLines(m, { account: account.accountName, conversationId: target })].join("\n")),
         ].join("\n"),
       };
     } catch (error) {
@@ -365,13 +369,14 @@ export const DISCORD_WATCH_INPUT: CommandInput = {
   ],
 };
 
-export function watchLine(event: Record<string, unknown>): string {
+export function watchLine(event: Record<string, unknown>, account: string = String(event.account ?? "")): string {
   if (event.kind === "voiceSaid") return `${event.at ?? ""} voice room "${event.server ?? ""} ${event.room ?? ""}" · ${event.from ?? "unknown"}, ${event.seconds ?? 0} s: ${event.ok ? String(event.text ?? "") || "(no words)" : `not turned into text: ${event.detail ?? ""}`}`;
   if (event.kind === "voiceCall") return `${event.at ?? ""} call ${event.state === "ringing" ? "ringing the account" : String(event.state ?? "")} in "${event.chat ?? "a chat with no saved name"}"${event.people ? `, ${event.people} in it` : ""}`;
   if (event.kind === "voiceHeard") return `${event.at ?? ""} voice room "${event.server ?? ""} ${event.room ?? ""}" · ${event.from ?? "unknown"} spoke for ${event.seconds ?? 0} s`;
   if (event.kind !== "message") return `${event.at ?? ""} ${String(event.kind)}: ${event.detail ?? ""}`;
   const text = String(event.text ?? "").replace(/\s+/g, " ").slice(0, 400);
-  return `${event.at ?? ""} ${event.guildId ? `channel ${event.channelId}` : `chat ${event.channelId}`} · ${event.from}${event.bot ? " [bot]" : ""}${event.fromMe ? " (me)" : ""}${event.replyTo ? ` replying to ${event.replyTo}` : ""} · ${event.id}: ${text}`;
+  const where = chatTitleOf("discord", account, String(event.channelId ?? "")) ?? `${event.guildId ? "channel" : "chat"} ${event.channelId}`;
+  return `${event.at ?? ""} ${where} · ${event.from}${event.bot ? " [bot]" : ""}${event.fromMe ? " (me)" : ""}${event.replyTo ? ` replying to ${replyNameOf("discord", account, String(event.channelId ?? ""), String(event.replyTo))}` : ""} · ${event.id}: ${account ? namedMentions("discord", account, text) : text}`;
 }
 
 export function toInboxOf(event: Record<string, unknown>, talking?: ServerTalks): boolean {
@@ -452,7 +457,7 @@ export const discordWatchCommand: Command = {
         seconds,
         onAttached: (event) => {
           if (event.type === "relayJoined") context.err(`${account.accountName}: attached to the one Discord gateway already open (${String(event.subscribers)} subscriber(s)), nothing new opened`);
-          else if (shown(event)) context.err(parsed.flags["json"] ? JSON.stringify(event) : watchLine(event));
+          else if (shown(event)) context.err(parsed.flags["json"] ? JSON.stringify(event) : watchLine(event, account.accountName));
         },
         run: (emit) => {
           context.err(`${account.accountName}: the one owner of Discord's gateway as the account's own browser${only ? `, showing only ${only}` : ""}${seconds ? `, for ${seconds} s` : ", until stopped"}; new DMs, group messages, mentions and replies go to the inbox and every event to every attached subscriber`);
@@ -467,7 +472,7 @@ export const discordWatchCommand: Command = {
             emit(event);
             if (event.kind === "voiceHeard") void sayHeard(event, (said) => {
               emit(said);
-              context.err(parsed.flags["json"] ? JSON.stringify(said) : watchLine(said));
+              context.err(parsed.flags["json"] ? JSON.stringify(said) : watchLine(said, account.accountName));
             });
             if (event.kind === "message" && event.channelId && event.id) {
               if (!event.guildId) recordPosition("discord", account.accountName, String(event.id), String(event.channelId));
@@ -487,7 +492,7 @@ export const discordWatchCommand: Command = {
             }
             if (!shown(event) || (toInbox && event.kind === "message" && !mine)) return;
             if (event.kind === "message") seen.push(event);
-            context.err(parsed.flags["json"] ? JSON.stringify(event) : watchLine(event));
+            context.err(parsed.flags["json"] ? JSON.stringify(event) : watchLine(event, account.accountName));
           });
         },
         log: (line) => context.err(line),

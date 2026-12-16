@@ -72,13 +72,18 @@ function threadLine(thread: TwitterDmThread, index: number): string {
   return `  ${index + 1}. ${whoOf(thread)} · ${thread.lastAt ?? "?"} · ${flags}\n     ${thread.lastFromMe ? "you" : "them"}: ${oneLine(thread.lastText) || "(no text)"}\n     conversation ${(thread.conversationIds ?? [thread.conversationId]).join(" + ")}`;
 }
 
+function withWhom(messages: readonly TwitterDmMessage[]): string {
+  const people = messages.filter((m) => !m.fromMe).map((m) => m.from ?? m.senderId).filter((who): who is string => Boolean(who) && !/^\d+$/.test(String(who)));
+  return [...new Set(people.map((who) => `@${who}`))].slice(0, 4).join(", ");
+}
+
 function messageLine(message: TwitterDmMessage): string {
   return `  ${message.time ?? "?"} ${message.fromMe ? "you" : `@${message.from ?? message.senderId}`}: ${oneLine(message.text, Number.POSITIVE_INFINITY) || "(no text)"}`;
 }
 
 function render(account: string, answer: TwitterSessionAnswer, waiting: boolean): string {
   if (!answer.ok) return `log twitter dms: ${account}: ${answer.code}${answer.loginState ? ` (${answer.loginState})` : ""}: ${answer.detail ?? ""}`;
-  if (answer.messages) return [`log twitter dms: @${account}, conversation ${answer.conversationId}, ${answer.messages.length} message${answer.messages.length === 1 ? "" : "s"}, oldest first, via the direct-API engine (no browser):`, ...answer.messages.map(messageLine)].join("\n");
+  if (answer.messages) return [`log twitter dms: @${account}, ${withWhom(answer.messages) ? `with ${withWhom(answer.messages)} (conversation ${answer.conversationId})` : `conversation ${answer.conversationId}`}, ${answer.messages.length} message${answer.messages.length === 1 ? "" : "s"}, oldest first, via the direct-API engine (no browser):`, ...answer.messages.map(messageLine)].join("\n");
   const all = answer.threads ?? [];
   const threads = waiting ? all.filter(waitingOnYou) : all;
   const reacted = all.filter(followUpDue);

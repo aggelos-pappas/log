@@ -513,10 +513,24 @@ def read_of(token: str, channel: str, limit: int, after: str | None, spec: dict[
     return {"ok": True, "loginState": "loggedIn", "channelId": channel, **({"stopped": stop["detail"], **said} if stop else {}), "messages": [read_message(client, spec, channel, m, me) for m in picked]}
 
 
+def mentioned_of(mentions: Any) -> dict[str, Any]:
+    named = {str(u["id"]): u.get("global_name") or u.get("username") for u in mentions or [] if isinstance(u, dict) and u.get("id") and (u.get("global_name") or u.get("username"))}
+    return {"mentioned": named} if named else {}
+
+
+def replied_of(referenced: Any, me: str) -> dict[str, Any]:
+    if not isinstance(referenced, dict):
+        return {}
+    author = referenced.get("author") or {}
+    who = author.get("global_name") or author.get("username") or referenced.get("global_name") or referenced.get("username")
+    sender = str(author.get("id") or referenced.get("user_id") or "")
+    return {"replyFrom": "you" if sender and sender == me else who, "replyText": str(referenced.get("content") or "")[:200]} if who or sender else {}
+
+
 def read_message(client: Any, spec: dict[str, Any], channel: str, m: dict[str, Any], me: str) -> dict[str, Any]:
     attachments = attachments_of(m.get("embeds"))
     flags = m.get("flags")
-    out = {"id": m["id"], "at": m["timestamp"], "from": m.get("global_name") or m["username"], "fromId": str(m["user_id"]), **({"fromPicture": p} if (p := picture_of(m["user_id"], avatar_in(m))) else {}), "bot": bool(m.get("bot")), "fromMe": str(m["user_id"]) == me, "replyTo": (m.get("referenced_message") or {}).get("id"), "text": with_stickers(text_of(m["content"], attachments, flags), m), "embeds": plain_embeds(m.get("embeds")), "attachments": attachments}
+    out = {"id": m["id"], "at": m["timestamp"], "from": m.get("global_name") or m["username"], "fromId": str(m["user_id"]), **({"fromPicture": p} if (p := picture_of(m["user_id"], avatar_in(m))) else {}), "bot": bool(m.get("bot")), "fromMe": str(m["user_id"]) == me, "replyTo": (m.get("referenced_message") or {}).get("id") or (m.get("message_reference") or {}).get("message_id"), **replied_of(m.get("referenced_message"), me), **mentioned_of(m.get("mentions")), "text": with_stickers(text_of(m["content"], attachments, flags), m), "embeds": plain_embeds(m.get("embeds")), "attachments": attachments}
     if spec.get("saveAudio") is not False and any(is_audio(a, flags) for a in attachments):
         out["audio"] = saved_audio(client, spec, channel, str(m["id"]), attachments, flags)
     if spec.get("saveImages") is not False and any(media.is_visual(a) for a in attachments):

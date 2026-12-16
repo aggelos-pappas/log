@@ -62,6 +62,12 @@ export const fullContext = {
       { kind: 'uses', file: 'src/cli/inbox/index.ts', name: 'lastWordOf' },
       { kind: 'uses', file: 'src/inbox/watch/client.ts', name: 'lastWordOf' },
     ],
+    'REQ-CONTEXT-13': [
+      { kind: 'symbol', file: 'src/inbox/readNames/client.ts', name: 'readHeadOf' },
+      { kind: 'symbol', file: 'src/inbox/readNames/client.ts', name: 'namedMentions' },
+      { kind: 'symbol', file: 'src/inbox/readNames/client.ts', name: 'replyNameOf' },
+      { kind: 'uses', file: 'src/cli/discord/index.ts', name: 'readHeadOf' },
+    ],
     'REQ-CONTEXT-10': [
       { kind: 'symbol', file: 'src/inbox/context/client.ts', name: 'chatContextOf' },
       { kind: 'string', file: COMMAND, includes: 'accountBehind' },
@@ -74,6 +80,7 @@ export const fullContext = {
     'REQ-CONTEXT-04': noul('For a reply event, does queueRunMachine invoke checkContext (deps.contextChanged(item)) and only then sendItem (deps.send), and does the queue run command wire contextChanged to read the person context with chatContextOf from the .db?'),
     'REQ-CONTEXT-11': noul('Does readSourceFor return the platform only when no owner is live or the chat was never backfilled and the .db holds fewer than the limit, a refusal when behindOf says the catch-up was refused, the platform at once with reason catchingUp while a catch-up still runs (never waiting), and the .db otherwise; does log discord read answer a DM or group from chatMessages without calling the engine when it says db, read a server channel from Discord, and mark a chat backfilled after a platform read; does log twitter dms --with decide before opening the X session and answer from chatContextOf on the db path; and does findInChatList call the platform list only when the cached list has no match?'),
     'REQ-CONTEXT-12': noul('Does lastWordOf order each chat by sentAtMs then seq, group the dash and colon conversations of one X user by personKeyOf, drop a copy of a text of MIN_MIRROR_CHARS or more whose earliest copy came from the other side, skip reactions and NOT_SAID lines when finding the last message while counting an empty message, mark their reaction after the last message of the owner as followUp and not waiting, and do log inbox waiting, log twitter dms --waiting (withDbLastWord) and storedWaiting all take who wrote last from it?'),
+    'REQ-CONTEXT-13': noul('Does a chat read head its text with readHeadOf (the chat named through chatTitleOf: a server channel as "<server> #<channel>" by placeNameOf, a group by its stored name or its members, a DM as "your DM with <name>", falling back to the id only when no name is known), render every <@id> mention through namedMentions (the owner as @you, a known id as @handle, an unknown id as a fixed phrase, never the raw id), and name who a reply answers through replyNameOf with a quote of up to REPLY_QUOTE_CHARS, falling back to a fixed phrase when log does not hold it?'),
     'REQ-CONTEXT-10': noul('Does the queue run command contextChanged await waitCaughtUp for the account and return its refusal as the change when it fails, then build the messages and activity from chatContextOf (events of type message, ownMessage and notification matched by userId, handle or conversation) and pass them to contextChangesSince, without calling the engine inbox or notifications actions?'),
     'REQ-CONTEXT-05': noul('Does contextChangesSince return every message, from either side, and every activity row whose time is after since, and does the queue pass item.draftedAt (or queue.created) as since?'),
     'REQ-CONTEXT-06': noul('When contextChanged returns any change, does queueRunMachine (the contextMoved guard, holdItem) set item.status to held, set item.heldFor to the changes, call dropPost for its other events, alert with a HELD line naming twitterQueueEdit, and go back to taking the next event without invoking sendItem?'),
@@ -96,6 +103,7 @@ export const fullContext = {
     'REQ-CONTEXT-10': MET,
     'REQ-CONTEXT-11': MET,
     'REQ-CONTEXT-12': MET,
+    'REQ-CONTEXT-13': MET,
     'REQ-CONTEXT-09 like': NOT_VIOLATED,
     'REQ-CONTEXT-09 split': MET,
     'REQ-CONTEXT-09 readFails': MET,

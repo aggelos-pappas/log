@@ -24,6 +24,8 @@ import type { JobRecord } from "../jobs/index.ts";
 import { activePlay, BROWSERS_HEAD, capResult, currentToolName, narrowingFlags, FLOW_LIVE_TOOL, forgetPlayScope, gatedToolOf, guideAnswer, handleOf, PLAY_HANDLE_FIELD, playMeta, playRefusal, actingAsOwnerTools, capabilityPlayGateMode, folderOfPlay, namedByPlay, platformOfTool, playGateMode, rememberRouteResult, stepToolsOf, playScope, processPlayScope, renamedTool, touchPlay, withoutHandle, withPlayFooter, withRenamedNote } from "./helpers/index.ts";
 import type { PlayScope } from "./helpers/index.ts";
 import { isPlatform } from "../../cli/runner/helpers/index.ts";
+import type { Platform } from "../../cli/runner/helpers/index.ts";
+import { choosePlatform } from "../../platformKit/capability/index.ts";
 import { ensureGraphOwner } from "../../relate/owner/index.ts";
 import { capabilityDeps } from "../../cli/capabilities/index.ts";
 import { loadConnectionsView } from "../../console/connections/index.ts";
@@ -267,6 +269,20 @@ function commandOfTool(name: string) {
   return commandTools(COMMANDS).find((t) => t.tool === name) ?? null;
 }
 
+function accountPlatformOf(identity: ResultIdentity, argv: readonly string[]): ResultIdentity {
+  if (identity.platform || !identity.capability) return identity;
+  const at = argv.indexOf("--account");
+  if (at < 0 || !argv[at + 1]) return identity;
+  const named = argv.indexOf("--platform");
+  const given = named >= 0 && isPlatform(argv[named + 1]) ? argv[named + 1] : undefined;
+  try {
+    const chosen = choosePlatform(capabilityDeps.accounts(), argv[at + 1], given as Platform | undefined);
+    return chosen.ok ? { ...identity, platform: chosen.platform } : identity;
+  } catch {
+    return identity;
+  }
+}
+
 function flowIdentity(flow: FlowDefinition): ResultIdentity {
   return { platform: isPlatform(flow.platform) ? flow.platform : null, capability: "flow.run" };
 }
@@ -371,7 +387,7 @@ export async function runToolCall(
   const guard = gateCall(name, given === undefined ? undefined : fields, caller, { commands: COMMANDS, flows, accounts: gateDeps.accounts, play: gate, session: gateDeps.session, busy: gateDeps.busy });
   const entry = guard.entry;
   const identityBase = entry ? identityOf(entry, guard.ok ? guard.argv : []) : NO_IDENTITY;
-  const identity = guard.ok && guard.gated.capability && guard.gated.platform ? { ...identityBase, platform: guard.gated.platform } : identityBase;
+  const identity = accountPlatformOf(guard.ok && guard.gated.capability && guard.gated.platform ? { ...identityBase, platform: guard.gated.platform } : identityBase, guard.ok ? guard.argv : []);
   if (!guard.ok) return refused(guard.message, guard.code, readBrowsers, identity);
   const progress: ProgressLine[] = [];
   const noted = (result: CallToolResult): CallToolResult => (guard.note ? { ...result, content: [...(result.content ?? []), { type: "text" as const, text: guard.note }] } : result);
