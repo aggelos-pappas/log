@@ -376,7 +376,9 @@ export function watchLine(event: Record<string, unknown>, account: string = Stri
   if (event.kind !== "message") return `${event.at ?? ""} ${String(event.kind)}: ${event.detail ?? ""}`;
   const text = String(event.text ?? "").replace(/\s+/g, " ").slice(0, 400);
   const where = chatTitleOf("discord", account, String(event.channelId ?? "")) ?? `${event.guildId ? "channel" : "chat"} ${event.channelId}`;
-  return `${event.at ?? ""} ${where} · ${event.from}${event.bot ? " [bot]" : ""}${event.fromMe ? " (me)" : ""}${event.replyTo ? ` replying to ${replyNameOf("discord", account, String(event.channelId ?? ""), String(event.replyTo))}` : ""} · ${event.id}: ${account ? namedMentions("discord", account, text) : text}`;
+  const near = event.replyFrom ? [{ id: String(event.replyTo), from: String(event.replyFrom), fromMe: event.replyFrom === "you", text: String(event.replyText ?? "") }] : [];
+  const mentioned = (event.mentioned && typeof event.mentioned === "object" ? event.mentioned : {}) as Record<string, string>;
+  return `${event.at ?? ""} ${where} · ${event.from}${event.bot ? " [bot]" : ""}${event.fromMe ? " (me)" : ""}${event.replyTo ? ` replying to ${replyNameOf("discord", account, String(event.channelId ?? ""), String(event.replyTo), near)}` : ""} · ${event.id}: ${account ? namedMentions("discord", account, text, undefined, mentioned) : text}`;
 }
 
 export function toInboxOf(event: Record<string, unknown>, talking?: ServerTalks): boolean {

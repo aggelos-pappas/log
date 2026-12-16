@@ -408,22 +408,22 @@ describe("log discord session check", () => {
       directDiscordLive: async (_account, spec, onLive) => {
         expect(spec).toMatchObject({ action: "watch", seconds: 30 });
         onLive({ kind: "open", at: "08:41:44Z", detail: "open" });
-        onLive({ kind: "message", channelId: "1316963626611118161", guildId: "1", id: "2", at: "08:43:11Z", from: "VIBE BOT", bot: true, fromMe: false, replyTo: "1", text: "qualified opportunities delivered" });
+        onLive({ kind: "message", channelId: "1316963626611118161", guildId: "1", id: "2", at: "08:43:11Z", from: "VIBE BOT", bot: true, fromMe: false, replyTo: "1", replyFrom: "Jon", replyText: "how many leads", text: "qualified opportunities delivered" });
         onLive({ kind: "message", channelId: "999999999999999999", id: "3", from: "someone", text: "elsewhere" });
         return { answer: { ok: true, messages: 2, seconds: 30 }, refreshed: null };
       },
     });
     expect(code).toBe(0);
-    expect(err.join("\n")).toContain("VIBE BOT [bot] replying to 1 · 2: qualified opportunities delivered");
+    expect(err.join("\n")).toContain('VIBE BOT [bot] replying to Jon: "how many leads" · 2: qualified opportunities delivered');
     expect(err.join("\n")).not.toContain("elsewhere");
     expect(out.join("\n")).toContain("1 message(s) pushed in 30 s, nothing polled");
   });
 
   test("read shows a channel's messages after ours", async () => {
-    const r = await run(["discord", "read", "--account", "discordOne", "--channel", "1316963626611118161", "--after", "1"], { answer: { ok: true, channelId: "1316963626611118161", messages: [{ id: "2", at: "08:37:46Z", from: "VIBE BOT", bot: true, fromMe: false, replyTo: "1", text: "you are building ListeningKit", embeds: [] }] }, refreshed: null });
+    const r = await run(["discord", "read", "--account", "discordOne", "--channel", "1316963626611118161", "--after", "1"], { answer: { ok: true, channelId: "1316963626611118161", messages: [{ id: "2", at: "08:37:46Z", from: "VIBE BOT", bot: true, fromMe: false, replyTo: "1", replyFrom: "Jon", replyText: "what am i building", text: "you are building ListeningKit", embeds: [] }] }, refreshed: null });
     expect(r.code).toBe(0);
     expect(r.calls).toEqual(["discordOne:read"]);
-    expect(r.out).toContain("VIBE BOT [bot] replying to 1");
+    expect(r.out).toContain('VIBE BOT [bot] replying to Jon: "what am i building"');
   });
   test("only DMs, groups, mentions and replies to the account go to the inbox, never a bot's Thinking...", () => {
     expect(toInboxOf({ kind: "message", channelId: "1", text: "hey" })).toBe(true);
