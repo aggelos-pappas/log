@@ -10,7 +10,7 @@ import type { BlobCodec, EventInput, EventInsert, ExtenderContext, IdentityProfi
 
 export const PAYLOAD_INLINE_LIMIT = 20000
 
-const PLACE_UPDATE = `kind = CASE WHEN excluded.kind IN (${serverKindsSql()}) AND chats.kind NOT IN (${serverKindsSql()}) THEN excluded.kind ELSE chats.kind END, name = CASE WHEN ?10 = 1 THEN excluded.name WHEN excluded.kind IN (${serverKindsSql()}) AND chats.kind NOT IN (${serverKindsSql()}) THEN excluded.name WHEN chats.kind IN (${serverKindsSql()}) AND excluded.kind NOT IN (${serverKindsSql()}) THEN chats.name ELSE COALESCE(chats.name, excluded.name) END, serverId = COALESCE(excluded.serverId, chats.serverId)`
+const PLACE_UPDATE = `kind = CASE WHEN excluded.kind IN (${serverKindsSql()}) AND chats.kind NOT IN (${serverKindsSql()}) THEN excluded.kind WHEN chats.kind = 'dm' AND excluded.kind = 'group' THEN 'group' ELSE chats.kind END, name = CASE WHEN ?10 = 1 THEN excluded.name WHEN chats.kind = 'dm' AND excluded.kind = 'group' THEN COALESCE(excluded.name, chats.name) WHEN excluded.kind IN (${serverKindsSql()}) AND chats.kind NOT IN (${serverKindsSql()}) THEN excluded.name WHEN chats.kind IN (${serverKindsSql()}) AND excluded.kind NOT IN (${serverKindsSql()}) THEN chats.name ELSE COALESCE(chats.name, excluded.name) END, serverId = COALESCE(excluded.serverId, chats.serverId)`
 
 interface PairTally {
   seen: Set<string>

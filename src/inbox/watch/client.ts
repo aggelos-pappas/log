@@ -504,7 +504,7 @@ function instagramContext(messages: readonly InboxMessage[]): string {
 }
 
 function telegramContext(messages: readonly InboxMessage[]): string {
-  return compactContext('NEW TELEGRAM MESSAGE', messages, (m) => `${m.with}${placeLabel(m)} on telegram ${m.account} (${m.box === 'dm' ? 'DM' : 'mentioned or replied to you in a group'})`)
+  return compactContext('NEW TELEGRAM MESSAGE', messages, (m) => `${m.with}${placeLabel(m)} on telegram ${m.account} (${m.box === 'dm' ? 'DM' : m.box === 'group' ? 'in a small group you write in' : 'mentioned or replied to you in a group'})`)
 }
 
 export function inboxContext(messages: readonly InboxMessage[]): string | null {

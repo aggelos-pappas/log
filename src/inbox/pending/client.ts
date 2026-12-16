@@ -15,6 +15,8 @@ import type { DbMessage } from '../dbRead/types'
 import { inboxContext, localTime, placeLabel, storedInboxContext, takeAlerts, takePending, twitterAccounts } from '../watch/index'
 import type { InboxMessage } from '../watch/types'
 import { pipelineLine } from '../pipeline/client'
+import { readWaitingOutside } from '../waiting/index'
+import type { WaitingReport } from '../waiting/index'
 import type { ChatRead, LogSent, PendingRead, WhoLine } from './types'
 
 export const ONE_PROCESS_LINE = '>>> ONE PROCESS PER ACCOUNT, NEVER TWO (rule 105): a second watcher tried to start and was refused. Every session shares the one watcher per account through the inbox; another is never started. The owner is told now.'
@@ -22,6 +24,8 @@ export const ONE_PROCESS_LINE = '>>> ONE PROCESS PER ACCOUNT, NEVER TWO (rule 10
 export const READER_PATTERN = /^[A-Za-z0-9_-]{1,80}$/
 
 export const CONVERSATION_LINES = 12
+
+export const WAITING_LINES = 12
 
 function chatKeyOf(m: InboxMessage): string {
   return `${m.platform}\u0000${m.account}\u0000${m.conversationId}`
@@ -131,6 +135,23 @@ export function againstTheDb(messages: readonly InboxMessage[], read: ChatRead =
   return { fresh, behind, conversations }
 }
 
+export function otherWaitingContext(read: () => WaitingReport = () => readWaitingOutside('twitter')): string | null {
+  try {
+    const report = read()
+    const owed = report.waiting.filter((w) => w.owed === 'asked' || w.owed === 'waiting')
+    if (!owed.length) return null
+    const counts = [...new Set(owed.map((w) => w.platform))].sort().map((platform) => `${platform} ${owed.filter((w) => w.platform === platform).length}`).join(', ')
+    const shown = [...owed].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)).slice(0, WAITING_LINES)
+    return [
+      `Waiting on the owner outside X, from log.db (nothing was fetched for this): ${owed.length} chat${owed.length === 1 ? '' : 's'} (${counts})${owed.length > shown.length ? `, the newest ${shown.length}` : ''}:`,
+      ...shown.map((w) => `  ${w.who} on ${w.platform} ${w.account} at ${localTime(w.at)} (${w.why ?? w.kind}): "${w.said}"`),
+      '  `inboxWaiting` lists every platform in full.',
+    ].join('\n')
+  } catch {
+    return null
+  }
+}
+
 export function behindLine(behind: readonly InboxMessage[]): string | null {
   if (!behind.length) return null
   const who = [...new Set(behind.map((m) => `${m.with} (${m.platform}, chat ${m.conversationId})`))].join(', ')
@@ -147,6 +168,6 @@ export function readPending(reader: string, options: { stored?: boolean; convers
   const mention: MentionRead = typeof rawMention === 'string' ? { rows: [], text: rawMention } : rawMention ?? { rows: [], text: null }
   const skipKeys = mention.rows.length ? new Set(mention.rows.map((r) => r.messageKey)) : undefined
   const hand = options.byHand ? options.byHand(reader) : safeByHand(reader, skipKeys)
-  const text = [loud, judged.alerts.join('\n'), inboxContext(fresh), mention.text, hand, ...(options.conversations ? conversations : []), behindLine(behind), options.stored ? storedInboxContext(twitterAccounts()) : null].filter(Boolean).join('\n\n')
+  const text = [loud, judged.alerts.join('\n'), inboxContext(fresh), mention.text, hand, ...(options.conversations ? conversations : []), behindLine(behind), ...(options.stored ? [storedInboxContext(twitterAccounts()), otherWaitingContext()] : [])].filter(Boolean).join('\n\n')
   return { reader, messages, alerts, mentions: mention.rows, text: text || null }
 }

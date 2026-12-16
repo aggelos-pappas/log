@@ -92,7 +92,9 @@ Checked by: code
 
 ### REQ-TELEGRAM-13: DMs and mentions reach the inbox; the owner's @log reaches a session
 
-The owner's own messages are stored live in every chat, so the shared @log scan, which reads only the owner's own messages, routes them like every other platform's. Other people's messages count only in chats the owner wrote in during the last 14 days (`ownerActiveIn`): there a DM, or a group message Telegram flags `mentioned`, goes to the inbox through `addPending` (box `dm` or `mention`), and other group messages are kept with source `backfill` and wake nobody.
+The owner's own messages are stored live in every chat, so the shared @log scan, which reads only the owner's own messages, routes them like every other platform's. A DM from a person, or a group message Telegram flags `mentioned` (a mention or a reply), always goes to the inbox through `addPending` (box `dm` or `mention`), whoever it is from and however long since the owner wrote there (`alwaysTaken`). In chats the owner wrote in during the last 14 days (`ownerActiveIn`), `pushBoxOf` also pushes a bot's DM, a message that names the owner without the @ (box `mention`) and every message in a group of at most `SMALL_GROUP_MEMBERS` (box `group`); the rest there is kept with source `backfill` and wakes nobody. Everywhere else it is not stored. A group whose size Telegram didn't give counts as big, and Telegram's own service chat (sign-in codes) is never taken unless the owner wrote there.
+
+The account's label in log need not be its Telegram name: on `open` the watcher records the username and name Telegram gives for the account (`rememberOwner`), and `ownerNamesFor` reads them back, so a mention is recognised by the real username.
 
 Checked by: code
 

@@ -194,6 +194,11 @@ function ownerNamesOf(on: Database, platform: string, account: string, ids: Read
   return ownerNamesFrom([account, ...rows.map((r) => r.handle)], rows.map((r) => r.displayName), [...ids, ...rows.map((r) => r.userId)])
 }
 
+export function ownerNamesFor(platform: string, account: string, on: Database = db()): OwnerNames {
+  const row = on.prepare('SELECT userId FROM accounts WHERE platform = ? AND account = ?').get(platform, account) as { userId: string } | null
+  return ownerNamesOf(on, platform, account, new Set(row ? [row.userId] : []))
+}
+
 function ownerIdsOf(messages: readonly { platform?: string; account?: string; fromOwner: boolean; senderUserId: string }[], key: (m: { platform?: string; account?: string }) => string): Map<string, Set<string>> {
   const ids = new Map<string, Set<string>>()
   for (const m of messages) {

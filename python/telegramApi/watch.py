@@ -23,6 +23,7 @@ class Names:
     def __init__(self) -> None:
         self.titles: dict[str, str] = {}
         self.kinds: dict[str, str] = {}
+        self.members: dict[str, int] = {}
 
     def absorb(self, users: list[dict[str, Any]] | None, chats: list[dict[str, Any]] | None) -> None:
         for user in users or []:
@@ -36,6 +37,8 @@ class Names:
             key = f"channel:{chat['id']}" if chat.get("_", "").startswith("channel") else f"chat:{chat['id']}"
             if chat.get("title"):
                 self.titles[key] = chat["title"]
+            if isinstance(chat.get("participants_count"), int):
+                self.members[key] = chat["participants_count"]
             self.kinds[key] = "group" if key.startswith("chat:") else ("channel" if chat.get("broadcast") else "supergroup")
 
     def kind(self, key: str) -> str:
@@ -70,7 +73,8 @@ def message_event(message: dict[str, Any], names: Names, pts: int | None = None)
         "type": "message",
         "chat": chat,
         "kind": names.kind(chat),
-        "title": names.titles.get(chat, chat),
+        "title": names.titles.get(chat),
+        "members": names.members.get(chat),
         "id": str(message["id"]),
         "at": tg.iso(message.get("date")),
         "from": "me" if out else names.titles.get(sender, sender),
@@ -116,9 +120,10 @@ def events_of(update: dict[str, Any], names: Names, own: str) -> list[dict[str, 
     return []
 
 
-def own_key(client: Any) -> str:
+def own_person(client: Any) -> dict[str, Any]:
     me = client.call({"_": "users.getUsers", "id": [{"_": "inputUserSelf"}]})[0]
-    return f"user:{me['id']}"
+    active = [u.get("username") for u in me.get("usernames") or [] if isinstance(u, dict) and u.get("active")]
+    return {"own": f"user:{me['id']}", "ownHandle": me.get("username") or (active[0] if active else None), "ownName": " ".join(p for p in (me.get("first_name"), me.get("last_name")) if p) or None}
 
 
 def primed(client: Any) -> Names:
@@ -130,10 +135,11 @@ def primed(client: Any) -> Names:
 
 def watch(client: Any, emit: Callable[[dict[str, Any]], None], seconds: float, transport_error: type[Exception]) -> dict[str, Any]:
     names = primed(client)
-    own = own_key(client)
+    person = own_person(client)
+    own = person["own"]
     state = client.call({"_": "updates.getState"})
     session = client.session
-    emit({"type": "open", "pts": state.get("pts"), "date": state.get("date"), "own": own})
+    emit({"type": "open", "pts": state.get("pts"), "date": state.get("date"), **person})
     sock = session.conn.sock
     sock.settimeout(CALL_TIMEOUT_S)
     started = time.time()

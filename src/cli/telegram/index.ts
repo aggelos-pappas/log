@@ -1,5 +1,5 @@
 import { ownOrAttach } from "../../inbox/relay/index.ts";
-import { recordOpenPosition, recordTelegramPosition, storeTelegramEvent, telegramCatchUp } from "../../telegram/inbox/live/index.ts";
+import { recordOpenPosition, recordTelegramPosition, rememberOwner, storeTelegramEvent, telegramCatchUp } from "../../telegram/inbox/live/index.ts";
 import type { TelegramEvent } from "../../telegram/inbox/live/index.ts";
 import { ACCOUNT_FLAG as WATCH_ACCOUNT, engineJson, failedLine, openTelegram } from "./helpers.ts";
 import { findTelegramAccount, recordTelegramSession, telegramGate } from "../../telegram/account/session/index.ts";
@@ -235,12 +235,13 @@ export const telegramWatchCommand: Command = {
         seconds,
         onAttached: (event) => context.err(event.type === "relayJoined" ? `${account.accountName}: attached to the one Telegram connection already open (${String(event.subscribers)} subscriber(s)), nothing new opened` : json ? JSON.stringify(event) : telegramWatchLine(event)),
         run: (emit) => {
-          context.err(`${account.accountName}: the one owner of Telegram's connection through telegramClient${seconds ? `, for ${seconds} s` : ", until stopped"}; the owner's own messages go to log.db for @log; in the chats he wrote in during the last 14 days, DMs, mentions and replies go to the inbox and the rest to log.db`);
+          context.err(`${account.accountName}: the one owner of Telegram's connection through telegramClient${seconds ? `, for ${seconds} s` : ", until stopped"}; the owner's own messages go to log.db for @log; DMs, mentions and replies go to the inbox from any chat; in the chats he wrote in during the last 14 days, so do small groups and messages naming him, and the rest goes to log.db`);
           return live(account, { action: "watch", seconds }, (raw) => {
             const event = raw as unknown as TelegramEvent;
             const now = context.now?.() ?? new Date();
             emit(raw);
             recordOpenPosition(account.accountName, event, now);
+            rememberOwner(account.accountName, event, now);
             const stored = storeTelegramEvent(account.accountName, event, now);
             recordTelegramPosition(account.accountName, event, now);
             if (stored === "pushed" || stored === "own") heard++;

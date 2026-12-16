@@ -6,17 +6,17 @@ What `log telegram watch`, its catch-up and `log telegram read` and `send` keep 
 
 | Event type | From Telegram | What log does with it |
 |---|---|---|
-| `message` | `updateNewMessage`, `updateNewChannelMessage`, `updateShortMessage`, `updateShortChatMessage`, and the same messages inside `updates` or `updatesCombined`; `new_messages` in `updates.difference` and `updates.differenceSlice` on catch-up; `messages.getHistory` on a read | A message from someone else. A DM, or a group message Telegram flags `mentioned` (it names the account or replies to it), goes to the inbox (`box` `dm` or `mention`). Other group and channel messages are kept in log.db with source `backfill`, so they don't wake a session. |
+| `message` | `updateNewMessage`, `updateNewChannelMessage`, `updateShortMessage`, `updateShortChatMessage`, and the same messages inside `updates` or `updatesCombined`; `new_messages` in `updates.difference` and `updates.differenceSlice` on catch-up; `messages.getHistory` on a read | A message from someone else. A person's DM, or a group message Telegram flags `mentioned` (it names the account or replies to it), always goes to the inbox (`box` `dm` or `mention`). So do messages that name the owner without the @, and every message in a group of at most 50 members (`box` `group`), where he wrote in the last 14 days. Other messages there are kept in log.db with source `backfill`, so they don't wake a session. |
 | `ownMessage` | The same updates with `out` set, and what `log telegram send` sent | A message the account sent, by the owner in the app or by log. Kept with source `live`, so the @log scan (`src/inbox/mention`) finds an @log the owner writes in Telegram. |
 | `watching` | log | The watcher started for the account. |
-| `open` | `updates.getState` once the connection is up, and again after `updatesTooLong` | The connection is live. It carries the common `pts` and `date`, and starts the catch-up of any gap. |
+| `open` | `updates.getState` once the connection is up, and again after `updatesTooLong` | The connection is live. It carries the common `pts` and `date`, and the account's own id, username and name, which log keeps so it knows when someone names the owner. It starts the catch-up of any gap. |
 | `closed` | the connection dropping, or `updatesTooLong` | The connection is down: a gap opens from the last event, and is caught up once it opens again. |
 
 Other updates (typing, read receipts, edits, reactions, user status) aren't kept yet.
 
 ## Which chats
 
-The owner's own messages are kept in every chat, so an @log he writes anywhere reaches a session. Other people's messages are taken in only in the chats he has written in during the last 14 days (`ownerActiveIn`, `ACTIVE_DAYS` in `src/telegram/inbox/live`); in every other chat they are left alone, not stored and not pushed.
+The owner's own messages are kept in every chat, so an @log he writes anywhere reaches a session. A person's DM and a mention of him are taken in from any chat. Other messages are taken in only in the chats he has written in during the last 14 days (`ownerActiveIn`, `ACTIVE_DAYS` in `src/telegram/inbox/live`); in every other chat they are left alone, not stored and not pushed. Telegram's own service chat, which carries sign-in codes, and bots count as other messages.
 
 ## Where they land
 

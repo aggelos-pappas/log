@@ -3,6 +3,7 @@ import { rankOwed } from '../owed/index.ts'
 import { readMoneyUnanswered } from '../money/index.ts'
 import type { MoneyFlag } from '../money/index.ts'
 import type { LastWord } from '../lastWord/index.ts'
+import { db } from '../store/index.ts'
 import { sinceOf } from '../senders/index.ts'
 import { readLocalAccounts } from '../../accounts/store/helpers/localAccounts.ts'
 import { WAITING_DEFAULT_SINCE, WAITING_PREVIEW_CHARS } from './types.ts'
@@ -36,4 +37,10 @@ export function configuredAccounts(): string[] {
 export function readWaiting(options: WaitingOptions = {}): WaitingReport {
   const query = { ...(options.platform ? { platform: options.platform } : {}), ...(options.account ? { account: options.account } : {}) }
   return waitingFrom([...lastWordOf(query), ...channelWordsOf(query)], { accounts: configuredAccounts(), ...options }, readMoneyUnanswered({ ...query, ...(options.now ? { now: options.now.getTime() } : {}) }))
+}
+
+export function readWaitingOutside(platform: string, options: WaitingOptions = {}): WaitingReport {
+  const others = db().prepare('SELECT DISTINCT platform FROM chats WHERE platform <> ? ORDER BY platform').all(platform) as { platform: string }[]
+  const words = others.flatMap((o) => [...lastWordOf({ platform: o.platform }), ...channelWordsOf({ platform: o.platform })])
+  return waitingFrom(words, { accounts: configuredAccounts(), ...options })
 }

@@ -3,10 +3,13 @@ import type { CatchUpResult, PlatformRead } from '../../../inbox/catchUp/index'
 import { storeRead } from '../../../inbox/catchUp/index'
 import { addPending } from '../../../inbox/watch/index'
 import type { InboxMessage } from '../../../inbox/watch/index'
-import { afterGap, db, positionsOf, recordPosition } from '../../../inbox/store/index'
+import { afterGap, db, positionsOf, recordPosition, rememberPerson } from '../../../inbox/store/index'
+import { ownerNamesFor } from '../../../inbox/lastWord/index'
+import { mentionsOwner } from '../../../inbox/owed/index'
+import type { OwnerNames } from '../../../inbox/owed/index'
 import { chatIdOf } from '../../../storage/platform/index'
 import type { GapRow } from '../../../inbox/store/index'
-import { ACTIVE_DAYS, CHANNEL_SCOPE, STATE_SCOPE } from './types'
+import { ACTIVE_DAYS, CHANNEL_SCOPE, SERVICE_CHAT, SMALL_GROUP_MEMBERS, STATE_SCOPE } from './types'
 import type { TelegramEvent, TelegramStored } from './types'
 
 export function boxOf(event: TelegramEvent): string {
@@ -15,12 +18,27 @@ export function boxOf(event: TelegramEvent): string {
   return event.kind === 'channel' ? 'channel' : 'group'
 }
 
-export function pushesOf(event: TelegramEvent): boolean {
-  return !event.fromMe && (boxOf(event) === 'dm' || event.mentioned === true)
+export function alwaysTaken(event: TelegramEvent): boolean {
+  if (event.fromMe) return false
+  if (boxOf(event) === 'dm') return event.kind !== 'bot' && event.chat !== SERVICE_CHAT
+  return event.mentioned === true
 }
 
-export function inboxMessageOf(account: string, event: TelegramEvent, now: Date): InboxMessage {
-  const message = { platform: 'telegram', account, conversationId: String(event.chat), with: String(event.from ?? '?'), text: String(event.text ?? ''), at: String(event.at || now.toISOString()), box: boxOf(event), seenAt: now.toISOString(), ...(event.id ? { id: String(event.id) } : {}), ...(event.fromId ? { senderId: String(event.fromId) } : {}), ...(event.replyTo ? { replyTo: String(event.replyTo) } : {}), chatName: event.title ?? null }
+export function smallGroup(event: TelegramEvent): boolean {
+  return boxOf(event) !== 'dm' && event.kind !== 'channel' && typeof event.members === 'number' && event.members <= SMALL_GROUP_MEMBERS
+}
+
+export function pushBoxOf(event: TelegramEvent, active: boolean, me: () => OwnerNames): string | null {
+  if (event.fromMe) return null
+  if (alwaysTaken(event)) return boxOf(event)
+  if (!active) return null
+  if (boxOf(event) === 'dm') return 'dm'
+  if (mentionsOwner(String(event.text ?? ''), me())) return 'mention'
+  return smallGroup(event) ? 'group' : null
+}
+
+export function inboxMessageOf(account: string, event: TelegramEvent, now: Date, box: string = boxOf(event)): InboxMessage {
+  const message = { platform: 'telegram', account, conversationId: String(event.chat), with: String(event.from ?? '?'), text: String(event.text ?? ''), at: String(event.at || now.toISOString()), box, seenAt: now.toISOString(), ...(event.id ? { id: String(event.id) } : {}), ...(event.fromId ? { senderId: String(event.fromId) } : {}), ...(event.replyTo ? { replyTo: String(event.replyTo) } : {}), chatName: event.title ?? null }
   return message as InboxMessage
 }
 
@@ -38,11 +56,13 @@ export function storeTelegramEvent(account: string, event: TelegramEvent, now: D
     storeRead('telegram', account, event.chat, box, read, now, source)
     return 'own'
   }
-  if (!ownerActiveIn(account, event.chat, now)) return 'notActive'
-  if (pushesOf(event)) {
-    addPending([inboxMessageOf(account, event, now)])
+  const active = ownerActiveIn(account, event.chat, now)
+  const pushed = pushBoxOf(event, active, () => ownerNamesFor('telegram', account))
+  if (pushed) {
+    addPending([inboxMessageOf(account, event, now, pushed)])
     return 'pushed'
   }
+  if (!active) return 'notActive'
   storeRead('telegram', account, event.chat, box, read, now, 'backfill')
   return 'kept'
 }
@@ -51,6 +71,12 @@ export function recordTelegramPosition(account: string, event: TelegramEvent, no
   if (event.type !== 'message' || !event.chat) return
   if (typeof event.pts === 'number' && event.pts > 0) recordPosition('telegram', account, JSON.stringify({ pts: event.pts, date: event.date ?? null }), STATE_SCOPE, now)
   if (event.chat.startsWith(CHANNEL_SCOPE) && event.id) recordPosition('telegram', account, String(event.id), event.chat, now)
+}
+
+export function rememberOwner(account: string, event: TelegramEvent, now: Date): void {
+  if (event.type !== 'open' || !event.own) return
+  const name = event.ownHandle ?? event.ownName
+  if (name) rememberPerson('telegram', account, event.own.replace(/^user:/, ''), name, event.ownName ?? null, now)
 }
 
 export function recordOpenPosition(account: string, event: TelegramEvent, now: Date): void {
