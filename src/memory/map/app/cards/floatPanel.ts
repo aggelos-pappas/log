@@ -143,11 +143,11 @@ export function tickFloatPanel(delta: number): void {
   group.x = left;
   group.y = top;
   group.origin = { x: shape.width / 2, y: shape.height / 2 };
-  html.width = contentWidth;
-  html.height = contentHeight;
-  html.x = (shape.width - contentWidth) / 2;
-  html.y = (shape.height - contentHeight) / 2;
-  html.origin = { x: contentWidth / 2, y: contentHeight / 2 };
+  html.width = shape.width;
+  html.height = shape.height;
+  html.x = 0;
+  html.y = 0;
+  html.origin = { x: shape.width / 2, y: shape.height / 2 };
   html.scaleX = face.scale;
   html.scaleY = face.scale;
   html.blur = Math.max(0, face.blur);
