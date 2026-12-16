@@ -8,10 +8,10 @@ A team that picks a plan in the console's Subscription page gets log on a machin
 
 1. **Plan.** A team owner picks Solo ($49, 3 accounts), Pro ($99, 10) or Agency ($299, 30) on `/console/subscription`. `POST /api/v1/teams/{teamId}/billing/checkout` opens Stripe Checkout (the price is made once per plan, by its lookup key `log_hosted_<plan>_monthly_usd`).
 2. **Paid.** Stripe calls `POST /api/v1/billing/stripeWebhook` (signature checked, each event kept once in `stripeEvents`). `checkout.session.completed` sets the team's `teamSubscriptions` row to `active`.
-3. **Start.** The owner presses Start hosted workspace: `POST /api/v1/teams/{teamId}/workspaces {"provider":"hosted"}`. It is refused without an active plan (`forbidden`), when the team already has one (`conflict`), and when the service has no Fly or Stripe settings (`providerUnavailable`). The control service makes the workspace, a one-time pairing whose challenge proof only it and the machine know, and then, in the background, the Fly app `logw-<workspace id>`: its secrets (origin, pairing token, proof, installation id, a fresh `LOG_STORE_PASSPHRASE`), an encrypted 3 GB volume and one shared-cpu 1 GB machine running `HOSTED_IMAGE`.
+3. **Start.** The owner presses Start hosted workspace: `POST /api/v1/teams/{teamId}/workspaces {"provider":"hosted"}`. It is refused without an active plan (`forbidden`), when the team already has one (`conflict`, held by the unique index `ixWorkspacesOneHosted`, so two requests at once still make one machine), and when the service has no Fly or Stripe settings (`providerUnavailable`). The control service makes the workspace, a one-time pairing whose challenge proof only it and the machine know, and then, in the background, the Fly app `logw-<workspace id>`: its secrets (origin, pairing token, proof, installation id, a fresh `LOG_STORE_PASSPHRASE`), an encrypted 3 GB volume and one shared-cpu 1 GB machine running `HOSTED_IMAGE`.
 4. **Pair.** The machine boots `docker/hostedWorkspace/boot.sh`: it writes the pairing it was handed into `$LOG_HOME/runtime/pairing.json`, redeems it with `log runtime pair`, and keeps `log runtime connect` open. The credential lives on its volume, so a restart reconnects without pairing again.
 5. **Use.** Console pages and AI clients on the hosted MCP reach it through the bridge, signed dispatches as for any runtime.
-6. **Unpaid, paid again, canceled.** `customer.subscription.updated` to `past_due`, `unpaid` or `paused` stops the team's machine; back to `active` starts it; `customer.subscription.deleted` stops it. The volume stays, so nothing is lost while it is stopped.
+6. **Unpaid, paid again, canceled.** `customer.subscription.updated` to `past_due`, `unpaid` or `paused` stops the team's machine; back to `active` starts it; `customer.subscription.deleted` stops it. The volume stays, so nothing is lost while it is stopped. An event counts as settled (`stripeEvents.settledAt`) only once Fly has taken the stop or start. If Fly doesn't answer, the webhook answers 503, Stripe delivers the event again, and that delivery sets the machine to what the team's plan says by then, so an old event never stops a team that has paid since.
 7. **Remove.** Revoking a hosted workspace (`POST .../workspaces/{id}/revoke`) closes its bridge and deletes its Fly app and volume.
 
 ## Settings
@@ -25,7 +25,7 @@ A team that picks a plan in the console's Subscription page gets log on a machin
 | `HOSTED_IMAGE` | The image built from `docker/hostedWorkspace/Dockerfile` |
 | `HOSTED_REGION` | Fly region, default `sjc` |
 
-Without all four of the first, billing says it is not open and hosted workspaces are refused; nothing else changes. The migration `hostedWorkspaces` adds `hosted` to `workspaceProvider` and the two tables.
+Without all four of the first, billing says it is not open and hosted workspaces are refused; nothing else changes. The migration `hostedWorkspaces` adds `hosted` to `workspaceProvider` and the two tables; `hostedSettled` adds `settledAt` and the one-hosted-workspace index.
 
 ## Building the image
 
@@ -36,6 +36,8 @@ flyctl deploy . --app <image app> --dockerfile docker/hostedWorkspace/Dockerfile
 ```
 
 It builds X Chat's `chat_xdk` for Linux from `vendor/chatXdk` (with juicebox-sdk 0.3.7 beside it) and installs the Python engines' dependencies. 462 MB.
+
+`Dockerfile.dockerignore` keeps every `.env` file, key file and private folder out of the image. Add any new private path there as well as to `.gitignore`.
 
 ## Checked live
 

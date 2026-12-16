@@ -74,9 +74,10 @@ def provision_hosted(engine: Engine, settings: Settings, workspaceId: UUID, runt
         db.commit()
 
 
-def set_hosted_running(engine: Engine, settings: Settings, teamId: UUID, running: bool, fly: FlyMachines | None = None) -> int:
+def settle_hosted(engine: Engine, settings: Settings, teamId: UUID, fly: FlyMachines | None = None) -> int:
     fly = fly or FlyMachines(settings.flyApiToken or "", settings.flyOrg)
     with Session(engine) as db:
+        running = subscription_allows_hosted(subscription_of(db, teamId))
         apps = [workspace.providerRuntimeId for workspace in hosted_workspaces(db, teamId) if workspace.providerRuntimeId]
     for app in apps:
         if running:

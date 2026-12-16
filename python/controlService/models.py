@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime, timezone
 from enum import Enum
 
-from sqlalchemy import JSON, CheckConstraint, Column, DateTime, ForeignKeyConstraint, Index, UniqueConstraint
+from sqlalchemy import JSON, CheckConstraint, Column, DateTime, ForeignKeyConstraint, Index, UniqueConstraint, text
 from sqlmodel import Field, SQLModel
 
 
@@ -146,9 +146,12 @@ class OperationState(str, Enum):
     unknown = "unknown"
 
 
+ONE_HOSTED = """provider = 'hosted' AND status <> 'revoked'"""
+
+
 class Workspace(SQLModel, table=True):
     __tablename__ = "workspaces"
-    __table_args__ = (UniqueConstraint("id", "teamId"), Index("ixWorkspacesTeamStatus", "teamId", "status"))
+    __table_args__ = (UniqueConstraint("id", "teamId"), Index("ixWorkspacesTeamStatus", "teamId", "status"), Index("ixWorkspacesOneHosted", "teamId", unique=True, postgresql_where=text(ONE_HOSTED), sqlite_where=text(ONE_HOSTED)))
     id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
     createdAt: datetime = Field(default_factory=utcnow, sa_column=stamp())
     updatedAt: datetime = Field(default_factory=utcnow, sa_column=stamp())
@@ -358,3 +361,4 @@ class StripeEvent(SQLModel, table=True):
     id: str = Field(primary_key=True)
     type: str
     receivedAt: datetime = Field(default_factory=utcnow, sa_column=stamp())
+    settledAt: datetime | None = Field(default=None, sa_column=optionalStamp())

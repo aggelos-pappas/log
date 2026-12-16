@@ -1,13 +1,14 @@
 from datetime import datetime, timezone
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, select
 
 from controlService.access import current_caller, parse_id, team_access
 from controlService.errors import ApiError
-from controlService.hosted import set_hosted_running, subscription_of
+from controlService.hosted import settle_hosted, subscription_of
 from controlService.models import StripeEvent, SubscriptionStatus, TeamSubscription
 from controlService.settings import Settings
 from controlService.stripeBilling import PLANS, Stripe, plan_of, verify_webhook
@@ -64,66 +65,78 @@ def billing_router(settings: Settings, open_db, engine: Engine, stripe: Stripe |
         return BillingLink(url=stripe_client().portal_url(subscription.stripeCustomerId, f"{settings.consoleOrigin}/console/subscription"))
 
     @router.post("/billing/stripeWebhook")
-    async def stripe_webhook(request: Request, background: BackgroundTasks):
+    async def stripe_webhook(request: Request):
         if not settings.stripeWebhookSecret:
             raise ApiError("providerUnavailable")
         event = verify_webhook(settings.stripeWebhookSecret, await request.body(), request.headers.get("stripe-signature"))
         if not event:
             raise ApiError("unauthenticated", "the stripe signature does not verify")
-        change = record_event(engine, event)
-        if change is not None:
-            teamId, running = change
-            background.add_task(set_hosted_running, engine, settings, teamId, running)
+        await run_in_threadpool(apply_event, engine, settings, event)
         return {"received": True}
 
     return router
 
 
-def record_event(engine: Engine, event: dict) -> tuple[UUID, bool] | None:
+def apply_event(engine: Engine, settings: Settings, event: dict) -> None:
+    teamId = record_event(engine, event)
+    if teamId is not None:
+        try:
+            settle_hosted(engine, settings, teamId)
+        except Exception as error:
+            raise ApiError("hostedMachineUnreached", "the hosted machine did not answer, so this event stays open for the next delivery") from error
+    with Session(engine) as db:
+        kept = db.get(StripeEvent, event["id"])
+        if kept and kept.settledAt is None:
+            kept.settledAt = datetime.now(timezone.utc)
+            db.add(kept)
+            db.commit()
+
+
+def event_subscription(db: Session, event: dict) -> tuple[UUID | None, TeamSubscription | None]:
+    obj = (event.get("data") or {}).get("object") or {}
+    kind = event.get("type")
+    if kind == "checkout.session.completed":
+        teamId = obj.get("client_reference_id") or (obj.get("metadata") or {}).get("teamId")
+        team = parse_id(teamId) if teamId else None
+        return team, db.get(TeamSubscription, team) if team else None
+    if kind in ("customer.subscription.updated", "customer.subscription.deleted"):
+        subscription = db.exec(select(TeamSubscription).where(TeamSubscription.stripeSubscriptionId == obj.get("id"))).first()
+        return (subscription.teamId if subscription else None), subscription
+    return None, None
+
+
+def record_event(engine: Engine, event: dict) -> UUID | None:
     now = datetime.now(timezone.utc)
     obj = (event.get("data") or {}).get("object") or {}
+    kind = event.get("type")
     with Session(engine) as db:
-        if db.get(StripeEvent, event["id"]):
+        kept = db.get(StripeEvent, event["id"])
+        if kept and kept.settledAt is not None:
             return None
-        db.add(StripeEvent(id=event["id"], type=event.get("type", "")))
-        kind = event.get("type")
+        team, subscription = event_subscription(db, event)
+        if kept:
+            return team
+        db.add(StripeEvent(id=event["id"], type=kind or ""))
+        if team is None:
+            db.commit()
+            return None
+        subscription = subscription or TeamSubscription(teamId=team)
+        was = subscription.status
+        plan = (obj.get("metadata") or {}).get("plan")
         if kind == "checkout.session.completed":
-            teamId = obj.get("client_reference_id") or (obj.get("metadata") or {}).get("teamId")
-            if not teamId:
-                db.commit()
-                return None
-            team = parse_id(teamId)
-            subscription = db.get(TeamSubscription, team) or TeamSubscription(teamId=team)
-            was = subscription.status
-            subscription.plan = (obj.get("metadata") or {}).get("plan") or subscription.plan
+            subscription.plan = plan or subscription.plan
             subscription.stripeCustomerId = obj.get("customer") or subscription.stripeCustomerId
             subscription.stripeSubscriptionId = obj.get("subscription") or subscription.stripeSubscriptionId
             subscription.status = SubscriptionStatus.active
-            subscription.updatedAt = now
-            db.add(subscription)
-            db.commit()
-            return (team, True) if was in (SubscriptionStatus.pastDue, SubscriptionStatus.canceled) else None
-        if kind in ("customer.subscription.updated", "customer.subscription.deleted"):
-            subscription = db.exec(select(TeamSubscription).where(TeamSubscription.stripeSubscriptionId == obj.get("id"))).first()
-            if not subscription:
-                db.commit()
-                return None
-            was = subscription.status
-            status = SubscriptionStatus.canceled if kind == "customer.subscription.deleted" else STRIPE_STATUS.get(obj.get("status", ""), was)
-            subscription.status = status
-            plan = (obj.get("metadata") or {}).get("plan")
+        else:
+            subscription.status = SubscriptionStatus.canceled if kind == "customer.subscription.deleted" else STRIPE_STATUS.get(obj.get("status", ""), was)
             if plan_of(plan):
                 subscription.plan = plan
             end = obj.get("current_period_end")
             if isinstance(end, int):
                 subscription.currentPeriodEnd = datetime.fromtimestamp(end, timezone.utc)
-            subscription.updatedAt = now
-            db.add(subscription)
-            db.commit()
-            if status != SubscriptionStatus.active and was == SubscriptionStatus.active:
-                return (subscription.teamId, False)
-            if status == SubscriptionStatus.active and was != SubscriptionStatus.active:
-                return (subscription.teamId, True)
-            return None
+        subscription.updatedAt = now
+        changed = (subscription.status == SubscriptionStatus.active) != (was == SubscriptionStatus.active)
+        db.add(subscription)
         db.commit()
-        return None
+        return team if changed else None

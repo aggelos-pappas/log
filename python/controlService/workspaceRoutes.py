@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from sqlalchemy import update
+from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, select
 
 from controlService.access import current_caller, parse_id, team_access
@@ -80,7 +81,12 @@ def workspace_router(settings: Settings, open_db, bridges: Bridges, engine=None,
                 raise ApiError("forbidden", "pick a plan in Subscription before starting a hosted workspace")
             if hosted_workspaces(db, access.team.id):
                 raise ApiError("conflict", "this team already has a hosted workspace")
-            workspace, runtimeSecrets = open_hosted(db, settings, access.team.id, access.caller.user.id)
+            teamKey, userKey = access.team.id, access.caller.user.id
+            try:
+                workspace, runtimeSecrets = open_hosted(db, settings, teamKey, userKey)
+            except IntegrityError as error:
+                db.rollback()
+                raise ApiError("conflict", "this team already has a hosted workspace") from error
             background.add_task(provision, engine, settings, workspace.id, runtimeSecrets)
             selection = selection_of(db, access.team.id)
             return workspace_view(workspace, selection.workspaceId if selection else None, bridges)

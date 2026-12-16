@@ -25,6 +25,7 @@ STATUS = {
     "approvalRequired": 403,
     "idempotencyConflict": 409,
     "providerUnavailable": 501,
+    "hostedMachineUnreached": 503,
     "operationPending": 202,
     "consoleOperationUnknown": 409,
     "consoleInputInvalid": 400,
