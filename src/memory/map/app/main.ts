@@ -13,6 +13,7 @@ import { snapshotReady, startGlassStage } from "./glassStage.ts";
 import { cardsCss, loadCards, renderCard } from "./cards/index.ts";
 import { forgetInside, setLazyLoading, wantInside } from "./cards/lazy.ts";
 import { registerCardHtml } from "./cards/cardHtml.ts";
+import { initFloatPanel, tickFloatPanel } from "./cards/floatPanel.ts";
 import type { Platform } from "../../../cli/runner/helpers/platforms.ts";
 
 const overhangPad = 14;
@@ -43,6 +44,7 @@ const glassScene = new GlassScene();
 const glassOptions = { blur: 12, spacing: 28, tint: { r: 1, g: 1, b: 1, a: 0.06 } };
 const container = glassScene.add(new Container(glassOptions));
 const waitingRoom = glassScene.add(new Container({ ...glassOptions, opacity: 0 }));
+initFloatPanel(glassScene);
 const glassOf = new Map<HTMLElement, { group: Group; glass: Glass }>();
 const glassObserver = new ResizeObserver(() => placeGlass());
 
@@ -462,6 +464,7 @@ function easeLight(): void {
   tickHover(Math.min(64, now - lastFrame));
   tickRipple(Math.min(64, now - lastFrame));
   tickLightRing(Math.min(64, now - lastFrame));
+  tickFloatPanel(Math.min(64, now - lastFrame));
   if (easePresses(Math.min(64, now - lastFrame))) placeGlass();
   if (tickReveal(Math.min(64, now - lastFrame))) placeGlass();
   lastFrame = now;

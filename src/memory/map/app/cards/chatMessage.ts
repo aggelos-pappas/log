@@ -90,11 +90,7 @@ export function renderChatMessage(card: ChatMessageCard): HTMLElement {
   underlineOnHover(nameEl);
   top.append(nameEl, part("span", "chatAge", ageText(card.at)));
   words.append(top);
-  if (card.where) {
-    const whereEl = part("div", "chatWhere", card.where);
-    underlineOnHover(whereEl);
-    words.append(whereEl);
-  }
+  if (card.where) words.append(part("div", "chatWhere", card.where));
   words.append(part("div", "chatText", card.sent === "text" ? card.text : sentWords[card.sent]));
 
   const thumb = part("div", "chatThumb");

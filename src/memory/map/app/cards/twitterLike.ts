@@ -1,7 +1,7 @@
 import type { CardPerson, TwitterLikeCard } from "./types.ts";
 import { xEmbed, xEmbedCss, xEmbedReady } from "./xEmbed.ts";
 import { firstLink, linkEmbed } from "./linkEmbed.ts";
-import { attachMiniProfile } from "./miniProfile.ts";
+import { attachMiniProfile, attachPeopleList } from "./miniProfile.ts";
 import { cssUrl } from "./imageUrl.ts";
 
 export const likePink = "#F91880";
@@ -89,11 +89,13 @@ function nameOf(person: CardPerson): HTMLElement[] {
   return person.verified ? [name, svg("likeVerified", verifiedPath) as unknown as HTMLElement] : [name];
 }
 
-function whoLine(people: CardPerson[]): Node[] {
+function whoLine(people: CardPerson[], key: string): Node[] {
   if (people.length === 1) return nameOf(people[0]);
   if (people.length === 2) return [...nameOf(people[0]), document.createTextNode(" and "), ...nameOf(people[1])];
   const others = people.length - 1;
-  return [...nameOf(people[0]), document.createTextNode(" and "), span("likeAction", `${others} others`)];
+  const more = span("likeAction likeMore", `${others} others`);
+  attachPeopleList(more, people, "twitter", key);
+  return [...nameOf(people[0]), document.createTextNode(" and "), more];
 }
 
 export function renderTwitterLike(card: TwitterLikeCard): HTMLElement {
@@ -107,7 +109,7 @@ export function renderTwitterLike(card: TwitterLikeCard): HTMLElement {
 
   const line = document.createElement("div");
   line.className = "likeLine";
-  line.append(...whoLine(card.people), span("likeAction", ` liked your ${card.post.isReply ? "reply" : "post"}`));
+  line.append(...whoLine(card.people, card.id), span("likeAction", ` liked your ${card.post.isReply ? "reply" : "post"}`));
   const when = whenText(card.at);
   if (when) line.append(document.createTextNode(` · ${when}`));
 

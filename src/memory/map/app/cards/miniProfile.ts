@@ -1,11 +1,21 @@
 import { cssUrl } from "./imageUrl.ts";
 import { refreshCardOf } from "./cardHtml.ts";
+import { closeFloatPanel, openFloatPanel, panelHasPointer } from "./floatPanel.ts";
 import { PLATFORM_BRANDS } from "../platformBrands.ts";
 import type { CardPerson, PersonContextCard } from "./types.ts";
 
-export const miniProfileCss = `.miniProfile{position:fixed;z-index:50;width:300px;box-sizing:border-box;padding:15px 17px 16px;border-radius:26px;background:linear-gradient(140deg,rgba(70,72,82,.5),rgba(18,18,24,.55));backdrop-filter:blur(30px) saturate(185%);-webkit-backdrop-filter:blur(30px) saturate(185%);box-shadow:0 26px 64px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.4),inset 0 0 0 1px rgba(255,255,255,.12),inset 0 -10px 28px rgba(255,255,255,.05);color:#fff;font-family:"Satoshi",sans-serif;opacity:0;transform:translateY(8px) scale(.97);transition:opacity .16s ease,transform .16s ease;pointer-events:none;overflow:hidden;isolation:isolate}
-.miniProfile::before{content:"";position:absolute;inset:0;border-radius:inherit;background:radial-gradient(130% 85% at 28% -10%,rgba(255,255,255,.28),rgba(255,255,255,0) 58%);pointer-events:none;z-index:-1}
-.miniProfile[data-open="true"]{opacity:1;transform:translateY(0) scale(1);pointer-events:auto}
+export const miniProfileCss = `.miniProfile{width:300px;box-sizing:border-box;padding:15px 17px 16px;color:#fff;font-family:"Satoshi",sans-serif;background:rgba(14,14,18,.4)}
+.miniList{width:290px;box-sizing:border-box;padding:11px 11px 12px;color:#fff;font-family:"Satoshi",sans-serif;background:rgba(14,14,18,.4)}
+.miniListHead{padding:3px 7px 8px;font-size:12px;font-weight:700;color:rgba(235,235,245,.55)}
+.miniRow{display:grid;grid-template-columns:34px minmax(0,1fr);column-gap:11px;align-items:center;padding:6px 7px;border-radius:13px}
+.miniRow + .miniRow{margin-top:1px}
+.miniRowPic{position:relative;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.14) center/cover no-repeat;display:grid;place-items:center;font-size:14px;font-weight:700;color:rgba(255,255,255,.8)}
+.miniRowText{min-width:0}
+.miniRowName{display:flex;align-items:center;gap:3px;font-size:14px;font-weight:700;line-height:18px}
+.miniRowNameText{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.miniRowVerified{flex:none;width:13px;height:13px;fill:#1D9BF0}
+.miniRowHandle{font-size:12px;font-weight:500;line-height:15px;color:rgba(235,235,245,.55);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.miniListMore{padding:7px 7px 2px;font-size:12px;font-weight:600;color:rgba(235,235,245,.5)}
 .miniHead{display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:12px;align-items:center}
 .miniPicture{position:relative;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.14) center/cover no-repeat;display:grid;place-items:center;font-size:18px;font-weight:700;color:rgba(255,255,255,.8)}
 .miniBadge{position:absolute;right:-3px;bottom:-2px;width:18px;height:18px;border-radius:6px;background:var(--brand);display:grid;place-items:center;box-shadow:0 0 0 2px rgba(18,18,22,.75)}
@@ -46,6 +56,48 @@ function part(tag: string, className: string, text?: string): HTMLElement {
   return element;
 }
 
+function verifiedSvg(className: string): SVGSVGElement {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("class", className);
+  svg.setAttribute("aria-hidden", "true");
+  const shape = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  shape.setAttribute("d", verifiedPath);
+  svg.append(shape);
+  return svg;
+}
+
+function pictureNode(className: string, person: CardPerson, platform: string): HTMLElement {
+  const picture = part("div", className, person.pictureUrl ? "" : (person.name ?? person.handle ?? "?").slice(0, 1).toUpperCase());
+  if (person.pictureUrl) picture.style.backgroundImage = cssUrl(person.pictureUrl);
+  const brand = PLATFORM_BRANDS.find((one) => one.platform === platform);
+  if (brand) {
+    const badge = part("div", "miniBadge");
+    badge.style.setProperty("--brand", brand.background);
+    badge.innerHTML = `<svg viewBox="${brand.icon.viewBox}" aria-hidden="true"><path d="${brand.icon.path}"/></svg>`;
+    picture.append(badge);
+  }
+  return picture;
+}
+
+export function buildListContent(people: CardPerson[], platform: string): HTMLElement {
+  const node = part("div", "miniList");
+  node.append(part("div", "miniListHead", `${people.length} ${people.length === 1 ? "person" : "people"}`));
+  for (const person of people.slice(0, 12)) {
+    const row = part("div", "miniRow");
+    const text = part("div", "miniRowText");
+    const nameRow = part("div", "miniRowName");
+    nameRow.append(part("span", "miniRowNameText", person.name ?? person.handle ?? "Someone"));
+    if (person.verified) nameRow.append(verifiedSvg("miniRowVerified"));
+    text.append(nameRow);
+    if (person.handle) text.append(part("div", "miniRowHandle", `@${person.handle}`));
+    row.append(pictureNode("miniRowPic", person, platform), text);
+    node.append(row);
+  }
+  if (people.length > 12) node.append(part("div", "miniListMore", `+${people.length - 12} more`));
+  return node;
+}
+
 function metaOf(person: CardPerson, context: PersonContextCard | null): string {
   const bits: string[] = [];
   if (typeof person.followers === "number") bits.push(`${compact.format(person.followers)} followers`);
@@ -54,68 +106,17 @@ function metaOf(person: CardPerson, context: PersonContextCard | null): string {
   return bits.join(" · ");
 }
 
-let popover: HTMLElement | null = null;
-let overPopover = false;
 let hideTimer = 0;
 
-function ensurePopover(): HTMLElement {
-  if (popover) return popover;
-  popover = part("div", "miniProfile");
-  popover.addEventListener("pointerenter", () => {
-    overPopover = true;
-    window.clearTimeout(hideTimer);
-  });
-  popover.addEventListener("pointerleave", () => {
-    overPopover = false;
-    scheduleHide();
-  });
-  document.body.append(popover);
-  return popover;
-}
-
-function scheduleHide(): void {
-  window.clearTimeout(hideTimer);
-  hideTimer = window.setTimeout(() => {
-    if (!overPopover && popover) popover.dataset.open = "false";
-  }, 140);
-}
-
-function placeAt(x: number, y: number): void {
-  if (!popover) return;
-  const width = 300;
-  popover.style.left = `${Math.max(12, Math.min(window.innerWidth - width - 12, x - width / 2))}px`;
-  const height = popover.offsetHeight || 150;
-  popover.style.top = y + 18 + height < window.innerHeight - 12 ? `${y + 18}px` : `${Math.max(12, y - height - 16)}px`;
-}
-
-function fill(person: CardPerson, context: PersonContextCard | null, platform: string): void {
-  const node = ensurePopover();
+function buildContent(person: CardPerson, context: PersonContextCard | null, platform: string): HTMLElement {
+  const node = part("div", "miniProfile");
   const head = part("div", "miniHead");
-  const picture = part("div", "miniPicture", person.pictureUrl || context?.person.pictureUrl ? "" : (person.name ?? person.handle ?? "?").slice(0, 1).toUpperCase());
-  const pictureUrl = person.pictureUrl ?? context?.person.pictureUrl;
-  if (pictureUrl) picture.style.backgroundImage = cssUrl(pictureUrl);
-  const brand = PLATFORM_BRANDS.find((one) => one.platform === platform);
-  if (brand) {
-    const badge = part("div", "miniBadge");
-    badge.style.setProperty("--brand", brand.background);
-    badge.innerHTML = `<svg viewBox="${brand.icon.viewBox}" aria-hidden="true"><path d="${brand.icon.path}"/></svg>`;
-    picture.append(badge);
-  }
+  const pictured: CardPerson = { ...person, pictureUrl: person.pictureUrl ?? context?.person.pictureUrl ?? null };
+  const picture = pictureNode("miniPicture", pictured, platform);
   const names = part("div", "miniNames");
   const nameRow = part("div", "miniName");
   nameRow.append(part("span", "miniNameText", person.name ?? person.handle ?? "Someone"));
-  if (person.verified || context?.person) {
-    if (person.verified) {
-      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      svg.setAttribute("viewBox", "0 0 24 24");
-      svg.setAttribute("class", "miniVerified");
-      svg.setAttribute("aria-hidden", "true");
-      const shape = document.createElementNS("http://www.w3.org/2000/svg", "path");
-      shape.setAttribute("d", verifiedPath);
-      svg.append(shape);
-      nameRow.append(svg);
-    }
-  }
+  if (person.verified) nameRow.append(verifiedSvg("miniVerified"));
   names.append(nameRow);
   if (person.handle) names.append(part("div", "miniHandle", `@${person.handle}`));
   head.append(picture, names);
@@ -130,6 +131,7 @@ function fill(person: CardPerson, context: PersonContextCard | null, platform: s
   } else if (context?.said) {
     node.append(part("div", "miniSaid", context.said.text));
   }
+  return node;
 }
 
 const realPointer = { x: 0, y: 0 };
@@ -162,32 +164,49 @@ export function underlineOnHover(anchor: HTMLElement): void {
   });
 }
 
+function scheduleHide(): void {
+  window.clearTimeout(hideTimer);
+  hideTimer = window.setTimeout(() => {
+    if (panelHasPointer(realPointer.x, realPointer.y)) {
+      scheduleHide();
+      return;
+    }
+    openFor = "";
+    closeFloatPanel();
+  }, 160);
+}
+
 export function attachMiniProfile(anchor: HTMLElement, person: CardPerson, platform: string, options?: { underline?: boolean }): void {
   if (options?.underline) underlineOnHover(anchor);
   if (!person.handle) return;
   trackPointer();
   const show = () => {
     window.clearTimeout(hideTimer);
-    const node = ensurePopover();
-    if (openFor !== person.handle || node.dataset.open !== "true") {
+    if (openFor !== person.handle) {
       openFor = person.handle!;
-      fill(person, null, platform);
-      node.dataset.open = "true";
-      placeAt(realPointer.x, realPointer.y);
+      openFloatPanel(buildContent(person, null, platform), realPointer.x, realPointer.y);
       void loadContext(platform, person.handle!).then((context) => {
-        if (node.dataset.open === "true" && openFor === person.handle) {
-          fill(person, context, platform);
-          placeAt(realPointer.x, realPointer.y);
-        }
+        if (openFor === person.handle) openFloatPanel(buildContent(person, context, platform), realPointer.x, realPointer.y);
       });
-    } else {
-      placeAt(realPointer.x, realPointer.y);
     }
   };
   anchor.addEventListener("pointerenter", show);
   anchor.addEventListener("pointerover", show);
-  anchor.addEventListener("pointerleave", () => {
-    openFor = "";
-    scheduleHide();
-  });
+  anchor.addEventListener("pointerleave", scheduleHide);
+}
+
+export function attachPeopleList(anchor: HTMLElement, people: CardPerson[], platform: string, key: string): void {
+  underlineOnHover(anchor);
+  trackPointer();
+  const token = `list:${key}`;
+  const show = () => {
+    window.clearTimeout(hideTimer);
+    if (openFor !== token) {
+      openFor = token;
+      openFloatPanel(buildListContent(people, platform), realPointer.x, realPointer.y);
+    }
+  };
+  anchor.addEventListener("pointerenter", show);
+  anchor.addEventListener("pointerover", show);
+  anchor.addEventListener("pointerleave", scheduleHide);
 }
