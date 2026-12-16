@@ -807,6 +807,12 @@ export const discordSendCommand: Command = {
         shown = labelOf(found.chat);
         kind = found.chat.kind;
         context.err(`"${channel}" is ${label}`);
+      } else {
+        const title = chatTitleOf("discord", account.accountName, channel);
+        if (title) {
+          label = `${title} (${channel})`;
+          shown = title;
+        }
       }
       const profiles = discordDeps.profiles();
       const profile = profileFor({ profiles }, { platform: "discord", conversationId: target });
