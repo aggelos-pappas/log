@@ -1,6 +1,7 @@
 import { Container, Glass, Group, Html, type Scene } from "@liquid-dom/core";
 import { AnimationManager, Easing, easing, spring } from "@liquid-dom/layout/animation";
 import { cardRadius } from "../appCard.ts";
+import { swapPictures } from "../glassContent.ts";
 
 export const floatPanelCss = `.floatMeasure{position:fixed;left:-10000px;top:0;visibility:hidden;pointer-events:none;width:max-content}
 .floatMeasure > *{width:max-content}`;
@@ -33,9 +34,20 @@ const anchor = { x: 0, y: 0 };
 let contentWidth = 0;
 let contentHeight = 0;
 let visible = false;
+let unswap: (() => void) | null = null;
+
+function swapContent(content: HTMLElement): void {
+  unswap?.();
+  unswap = swapPictures(content);
+  for (const img of content.querySelectorAll("img")) {
+    if (img.complete) continue;
+    img.addEventListener("load", () => html?.refresh(), { once: true });
+    void img.decode().then(() => html?.refresh()).catch(() => undefined);
+  }
+}
 
 export function initFloatPanel(scene: Scene): void {
-  host = scene.add(new Container({ blur: 18, spacing: 28, tint: { r: 0.09, g: 0.09, b: 0.11, a: 0.5 } }));
+  host = scene.add(new Container({ blur: 18, spacing: 28, tint: { r: 0.09, g: 0.09, b: 0.11, a: 0.5 }, zIndex: 1000 }));
   manager = new AnimationManager();
   measure = document.createElement("div");
   measure.className = "floatMeasure";
@@ -54,6 +66,7 @@ export function openFloatPanel(content: HTMLElement, x: number, y: number): void
   anchor.x = x;
   anchor.y = y;
   measure.replaceChildren(content);
+  swapContent(content);
   contentWidth = Math.max(1, content.offsetWidth);
   contentHeight = Math.max(1, content.offsetHeight);
   const fresh = !visible;
