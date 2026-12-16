@@ -3,6 +3,7 @@ import { loadXPost } from "./xEmbed.ts";
 import { firstLink, linkEmbed } from "./linkEmbed.ts";
 import { cssUrl, imageUrl } from "./imageUrl.ts";
 import { whenWanted } from "./lazy.ts";
+import { underlineOnHover } from "./miniProfile.ts";
 import type { ChatMessageCard, ChatSent } from "./types.ts";
 
 export const chatMessageCss = `.chatCard{position:relative;display:grid;grid-template-columns:48px minmax(0,1fr) auto;column-gap:14px;align-items:center;width:460px;box-sizing:border-box;padding:14px 18px 14px 16px;border-radius:28px;color:#fff;font-family:"Satoshi",sans-serif;pointer-events:auto}
@@ -85,9 +86,15 @@ export function renderChatMessage(card: ChatMessageCard): HTMLElement {
 
   const words = part("div", "chatWords");
   const top = part("div", "chatTop");
-  top.append(part("span", "chatName", card.sender.name), part("span", "chatAge", ageText(card.at)));
+  const nameEl = part("span", "chatName", card.sender.name);
+  underlineOnHover(nameEl);
+  top.append(nameEl, part("span", "chatAge", ageText(card.at)));
   words.append(top);
-  if (card.where) words.append(part("div", "chatWhere", card.where));
+  if (card.where) {
+    const whereEl = part("div", "chatWhere", card.where);
+    underlineOnHover(whereEl);
+    words.append(whereEl);
+  }
   words.append(part("div", "chatText", card.sent === "text" ? card.text : sentWords[card.sent]));
 
   const thumb = part("div", "chatThumb");

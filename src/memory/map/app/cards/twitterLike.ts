@@ -85,7 +85,7 @@ function nameOf(person: CardPerson): HTMLElement[] {
   name.className = "likeName";
   name.textContent = person.name ?? person.handle ?? "Someone";
   link(name, person.handle ? `https://x.com/${encodeURIComponent(person.handle)}` : null);
-  attachMiniProfile(name, person, "twitter");
+  attachMiniProfile(name, person, "twitter", { underline: true });
   return person.verified ? [name, svg("likeVerified", verifiedPath) as unknown as HTMLElement] : [name];
 }
 

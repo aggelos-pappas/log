@@ -1,6 +1,7 @@
 import { PLATFORM_BRANDS } from "../platformBrands.ts";
 import { cssUrl } from "./imageUrl.ts";
-import type { PersonContextCard } from "./types.ts";
+import { attachMiniProfile } from "./miniProfile.ts";
+import type { CardPerson, PersonContextCard } from "./types.ts";
 
 export const personContextCss = `.personCard{position:relative;display:flex;flex-direction:column;gap:12px;width:460px;box-sizing:border-box;padding:16px 18px 18px 16px;border-radius:28px;color:#fff;font-family:"Satoshi",sans-serif;pointer-events:auto}
 .personHead{display:grid;grid-template-columns:48px minmax(0,1fr) auto;column-gap:14px;align-items:center}
@@ -76,17 +77,26 @@ export function renderPersonContext(card: PersonContextCard): HTMLElement {
 
   const head = part("div", "personHead");
   const words = part("div", "");
-  words.append(part("div", "personName", card.person.name));
+  const person: CardPerson = { name: card.person.name, handle: card.person.handle, pictureUrl: card.person.pictureUrl, verified: null, followers: null, followsYou: null };
+  const nameEl = part("div", "personName", card.person.name);
+  attachMiniProfile(nameEl, person, card.platform, { underline: true });
+  words.append(nameEl);
   const handle = card.person.handle && card.person.handle !== card.person.name ? `@${card.person.handle.replace(/^@/, "")}` : null;
   const how = [handle, card.how].filter(Boolean).join(" · ");
-  if (how) words.append(part("div", "personHow", how));
+  if (how) {
+    const howEl = part("div", "personHow", how);
+    attachMiniProfile(howEl, person, card.platform, { underline: true });
+    words.append(howEl);
+  }
   head.append(avatarOf(card), words);
   if (card.person.waitingOnYou) head.append(part("span", "personWaiting", "Waiting on you"));
   element.append(head);
 
   if (card.said) {
     const quote = part("div", "personQuote");
-    quote.append(spoken(card.person.pictureUrl, card.person.name, [part("span", "personQuoteBy", `${card.person.name} said`), part("span", "personQuoteText", card.said.text)]));
+    const quoteBy = part("span", "personQuoteBy", `${card.person.name} said`);
+    attachMiniProfile(quoteBy, person, card.platform, { underline: true });
+    quote.append(spoken(card.person.pictureUrl, card.person.name, [quoteBy, part("span", "personQuoteText", card.said.text)]));
     element.append(quote);
   }
 

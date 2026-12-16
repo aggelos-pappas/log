@@ -12,6 +12,7 @@ import { insideCss } from "./revealInside.ts";
 import { snapshotReady, startGlassStage } from "./glassStage.ts";
 import { cardsCss, loadCards, renderCard } from "./cards/index.ts";
 import { forgetInside, setLazyLoading, wantInside } from "./cards/lazy.ts";
+import { registerCardHtml } from "./cards/cardHtml.ts";
 import type { Platform } from "../../../cli/runner/helpers/platforms.ts";
 
 const overhangPad = 14;
@@ -161,6 +162,7 @@ function addGlassCard(card: HTMLElement, parent: HTMLElement, overhangSelector?:
   slot.style.height = `${first.height}px`;
   const { glass } = addGlass(slot, card);
   const html = glass.add(new Html({ width: first.width, height: first.height, element: card }));
+  registerCardHtml(card, html);
   const overhang = overhangHolder ? glassScene.add(new Html({ width: first.width + overhangPad * 2, height: first.height + overhangPad * 2, element: overhangHolder })) : null;
   if (overhang) overhang.host.dataset.passThrough = "";
   const unswap = swapPictures(card);

@@ -435,6 +435,12 @@ export class Html implements Transform {
     notifySceneMutation(this)
   }
 
+  /** Forces the renderer to re-copy this node's current DOM content. */
+  refresh() {
+    this._elementVersion += 1
+    notifySceneMutation(this)
+  }
+
   /** Detaches this HTML node from its parent scene or glass, if attached. */
   remove() {
     removeFromParent(this)

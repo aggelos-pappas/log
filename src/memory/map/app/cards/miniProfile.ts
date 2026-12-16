@@ -1,10 +1,15 @@
 import { cssUrl } from "./imageUrl.ts";
+import { refreshCardOf } from "./cardHtml.ts";
+import { PLATFORM_BRANDS } from "../platformBrands.ts";
 import type { CardPerson, PersonContextCard } from "./types.ts";
 
-export const miniProfileCss = `.miniProfile{position:fixed;z-index:50;width:300px;box-sizing:border-box;padding:14px 16px 15px;border-radius:20px;background:rgba(22,22,26,.92);box-shadow:0 18px 50px rgba(0,0,0,.5),inset 0 0 0 .75px rgba(255,255,255,.14);color:#fff;font-family:"Satoshi",sans-serif;opacity:0;transform:translateY(6px);transition:opacity .14s ease,transform .14s ease;pointer-events:none}
-.miniProfile[data-open="true"]{opacity:1;transform:translateY(0);pointer-events:auto}
+export const miniProfileCss = `.miniProfile{position:fixed;z-index:50;width:300px;box-sizing:border-box;padding:15px 17px 16px;border-radius:26px;background:linear-gradient(140deg,rgba(70,72,82,.5),rgba(18,18,24,.55));backdrop-filter:blur(30px) saturate(185%);-webkit-backdrop-filter:blur(30px) saturate(185%);box-shadow:0 26px 64px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.4),inset 0 0 0 1px rgba(255,255,255,.12),inset 0 -10px 28px rgba(255,255,255,.05);color:#fff;font-family:"Satoshi",sans-serif;opacity:0;transform:translateY(8px) scale(.97);transition:opacity .16s ease,transform .16s ease;pointer-events:none;overflow:hidden;isolation:isolate}
+.miniProfile::before{content:"";position:absolute;inset:0;border-radius:inherit;background:radial-gradient(130% 85% at 28% -10%,rgba(255,255,255,.28),rgba(255,255,255,0) 58%);pointer-events:none;z-index:-1}
+.miniProfile[data-open="true"]{opacity:1;transform:translateY(0) scale(1);pointer-events:auto}
 .miniHead{display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:12px;align-items:center}
-.miniPicture{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.14) center/cover no-repeat;display:grid;place-items:center;font-size:18px;font-weight:700;color:rgba(255,255,255,.8)}
+.miniPicture{position:relative;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.14) center/cover no-repeat;display:grid;place-items:center;font-size:18px;font-weight:700;color:rgba(255,255,255,.8)}
+.miniBadge{position:absolute;right:-3px;bottom:-2px;width:18px;height:18px;border-radius:6px;background:var(--brand);display:grid;place-items:center;box-shadow:0 0 0 2px rgba(18,18,22,.75)}
+.miniBadge svg{width:11px;height:11px;fill:#fff}
 .miniNames{min-width:0}
 .miniName{display:flex;align-items:center;gap:4px;font-size:16px;font-weight:700;line-height:20px}
 .miniNameText{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -83,12 +88,19 @@ function placeAt(x: number, y: number): void {
   popover.style.top = y + 18 + height < window.innerHeight - 12 ? `${y + 18}px` : `${Math.max(12, y - height - 16)}px`;
 }
 
-function fill(person: CardPerson, context: PersonContextCard | null): void {
+function fill(person: CardPerson, context: PersonContextCard | null, platform: string): void {
   const node = ensurePopover();
   const head = part("div", "miniHead");
   const picture = part("div", "miniPicture", person.pictureUrl || context?.person.pictureUrl ? "" : (person.name ?? person.handle ?? "?").slice(0, 1).toUpperCase());
   const pictureUrl = person.pictureUrl ?? context?.person.pictureUrl;
   if (pictureUrl) picture.style.backgroundImage = cssUrl(pictureUrl);
+  const brand = PLATFORM_BRANDS.find((one) => one.platform === platform);
+  if (brand) {
+    const badge = part("div", "miniBadge");
+    badge.style.setProperty("--brand", brand.background);
+    badge.innerHTML = `<svg viewBox="${brand.icon.viewBox}" aria-hidden="true"><path d="${brand.icon.path}"/></svg>`;
+    picture.append(badge);
+  }
   const names = part("div", "miniNames");
   const nameRow = part("div", "miniName");
   nameRow.append(part("span", "miniNameText", person.name ?? person.handle ?? "Someone"));
@@ -137,7 +149,21 @@ function trackPointer(): void {
 
 let openFor = "";
 
-export function attachMiniProfile(anchor: HTMLElement, person: CardPerson, platform: string): void {
+export function underlineOnHover(anchor: HTMLElement): void {
+  anchor.addEventListener("pointerenter", () => {
+    anchor.style.textDecoration = "underline";
+    anchor.style.textDecorationThickness = "1.5px";
+    anchor.style.textUnderlineOffset = "2px";
+    refreshCardOf(anchor);
+  });
+  anchor.addEventListener("pointerleave", () => {
+    anchor.style.textDecoration = "";
+    refreshCardOf(anchor);
+  });
+}
+
+export function attachMiniProfile(anchor: HTMLElement, person: CardPerson, platform: string, options?: { underline?: boolean }): void {
+  if (options?.underline) underlineOnHover(anchor);
   if (!person.handle) return;
   trackPointer();
   const show = () => {
@@ -145,12 +171,12 @@ export function attachMiniProfile(anchor: HTMLElement, person: CardPerson, platf
     const node = ensurePopover();
     if (openFor !== person.handle || node.dataset.open !== "true") {
       openFor = person.handle!;
-      fill(person, null);
+      fill(person, null, platform);
       node.dataset.open = "true";
       placeAt(realPointer.x, realPointer.y);
       void loadContext(platform, person.handle!).then((context) => {
         if (node.dataset.open === "true" && openFor === person.handle) {
-          fill(person, context);
+          fill(person, context, platform);
           placeAt(realPointer.x, realPointer.y);
         }
       });
