@@ -18,7 +18,7 @@ export const miniProfileCss = `.miniProfile{width:300px;box-sizing:border-box;pa
 .miniListMore{padding:7px 7px 2px;font-size:12px;font-weight:600;color:rgba(235,235,245,.5)}
 .miniHead{display:grid;grid-template-columns:44px minmax(0,1fr);column-gap:12px;align-items:center}
 .miniPicture{position:relative;width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.14) center/cover no-repeat;display:grid;place-items:center;font-size:18px;font-weight:700;color:rgba(255,255,255,.8)}
-.miniBadge{position:absolute;right:-3px;bottom:-2px;width:18px;height:18px;border-radius:6px;background:var(--brand);display:grid;place-items:center;box-shadow:0 0 0 2px rgba(18,18,22,.75)}
+.miniBadge{position:absolute!important;right:-3px;bottom:-2px;width:18px;height:18px;border-radius:6px;background:var(--brand);display:grid;place-items:center;box-shadow:0 0 0 2px rgba(18,18,22,.75)}
 .miniBadge svg{width:11px;height:11px;fill:#fff}
 .miniNames{min-width:0}
 .miniName{display:flex;align-items:center;gap:4px;font-size:16px;font-weight:700;line-height:20px}
