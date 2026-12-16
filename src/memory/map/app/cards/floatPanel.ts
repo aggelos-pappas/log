@@ -3,8 +3,7 @@ import { AnimationManager, Easing, easing, spring } from "@liquid-dom/layout/ani
 import { cardRadius } from "../appCard.ts";
 import { swapPictures } from "../glassContent.ts";
 
-export const floatPanelCss = `.floatMeasure{position:fixed;left:-10000px;top:0;visibility:hidden;pointer-events:none;width:max-content}
-.floatMeasure > *{width:max-content}`;
+export const floatPanelCss = `.floatMeasure{position:fixed;left:-10000px;top:0;visibility:hidden;pointer-events:none;width:max-content}`;
 
 const blobRadius = 60;
 const enteringScale = 0.92;
