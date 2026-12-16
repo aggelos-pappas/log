@@ -124,6 +124,7 @@ class WebsiteSession(SQLModel, table=True):
 class WorkspaceProvider(str, Enum):
     ownCloud = "ownCloud"
     boat = "boat"
+    hosted = "hosted"
 
 
 class WorkspaceStatus(str, Enum):
@@ -331,3 +332,29 @@ class OauthAccessToken(SQLModel, table=True):
     grantId: uuid.UUID = Field(foreign_key="oauthGrants.id", ondelete="RESTRICT")
     expiresAt: datetime = Field(sa_column=stamp())
     revokedAt: datetime | None = Field(default=None, sa_column=optionalStamp())
+
+
+class SubscriptionStatus(str, Enum):
+    none = "none"
+    active = "active"
+    pastDue = "pastDue"
+    canceled = "canceled"
+
+
+class TeamSubscription(SQLModel, table=True):
+    __tablename__ = "teamSubscriptions"
+    teamId: uuid.UUID = Field(foreign_key="teams.id", primary_key=True, ondelete="RESTRICT")
+    createdAt: datetime = Field(default_factory=utcnow, sa_column=stamp())
+    updatedAt: datetime = Field(default_factory=utcnow, sa_column=stamp())
+    plan: str | None = None
+    status: SubscriptionStatus = SubscriptionStatus.none
+    stripeCustomerId: str | None = Field(default=None, index=True)
+    stripeSubscriptionId: str | None = Field(default=None, index=True)
+    currentPeriodEnd: datetime | None = Field(default=None, sa_column=optionalStamp())
+
+
+class StripeEvent(SQLModel, table=True):
+    __tablename__ = "stripeEvents"
+    id: str = Field(primary_key=True)
+    type: str
+    receivedAt: datetime = Field(default_factory=utcnow, sa_column=stamp())

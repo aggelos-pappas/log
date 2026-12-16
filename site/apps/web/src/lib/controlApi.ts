@@ -6,7 +6,7 @@ export type TeamView = { id: string; name: string; slug: string; role: Role }
 export type SessionView = { user: { id: string; email: string; emailVerified: boolean }; teams: TeamView[]; selectedTeamId: string | null; expiresAt: string }
 export type AuthChallengeView = { challengeId: string; expiresAt: string; retryAfterSeconds: number }
 export type WorkspaceStatus = 'pending' | 'connecting' | 'ready' | 'offline' | 'incompatible' | 'revoked'
-export type WorkspaceView = { id: string; provider: 'ownCloud' | 'boat'; status: WorkspaceStatus; selected: boolean; lastContactAt: string | null; capabilities: Record<string, unknown> | null; browserConnection: unknown }
+export type WorkspaceView = { id: string; provider: 'ownCloud' | 'boat' | 'hosted'; status: WorkspaceStatus; selected: boolean; lastContactAt: string | null; capabilities: Record<string, unknown> | null; browserConnection: unknown }
 export type PairingView = { id: string; token: string; expiresAt: string; workspaceId: string }
 export type MemberView = { id: string; userId: string; email: string; role: Role; status: 'active' | 'revoked' }
 export type InviteView = { id: string; email: string; role: Role; expiresAt: string; status: 'pending' | 'accepted' | 'revoked' | 'expired' }
@@ -111,4 +111,16 @@ export function useResetPrivate() {
   return () => {
     client.removeQueries({ predicate: (query) => query.queryKey[0] !== sessionKey[0] })
   }
+}
+
+export type PlanView = { id: 'solo' | 'pro' | 'agency'; name: string; monthlyUsd: number; accounts: number }
+export type BillingView = { available: boolean; plan: string | null; status: 'none' | 'active' | 'pastDue' | 'canceled'; currentPeriodEnd: string | null; plans: PlanView[] }
+
+export function useBilling(teamId: string | null) {
+  return useQuery({
+    queryKey: ['controlBilling', teamId],
+    queryFn: ({ signal }) => api<BillingView>(`/teams/${teamId}/billing`, { signal }),
+    enabled: !localConsole && Boolean(teamId),
+    staleTime: 5_000,
+  })
 }

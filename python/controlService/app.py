@@ -3,6 +3,7 @@ from fastapi.exceptions import RequestValidationError
 from sqlalchemy.engine import Engine
 
 from controlService.authRoutes import auth_router
+from controlService.billingRoutes import billing_router
 from controlService.clerkRoutes import clerk_router
 from controlService.consoleRoutes import console_router
 from controlService.bridge import Bridges
@@ -34,7 +35,8 @@ def create_app(settings: Settings | None = None, engine: Engine | None = None, m
     app.include_router(clerk_router(settings, open_db), prefix=API_BASE)
     app.include_router(team_router(settings, open_db, mailer), prefix=API_BASE)
     bridges = Bridges()
-    app.include_router(workspace_router(settings, open_db, bridges), prefix=API_BASE)
+    app.include_router(workspace_router(settings, open_db, bridges, engine), prefix=API_BASE)
+    app.include_router(billing_router(settings, open_db, engine), prefix=API_BASE)
     dispatcher = Dispatcher(settings, engine, bridges)
     app.include_router(operation_router(settings, engine, bridges, dispatcher), prefix=API_BASE)
     app.include_router(console_router(settings, engine, dispatcher), prefix=API_BASE)

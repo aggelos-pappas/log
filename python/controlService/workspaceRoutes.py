@@ -2,7 +2,7 @@ import hashlib
 import re
 from datetime import datetime, timedelta, timezone
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from sqlalchemy import update
 from sqlmodel import Session, select
 
@@ -10,6 +10,7 @@ from controlService.access import current_caller, parse_id, team_access
 from controlService.bridge import Bridges
 from controlService.dispatchAuthority import public_key
 from controlService.errors import ApiError
+from controlService.hosted import hosted_workspaces, open_hosted, provision_hosted, remove_hosted, subscription_allows_hosted, subscription_of
 from controlService.models import (
     RuntimeCredential,
     TeamWorkspaceSelection,
@@ -55,7 +56,7 @@ def team_workspace(db: Session, teamId, workspaceId: str) -> Workspace:
     return workspace
 
 
-def workspace_router(settings: Settings, open_db, bridges: Bridges) -> APIRouter:
+def workspace_router(settings: Settings, open_db, bridges: Bridges, engine=None, provision=provision_hosted, remove=remove_hosted) -> APIRouter:
     router = APIRouter()
 
     @router.get("/teams/{teamId}/workspaces", response_model=list[WorkspaceView])
@@ -67,11 +68,22 @@ def workspace_router(settings: Settings, open_db, bridges: Bridges) -> APIRouter
         return [workspace_view(row, selection.workspaceId if selection else None, bridges) for row in rows]
 
     @router.post("/teams/{teamId}/workspaces", response_model=WorkspaceView, status_code=201)
-    def create_workspace(teamId: str, body: WorkspaceCreate, request: Request, response: Response, db: Session = Depends(open_db)):
+    def create_workspace(teamId: str, body: WorkspaceCreate, request: Request, response: Response, background: BackgroundTasks, db: Session = Depends(open_db)):
         response.headers.update(NO_STORE)
         access = team_access(db, current_caller(request, db, settings, mutating=True), teamId, "workspaceAdmin")
         if body.provider == WorkspaceProvider.boat:
             raise ApiError("providerUnavailable", "boat workspaces are not connected yet")
+        if body.provider == WorkspaceProvider.hosted:
+            if not settings.hostedReady or engine is None:
+                raise ApiError("providerUnavailable", "hosted workspaces are not set up on this service")
+            if not subscription_allows_hosted(subscription_of(db, access.team.id)):
+                raise ApiError("forbidden", "pick a plan in Subscription before starting a hosted workspace")
+            if hosted_workspaces(db, access.team.id):
+                raise ApiError("conflict", "this team already has a hosted workspace")
+            workspace, runtimeSecrets = open_hosted(db, settings, access.team.id, access.caller.user.id)
+            background.add_task(provision, engine, settings, workspace.id, runtimeSecrets)
+            selection = selection_of(db, access.team.id)
+            return workspace_view(workspace, selection.workspaceId if selection else None, bridges)
         workspace = Workspace(teamId=access.team.id, createdBy=access.caller.user.id, provider=body.provider)
         db.add(workspace)
         db.flush()
@@ -125,7 +137,7 @@ def workspace_router(settings: Settings, open_db, bridges: Bridges) -> APIRouter
         return PairingView(id=str(pairing.id), token=token, expiresAt=pairing.expiresAt, workspaceId=str(workspace.id))
 
     @router.post("/teams/{teamId}/workspaces/{workspaceId}/revoke", status_code=204)
-    async def revoke_workspace(teamId: str, workspaceId: str, request: Request, db: Session = Depends(open_db)):
+    async def revoke_workspace(teamId: str, workspaceId: str, request: Request, background: BackgroundTasks, db: Session = Depends(open_db)):
         access = team_access(db, current_caller(request, db, settings, mutating=True), teamId, "workspaceAdmin")
         workspace = team_workspace(db, access.team.id, workspaceId)
         now = datetime.now(timezone.utc)
@@ -138,6 +150,8 @@ def workspace_router(settings: Settings, open_db, bridges: Bridges) -> APIRouter
         db.execute(update(WorkspacePairing).where(WorkspacePairing.workspaceId == workspace.id, WorkspacePairing.consumedAt.is_(None), WorkspacePairing.revokedAt.is_(None)).values(revokedAt=now, updatedAt=now))
         db.commit()
         await bridges.close(workspace.id, 4403, "workspace revoked")
+        if workspace.provider == WorkspaceProvider.hosted and workspace.providerRuntimeId:
+            background.add_task(remove, settings, workspace.providerRuntimeId)
         return Response(status_code=204, headers=NO_STORE)
 
     @router.post("/runtime/pair", response_model=RuntimeCredentialView)
