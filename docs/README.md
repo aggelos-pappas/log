@@ -10,6 +10,8 @@ log runs your social accounts from the terminal or from your AI agent. It works 
 
 Then read [Using log well](usingLog.md).
 
+Or skip the install: a team that picks a plan in the console gets log on an always-on machine of its own ([hosted workspaces](hostedWorkspaces.md)).
+
 ## Use cases
 
 [Use cases](useCases/README.md) are the jobs log is built for, step by step: replying to people on a topic, reading your DM inbox, listening to Facebook groups and more. Start here when you know what you want done.

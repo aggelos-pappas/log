@@ -1,3 +1,4 @@
+import { SubscriptionPage } from './pages/console/SubscriptionPage'
 import { useState } from 'react'
 import { Analytics } from '@vercel/analytics/react'
 import { BrowserRouter as Router, Routes, Route, Navigate, Link, useLocation } from 'react-router-dom'
@@ -126,7 +127,7 @@ export function App() {
             <Route path="/console/usage" element={<UsagePage />} />
             <Route path="/console/events" element={<EventsPage />} />
             <Route path="/console/analytics" element={<ConsolePlaceholderPage title="Analytics" subtitle="Private metrics read from the live workspace, shown with their provenance and unavailable while it is offline." />} />
-            <Route path="/console/subscription" element={localConsole ? <LocalNoTeamPage title="Subscription" /> : <ConsolePlaceholderPage title="Subscription" subtitle="Billing stays unconfigured until a real billing authority is implemented." />} />
+            <Route path="/console/subscription" element={localConsole ? <LocalNoTeamPage title="Subscription" /> : <SubscriptionPage />} />
             <Route path="/teams" element={<TeamsPage />} />
             <Route path="/login" element={<Navigate to="/sign-in" replace />} />
             <Route path="/health" element={<HealthPage />} />

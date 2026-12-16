@@ -123,7 +123,7 @@ class WorkspaceView(Strict):
 
 
 class WorkspaceCreate(Strict):
-    provider: str = Field(pattern=r"^(ownCloud|boat)$")
+    provider: str = Field(pattern=r"^(ownCloud|boat|hosted)$")
     providerConnectionId: str | None = None
 
 
@@ -169,3 +169,26 @@ class OperationView(Strict):
     progressCursor: str | None = None
     result: dict | list | None = None
     error: dict | None = None
+
+
+class PlanView(Strict):
+    id: str
+    name: str
+    monthlyUsd: int
+    accounts: int
+
+
+class BillingView(Strict):
+    available: bool
+    plan: str | None
+    status: str
+    currentPeriodEnd: datetime | None
+    plans: list[PlanView]
+
+
+class BillingCheckout(Strict):
+    plan: str = Field(pattern=r"^(solo|pro|agency)$")
+
+
+class BillingLink(Strict):
+    url: str

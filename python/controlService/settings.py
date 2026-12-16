@@ -46,6 +46,16 @@ class Settings:
     clerkSecretKey: str | None
     secureCookies: bool
     devOrigins: tuple[str, ...] = ()
+    stripeSecretKey: str | None = None
+    stripeWebhookSecret: str | None = None
+    flyApiToken: str | None = None
+    flyOrg: str = "personal"
+    hostedImage: str | None = None
+    hostedRegion: str = "sjc"
+
+    @property
+    def hostedReady(self) -> bool:
+        return bool(self.stripeSecretKey and self.stripeWebhookSecret and self.flyApiToken and self.hostedImage)
 
     @property
     def browserOrigins(self) -> set[str]:
@@ -97,4 +107,10 @@ def load_settings() -> Settings:
         clerkSecretKey=os.environ.get("CLERK_SECRET_KEY") or None,
         secureCookies=urlparse(origin).scheme == "https",
         devOrigins=dev_origins(os.environ.get("CONSOLE_DEV_ORIGINS")),
+        stripeSecretKey=os.environ.get("STRIPE_SECRET_KEY") or None,
+        stripeWebhookSecret=os.environ.get("STRIPE_WEBHOOK_SECRET") or None,
+        flyApiToken=os.environ.get("FLY_API_TOKEN") or None,
+        flyOrg=os.environ.get("FLY_ORG") or "personal",
+        hostedImage=os.environ.get("HOSTED_IMAGE") or None,
+        hostedRegion=os.environ.get("HOSTED_REGION") or "sjc",
     )

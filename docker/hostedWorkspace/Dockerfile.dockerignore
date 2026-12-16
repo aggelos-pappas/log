@@ -1,0 +1,6 @@
+.git
+node_modules
+python/.venv*
+site
+media
+**/__pycache__
