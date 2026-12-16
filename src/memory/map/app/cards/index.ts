@@ -2,6 +2,7 @@ import type { CardsAnswer, MapCard } from "./types.ts";
 import { renderTwitterLike, twitterLikeCss } from "./twitterLike.ts";
 import { chatMessageCss, renderChatMessage } from "./chatMessage.ts";
 import { personContextCss, renderPersonContext } from "./personContext.ts";
+import { linkEmbedCss } from "./linkEmbed.ts";
 import { glassCss } from "../../../../mcp/apps/widgetKit/glass.ts";
 import type { Platform } from "../../../../cli/runner/helpers/platforms.ts";
 
@@ -11,6 +12,7 @@ export const cardsCss = `.cardGrid{position:fixed;inset:0;display:flex;flex-wrap
 ${twitterLikeCss}
 ${chatMessageCss}
 ${personContextCss}
+${linkEmbedCss}
 ${glassCss({ avatar: ".likePicture, .xPostPicture, .chatPicture, .chatBadge, .personSpeakerPicture, .personRoomIcon, .personRoomFace", dark: [`html[data-kit-theme="dark"] body`] })}`;
 
 async function fetchCards(url: string): Promise<MapCard[]> {

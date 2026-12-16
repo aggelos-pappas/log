@@ -1,5 +1,6 @@
 import type { CardPerson, TwitterLikeCard } from "./types.ts";
 import { xEmbed, xEmbedCss, xEmbedReady } from "./xEmbed.ts";
+import { firstLink, linkEmbed } from "./linkEmbed.ts";
 import { cssUrl } from "./imageUrl.ts";
 
 export const likePink = "#F91880";
@@ -142,5 +143,7 @@ export function renderTwitterLike(card: TwitterLikeCard): HTMLElement {
     }
     element.append(thumb);
   }
+  const href = embedded ? null : firstLink(text);
+  if (href) element.append(linkEmbed(href));
   return element;
 }

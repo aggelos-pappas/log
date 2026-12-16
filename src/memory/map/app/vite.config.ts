@@ -7,6 +7,7 @@ const cardsServerPath = fileURLToPath(new URL("./cards/server.ts", import.meta.u
 const chatServerPath = fileURLToPath(new URL("./cards/chatServer.ts", import.meta.url));
 const personServerPath = fileURLToPath(new URL("./cards/personServer.ts", import.meta.url));
 const xPostServerPath = fileURLToPath(new URL("./cards/xPostServer.ts", import.meta.url));
+const linkServerPath = fileURLToPath(new URL("./cards/linkServer.ts", import.meta.url));
 
 const proxiedImageHosts = new Set(["pbs.twimg.com", "abs.twimg.com", "video.twimg.com"]);
 
@@ -93,6 +94,16 @@ function cardsApi(): Plugin {
         try {
           const { xPost } = await server.ssrLoadModule(xPostServerPath);
           response.end(JSON.stringify({ post: await xPost(new URL(request.url ?? "", "http://map").searchParams.get("id") ?? "") }));
+        } catch (error) {
+          response.statusCode = 502;
+          response.end(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }));
+        }
+      });
+      server.middlewares.use("/api/x/link", async (request, response) => {
+        response.setHeader("content-type", "application/json");
+        try {
+          const { linkPreview } = await server.ssrLoadModule(linkServerPath);
+          response.end(JSON.stringify({ preview: await linkPreview(new URL(request.url ?? "", "http://map").searchParams.get("href") ?? "") }));
         } catch (error) {
           response.statusCode = 502;
           response.end(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }));

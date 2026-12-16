@@ -1,5 +1,6 @@
 import { PLATFORM_BRANDS } from "../platformBrands.ts";
 import { loadXPost } from "./xEmbed.ts";
+import { firstLink, linkEmbed } from "./linkEmbed.ts";
 import { cssUrl, imageUrl } from "./imageUrl.ts";
 import { whenWanted } from "./lazy.ts";
 import type { ChatMessageCard, ChatSent } from "./types.ts";
@@ -108,5 +109,7 @@ export function renderChatMessage(card: ChatMessageCard): HTMLElement {
   });
 
   element.append(avatar, words, thumb);
+  const href = card.sent === "text" && !card.postId ? firstLink(card.text) : null;
+  if (href) element.append(linkEmbed(href));
   return element;
 }

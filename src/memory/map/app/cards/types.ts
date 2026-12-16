@@ -9,6 +9,14 @@ export interface CardPerson {
   followsYou: boolean | null;
 }
 
+export interface LinkPreview {
+  href: string;
+  host: string;
+  title: string | null;
+  description: string | null;
+  image: string | null;
+}
+
 export interface CardMedia {
   type: string;
   url: string;
