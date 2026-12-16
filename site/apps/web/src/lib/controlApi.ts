@@ -53,7 +53,10 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
   if (method !== 'GET') headers['x-csrf-token'] = csrfToken()
   const response = await fetch(`${BASE}${path}`, { method, headers, body: init.body === undefined ? undefined : JSON.stringify(init.body), credentials: 'same-origin', cache: 'no-store', signal: init.signal })
   if (response.status === 204) return undefined as T
-  const data = await response.json().catch(() => ({}))
+  const data = await response.json().catch(() => {
+    if (response.ok) throw new ControlError(502, 'invalidResponse', 'The server returned an unexpected response. Try again.')
+    return {}
+  })
   if (!response.ok) {
     const code = String(data.code ?? `http${response.status}`)
     throw new ControlError(response.status, code, data.safeMessage ?? MESSAGES[code] ?? 'Something went wrong. Try again.', data.retryAfterSeconds)
