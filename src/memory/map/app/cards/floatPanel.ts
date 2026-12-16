@@ -14,7 +14,6 @@ const widthTransition = spring({ stiffness: 520, damping: 24 });
 const heightTransition = spring({ stiffness: 340, damping: 15 });
 const blobTransition = spring({ stiffness: 700, damping: 34 });
 const settleRadiusTransition = spring({ stiffness: 320, damping: 16 });
-const resizeTransition = spring({ stiffness: 420, damping: 26 });
 const enterScaleTransition = spring({ stiffness: 480, damping: 22 });
 const enterBlurTransition = easing({ duration: 0.22, ease: Easing.easeOut });
 const enterOpacityTransition = spring({ stiffness: 420, damping: 34 });
@@ -93,9 +92,9 @@ export function openFloatPanel(content: HTMLElement, x: number, y: number): void
     void manager.animate(face, { blur: 0 }, enterBlurTransition);
     void manager.animate(face, { opacity: 1 }, enterOpacityTransition);
   } else {
-    void manager.animate(shape, { width: contentWidth }, resizeTransition);
-    void manager.animate(shape, { height: contentHeight }, resizeTransition);
-    void manager.animate(shape, { radius: cardRadius }, settleRadiusTransition);
+    shape.width = contentWidth;
+    shape.height = contentHeight;
+    shape.radius = cardRadius;
     void manager.animate(face, { scale: 1, blur: 0, opacity: 1 }, enterOpacityTransition);
   }
 }
@@ -142,11 +141,11 @@ export function tickFloatPanel(delta: number): void {
   group.x = left;
   group.y = top;
   group.origin = { x: shape.width / 2, y: shape.height / 2 };
-  html.width = shape.width;
-  html.height = shape.height;
-  html.x = 0;
-  html.y = 0;
-  html.origin = { x: shape.width / 2, y: shape.height / 2 };
+  html.width = contentWidth;
+  html.height = contentHeight;
+  html.x = (shape.width - contentWidth) / 2;
+  html.y = (shape.height - contentHeight) / 2;
+  html.origin = { x: contentWidth / 2, y: contentHeight / 2 };
   html.scaleX = face.scale;
   html.scaleY = face.scale;
   html.blur = Math.max(0, face.blur);
