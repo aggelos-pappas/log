@@ -30,7 +30,6 @@ const rings = new Set<Ring>();
 const hovers = new Map<object, { shape: () => RingShape | null; point: { x: number; y: number }; strength: number; target: number }>();
 const presses = new Map<object, { shape: () => RingShape | null; point: { x: number; y: number }; hold: number; target: number }>();
 
-const hoverRadius = 110;
 const hoverAlpha = 0.15;
 const hoverEase = 10;
 const holdRate = 23;
@@ -164,15 +163,17 @@ export function pressLight(key: object, shape: () => RingShape | null, point: { 
 function drawHover(entry: { shape: () => RingShape | null; point: { x: number; y: number }; strength: number }): void {
   const shape = entry.shape();
   if (!shape || entry.strength < 0.01) return;
+  const reach = Math.hypot(shape.width, shape.height);
   context.save();
   roundedRect(shape);
   context.clip();
   context.globalCompositeOperation = "lighter";
-  const glow = context.createRadialGradient(entry.point.x, entry.point.y, 0, entry.point.x, entry.point.y, hoverRadius);
+  const glow = context.createRadialGradient(entry.point.x, entry.point.y, 0, entry.point.x, entry.point.y, reach);
   glow.addColorStop(0, `rgba(255,255,255,${hoverAlpha * entry.strength})`);
+  glow.addColorStop(0.6, `rgba(255,255,255,${hoverAlpha * 0.25 * entry.strength})`);
   glow.addColorStop(1, "rgba(255,255,255,0)");
   context.fillStyle = glow;
-  context.fillRect(entry.point.x - hoverRadius, entry.point.y - hoverRadius, hoverRadius * 2, hoverRadius * 2);
+  context.fillRect(shape.left, shape.top, shape.width, shape.height);
   context.restore();
 }
 
