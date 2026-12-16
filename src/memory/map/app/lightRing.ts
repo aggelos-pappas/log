@@ -50,10 +50,40 @@ function smoothstep(edge0: number, edge1: number, value: number): number {
   return t * t * (3 - 2 * t);
 }
 
+const cornerExponent = 4;
+const cornerSteps = 16;
+
 function roundedRect(shape: RingShape): void {
-  const radius = Math.min(shape.radius, shape.width / 2, shape.height / 2);
+  const r = Math.min(shape.radius, shape.width / 2, shape.height / 2);
+  const left = shape.left;
+  const top = shape.top;
+  const right = shape.left + shape.width;
+  const bottom = shape.top + shape.height;
+  const power = 2 / cornerExponent;
+  const unit = (t: number): [number, number] => [Math.pow(Math.cos(t), power), Math.pow(Math.sin(t), power)];
   context.beginPath();
-  context.roundRect(shape.left, shape.top, shape.width, shape.height, radius);
+  context.moveTo(left + r, top);
+  context.lineTo(right - r, top);
+  for (let i = 0; i <= cornerSteps; i++) {
+    const [x, y] = unit((Math.PI / 2) * (1 - i / cornerSteps));
+    context.lineTo(right - r + r * x, top + r - r * y);
+  }
+  context.lineTo(right, bottom - r);
+  for (let i = 0; i <= cornerSteps; i++) {
+    const [x, y] = unit((Math.PI / 2) * (i / cornerSteps));
+    context.lineTo(right - r + r * x, bottom - r + r * y);
+  }
+  context.lineTo(left + r, bottom);
+  for (let i = 0; i <= cornerSteps; i++) {
+    const [x, y] = unit((Math.PI / 2) * (1 - i / cornerSteps));
+    context.lineTo(left + r - r * x, bottom - r + r * y);
+  }
+  context.lineTo(left, top + r);
+  for (let i = 0; i <= cornerSteps; i++) {
+    const [x, y] = unit((Math.PI / 2) * (i / cornerSteps));
+    context.lineTo(left + r - r * x, top + r - r * y);
+  }
+  context.closePath();
 }
 
 export function lightRing(shape: () => RingShape | null, contact: () => { x: number; y: number }): void {

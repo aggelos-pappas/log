@@ -100,9 +100,16 @@ function addGlass(element: HTMLElement, live: HTMLElement = element): { group: G
 }
 
 function glassShapeOf(element: HTMLElement): RingShape | null {
-  const glass = glassOf.get(element);
-  if (!glass || glass.glass.width <= 0) return null;
-  return { left: glass.group.x, top: glass.group.y, width: glass.glass.width, height: glass.glass.height, radius: glass.glass.cornerRadius };
+  const entry = glassOf.get(element);
+  if (!entry || entry.glass.width <= 0) return null;
+  const { group, glass } = entry;
+  const scaleX = group.scaleX ?? 1;
+  const scaleY = group.scaleY ?? 1;
+  const width = glass.width * scaleX;
+  const height = glass.height * scaleY;
+  const centerX = group.x + glass.width / 2;
+  const centerY = group.y + glass.height / 2;
+  return { left: centerX - width / 2, top: centerY - height / 2, width, height, radius: glass.cornerRadius * Math.min(scaleX, scaleY) };
 }
 
 function pointIn(element: HTMLElement, at: { x: number; y: number }): { x: number; y: number } {
