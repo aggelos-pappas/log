@@ -76,6 +76,7 @@ function pictureOf(person: CardPerson): HTMLElement {
   picture.title = person.name ?? person.handle ?? "";
   if (person.pictureUrl) picture.style.backgroundImage = cssUrl(person.pictureUrl);
   link(picture, person.handle ? `https://x.com/${encodeURIComponent(person.handle)}` : null);
+  attachMiniProfile(picture, person, "twitter");
   return picture;
 }
 

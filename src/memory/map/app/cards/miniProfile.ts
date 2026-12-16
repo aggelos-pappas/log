@@ -75,15 +75,12 @@ function scheduleHide(): void {
   }, 140);
 }
 
-function place(anchor: HTMLElement): void {
+function placeAt(x: number, y: number): void {
   if (!popover) return;
-  const rect = anchor.getBoundingClientRect();
   const width = 300;
-  const left = Math.max(12, Math.min(window.innerWidth - width - 12, rect.left - 8));
-  popover.style.left = `${left}px`;
+  popover.style.left = `${Math.max(12, Math.min(window.innerWidth - width - 12, x - width / 2))}px`;
   const height = popover.offsetHeight || 150;
-  const below = rect.bottom + 10;
-  popover.style.top = below + height < window.innerHeight - 12 ? `${below}px` : `${Math.max(12, rect.top - height - 10)}px`;
+  popover.style.top = y + 18 + height < window.innerHeight - 12 ? `${y + 18}px` : `${Math.max(12, y - height - 16)}px`;
 }
 
 function fill(person: CardPerson, context: PersonContextCard | null): void {
@@ -123,19 +120,48 @@ function fill(person: CardPerson, context: PersonContextCard | null): void {
   }
 }
 
+const realPointer = { x: 0, y: 0 };
+let trackingPointer = false;
+
+function trackPointer(): void {
+  if (trackingPointer) return;
+  trackingPointer = true;
+  const note = (event: PointerEvent) => {
+    if (!event.isTrusted) return;
+    realPointer.x = event.clientX;
+    realPointer.y = event.clientY;
+  };
+  window.addEventListener("pointermove", note, true);
+  window.addEventListener("pointerdown", note, true);
+}
+
+let openFor = "";
+
 export function attachMiniProfile(anchor: HTMLElement, person: CardPerson, platform: string): void {
   if (!person.handle) return;
-  anchor.addEventListener("pointerenter", () => {
+  trackPointer();
+  const show = () => {
     window.clearTimeout(hideTimer);
-    fill(person, null);
     const node = ensurePopover();
-    node.dataset.open = "true";
-    place(anchor);
-    void loadContext(platform, person.handle!).then((context) => {
-      if (node.dataset.open !== "true") return;
-      fill(person, context);
-      place(anchor);
-    });
+    if (openFor !== person.handle || node.dataset.open !== "true") {
+      openFor = person.handle!;
+      fill(person, null);
+      node.dataset.open = "true";
+      placeAt(realPointer.x, realPointer.y);
+      void loadContext(platform, person.handle!).then((context) => {
+        if (node.dataset.open === "true" && openFor === person.handle) {
+          fill(person, context);
+          placeAt(realPointer.x, realPointer.y);
+        }
+      });
+    } else {
+      placeAt(realPointer.x, realPointer.y);
+    }
+  };
+  anchor.addEventListener("pointerenter", show);
+  anchor.addEventListener("pointerover", show);
+  anchor.addEventListener("pointerleave", () => {
+    openFor = "";
+    scheduleHide();
   });
-  anchor.addEventListener("pointerleave", scheduleHide);
 }
