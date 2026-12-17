@@ -21,6 +21,7 @@ export function SsoCallbackPage() {
         navigateToSignIn={() => unfinished('This account needs another sign-in step. Sign in with your email code instead.')}
         navigateToSignUp={() => unfinished('This sign-up needs more details. Sign in with your email code instead.')}
       />
+      <div id="clerk-captcha" />
       <Link to={back} className="text-sm font-semibold text-[#2A8CFF]">Back to sign in</Link>
     </main>
   )
