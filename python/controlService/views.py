@@ -186,6 +186,10 @@ class BillingView(Strict):
     plans: list[PlanView]
 
 
+class BillingConfirm(Strict):
+    sessionId: str = Field(min_length=4, max_length=200, pattern=r"^cs_[A-Za-z0-9_]+$")
+
+
 class BillingCheckout(Strict):
     plan: str = Field(pattern=r"^(solo|pro|agency)$")
 

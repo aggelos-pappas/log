@@ -1,215 +1,411 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faDiscord, faFacebook, faInstagram, faLinkedin, faRedditAlien, faSlack, faXTwitter } from '@fortawesome/free-brands-svg-icons'
-import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
-import { faCheck, faCopy, faKey, faTerminal } from '@fortawesome/free-solid-svg-icons'
-import { ConsoleLayout } from './ConsoleLayout'
-import { PlatformInterfaceTongue } from './PlatformInterfaceTongue'
-import { AgentPlatformSelector } from './AgentPlatformSelector'
-import { agentPlatforms, type AgentPlatform } from './agentPlatforms'
-import { getPlayToolCalls } from './playToolCalls'
-import { AgentCover } from './AgentCover'
-import { useQuery } from '@tanstack/react-query'
+import { faCheck, faCopy, faDesktop, faMobileScreen, faRotateRight, faSpinner } from '@fortawesome/free-solid-svg-icons'
+import { Button, cn, Spinner, toast } from '@listeningkit/ui'
+import { api, errorText, HOSTED_MCP_URL, useBilling, useSelectedTeam, useWorkspaces, type BillingView, type PairingView, type PlanView, type WorkspaceView } from '@/lib/controlApi'
 import { localConsole } from '@/lib/consoleMode'
 import { useErrorToast } from '@/lib/useErrorToast'
+import { ConsoleLayout } from './ConsoleLayout'
+import { PLATFORMS, type Platform } from './ConnectionsPage'
+import { PlatformSignInDialog } from './PlatformSignInDialog'
+import { loadConnections, type LocalConnection } from './connectionsData'
+import type { ConsoleTarget } from './consoleClient'
 import { loadLocalStart } from './startData'
+import { readFirstResult, READ_TOOLS } from './firstResult'
 
-const SETUP_COMMAND = 'set up log — https://log.listeningkit.com/mcp'
-const MASKED_KEY = 'lg_••••••••••••••••••••••'
+const AGENT_SETUP = 'set up log — https://log.listeningkit.com/mcp'
+const WHERE_KEY = 'logSetupWhere'
+const SEEN_KEY = 'logFirstResultSeen'
+const QUICK_PLATFORMS = ['x', 'discord', 'linkedin', 'instagram', 'slack', 'reddit']
 
-const EXAMPLES: { play: string; title: string; icon: IconDefinition; description: string; prompt: string }[] = [
-  { play: 'Reply guy', title: 'X', icon: faXTwitter, description: 'Catch up on DMs and mentions, then draft thoughtful replies in your voice.', prompt: 'Review my X DMs and mentions. Show me who is waiting for a reply, summarize the context, and draft a thoughtful response in my voice for each one.' },
-  { play: 'Inbox catch-up', title: 'Discord', icon: faDiscord, description: 'Find unanswered DMs and mentions, and get relevant replies ready.', prompt: 'Catch up on my Discord DMs and mentions. Show me the conversations that need a reply, summarize what each person needs, and draft a response for each.' },
-  { play: 'Answer the queue', title: 'Slack', icon: faSlack, description: 'See which conversations need you and prepare clear, contextual replies.', prompt: 'Review my Slack conversations that are waiting on me. Summarize the context and draft a clear, relevant reply for each one.' },
-  { play: 'DM replies', title: 'Instagram', icon: faInstagram, description: 'Review your DMs and draft natural replies that sound like you.', prompt: 'Review my Instagram DMs that need a reply. Summarize each conversation and draft a natural response in my voice.' },
-  { play: 'Find the buyers', title: 'Reddit', icon: faRedditAlien, description: 'Find relevant requests and draft useful replies that fit each thread.', prompt: 'Find recent Reddit conversations where people are asking for what I offer. Show the thread context and draft a useful, on-topic reply for each.' },
-  { play: 'Marketplace buyers', title: 'Facebook', icon: faFacebook, description: 'Review listing questions and prepare helpful replies for buyers.', prompt: 'Review Facebook Marketplace messages about my listings. Show each buyer’s question and the listing context, then draft a helpful reply.' },
-  { play: 'New messages', title: 'LinkedIn', icon: faLinkedin, description: 'Catch up on new messages and prepare professional replies.', prompt: 'Review my new LinkedIn messages. Tell me who each message is from, summarize the context, and draft a professional reply when one is needed.' },
-]
+type Where = 'cloud' | 'computer'
+type StepState = 'done' | 'current' | 'next'
 
-function LocalStatus() {
-  const query = useQuery({ queryKey: ['consoleStart'], queryFn: ({ signal }) => loadLocalStart(signal), retry: false, refetchOnWindowFocus: false })
-  useErrorToast(query.isError, query.error, 'Could not read this machine.')
-  const data = query.data
-  const rows = data ? [
-    ['log.db', data.database.found ? `Found: ${data.database.path}` : `Not found yet: ${data.database.path}`],
-    ['MCP', data.mcp.running ? `Running${data.mcp.pid ? ` (pid ${data.mcp.pid})` : ''}` : 'Not running: your agent starts it (see AI clients)'],
-    ['Accounts', String(data.accounts)],
-    ['Last event', data.lastEventAt ? new Date(data.lastEventAt).toLocaleString() : 'None yet'],
-  ] : []
-  return (
-    <section className="mb-6 rounded-2xl border-2 border-slate-200 bg-white p-5">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-base font-bold">This machine</h2>
-        <button type="button" onClick={() => query.refetch()} disabled={query.isFetching} className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-sm font-semibold text-slate-700 disabled:opacity-50">{query.isFetching ? 'Reading…' : 'Refresh'}</button>
-      </div>
-      {query.isError ? <p className="mt-3 text-sm text-slate-600"><button type="button" onClick={() => query.refetch()} className="font-semibold underline">Try again</button></p> : null}
-      {rows.length ? (
-        <dl className="mt-3 divide-y divide-slate-100">
-          {rows.map(([label, value]) => <div key={label} className="flex flex-wrap justify-between gap-3 py-2 text-sm"><dt className="text-slate-600">{label}</dt><dd className="min-w-0 break-all text-right font-medium">{value}</dd></div>)}
-        </dl>
-      ) : query.isLoading ? <p className="mt-3 text-sm text-slate-500">Reading this machine…</p> : null}
-    </section>
-  )
+function remembered(key: string): string | null {
+  try { return window.localStorage.getItem(key) } catch { return null }
 }
 
-function CopyButton({ value, light = false }: { value: string; light?: boolean }) {
+function remember(key: string, value: string | null) {
+  try { if (value === null) window.localStorage.removeItem(key); else window.localStorage.setItem(key, value) } catch { return }
+}
+
+function CopyField({ value, label }: { value: string; label?: string }) {
   const [copied, setCopied] = useState(false)
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(value)
-    } catch {
-      return
-    }
+    try { await navigator.clipboard.writeText(value) } catch { return }
     setCopied(true)
     window.setTimeout(() => setCopied(false), 1600)
   }
   return (
-    <button
-      type="button"
-      onClick={copy}
-      className={
-        light
-          ? 'flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-white px-2.5 text-xs font-bold text-[#0D2A4C] shadow-[0_3px_0_#1A5FC8] transition-transform active:translate-y-px'
-          : 'flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-[#0D2A4C] px-2.5 text-xs font-bold text-white transition-colors hover:bg-[#123a66]'
-      }
-    >
-      <FontAwesomeIcon icon={copied ? faCheck : faCopy} className="size-3" />
-      {copied ? 'Copied' : 'Copy'}
+    <div className="flex items-center gap-2 rounded-xl bg-[#F8F9FA] p-1.5 pl-3.5">
+      <code className="min-w-0 flex-1 truncate font-sans text-sm text-ink">{value}</code>
+      <button type="button" onClick={copy} aria-label={label ?? 'Copy'} className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-white px-3 text-xs font-medium text-ink shadow-[0_1px_2px_rgba(13,42,76,0.12)] transition-colors hover:text-[#2A8CFF]">
+        <FontAwesomeIcon icon={copied ? faCheck : faCopy} className="size-3" />
+        {copied ? 'Copied' : 'Copy'}
+      </button>
+    </div>
+  )
+}
+
+function Working({ children }: { children: ReactNode }) {
+  return <p className="flex items-center gap-2.5 text-sm text-neutral-500"><FontAwesomeIcon icon={faSpinner} className="size-3.5 animate-spin text-[#2A8CFF] motion-reduce:animate-none" />{children}</p>
+}
+
+function planName(plan: string | null | undefined): string {
+  return plan ? `${plan[0].toUpperCase()}${plan.slice(1)}` : ''
+}
+
+function Step({ n, title, state, summary, children }: { n: number; title: string; state: StepState; summary?: string; children?: ReactNode }) {
+  return (
+    <li className={cn('relative rounded-3xl p-5 sm:p-6', state === 'current' ? 'bg-[#F8F9FA]' : '')}>
+      <div className="flex items-start gap-4">
+        <span aria-hidden="true" className={cn('flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-medium', state === 'done' ? 'bg-[#2A8CFF] text-white' : state === 'current' ? 'bg-ink text-white' : 'bg-[#EEF1F4] text-neutral-500')}>
+          {state === 'done' ? <FontAwesomeIcon icon={faCheck} className="size-3" /> : n}
+        </span>
+        <div className="min-w-0 flex-1 pt-0.5">
+          <h2 className={cn('text-[17px] font-medium tracking-[-0.3px]', state === 'next' ? 'text-neutral-500' : 'text-ink')}>{title}</h2>
+          {state !== 'current' && summary ? <p className="mt-0.5 text-sm text-neutral-500">{summary}</p> : null}
+          {state === 'current' ? <div className="mt-4">{children}</div> : null}
+        </div>
+      </div>
+    </li>
+  )
+}
+
+function Choice({ title, lede, note, onClick }: { title: string; lede: string; note: string; onClick: () => void }) {
+  return (
+    <button type="button" onClick={onClick} className="group flex w-full flex-col items-start rounded-2xl bg-white p-5 text-left shadow-[0_1px_2px_rgba(13,42,76,0.08)] ring-1 ring-[#EEF1F4] transition-shadow duration-150 hover:ring-[#2A8CFF]">
+      <span className="text-[15px] font-medium text-ink">{title}</span>
+      <span className="mt-1 text-sm leading-6 text-neutral-500">{lede}</span>
+      <span className="mt-3 text-xs font-medium text-[#2B7FFF]">{note}</span>
     </button>
   )
 }
 
-export function StartPage() {
-  const [cardsReady, setCardsReady] = useState(false)
-  const [agentPlatform, setAgentPlatform] = useState<AgentPlatform>('claudeCode')
-  const [visiblePlays, setVisiblePlays] = useState<number[]>([])
-  const [activePlay, setActivePlay] = useState<number | null>(null)
-  const agentLabel = agentPlatforms.find((platform) => platform.id === agentPlatform)?.label ?? 'Claude Code'
-
-  const handlePlayVisibility = useCallback((index: number, visible: boolean) => {
-    setVisiblePlays((current) => {
-      if (current.includes(index) === visible) return current
-      return visible ? [...current, index].sort((left, right) => left - right) : current.filter((item) => item !== index)
-    })
-  }, [])
-
-  useEffect(() => {
-    setActivePlay((current) => current !== null && visiblePlays.includes(current) ? current : visiblePlays[0] ?? null)
-  }, [visiblePlays])
-
-  const handlePlayComplete = useCallback((index: number) => {
-    setActivePlay((current) => {
-      if (current !== index) return current
-      return visiblePlays[(visiblePlays.indexOf(index) + 1) % visiblePlays.length] ?? null
-    })
-  }, [visiblePlays])
-
-  useEffect(() => {
-    const frame = window.requestAnimationFrame(() => setCardsReady(true))
-    return () => window.cancelAnimationFrame(frame)
-  }, [])
-
+export function PlanPicker({ plans, busy, onPick }: { plans: PlanView[]; busy: string | null; onPick: (plan: PlanView) => void }) {
   return (
-    <ConsoleLayout title="Getting started" subtitle="Three steps and your agent is running on your own accounts.">
-      {localConsole ? <LocalStatus /> : null}
-      <section className="min-w-0 max-w-full rounded-2xl border-2 border-slate-200 bg-white">
-        <div className="grid min-w-0 grid-cols-1 gap-0 md:grid-cols-[minmax(0,0.9fr)_minmax(0,1.1fr)]">
-          <div className="min-w-0 border-b-2 border-slate-200 p-4 sm:p-5 md:border-b-0 md:border-r-2">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex min-w-0 items-center gap-3">
-                <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[#0D2A4C] text-[11px] font-bold text-white">1</span>
-                <h2 className="text-base font-bold">Set up your agent</h2>
-              </div>
-              <AgentPlatformSelector value={agentPlatform} onChange={setAgentPlatform} />
-            </div>
-            <AgentCover platform={agentPlatform} />
-            <p className="mt-4 text-sm leading-6 text-slate-600">Choose your harness above to preview each play in its interface.</p>
+    <div className="grid gap-3">
+      {plans.map((plan) => (
+        <div key={plan.id} className="flex items-center gap-4 rounded-2xl bg-white p-4 ring-1 ring-[#EEF1F4]">
+          <div className="min-w-0 flex-1">
+            <p className="text-[15px] font-medium text-ink">{plan.name}</p>
+            <p className="text-sm text-neutral-500">Up to {plan.accounts} accounts</p>
           </div>
+          <p className="text-[15px] text-ink"><span className="font-medium">${plan.monthlyUsd}</span><span className="text-neutral-500"> /mo</span></p>
+          <Button variant="blue" shadow="hard" disabled={busy !== null} onClick={() => onPick(plan)} className="h-10 rounded-xl px-4">{busy === plan.id ? 'Opening…' : 'Choose'}</Button>
+        </div>
+      ))}
+      <p className="text-xs text-neutral-500">Paid securely with Stripe. Cancel any time from Billing.</p>
+    </div>
+  )
+}
 
-          <div className="min-w-0 p-4 sm:p-5">
-            <p className="mt-3 text-sm font-semibold text-slate-700">Setting up log for {agentLabel}</p>
-
-            <div className="mt-4 rounded-lg bg-slate-50 p-4">
-              <p className="text-sm font-semibold text-slate-900">In your agent’s chat, send:</p>
-              <div className="mt-2 flex items-center gap-3 rounded-md border border-slate-200 bg-white px-3 py-2">
-                <FontAwesomeIcon icon={faTerminal} className="size-3.5 shrink-0 text-slate-400" />
-                <code className="min-w-0 flex-1 truncate font-mono text-xs text-slate-800">{SETUP_COMMAND}</code>
-                <CopyButton value={SETUP_COMMAND} />
-              </div>
-            </div>
-
-            <div className="mt-3 rounded-lg bg-slate-50 p-4">
-              <p className="flex items-center gap-2 text-sm font-semibold text-slate-900">
-                <FontAwesomeIcon icon={faKey} className="size-3.5 text-slate-400" />
-                Your API key
-              </p>
-              <p className="mt-1 text-xs leading-5 text-slate-500">Setup signs your agent in automatically. Additional keys are shown once; manage them in Settings.</p>
-              <div className="mt-2 flex items-center gap-3 rounded-md border border-slate-200 bg-white px-3 py-2">
-                <code className="min-w-0 flex-1 truncate font-mono text-xs text-slate-800">{MASKED_KEY}</code>
-                <CopyButton value={MASKED_KEY} />
-              </div>
-            </div>
+function ComputerSetup({ teamId, workspace }: { teamId: string; workspace: WorkspaceView | null }) {
+  const queryClient = useQueryClient()
+  const [hash, setHash] = useState('')
+  const [pairing, setPairing] = useState<PairingView | null>(null)
+  const [busy, setBusy] = useState(false)
+  const origin = typeof window === 'undefined' ? 'https://log.listeningkit.com' : window.location.origin
+  async function pair() {
+    setBusy(true)
+    try {
+      let target = workspace
+      if (!target) {
+        target = await api<WorkspaceView>(`/teams/${teamId}/workspaces`, { method: 'POST', body: { provider: 'ownCloud' } })
+        await queryClient.invalidateQueries({ queryKey: ['controlWorkspaces', teamId] })
+      }
+      setPairing(await api<PairingView>(`/teams/${teamId}/workspaces/${target.id}/pairings`, { method: 'POST', body: { challengeHash: hash.trim().toLowerCase() } }))
+    } catch (error) {
+      toast.error(errorText(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <ol className="space-y-5 text-sm text-neutral-500">
+      <li>
+        <p className="mb-2 text-ink">Install log</p>
+        <CopyField value="curl -fsSL https://log.listeningkit.com/install.sh | sh" />
+        <p className="mt-1.5 text-xs">On Windows: <code className="font-sans">irm https://log.listeningkit.com/install.ps1 | iex</code></p>
+      </li>
+      <li>
+        <p className="mb-2 text-ink">Link it to this account</p>
+        <CopyField value={`log runtime init --origin ${origin}`} />
+      </li>
+      <li>
+        <p className="mb-2 text-ink">Paste the code it shows</p>
+        <div className="flex gap-2">
+          <input value={hash} onChange={(event) => setHash(event.target.value)} placeholder="64-character code" className="h-11 min-w-0 flex-1 rounded-xl bg-white px-3.5 text-sm text-ink outline-none ring-1 ring-[#EEF1F4] focus:ring-2 focus:ring-[#2A8CFF]" />
+          <Button variant="blue" shadow="hard" disabled={busy || !/^[0-9a-fA-F]{64}$/.test(hash.trim())} onClick={pair} className="h-11 rounded-xl px-4">{busy ? 'Linking…' : 'Link'}</Button>
+        </div>
+      </li>
+      {pairing ? (
+        <li>
+          <p className="mb-2 text-ink">Run these two, then keep it running</p>
+          <div className="space-y-2">
+            <CopyField value={`log runtime pair --token ${pairing.token}`} />
+            <CopyField value="log runtime connect" />
           </div>
-        </div>
-      </section>
+          <p className="mt-2 text-xs">This page moves on by itself once your computer connects.</p>
+        </li>
+      ) : null}
+    </ol>
+  )
+}
 
-      <section className="mt-6 rounded-2xl border-2 border-slate-200 bg-white p-5">
-        <div className="flex items-center gap-3">
-          <span className="flex size-6 items-center justify-center rounded-full bg-[#0D2A4C] text-[11px] font-bold text-white">2</span>
-          <h2 className="text-base font-bold">Try it out</h2>
-        </div>
-        <p className="mt-2 text-sm text-slate-600">See each play inside your selected platform, or copy its prompt to try it yourself.</p>
+function ConnectPicker({ onPick }: { onPick: (platform: Platform) => void }) {
+  const [all, setAll] = useState(false)
+  const shown = all ? PLATFORMS : PLATFORMS.filter((platform) => QUICK_PLATFORMS.includes(platform.service))
+  return (
+    <div>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        {shown.map((platform) => (
+          <button key={platform.service} type="button" onClick={() => onPick(platform)} className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3.5 text-left text-[15px] text-ink ring-1 ring-[#EEF1F4] transition-shadow duration-150 hover:ring-[#2A8CFF]">
+            <FontAwesomeIcon icon={platform.icon} className="size-[18px]" />
+            {platform.label}
+          </button>
+        ))}
+      </div>
+      {all ? null : <button type="button" onClick={() => setAll(true)} className="mt-3 text-sm text-[#2B7FFF] hover:underline">More platforms</button>}
+      <p className="mt-3 text-xs text-neutral-500">Sign in once. Your login stays in your own workspace, never on this site.</p>
+    </div>
+  )
+}
 
-        <div className="mt-4 grid auto-rows-fr grid-cols-1 gap-3 sm:grid-cols-2">
-          {EXAMPLES.map((example, index) => (
-            <div key={example.title} className="flex h-full min-w-0 flex-col overflow-hidden rounded-lg p-2">
-              <PlatformInterfaceTongue
-                platform={agentPlatform}
-                prompt={example.prompt}
-                steps={getPlayToolCalls(example.title)}
-                previewIndex={index}
-                active={activePlay === index}
-                onVisibilityChange={handlePlayVisibility}
-                onCycleComplete={handlePlayComplete}
-              />
-              <div
-                aria-busy={!cardsReady}
-                className="relative -mt-5 flex min-h-[9rem] flex-1 flex-col overflow-hidden rounded-lg bg-[radial-gradient(at_50%_0%,#4FA6FF_0%,#2A8CFF_55%,#1F78F0_100%)] px-4 py-4 text-white shadow-[0_6px_0_#1A5FC8,0_8px_3px_rgba(15,23,42,0.15)]"
-              >
-                {cardsReady ? <>
-                <div className="flex items-center gap-3">
-                  <FontAwesomeIcon icon={example.icon} className="size-7 shrink-0" aria-hidden="true" />
-                  <p className="min-w-0 flex-1 break-words font-toddler text-[clamp(1rem,3vw,1.5rem)] leading-tight">{example.play} on {example.title}</p>
-                  <CopyButton value={example.prompt} light />
-                </div>
-                <p className="mt-3 text-base leading-6 text-white/95">{example.description}</p>
-                </> : (
-                  <div role="status" aria-label="Loading play" className="animate-pulse motion-reduce:animate-none">
-                    <div className="flex items-center gap-3" aria-hidden="true">
-                      <div className="size-7 shrink-0 rounded bg-white/25" />
-                      <div className="h-6 flex-1 rounded bg-white/25" />
-                      <div className="h-8 w-16 rounded bg-white/25" />
-                    </div>
-                    <div className="mt-4 h-4 w-full rounded bg-white/25" aria-hidden="true" />
-                    <div className="mt-2 h-4 w-3/4 rounded bg-white/25" aria-hidden="true" />
-                  </div>
-                )}
-              </div>
-            </div>
-          ))}
-        </div>
-      </section>
+function FirstResult({ target, account, onDone }: { target: ConsoleTarget; account: LocalConnection; onDone?: () => void }) {
+  const query = useQuery({
+    queryKey: ['firstResult', target.kind === 'hosted' ? target.teamId : 'local', account.id],
+    queryFn: () => readFirstResult(target, account),
+    retry: false,
+    refetchOnWindowFocus: false,
+    staleTime: 60_000,
+  })
+  const platform = PLATFORMS.find((entry) => READ_TOOLS[account.platform]?.service === entry.service)
+  return (
+    <div className="rounded-2xl bg-white p-5 ring-1 ring-[#EEF1F4]">
+      <div className="flex items-center gap-3">
+        {platform ? <FontAwesomeIcon icon={platform.icon} className="size-4 text-ink" /> : null}
+        <p className="min-w-0 flex-1 truncate text-[15px] font-medium text-ink">{READ_TOOLS[account.platform]?.title ?? 'Your account'} · {account.name}</p>
+        <button type="button" onClick={() => query.refetch()} disabled={query.isFetching} aria-label="Read again" className="flex size-8 items-center justify-center rounded-lg text-neutral-500 hover:bg-[#F8F9FA] hover:text-ink disabled:opacity-50">
+          <FontAwesomeIcon icon={faRotateRight} className={cn('size-3.5', query.isFetching ? 'animate-spin' : '')} />
+        </button>
+      </div>
+      <div className="mt-4">
+        {query.isLoading ? <Working>Reading your account…</Working>
+          : query.isError ? <p className="text-sm text-neutral-500">{errorText(query.error)}</p>
+          : query.data && query.data.lines.length ? (
+            <ul className="divide-y divide-[#EEF1F4]">
+              {query.data.lines.map((line, index) => <li key={index} className="py-2.5 text-sm leading-6 text-ink">{line}</li>)}
+            </ul>
+          ) : <p className="text-sm text-neutral-500">Nothing waiting on you right now.</p>}
+      </div>
+      {onDone && query.data ? <Button variant="ink" shadow="hard" onClick={onDone} className="mt-5 h-10 rounded-xl px-4">That’s it. Show me how to use it</Button> : null}
+    </div>
+  )
+}
 
-      <section className="mt-6 rounded-2xl border-2 border-slate-200 bg-white p-5">
-        <div className="flex items-center gap-3">
-          <span className="flex size-6 items-center justify-center rounded-full bg-[#0D2A4C] text-[11px] font-bold text-white">3</span>
-          <h2 className="text-base font-bold">Connect your accounts</h2>
+function UseIt() {
+  return (
+    <div className="grid gap-3 sm:grid-cols-2">
+      <div className="rounded-2xl bg-white p-5 ring-1 ring-[#EEF1F4]">
+        <p className="flex items-center gap-2 text-[15px] font-medium text-ink"><FontAwesomeIcon icon={faMobileScreen} className="size-4" />On your phone</p>
+        <p className="mt-1.5 text-sm leading-6 text-neutral-500">In the Claude or ChatGPT app, add a connector with this link. Then just ask, like “who is waiting on a reply?”</p>
+        <div className="mt-3"><CopyField value={HOSTED_MCP_URL} label="Copy connector link" /></div>
+      </div>
+      <div className="rounded-2xl bg-white p-5 ring-1 ring-[#EEF1F4]">
+        <p className="flex items-center gap-2 text-[15px] font-medium text-ink"><FontAwesomeIcon icon={faDesktop} className="size-4" />On your computer</p>
+        <p className="mt-1.5 text-sm leading-6 text-neutral-500">In Claude Code, Codex or Cursor, send this once. It signs your agent in.</p>
+        <div className="mt-3"><CopyField value={AGENT_SETUP} label="Copy setup message" /></div>
+      </div>
+    </div>
+  )
+}
+
+function LocalHome() {
+  const query = useQuery({ queryKey: ['consoleStart'], queryFn: ({ signal }) => loadLocalStart(signal), retry: false, refetchOnWindowFocus: false })
+  useErrorToast(query.isError, query.error, 'Could not read this machine.')
+  const data = query.data
+  return (
+    <ConsoleLayout title="This machine" subtitle="log runs here. Your agent talks to it directly.">
+      <div className="space-y-8">
+        <div className="rounded-2xl bg-[#F8F9FA] p-5 text-sm">
+          {data ? (
+            <dl className="divide-y divide-[#EEF1F4]">
+              {[['Accounts', String(data.accounts)], ['MCP', data.mcp.running ? 'Running' : 'Not running yet'], ['Last activity', data.lastEventAt ? new Date(data.lastEventAt).toLocaleString() : 'None yet']].map(([label, value]) => <div key={label} className="flex justify-between gap-3 py-2"><dt className="text-neutral-500">{label}</dt><dd className="text-ink">{value}</dd></div>)}
+            </dl>
+          ) : <Spinner className="min-h-0 py-4" label="Reading this machine" />}
         </div>
-        <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">
-          Sign a platform in from Connections. The session stays in your workspace, and your agent uses that account from then on.
-        </p>
-      </section>
+        <UseIt />
+      </div>
     </ConsoleLayout>
   )
+}
+
+function HostedHome() {
+  const { team } = useSelectedTeam()
+  const teamId = team?.id ?? null
+  const owner = team?.role === 'owner' || team?.role === 'admin'
+  const queryClient = useQueryClient()
+  const [params, setParams] = useSearchParams()
+  const workspaces = useWorkspaces(teamId)
+  const billing = useBilling(teamId)
+  const [where, setWhere] = useState<Where | null>(() => remembered(WHERE_KEY) as Where | null)
+  const [seenNow, setSeen] = useState(false)
+  const [busy, setBusy] = useState<string | null>(null)
+  const [signIn, setSignIn] = useState<Platform | null>(null)
+  const starting = useRef(false)
+
+  const seen = seenNow || (teamId !== null && remembered(SEEN_KEY) === teamId)
+  const list = (workspaces.data ?? []).filter((workspace) => workspace.status !== 'revoked')
+  const hosted = list.find((workspace) => workspace.provider === 'hosted') ?? null
+  const selected = list.find((workspace) => workspace.selected) ?? hosted ?? list[0] ?? null
+  const ready = selected?.status === 'ready'
+  const active = billing.data?.status === 'active'
+  const target: ConsoleTarget | null = ready && teamId ? { kind: 'hosted', teamId } : null
+  const connections = useQuery({ queryKey: ['consoleConnections', teamId], queryFn: ({ signal }) => loadConnections(target!, signal), enabled: Boolean(target), retry: false, refetchInterval: (state) => (state.state.data?.accounts.length ? false : 5000) })
+  const accounts = connections.data?.accounts ?? []
+  const firstAccount = accounts.find((account) => READ_TOOLS[account.platform]) ?? accounts[0] ?? null
+  const chosen: Where | null = hosted || active ? 'cloud' : selected ? 'computer' : where
+
+  useEffect(() => {
+    const sessionId = params.get('session')
+    if (params.get('checkout') !== 'done' || !teamId) return
+    setWhere('cloud')
+    remember(WHERE_KEY, 'cloud')
+    if (!sessionId) return
+    api<BillingView>(`/teams/${teamId}/billing/confirm`, { method: 'POST', body: { sessionId } })
+      .then((view) => { queryClient.setQueryData(['controlBilling', teamId], view); toast.success('Payment received. Your plan is on.') })
+      .catch((error) => toast.error(errorText(error)))
+      .finally(() => setParams({}, { replace: true }))
+  }, [params, teamId, queryClient, setParams])
+
+  useEffect(() => {
+    if (!teamId || !active || hosted || !owner || starting.current || workspaces.isLoading) return
+    starting.current = true
+    api<WorkspaceView>(`/teams/${teamId}/workspaces`, { method: 'POST', body: { provider: 'hosted' } })
+      .then(() => queryClient.invalidateQueries({ queryKey: ['controlWorkspaces', teamId] }))
+      .catch((error) => { starting.current = false; toast.error(errorText(error)) })
+  }, [teamId, active, hosted, owner, workspaces.isLoading, queryClient])
+
+  useEffect(() => {
+    if (!teamId || ready || !selected) return
+    const timer = window.setInterval(() => queryClient.invalidateQueries({ queryKey: ['controlWorkspaces', teamId] }), 3000)
+    return () => window.clearInterval(timer)
+  }, [teamId, ready, selected, queryClient])
+
+  function choose(next: Where | null) {
+    setWhere(next)
+    remember(WHERE_KEY, next)
+  }
+
+  async function checkout(plan: PlanView) {
+    if (!teamId) return
+    setBusy(plan.id)
+    try {
+      const answer = await api<{ url: string }>(`/teams/${teamId}/billing/checkout`, { method: 'POST', body: { plan: plan.id } })
+      window.location.assign(answer.url)
+    } catch (error) {
+      toast.error(errorText(error))
+      setBusy(null)
+    }
+  }
+
+  function finish() {
+    remember(SEEN_KEY, teamId)
+    setSeen(true)
+  }
+
+  if (workspaces.isLoading || billing.isLoading) return <ConsoleLayout title="" subtitle=""><Spinner className="py-24" label="Loading" /></ConsoleLayout>
+
+  const setupDone = ready && accounts.length > 0 && seen
+  if (setupDone && target) {
+    return (
+      <ConsoleLayout title="Home" subtitle={hosted ? `Running in the cloud${billing.data?.plan ? ` · ${planName(billing.data.plan)} plan` : ''}` : 'Running on your computer'}>
+        <div className="space-y-10">
+          <section>
+            <div className="mb-3 flex items-baseline justify-between">
+              <h2 className="text-[17px] font-medium tracking-[-0.3px] text-ink">Waiting on you</h2>
+              <Link to="/console/connections" className="text-sm text-[#2B7FFF] hover:underline">{accounts.length} {accounts.length === 1 ? 'account' : 'accounts'}</Link>
+            </div>
+            <div className="space-y-3">
+              {accounts.filter((account) => READ_TOOLS[account.platform]).slice(0, 3).map((account) => <FirstResult key={account.id} target={target} account={account} />)}
+              {accounts.some((account) => READ_TOOLS[account.platform]) ? null : <p className="rounded-2xl bg-[#F8F9FA] p-5 text-sm text-neutral-500">Your agent can read and reply on these accounts. Ask it from your phone or computer.</p>}
+            </div>
+          </section>
+          <section>
+            <h2 className="mb-3 text-[17px] font-medium tracking-[-0.3px] text-ink">Use it anywhere</h2>
+            <UseIt />
+          </section>
+        </div>
+        {signIn ? <PlatformSignInDialog platform={signIn} target={target} accounts={accounts} onClose={() => setSignIn(null)} onSignedIn={() => { setSignIn(null); void connections.refetch() }} /> : null}
+      </ConsoleLayout>
+    )
+  }
+
+  const plans = billing.data?.plans ?? []
+  const steps: { title: string; summary?: string; state: StepState; body: ReactNode }[] = []
+  steps.push({
+    title: 'Choose where log runs',
+    summary: chosen === 'cloud' ? 'In the cloud' : chosen === 'computer' ? 'On your computer' : undefined,
+    state: chosen ? 'done' : 'current',
+    body: (
+      <div className="grid gap-3 sm:grid-cols-2">
+        <Choice title="In the cloud" lede="Always on, even with your computer off. Works from your phone." note={plans.length ? `From $${Math.min(...plans.map((plan) => plan.monthlyUsd))}/month` : 'Monthly plan'} onClick={() => choose('cloud')} />
+        <Choice title="On my computer" lede="Free. Runs while your computer is on. Needs a terminal." note="Free" onClick={() => choose('computer')} />
+      </div>
+    ),
+  })
+  if (chosen !== 'computer') {
+    steps.push({
+      title: 'Pick a plan',
+      summary: active ? `${planName(billing.data?.plan)} plan, paid` : undefined,
+      state: active ? 'done' : chosen === 'cloud' ? 'current' : 'next',
+      body: owner ? (
+        <div>
+          {billing.data?.available === false ? <p className="mb-3 text-sm text-neutral-500">Cloud plans open soon.</p> : null}
+          <PlanPicker plans={plans} busy={busy} onPick={checkout} />
+          <button type="button" onClick={() => choose(null)} className="mt-4 text-sm text-neutral-500 hover:text-ink">Back</button>
+        </div>
+      ) : <p className="text-sm text-neutral-500">Ask the team owner to pick a plan.</p>,
+    })
+    steps.push({
+      title: 'Start your cloud machine',
+      summary: ready ? 'Running' : undefined,
+      state: ready ? 'done' : active ? 'current' : 'next',
+      body: selected?.status === 'incompatible' ? <p className="text-sm text-neutral-500">It did not start. We have been told and will fix it.</p> : <Working>Starting it for you. This takes about 30 seconds.</Working>,
+    })
+  } else {
+    steps.push({
+      title: 'Connect your computer',
+      summary: ready ? 'Connected' : undefined,
+      state: ready ? 'done' : 'current',
+      body: teamId ? <div><ComputerSetup teamId={teamId} workspace={selected} /><button type="button" onClick={() => choose(null)} className="mt-5 text-sm text-neutral-500 hover:text-ink">Back</button></div> : null,
+    })
+  }
+  steps.push({
+    title: 'Connect an account',
+    summary: accounts.length ? `${accounts.length} connected` : undefined,
+    state: accounts.length ? 'done' : ready ? 'current' : 'next',
+    body: <ConnectPicker onPick={setSignIn} />,
+  })
+  steps.push({
+    title: 'See it work',
+    state: ready && accounts.length ? 'current' : 'next',
+    body: target && firstAccount ? <FirstResult target={target} account={firstAccount} onDone={finish} /> : null,
+  })
+
+  return (
+    <ConsoleLayout title="Set up log" subtitle="A few steps, then your AI can read and reply on your accounts.">
+      <ol className="-mx-5 space-y-1 sm:-mx-6">
+        {steps.map((step, index) => <Step key={step.title} n={index + 1} title={step.title} summary={step.summary} state={step.state}>{step.body}</Step>)}
+      </ol>
+      {signIn && target ? <PlatformSignInDialog platform={signIn} target={target} accounts={accounts} onClose={() => setSignIn(null)} onSignedIn={() => { setSignIn(null); void connections.refetch() }} /> : null}
+    </ConsoleLayout>
+  )
+}
+
+export function StartPage() {
+  return localConsole ? <LocalHome /> : <HostedHome />
 }

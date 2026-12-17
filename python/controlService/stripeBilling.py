@@ -67,10 +67,13 @@ class Stripe:
             "subscription_data[metadata][teamId]": teamId,
             "subscription_data[metadata][plan]": plan.id,
             "allow_promotion_codes": "true",
-            "success_url": f"{returnUrl}?checkout=done",
+            "success_url": f"{returnUrl}?checkout=done&session={{CHECKOUT_SESSION_ID}}",
             "cancel_url": returnUrl,
         })
         return session["url"]
+
+    def checkout_session(self, sessionId: str) -> dict:
+        return self._call("GET", f"checkout/sessions/{sessionId}", {})
 
     def portal_url(self, customer: str, returnUrl: str) -> str:
         return self._call("POST", "billing_portal/sessions", {"customer": customer, "return_url": returnUrl})["url"]

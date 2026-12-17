@@ -56,6 +56,12 @@ class FakeStripe:
     def portal_url(self, customer, returnUrl):
         return f"https://billing.stripe.test/{customer}"
 
+    def checkout_session(self, sessionId):
+        return SESSIONS[sessionId]
+
+
+SESSIONS: dict[str, dict] = {}
+
 
 @pytest.fixture
 def world(tmp_path: Path, monkeypatch):
@@ -185,3 +191,17 @@ def test_revoking_a_hosted_workspace_deletes_its_machine(world) -> None:
     assert call(world, "owner", "POST", f"workspaces/{workspaceId}/revoke").status_code == 204
     assert world["fly"].deleted == [f"logw-{workspaceId.replace('-', '')[:20]}"]
     assert call(world, "owner", "POST", "workspaces", {"provider": "hosted"}).status_code == 201
+
+
+def test_the_return_from_checkout_turns_the_plan_on_at_once(world) -> None:
+    SESSIONS["cs_paid"] = {"id": "cs_paid", "client_reference_id": world["teamId"], "status": "complete", "payment_status": "paid", "customer": "cus_9", "subscription": "sub_9", "metadata": {"plan": "pro"}}
+    SESSIONS["cs_open"] = {"id": "cs_open", "client_reference_id": world["teamId"], "status": "open", "payment_status": "unpaid", "metadata": {"plan": "pro"}}
+    SESSIONS["cs_other"] = {"id": "cs_other", "client_reference_id": "someoneElse", "status": "complete", "payment_status": "paid", "metadata": {"plan": "pro"}}
+    assert call(world, "member", "POST", "billing/confirm", {"sessionId": "cs_paid"}).status_code == 403
+    assert call(world, "owner", "POST", "billing/confirm", {"sessionId": "cs_open"}).status_code == 409
+    assert call(world, "owner", "POST", "billing/confirm", {"sessionId": "cs_other"}).status_code == 403
+    assert call(world, "owner", "GET", "billing").json()["status"] == "none"
+    view = call(world, "owner", "POST", "billing/confirm", {"sessionId": "cs_paid"}).json()
+    assert view["status"] == "active" and view["plan"] == "pro"
+    again = call(world, "owner", "POST", "billing/confirm", {"sessionId": "cs_paid"}).json()
+    assert again["status"] == "active"

@@ -6,7 +6,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { api, errorText, sessionKey, useResetPrivate, useSelectedTeam, type SessionView, type WorkspaceView } from '@/lib/controlApi'
 import { cn } from '@listeningkit/ui'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faArrowRightFromBracket, faBolt, faChartColumn, faCoins, faGear, faGift, faHouse, faLayerGroup, faPlug, faRobot } from '@fortawesome/free-solid-svg-icons'
+import { faArrowRightFromBracket, faCheck, faCreditCard, faHouse, faUserGroup } from '@fortawesome/free-solid-svg-icons'
 import type { IconDefinition } from '@fortawesome/fontawesome-svg-core'
 import './console.css'
 import { Spinner, toast } from '@listeningkit/ui'
@@ -25,15 +25,19 @@ const WORKSPACE_COPY: Record<WorkspaceState, { label: string; tone: string }> = 
   stateMissing: { label: 'Workspace data missing', tone: 'bg-red-50 text-red-700 ring-red-200' },
 }
 
-const NAV: { to: string; label: string; icon: IconDefinition }[] = [
-  { to: '/console/start', label: 'Start', icon: faHouse },
-  { to: '/console/connections', label: 'Connections', icon: faPlug },
-  { to: '/console/platforms', label: 'Platforms', icon: faLayerGroup },
-  { to: '/console/usage', label: 'Usage', icon: faChartColumn },
-  { to: '/console/events', label: 'Events', icon: faBolt },
-  { to: '/console/mcp', label: 'AI clients', icon: faRobot },
-  { to: '/console/settings', label: 'Settings', icon: faGear },
+const NAV: { to: string; label: string; title: string; tab: boolean; icon: IconDefinition; match: string[] }[] = [
+  { to: '/console/start', label: 'Start', title: 'Home', tab: true, icon: faHouse, match: ['/console/start'] },
+  { to: '/console/connections', label: 'Connections', title: 'Accounts', tab: true, icon: faUserGroup, match: ['/console/connections', '/console/accounts'] },
+  { to: '/console/platforms', label: 'Platforms', title: 'Platforms', tab: false, icon: faUserGroup, match: ['/console/platforms'] },
+  { to: '/console/usage', label: 'Usage', title: 'Usage', tab: false, icon: faHouse, match: ['/console/usage'] },
+  { to: '/console/events', label: 'Events', title: 'Activity', tab: false, icon: faHouse, match: ['/console/events'] },
+  { to: '/console/mcp', label: 'AI clients', title: 'AI apps', tab: false, icon: faHouse, match: ['/console/mcp'] },
+  { to: '/console/settings', label: 'Settings', title: 'Settings', tab: false, icon: faHouse, match: ['/console/settings'] },
 ]
+
+const BILLING_TAB = { to: '/console/subscription', label: 'Billing', title: 'Billing', tab: true, icon: faCreditCard, match: ['/console/subscription'] }
+const TABS = localConsole ? NAV.filter((item) => item.tab) : [...NAV.filter((item) => item.tab), BILLING_TAB]
+const MORE = NAV.filter((item) => !item.tab)
 
 export function workspaceStateOf(workspaces: WorkspaceView[] | undefined, failed: boolean): WorkspaceState {
   if (failed) return 'stateMissing'
@@ -57,13 +61,19 @@ export function WorkspaceChip({ state, className }: { state: WorkspaceState; cla
   )
 }
 
-export function TeamSwitch() {
+export function AccountMenu() {
+  const clerk = useClerk()
   const { session, team } = useSelectedTeam()
   const queryClient = useQueryClient()
   const resetPrivate = useResetPrivate()
   const navigate = useNavigate()
+  const email = session.data?.user.email ?? ''
   const teams = session.data?.teams ?? []
+  const [open, setOpen] = useState(false)
+  const { refs, floatingStyles, context } = useFloating({ open, onOpenChange: setOpen, placement: 'bottom-end', strategy: 'fixed', middleware: [offset(8), flip(), shift({ padding: 12 })], whileElementsMounted: autoUpdate })
+  const { getReferenceProps, getFloatingProps } = useInteractions([useClick(context), useDismiss(context), useRole(context, { role: 'menu' })])
   async function pick(teamId: string) {
+    setOpen(false)
     try {
       const next = await api<SessionView>('/session/team', { method: 'POST', body: { teamId } })
       resetPrivate()
@@ -73,72 +83,6 @@ export function TeamSwitch() {
       toast.error(errorText(error))
     }
   }
-  const initial = (team?.name ?? '?').slice(0, 1).toUpperCase()
-  const [open, setOpen] = useState(false)
-  const { refs, floatingStyles, context } = useFloating({ open, onOpenChange: setOpen, placement: 'bottom-start', strategy: 'fixed', middleware: [offset(10), flip(), shift({ padding: 12 })], whileElementsMounted: autoUpdate })
-  const { getReferenceProps, getFloatingProps } = useInteractions([useClick(context), useDismiss(context), useRole(context, { role: 'dialog' })])
-  return <>
-    <button ref={refs.setReference} type="button" {...getReferenceProps()} className="flex items-center gap-2 rounded-md bg-[#2A8CFF] px-2.5 py-1.5 text-xs text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_1px_2px_rgba(13,42,76,0.25)] transition-colors hover:bg-[#1F6FE6] sm:text-sm" aria-label="Teams">
-      <span className="hidden rounded-md bg-white/20 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white sm:inline">{team?.role ?? ''}</span>
-      <span aria-hidden="true" className="flex size-5 shrink-0 items-center justify-center rounded-full bg-white text-[10px] font-bold text-[#1B6FD6]">{initial}</span>
-      <b className="max-w-[5rem] truncate font-semibold sm:max-w-[7rem]">{team?.name ?? 'Pick a team'}</b>
-      <span aria-hidden="true" className="text-[10px] text-white/70">▾</span>
-    </button>
-    {open ? <FloatingPortal><FloatingFocusManager context={context} modal={false}>
-      <div ref={refs.setFloating} style={{ ...floatingStyles, zIndex: 10000 }} {...getFloatingProps()} aria-label="Your teams" className="w-72 max-w-[calc(100vw-24px)] rounded-xl border border-slate-200 bg-white p-2 font-sans text-sm text-slate-900 shadow-xl shadow-slate-900/10">
-        {team ? <div role="group" aria-label={`${team.name} team profile`} className="mb-2 flex items-center gap-3 rounded-lg border border-blue-100 bg-blue-50/70 p-4">
-          <span aria-hidden="true" className="flex size-12 shrink-0 items-center justify-center rounded-xl bg-[#2A8CFF] text-xl font-bold text-white shadow-sm">{initial}</span>
-          <div className="min-w-0 flex-1"><p className="truncate text-base font-semibold text-[#0D2A4C]">{team.name}</p><p className="mt-0.5 text-sm capitalize text-slate-600">{team.role}</p></div>
-          <span aria-label="Active team" title="Active team" className="flex size-7 shrink-0 items-center justify-center rounded-full border border-blue-200 bg-white font-semibold text-[#2A8CFF]">✓</span>
-        </div> : null}
-        {teams.filter((item) => item.id !== team?.id).map((item) => (
-          <button key={item.id} type="button" onClick={() => { setOpen(false); void pick(item.id) }} className="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left hover:bg-slate-50">
-            <span aria-hidden="true" className="flex size-7 items-center justify-center rounded-lg bg-[#2A8CFF] text-xs font-bold text-white">{item.name.slice(0, 1).toUpperCase()}</span>
-            <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{item.name}</span><span className="text-xs capitalize text-slate-500">{item.role}</span></span>
-          </button>
-        ))}
-        <Link to="/teams" onClick={() => setOpen(false)} className="block rounded-lg px-3 py-2.5 font-semibold hover:bg-slate-50">＋ New team</Link>
-        <Link to="/teams" onClick={() => setOpen(false)} className="block rounded-lg px-3 py-2.5 font-semibold hover:bg-slate-50">⤷ Join by code</Link>
-        <div className="my-1 h-px bg-slate-100" />
-        <Link to="/console/settings" onClick={() => setOpen(false)} className="block rounded-lg px-3 py-2.5 font-semibold hover:bg-slate-50">⚙ Settings</Link>
-      </div>
-    </FloatingFocusManager></FloatingPortal> : null}
-  </>
-}
-export function BalanceChip() {
-  return (
-    <div className="flex h-9 items-center gap-1.5 rounded-md bg-[#2A8CFF] px-2.5 py-1.5 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.4),0_1px_2px_rgba(13,42,76,0.25)]">
-      <FontAwesomeIcon icon={faCoins} className="size-3.5" />
-      <button
-        type="button"
-        className="rounded-md bg-white/20 px-2 py-0.5 text-[11px] font-bold transition-colors hover:bg-white/30"
-        title="Top up credits"
-      >
-        Top up
-      </button>
-    </div>
-  )
-}
-
-export function ReferralLink() {
-  return (
-    <Link
-      to="/console/subscription"
-      className="hidden h-9 items-center gap-1.5 rounded-md bg-slate-100 px-2.5 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-200 hover:text-slate-900 sm:flex"
-      title="Referral"
-    >
-      <FontAwesomeIcon icon={faGift} className="size-3.5" />
-      Referral
-    </Link>
-  )
-}
-
-export function AccountMenu() {
-  const clerk = useClerk()
-  const { session } = useSelectedTeam()
-  const queryClient = useQueryClient()
-  const navigate = useNavigate()
-  const email = session.data?.user.email ?? ''
   async function signOut() {
     try {
       await api<void>('/auth/logout', { method: 'POST', body: {} })
@@ -148,29 +92,25 @@ export function AccountMenu() {
       navigate('/sign-in', { replace: true })
     }
   }
-  return (
-    <details className="group relative">
-      <summary
-        className="flex cursor-pointer list-none items-center gap-2 rounded-md py-1 pl-1 pr-2 transition-colors hover:bg-white/40 [&::-webkit-details-marker]:hidden"
-        aria-label="Account"
-      >
-        <span aria-hidden="true" className="flex size-8 items-center justify-center rounded-full bg-[#2A8CFF] text-xs font-bold text-white">{email.slice(0, 2).toUpperCase() || 'LK'}</span>
-        <span className="text-[10px] text-slate-400">▾</span>
-      </summary>
-      <div className="absolute right-0 top-[calc(100%+6px)] z-30 w-60 rounded-md border border-slate-200 bg-white p-1.5 text-sm shadow-xl shadow-slate-900/10">
-        <p className="truncate px-2 py-1 text-xs font-semibold text-slate-500">{email}</p>
-        <div className="my-1 h-px bg-slate-200" />
-        <Link to="/console/settings" className="block rounded-md px-2 py-1.5 font-semibold hover:bg-slate-50">Settings</Link>
-        <Link to="/console/subscription" className="block rounded-md px-2 py-1.5 font-semibold hover:bg-slate-50">Billing</Link>
-        <Link to="/console/connections" className="block rounded-md px-2 py-1.5 font-semibold hover:bg-slate-50">Connections</Link>
-        <div className="my-1 h-px bg-slate-200" />
-        <button type="button" onClick={signOut} className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left font-semibold hover:bg-slate-50">
-          <FontAwesomeIcon icon={faArrowRightFromBracket} className="size-3.5" />
-          Sign out
-        </button>
+  const item = 'block w-full rounded-lg px-3 py-2 text-left text-sm text-ink hover:bg-[#F8F9FA]'
+  return <>
+    <button ref={refs.setReference} type="button" {...getReferenceProps()} aria-label="Account" className="flex size-9 items-center justify-center rounded-full bg-[#EFF6FF] text-xs font-medium text-[#2B7FFF] transition-colors hover:bg-[#E0EDFE]">
+      {email.slice(0, 1).toUpperCase() || 'L'}
+    </button>
+    {open ? <FloatingPortal><FloatingFocusManager context={context} modal={false}>
+      <div ref={refs.setFloating} style={floatingStyles} {...getFloatingProps()} className="z-[60] w-64 rounded-2xl border border-[#EEF1F4] bg-white p-1.5 shadow-[0_12px_32px_rgba(13,42,76,0.12)]">
+        <p className="truncate px-3 pb-1 pt-2 text-xs text-neutral-500">{email}</p>
+        {teams.length > 1 ? <>
+          <div className="my-1 h-px bg-[#EEF1F4]" />
+          {teams.map((entry) => <button key={entry.id} type="button" onClick={() => pick(entry.id)} className={cn(item, 'flex items-center justify-between')}>{entry.name}{entry.id === team?.id ? <FontAwesomeIcon icon={faCheck} className="size-3 text-[#2A8CFF]" /> : null}</button>)}
+        </> : null}
+        <div className="my-1 h-px bg-[#EEF1F4]" />
+        {MORE.map((entry) => <Link key={entry.to} to={entry.to} onClick={() => setOpen(false)} className={item}>{entry.title}</Link>)}
+        <div className="my-1 h-px bg-[#EEF1F4]" />
+        <button type="button" onClick={signOut} className={cn(item, 'flex items-center gap-2')}><FontAwesomeIcon icon={faArrowRightFromBracket} className="size-3.5 text-neutral-500" />Sign out</button>
       </div>
-    </details>
-  )
+    </FloatingFocusManager></FloatingPortal> : null}
+  </>
 }
 
 export function LocalChip() {
@@ -184,11 +124,11 @@ export function LocalChip() {
 
 export function PageHero({ title, lede, children }: { title: string; lede: string; children?: ReactNode }) {
   return (
-    <header className="mb-7">
-      <div className="flex flex-wrap items-start justify-between gap-4">
+    <header className="mb-8">
+      <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-2xl font-black tracking-tight sm:text-[1.9rem]">{title}</h1>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">{lede}</p>
+          <h1 className="text-[28px] font-medium leading-tight tracking-[-0.8px] text-ink sm:text-[32px]">{title}</h1>
+          {lede ? <p className="mt-2 max-w-xl text-[15px] leading-6 text-neutral-500">{lede}</p> : null}
         </div>
         {children}
       </div>
@@ -198,17 +138,16 @@ export function PageHero({ title, lede, children }: { title: string; lede: strin
 
 export function SectionHeading({ title, count, quiet = false }: { title: string; count?: number; quiet?: boolean }) {
   return (
-    <div className={cn('mb-4 flex items-center gap-3', quiet ? 'mt-7' : '')}>
-      <h2 className={cn('shrink-0 font-bold tracking-tight', quiet ? 'text-xs uppercase tracking-[0.08em] text-slate-500' : 'text-base')}>{title}</h2>
-      <span aria-hidden="true" className="h-px flex-1 bg-slate-300" />
-      {count === undefined ? null : <em className="shrink-0 text-xs font-semibold not-italic text-slate-500">{count}</em>}
+    <div className={cn('mb-3 flex items-baseline gap-2', quiet ? 'mt-8' : '')}>
+      <h2 className="text-[15px] font-medium tracking-[-0.2px] text-ink">{title}</h2>
+      {count === undefined ? null : <span className="text-xs text-neutral-500">{count}</span>}
     </div>
   )
 }
 
-export function ConsoleLayout({ title, subtitle, children }: { title: string; subtitle: string; children: ReactNode }) {
+export function ConsoleLayout({ title, subtitle, children, wide = false }: { title: string; subtitle: string; children: ReactNode; wide?: boolean }) {
   const { pathname, search } = useLocation()
-  const active = useMemo(() => NAV.find((item) => pathname.startsWith(item.to))?.to ?? '', [pathname])
+  const active = useMemo(() => TABS.find((item) => item.match.some((path) => pathname.startsWith(path)))?.to ?? '', [pathname])
   const { session, team } = useSelectedTeam()
 
   useEffect(() => {
@@ -218,78 +157,42 @@ export function ConsoleLayout({ title, subtitle, children }: { title: string; su
   }, [])
 
   if (!localConsole) {
-    if (session.isLoading) return <div className="relative z-10 grid min-h-screen place-items-center"><Spinner label="Loading your console" /></div>
-    if (session.isError) return <div className="relative z-10 grid min-h-screen place-items-center px-6 text-center text-sm text-slate-600">Could not reach ListeningKit. Check your connection and refresh.</div>
+    if (session.isLoading) return <div className="relative z-10 grid min-h-screen place-items-center bg-white"><Spinner label="Loading" /></div>
+    if (session.isError) return <div className="relative z-10 grid min-h-screen place-items-center bg-white px-6 text-center text-sm text-neutral-500">Could not reach ListeningKit. Check your connection and refresh.</div>
     if (!session.data) return <Navigate to={`/sign-in?returnPath=${encodeURIComponent(pathname + search)}`} replace />
     if (!team) return <Navigate to="/teams" replace />
   }
 
   return (
-    <div className="relative min-h-screen font-sans text-slate-900">
-      <div className="relative z-10">
-        <header className="sticky top-0 z-50 w-full px-4 pb-2 sm:px-6 md:pb-0">
-          <div className="flex h-16 items-center gap-3 md:grid md:grid-cols-[1fr_auto_1fr] md:gap-4">
-            <div className="relative z-30 flex w-fit min-w-0 items-center gap-1 rounded-md border border-white/80 bg-white/85 p-1 shadow-[0_2px_14px_rgba(13,42,76,0.10),inset_0_1px_0_rgba(255,255,255,0.7)] backdrop-blur-xl transition-transform duration-200 hover:scale-[1.02] motion-reduce:transform-none sm:gap-2">
-              <Link to="/" className="ml-1 flex shrink-0 items-center gap-2.5 font-bold tracking-tight" aria-label="ListeningKit home">
-                <img src="/logo.svg" alt="" className="size-8 rounded-[9px]" />
-              </Link>
-              {localConsole ? <LocalChip /> : <TeamSwitch />}
-            </div>
-            <nav
-              aria-label="Console"
-              className="relative z-10 hidden items-center justify-center gap-0.5 rounded-md border border-white/80 bg-white/85 p-1 shadow-[0_2px_14px_rgba(13,42,76,0.10),inset_0_1px_0_rgba(255,255,255,0.7)] backdrop-blur-xl transition-transform duration-200 hover:scale-[1.02] motion-reduce:transform-none md:flex"
-            >
-              {NAV.map((item) => (
-                <NavLink
-                  key={item.to}
-                  to={item.to}
-                  aria-current={active === item.to ? 'page' : undefined}
-                  className={cn(
-                    'flex items-center gap-2 rounded-md px-3 py-1.5 text-sm font-semibold transition-colors',
-                    active === item.to
-                      ? 'bg-white/60 text-[#0D2A4C] shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_1px_2px_rgba(13,42,76,0.12)]'
-                      : 'text-slate-700/85 hover:bg-white/30 hover:text-slate-900',
-                  )}
-                >
-                  <FontAwesomeIcon icon={item.icon} className="size-3.5" />
-                  {item.label}
-                </NavLink>
-              ))}
-            </nav>
-            <div className="relative z-30 ml-auto flex w-fit shrink-0 items-center justify-end gap-1 rounded-md border border-white/80 bg-white/85 p-1 shadow-[0_2px_14px_rgba(13,42,76,0.10),inset_0_1px_0_rgba(255,255,255,0.7)] backdrop-blur-xl transition-transform duration-200 hover:scale-[1.02] motion-reduce:transform-none sm:gap-2 md:ml-0 md:justify-self-end">
-              {localConsole ? <span className="px-2 py-1.5 text-xs font-semibold text-slate-600">Local console</span> : <>
-                <ReferralLink />
-                <BalanceChip />
-                <AccountMenu />
-              </>}
-            </div>
-          </div>
-          <nav
-            aria-label="Console sections"
-            className="relative z-10 flex items-center gap-0.5 overflow-x-auto rounded-md border border-white/80 bg-white/85 p-1 shadow-[0_2px_14px_rgba(13,42,76,0.10),inset_0_1px_0_rgba(255,255,255,0.7)] backdrop-blur-xl transition-transform duration-200 hover:scale-[1.02] motion-reduce:transform-none md:hidden"
-          >
-            {NAV.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                aria-current={active === item.to ? 'page' : undefined}
-                className={cn(
-                  'shrink-0 whitespace-nowrap rounded-md px-3 py-1.5 text-sm font-semibold transition-colors',
-                  active === item.to
-                    ? 'bg-white/60 text-[#0D2A4C] shadow-[inset_0_1px_0_rgba(255,255,255,0.85),0_1px_2px_rgba(13,42,76,0.12)]'
-                    : 'text-slate-700/85',
-                )}
-              >
-                {item.label}
+    <div className="relative z-10 min-h-screen bg-white font-['Geist',system-ui,sans-serif] text-ink">
+      <header className="sticky top-0 z-50 border-b border-[#EEF1F4] bg-white/90 backdrop-blur">
+        <div className="mx-auto flex h-16 max-w-5xl items-center gap-4 px-4 sm:px-6">
+          <Link to="/console/start" className="flex min-w-0 items-center gap-2.5" aria-label="log home">
+            <img src="/logo.svg" alt="" className="size-8 rounded-[9px]" />
+            <span className="truncate text-[15px] font-medium tracking-[-0.3px]">{localConsole ? 'This machine' : team?.name ?? 'log'}</span>
+          </Link>
+          <nav aria-label="Console" className="mx-auto hidden items-center gap-1 rounded-full bg-[#F8F9FA] p-1 md:flex">
+            {TABS.map((item) => (
+              <NavLink key={item.to} to={item.to} aria-current={active === item.to ? 'page' : undefined} className={cn('rounded-full px-4 py-1.5 text-sm transition-colors duration-150', active === item.to ? 'bg-white text-ink shadow-[0_1px_2px_rgba(13,42,76,0.10)]' : 'text-neutral-500 hover:text-ink')}>
+                {item.title}
               </NavLink>
             ))}
           </nav>
-        </header>
-        <main className="mx-auto w-full max-w-6xl px-4 pb-16 pt-6 sm:px-6 sm:pt-8">
-          <PageHero title={title} lede={subtitle} />
-          {children}
-        </main>
-      </div>
+          <div className="ml-auto md:ml-0">{localConsole ? null : <AccountMenu />}</div>
+        </div>
+      </header>
+      <main className={cn('mx-auto w-full px-4 pb-28 pt-8 sm:px-6 sm:pt-12 md:pb-16', wide ? 'max-w-5xl' : 'max-w-3xl')}>
+        {title ? <PageHero title={title} lede={subtitle} /> : null}
+        {children}
+      </main>
+      <nav aria-label="Console sections" style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }} className="fixed inset-x-0 bottom-0 z-50 grid border-t border-[#EEF1F4] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+        {TABS.map((item) => (
+          <NavLink key={item.to} to={item.to} aria-current={active === item.to ? 'page' : undefined} className={cn('flex flex-col items-center gap-1 py-2.5 text-[11px]', active === item.to ? 'text-[#2A8CFF]' : 'text-neutral-500')}>
+            <FontAwesomeIcon icon={item.icon} className="size-[18px]" />
+            {item.title}
+          </NavLink>
+        ))}
+      </nav>
     </div>
   )
 }

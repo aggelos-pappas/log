@@ -1,38 +1,42 @@
 import { useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import { useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
 import { Button, Spinner, toast } from '@listeningkit/ui'
-import { api, errorText, useBilling, useSelectedTeam, useWorkspaces, type PlanView, type WorkspaceView } from '@/lib/controlApi'
+import { api, errorText, useBilling, useSelectedTeam, useWorkspaces, type PlanView } from '@/lib/controlApi'
 import { ConsoleLayout } from './ConsoleLayout'
+import { PlanPicker } from './StartPage'
 
 const STATUS_TEXT: Record<string, string> = {
   active: 'Active',
-  pastDue: 'Payment due: your hosted workspace is paused until it is paid',
-  canceled: 'Canceled: your hosted workspace is stopped',
-  none: 'No plan yet',
+  pastDue: 'Payment due. Your cloud machine is paused until it is paid.',
+  canceled: 'Canceled. Your cloud machine is stopped.',
+  none: 'No plan',
 }
 
-const WORKSPACE_TEXT: Record<string, string> = {
-  pending: 'Starting your machine',
-  connecting: 'Connecting',
+const MACHINE_TEXT: Record<string, string> = {
+  pending: 'Starting',
+  connecting: 'Starting',
   ready: 'Running',
   offline: 'Offline',
   incompatible: 'Could not start',
-  revoked: 'Removed',
+}
+
+function Row({ label, value }: { label: string; value: string }) {
+  return <div className="flex justify-between gap-4 py-3 text-[15px]"><dt className="text-neutral-500">{label}</dt><dd className="text-right text-ink">{value}</dd></div>
 }
 
 export function SubscriptionPage() {
   const { team } = useSelectedTeam()
   const teamId = team?.id ?? null
+  const owner = team?.role === 'owner' || team?.role === 'admin'
   const billing = useBilling(teamId)
   const workspaces = useWorkspaces(teamId)
-  const queryClient = useQueryClient()
-  const [params] = useSearchParams()
   const [busy, setBusy] = useState<string | null>(null)
-  const hosted = (workspaces.data ?? []).find((workspace) => workspace.provider === 'hosted' && workspace.status !== 'revoked') ?? null
-  const owner = team?.role === 'owner'
+  const data = billing.data
+  const plan = data?.plans.find((entry) => entry.id === data.plan) ?? null
+  const machine = (workspaces.data ?? []).find((workspace) => workspace.provider === 'hosted' && workspace.status !== 'revoked') ?? null
 
-  async function go(path: string, key: string, body?: unknown) {
+  async function go(path: string, key: string, body: Record<string, string> = {}) {
+    if (!teamId) return
     setBusy(key)
     try {
       const answer = await api<{ url: string }>(`/teams/${teamId}${path}`, { method: 'POST', body })
@@ -43,75 +47,28 @@ export function SubscriptionPage() {
     }
   }
 
-  async function startHosted() {
-    setBusy('hosted')
-    try {
-      await api<WorkspaceView>(`/teams/${teamId}/workspaces`, { method: 'POST', body: { provider: 'hosted' } })
-      await queryClient.invalidateQueries({ queryKey: ['controlWorkspaces', teamId] })
-    } catch (error) {
-      toast.error(errorText(error))
-    } finally {
-      setBusy(null)
-    }
-  }
-
-  if (billing.isLoading || !billing.data) {
-    return (
-      <ConsoleLayout title="Subscription" subtitle="Hosted log runs on its own machine for your team.">
-        <Spinner className="min-h-0 py-16" label="Loading billing" />
-      </ConsoleLayout>
-    )
-  }
-
-  const view = billing.data
-  const active = view.status === 'active'
-
   return (
-    <ConsoleLayout title="Subscription" subtitle="Hosted log runs on its own machine for your team, always on, nothing to install.">
-      {!view.available ? (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-white p-10 text-center text-sm text-slate-600">Hosted log is not open on this service yet.</div>
-      ) : (
-        <div className="space-y-6">
-          {params.get('checkout') === 'done' && !active ? <p className="rounded-xl bg-blue-50 px-4 py-3 text-sm text-blue-700">Payment received. Your plan turns on in a few seconds.</p> : null}
-          {view.status !== 'none' ? (
-            <section className="rounded-2xl border border-slate-200 bg-white p-6">
-              <div className="flex flex-wrap items-center justify-between gap-4">
-                <div>
-                  <p className="text-sm text-slate-500">Plan</p>
-                  <p className="text-lg font-medium text-slate-900">{view.plans.find((plan) => plan.id === view.plan)?.name ?? view.plan}</p>
-                  <p className="mt-1 text-sm text-slate-600">{STATUS_TEXT[view.status]}{view.currentPeriodEnd && active ? `, renews ${new Date(view.currentPeriodEnd).toLocaleDateString()}` : ''}</p>
-                </div>
-                {owner ? <Button variant="outline" disabled={busy !== null} onClick={() => go('/billing/portal', 'portal')}>Manage billing</Button> : null}
-              </div>
-            </section>
-          ) : null}
-          {active ? (
-            <section className="rounded-2xl border border-slate-200 bg-white p-6">
-              <p className="text-sm text-slate-500">Hosted workspace</p>
-              {hosted ? (
-                <p className="mt-1 text-sm text-slate-800">{WORKSPACE_TEXT[hosted.status] ?? hosted.status}{hosted.status === 'pending' || hosted.status === 'connecting' ? <Spinner className="ml-2 inline-block min-h-0 align-middle" label="" /> : null}</p>
-              ) : (
-                <div className="mt-3 flex flex-wrap items-center gap-4">
-                  <p className="text-sm text-slate-700">Your plan includes one always-on machine. Start it and it connects to this console by itself.</p>
-                  <Button disabled={busy !== null || !owner} onClick={startHosted}>Start hosted workspace</Button>
-                </div>
-              )}
-            </section>
-          ) : (
-            <div className="grid gap-4 md:grid-cols-3">
-              {view.plans.map((plan: PlanView) => (
-                <section key={plan.id} className="flex flex-col rounded-2xl border border-slate-200 bg-white p-6">
-                  <p className="text-sm font-medium text-slate-900">{plan.name}</p>
-                  <p className="mt-2 text-3xl font-medium text-slate-900">${plan.monthlyUsd}<span className="text-sm font-normal text-slate-500"> / month</span></p>
-                  <p className="mt-2 text-sm text-slate-600">Up to {plan.accounts} accounts on one always-on machine.</p>
-                  <Button className="mt-6" disabled={busy !== null || !owner} onClick={() => go('/billing/checkout', plan.id, { plan: plan.id })}>{busy === plan.id ? 'Opening checkout' : `Choose ${plan.name}`}</Button>
-                </section>
-              ))}
+    <ConsoleLayout title="Billing" subtitle="Your plan and payments.">
+      {billing.isLoading ? <Spinner className="py-16" label="Loading" />
+        : billing.isError || !data ? <p className="text-sm text-neutral-500">{errorText(billing.error)}</p>
+        : data.status === 'none' ? (
+          owner ? <PlanPicker plans={data.plans} busy={busy} onPick={(picked: PlanView) => go('/billing/checkout', picked.id, { plan: picked.id })} /> : <p className="text-sm text-neutral-500">Ask the team owner to pick a plan.</p>
+        ) : (
+          <div className="space-y-6">
+            <div className="rounded-3xl bg-[#F8F9FA] p-6">
+              <p className="text-sm text-neutral-500">Plan</p>
+              <p className="mt-1 text-[28px] font-medium tracking-[-0.8px] text-ink">{plan?.name ?? data.plan}{plan ? <span className="text-[17px] font-normal text-neutral-500"> · ${plan.monthlyUsd}/month</span> : null}</p>
+              <dl className="mt-4 divide-y divide-[#EEF1F4]">
+                <Row label="Status" value={STATUS_TEXT[data.status] ?? data.status} />
+                {plan ? <Row label="Accounts" value={`Up to ${plan.accounts}`} /> : null}
+                {data.currentPeriodEnd ? <Row label={data.status === 'canceled' ? 'Ended' : 'Renews'} value={new Date(data.currentPeriodEnd).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })} /> : null}
+                <Row label="Cloud machine" value={machine ? MACHINE_TEXT[machine.status] ?? machine.status : 'Not started'} />
+              </dl>
             </div>
-          )}
-          {!owner ? <p className="text-sm text-slate-500">Only the team owner can change the plan.</p> : null}
-        </div>
-      )}
+            {owner ? <Button variant="ink" shadow="hard" disabled={busy !== null} onClick={() => go('/billing/portal', 'portal')} className="h-11 rounded-xl px-5">{busy === 'portal' ? 'Opening…' : 'Change plan or payment method'}</Button> : null}
+            {!machine && data.status === 'active' ? <p className="text-sm text-neutral-500">Your cloud machine starts from <Link to="/console/start" className="text-[#2B7FFF] hover:underline">Home</Link>.</p> : null}
+          </div>
+        )}
     </ConsoleLayout>
   )
 }

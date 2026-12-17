@@ -54,6 +54,23 @@ function HostedTeamsPage() {
     }
   }, [invite, session.data?.user.id])
 
+  const teamCount = session.data?.teams.length ?? -1
+  const onlyTeam = teamCount === 1 ? session.data!.teams[0].id : null
+  const [auto, setAuto] = useState(false)
+  useEffect(() => {
+    if (invite || auto || !session.data || params.get('new') !== null || teamCount > 1) return
+    setAuto(true)
+    if (onlyTeam) {
+      choose(onlyTeam).catch((error) => toast.error(errorText(error)))
+      return
+    }
+    const base = session.data.user.email.split('@')[0].replace(/[^a-zA-Z0-9]+/g, ' ').trim() || 'My team'
+    const display = base.charAt(0).toUpperCase() + base.slice(1)
+    api<TeamView>('/teams', { method: 'POST', body: { name: display, slug: `${slugOf(display) || 'team'}-${Math.random().toString(36).slice(2, 6)}` } })
+      .then((team) => choose(team.id))
+      .catch((error) => { toast.error(errorText(error)); setAuto(false) })
+  }, [invite, auto, session.data, teamCount, onlyTeam, params])
+
   if (session.isLoading) return <AuthShell><Spinner className="min-h-0 py-10" label="Loading your teams" /></AuthShell>
   if (!session.data) return <Navigate to={`/sign-in?returnPath=${encodeURIComponent(`/teams${invite ? `?invite=${invite}` : ''}`)}`} replace />
 

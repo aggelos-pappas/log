@@ -12,7 +12,7 @@ from controlService.hosted import settle_hosted, subscription_of
 from controlService.models import StripeEvent, SubscriptionStatus, TeamSubscription
 from controlService.settings import Settings
 from controlService.stripeBilling import PLANS, Stripe, plan_of, verify_webhook
-from controlService.views import BillingCheckout, BillingLink, BillingView, PlanView
+from controlService.views import BillingCheckout, BillingConfirm, BillingLink, BillingView, PlanView
 
 NO_STORE = {"Cache-Control": "no-store"}
 STRIPE_STATUS = {"active": SubscriptionStatus.active, "trialing": SubscriptionStatus.active, "past_due": SubscriptionStatus.pastDue, "unpaid": SubscriptionStatus.pastDue, "paused": SubscriptionStatus.pastDue, "incomplete": SubscriptionStatus.none, "incomplete_expired": SubscriptionStatus.canceled, "canceled": SubscriptionStatus.canceled}
@@ -52,8 +52,26 @@ def billing_router(settings: Settings, open_db, engine: Engine, stripe: Stripe |
         subscription = subscription_of(db, access.team.id)
         if subscription and subscription.status == SubscriptionStatus.active:
             raise ApiError("conflict", "this team already has a plan: change it from billing")
-        url = stripe_client().checkout_url(plan, str(access.team.id), access.caller.user.email, subscription.stripeCustomerId if subscription else None, f"{settings.consoleOrigin}/console/subscription")
+        url = stripe_client().checkout_url(plan, str(access.team.id), access.caller.user.email, subscription.stripeCustomerId if subscription else None, f"{settings.consoleOrigin}/console/start")
         return BillingLink(url=url)
+
+    @router.post("/teams/{teamId}/billing/confirm", response_model=BillingView)
+    async def confirm(teamId: str, body: BillingConfirm, request: Request, response: Response):
+        response.headers.update(NO_STORE)
+
+        def team_of() -> UUID:
+            with Session(engine) as db:
+                return team_access(db, current_caller(request, db, settings, mutating=True), teamId, "teamAdmin").team.id
+
+        team = await run_in_threadpool(team_of)
+        session = await run_in_threadpool(stripe_client().checkout_session, body.sessionId)
+        if session.get("client_reference_id") != str(team):
+            raise ApiError("forbidden", "that checkout belongs to another team")
+        if session.get("status") != "complete" or session.get("payment_status") not in ("paid", "no_payment_required"):
+            raise ApiError("conflict", "that checkout is not paid yet")
+        await run_in_threadpool(apply_event, engine, settings, {"id": f"confirm_{body.sessionId}", "type": "checkout.session.completed", "data": {"object": session}})
+        with Session(engine) as db:
+            return billing_view(settings, subscription_of(db, team))
 
     @router.post("/teams/{teamId}/billing/portal", response_model=BillingLink)
     def portal(teamId: str, request: Request, response: Response, db: Session = Depends(open_db)):
