@@ -64,32 +64,88 @@ Set-Content -Path $LogFile -Value "" -Encoding UTF8
 $Track = if ($env:LOG_TRACK) { $env:LOG_TRACK } else { "stable" }
 if ($Track -ne "stable" -and $Track -ne "nightly") { Fail "LOG_TRACK is stable or nightly, not $Track" }
 
+$Rows = @(
+    ' aBBBBBBBfBBBBBBa ',
+    'BBBBBBBBBWWffBBBBB',
+    'BBBBBBBBfWWWWfBBBB',
+    'BBBBBBBWWWWWWBBBBB',
+    'BBffWWWWWWWWWfBBBB',
+    'BBWWWWWWWWWWWWfBBB',
+    'BBgWWWfWggggWWWWBB',
+    'BBBBggWWWWWWWWWgBB',
+    ' dBBBBBBBggggBBBd '
+)
+
+function Q($text) { "'" + ($text -replace "'", "''") + "'" }
+
+function LogoRow($row) {
+  $up = [string][char]0x2580; $down = [string][char]0x2584; $full = [string][char]0x2588
+  $fb = "$E[38;2;42;140;255m"; $fw = "$E[38;2;255;255;255m"; $bb = "$E[48;2;42;140;255m"; $bw = "$E[48;2;255;255;255m"; $r = "$E[0m"
+  $out = "  "
+  foreach ($c in $row.ToCharArray()) {
+    switch -CaseSensitive ($c) {
+      ' ' { $out += "$r " }
+      'a' { $out += "$r$fb$down" }
+      'c' { $out += "$r$fw$down" }
+      'd' { $out += "$r$fb$up" }
+      'e' { $out += "$r$fw$up" }
+      'B' { $out += "$r$fb$full" }
+      'W' { $out += "$r$fw$full" }
+      'f' { $out += "$fb$bw$up" }
+      'g' { $out += "$fw$bb$up" }
+    }
+  }
+  $out + $r
+}
+
 function Banner {
   Write-Host ""
+  if ($Vt) {
+    $side = @{ 3 = "   $E[1mlog$E[0m $E[2mby ListeningKit$E[0m"; 5 = "   $E[2mSetting up log on this computer.$E[0m"; 6 = "   $E[2mThis takes a minute or two.$E[0m" }
+    for ($i = 0; $i -lt $Rows.Count; $i++) {
+      Write-Host ((LogoRow $Rows[$i]) + $(if ($side.ContainsKey($i)) { $side[$i] } else { "" }))
+      Start-Sleep -Milliseconds 40
+    }
+    Write-Host ""
+    return
+  }
   Write-Host -NoNewline "  "; Paint ([string][char]0x258D) "1;38;2;42;140;255" "Cyan"; Write-Host -NoNewline " "; Paint "log" "1" $null; Write-Host -NoNewline " "; Paint "by ListeningKit" "2" "DarkGray"; Write-Host ""
   Write-Host -NoNewline "  "; Paint "Setting up log on this computer. This takes a minute or two." "2" "DarkGray"; Write-Host ""
   Write-Host ""
 }
 
-function Step($Label, [scriptblock]$Work, [switch]$Soft) {
+function Step($Label, [string]$Command, [switch]$Soft) {
   $started = Get-Date
-  Write-Host -NoNewline "  "; Paint ([string][char]0x25E6) "38;2;42;140;255" "Cyan"; Write-Host -NoNewline " $Label"
   Add-Content -Path $LogFile -Value "`n== $Label"
-  $mark = @(Get-Content $LogFile).Count
-  $previous = $ErrorActionPreference
-  $ErrorActionPreference = "Continue"
-  $global:LASTEXITCODE = 0
-  $failed = $false
-  try { & $Work *>> $LogFile; if ($LASTEXITCODE -and $LASTEXITCODE -ne 0) { $failed = $true } } catch { $_ | Out-File -Append -FilePath $LogFile; $failed = $true }
-  $ErrorActionPreference = $previous
+  $script = "`$ProgressPreference = 'SilentlyContinue'`n$Command`nexit `$LASTEXITCODE"
+  $encoded = [Convert]::ToBase64String([Text.Encoding]::Unicode.GetBytes($script))
+  $out = [IO.Path]::GetTempFileName(); $err = [IO.Path]::GetTempFileName()
+  $proc = Start-Process -FilePath "powershell.exe" -ArgumentList @("-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", $encoded) -NoNewWindow -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+  $null = $proc.Handle
+  $frames = if ($env:WT_SESSION) { @(0x280B, 0x2819, 0x2839, 0x2838, 0x283C, 0x2834, 0x2826, 0x2827, 0x2807, 0x280F) | ForEach-Object { [string][char]$_ } } else { @("|", "/", "-", "\") }
+  $tick = 0
+  if ($Vt) {
+    while (-not $proc.HasExited) {
+      Write-Host -NoNewline "`r  "; Paint $frames[$tick % $frames.Count] "38;2;42;140;255" "Cyan"; Write-Host -NoNewline " $Label"
+      $tick++
+      Start-Sleep -Milliseconds 90
+    }
+  } else {
+    Write-Host -NoNewline "  - $Label"
+  }
+  $proc.WaitForExit()
+  $code = $proc.ExitCode
+  $lines = @(Get-Content $out -ErrorAction SilentlyContinue) + @(Get-Content $err -ErrorAction SilentlyContinue)
+  if ($lines.Count) { Add-Content -Path $LogFile -Value $lines }
+  Remove-Item $out, $err -Force -ErrorAction SilentlyContinue
   $took = [int]((Get-Date) - $started).TotalSeconds
   Write-Host -NoNewline "`r  "
-  if (-not $failed) {
+  if ($code -eq 0) {
     Paint $Ok "38;2;42;140;255" "Cyan"; Write-Host -NoNewline " $Label "; Paint "$($took)s" "2" "DarkGray"; Write-Host "      "
     return
   }
   Paint "$No $Label" "38;2;229;72;77" "Red"; Write-Host "      "
-  @(Get-Content $LogFile) | Select-Object -Skip $mark | Select-Object -Last 15 | ForEach-Object { Write-Host -NoNewline "      "; Paint $_ "2" "DarkGray"; Write-Host "" }
+  $lines | Select-Object -Last 15 | ForEach-Object { Write-Host -NoNewline "      "; Paint $_ "2" "DarkGray"; Write-Host "" }
   if ($Soft) { Write-Host -NoNewline "  "; Paint "The rest still works. Run log update to finish this step. Full log: $LogFile" "2" "DarkGray"; Write-Host ""; return }
   Fail "$Label didn't finish. The full log is in $LogFile"
 }
@@ -104,7 +160,7 @@ function ReleaseVersion {
 Banner
 
 if (-not (Get-Command bun -ErrorAction SilentlyContinue)) {
-  Step "Installing Bun" { powershell -c "irm bun.sh/install.ps1 | iex" }
+  Step "Installing Bun" "irm bun.sh/install.ps1 | iex"
   $env:Path = "$HOME\.bun\bin;$env:Path"
 }
 if (-not (Get-Command bun -ErrorAction SilentlyContinue)) { Fail "Bun didn't install. Install it from https://bun.sh and run this again." }
@@ -112,7 +168,7 @@ if (-not (Get-Command bun -ErrorAction SilentlyContinue)) { Fail "Bun didn't ins
 $Version = ReleaseVersion
 $Spec = if ($Version) { "$Package@$Version" } else { $Package }
 $Source = if ($env:LOG_PACKAGE_SOURCE) { $env:LOG_PACKAGE_SOURCE } else { $Spec }
-Step ("Installing log" + $(if ($Version) { " $Version" } else { "" })) { bun add -g $Source }
+Step ("Installing log" + $(if ($Version) { " $Version" } else { "" })) "bun add -g $(Q $Source)"
 $GlobalDir = ((bun pm ls -g 2>$null | Select-Object -First 1) -replace ' node_modules .*$', '')
 $Root = Join-Path $GlobalDir "node_modules\$Package"
 if (-not (Test-Path (Join-Path $Root "package.json"))) {
@@ -124,13 +180,13 @@ $Installed = (Get-Content -Raw (Join-Path $Root "package.json") | ConvertFrom-Js
 if ($env:LOG_VERSION -and -not $env:LOG_PACKAGE_SOURCE -and $Installed -ne $env:LOG_VERSION.TrimStart("v")) { Fail "asked for $Package $($env:LOG_VERSION.TrimStart('v')) but Bun installed $Installed" }
 
 if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
-  Step "Installing uv, which manages Python" { powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex" }
+  Step "Installing uv, which manages Python" "irm https://astral.sh/uv/install.ps1 | iex"
   $env:Path = "$HOME\.local\bin;$env:Path"
 }
 if (-not (Get-Command uv -ErrorAction SilentlyContinue)) { Fail "uv didn't install. Install it from https://docs.astral.sh/uv and run this again." }
 
 $Venv = Join-Path $LogHome "python"
-Step "Setting up Python 3.12" { uv python install 3.12; if (-not (Test-Path $Venv)) { uv venv --python 3.12 $Venv } }
+Step "Setting up Python 3.12" "uv python install 3.12; if (`$LASTEXITCODE) { exit `$LASTEXITCODE }; if (-not (Test-Path $(Q $Venv))) { uv venv --python 3.12 $(Q $Venv) }"
 $Python = Join-Path $Venv "Scripts\python.exe"
 
 $EnvFile = Join-Path $LogHome ".env"
@@ -140,10 +196,10 @@ if (-not ($Current -match '^LOG_PYTHON=')) { Add-Content $EnvFile "LOG_PYTHON=$P
 
 $PostInstall = Join-Path $Root "scripts\update\postInstall.ts"
 $env:LOG_PYTHON = $Python
-Step "Adding the engines, skills and local models" { & bun $PostInstall } -Soft
+Step "Adding the engines, skills and local models" "bun $(Q $PostInstall)" -Soft
 if ($env:LOG_TRACK) {
   $env:LOG_HOME = $LogHome
-  Step "Following the $Track track" { & bun (Join-Path $Root "scripts\update\track.ts") $Track } -Soft
+  Step "Following the $Track track" "bun $(Q (Join-Path $Root 'scripts\update\track.ts')) $Track" -Soft
 }
 InstallSkills
 

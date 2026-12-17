@@ -81,7 +81,42 @@ LOG_FILE="$LOG_HOME/install.log"
 TRACK="${LOG_TRACK:-stable}"
 case "$TRACK" in stable|nightly) ;; *) fail "LOG_TRACK is stable or nightly, not $TRACK" ;; esac
 
+logo_row() {
+  s=$1; out="  "
+  while [ -n "$s" ]; do
+    c=${s%"${s#?}"}; s=${s#?}
+    case $c in
+      ' ') out="$out$RESET " ;;
+      a) out="$out$RESET$FG_B▄" ;;
+      c) out="$out$RESET$FG_W▄" ;;
+      d) out="$out$RESET$FG_B▀" ;;
+      e) out="$out$RESET$FG_W▀" ;;
+      B) out="$out$RESET$FG_B█" ;;
+      W) out="$out$RESET$FG_W█" ;;
+      f) out="$out$FG_B$BG_W▀" ;;
+      g) out="$out$FG_W$BG_B▀" ;;
+    esac
+  done
+  printf '%s%s%s\n' "$out" "$RESET" "$2"
+  sleep 0.04 2>/dev/null || :
+}
+
 banner() {
+  if [ "$LIVE" = 1 ] && [ "$OK" = "✓" ]; then
+    FG_B="$ESC[38;2;42;140;255m"; FG_W="$ESC[38;2;255;255;255m"; BG_B="$ESC[48;2;42;140;255m"; BG_W="$ESC[48;2;255;255;255m"
+    printf '\n'
+  logo_row ' aBBBBBBBfBBBBBBa ' ""
+  logo_row 'BBBBBBBBBWWffBBBBB' ""
+  logo_row 'BBBBBBBBfWWWWfBBBB' ""
+  logo_row 'BBBBBBBWWWWWWBBBBB' "   ${BOLD}log${RESET} ${DIM}by ListeningKit${RESET}"
+  logo_row 'BBffWWWWWWWWWfBBBB' ""
+  logo_row 'BBWWWWWWWWWWWWfBBB' "   ${DIM}Setting up log on this computer.${RESET}"
+  logo_row 'BBgWWWfWggggWWWWBB' "   ${DIM}This takes a minute or two.${RESET}"
+  logo_row 'BBBBggWWWWWWWWWgBB' ""
+  logo_row ' dBBBBBBBggggBBBd ' ""
+    printf '\n'
+    return
+  fi
   printf '\n  %s%s▍%s %slog%s %sby ListeningKit%s\n' "$BLUE" "$BOLD" "$RESET" "$BOLD" "$RESET" "$DIM" "$RESET"
   printf '  %sSetting up log on this computer. This takes a minute or two.%s\n\n' "$DIM" "$RESET"
 }
