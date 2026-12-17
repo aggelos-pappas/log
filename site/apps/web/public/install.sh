@@ -1,11 +1,16 @@
 #!/bin/sh
 set -eu
 
-say() { printf '[1mlog:[0m %s
-' "$1"; }
-fail() { printf '[31mlog:[0m %s
-' "$1" >&2; exit 1; }
+ESC=$(printf '\033')
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
+  BLUE="$ESC[38;2;42;140;255m"; BOLD="$ESC[1m"; DIM="$ESC[2m"; RED="$ESC[38;2;229;72;77m"; RESET="$ESC[0m"; CLEAR="$ESC[K"; LIVE=1
+else
+  BLUE=""; BOLD=""; DIM=""; RED=""; RESET=""; CLEAR=""; LIVE=0
+fi
+case "${LC_ALL:-${LC_CTYPE:-${LANG:-}}}" in *UTF-8*|*utf8*|*UTF8*) OK="✓"; NO="✕"; DOT="•"; FRAMES="⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏" ;; *) OK="+"; NO="x"; DOT="-"; FRAMES="- \\ | /" ;; esac
 
+say() { printf '  %s%s%s %s\n' "$BLUE" "$DOT" "$RESET" "$1"; }
+fail() { printf '\n  %s%s %s%s\n\n' "$RED" "$NO" "$1" "$RESET" >&2; exit 1; }
 SKILLS="${LOG_SKILLS:-}"
 SKILLS_ONLY=0
 while [ $# -gt 0 ]; do
@@ -70,9 +75,49 @@ LOG_HOME="${LOG_HOME:-$HOME/.logCli}"
 PACKAGE="${LOG_PACKAGE:-@listeningkit/log}"
 LOG_REPO="${LOG_REPO:-matthewdonsemail-lab/log}"
 mkdir -p "$LOG_HOME"
+LOG_FILE="$LOG_HOME/install.log"
+: > "$LOG_FILE"
 
 TRACK="${LOG_TRACK:-stable}"
 case "$TRACK" in stable|nightly) ;; *) fail "LOG_TRACK is stable or nightly, not $TRACK" ;; esac
+
+banner() {
+  printf '\n  %s%s▍%s %slog%s %sby ListeningKit%s\n' "$BLUE" "$BOLD" "$RESET" "$BOLD" "$RESET" "$DIM" "$RESET"
+  printf '  %sSetting up log on this computer. This takes a minute or two.%s\n\n' "$DIM" "$RESET"
+}
+
+seconds() { date +%s 2>/dev/null || echo 0; }
+
+step() {
+  label="$1"; soft="$2"; shift 2
+  started=$(seconds)
+  printf '\n== %s\n' "$label" >> "$LOG_FILE"
+  mark=$(wc -l < "$LOG_FILE")
+  "$@" >> "$LOG_FILE" 2>&1 &
+  pid=$!
+  if [ "$LIVE" = 1 ]; then
+    while kill -0 "$pid" 2>/dev/null; do
+      for frame in $FRAMES; do
+        kill -0 "$pid" 2>/dev/null || break
+        printf '\r  %s%s%s %s' "$BLUE" "$frame" "$RESET" "$label"
+        sleep 0.1 2>/dev/null || sleep 1
+      done
+    done
+  fi
+  if wait "$pid"; then code=0; else code=$?; fi
+  took=$(( $(seconds) - started ))
+  if [ "$code" = 0 ]; then
+    printf '\r  %s%s%s %s %s%ss%s%s\n' "$BLUE" "$OK" "$RESET" "$label" "$DIM" "$took" "$RESET" "$CLEAR"
+    return 0
+  fi
+  printf '\r  %s%s %s%s%s\n' "$RED" "$NO" "$label" "$RESET" "$CLEAR"
+  printf '%s' "$DIM"; tail -n +"$((mark + 1))" "$LOG_FILE" | tail -n 15 | sed 's/^/      /'; printf '%s' "$RESET"
+  if [ "$soft" = soft ]; then
+    printf '  %sThe rest still works. Run log update to finish this step. Full log: %s%s\n' "$DIM" "$LOG_FILE" "$RESET"
+    return 0
+  fi
+  fail "$label didn't finish. The full log is in $LOG_FILE"
+}
 
 release_version() {
   if [ -n "${LOG_VERSION:-}" ]; then printf '%s' "${LOG_VERSION#v}"; return 0; fi
@@ -85,23 +130,24 @@ release_version() {
   curl -fsSL "https://registry.npmjs.org/$PACKAGE/latest" 2>/dev/null | grep -o '"version": *"[^"]*"' | head -n 1 | cut -d '"' -f 4
 }
 
+python_ready() {
+  uv python install 3.12
+  [ -d "$LOG_HOME/python" ] || uv venv --python 3.12 "$LOG_HOME/python"
+}
+
+banner
+
 if ! command -v bun >/dev/null 2>&1; then
-  say "installing Bun"
-  curl -fsSL https://bun.sh/install | bash
+  step "Installing Bun" hard sh -c 'curl -fsSL https://bun.sh/install | bash'
   export BUN_INSTALL="${BUN_INSTALL:-$HOME/.bun}"
   export PATH="$BUN_INSTALL/bin:$PATH"
 fi
 command -v bun >/dev/null 2>&1 || fail "Bun didn't install. Install it from https://bun.sh and run this again."
 
 VERSION=$(release_version || true)
-if [ -n "$VERSION" ]; then
-  SPEC="$PACKAGE@$VERSION"
-  if [ -n "${LOG_VERSION:-}" ]; then say "installing $PACKAGE $VERSION (pinned by LOG_VERSION)"; else say "installing $PACKAGE $VERSION, the newest $TRACK release"; fi
-else
-  SPEC="$PACKAGE"
-  say "no release answered on GitHub or npm; installing $PACKAGE as npm has it"
-fi
-bun add -g "${LOG_PACKAGE_SOURCE:-$SPEC}"
+SPEC="$PACKAGE"
+[ -n "$VERSION" ] && SPEC="$PACKAGE@$VERSION"
+step "Installing log${VERSION:+ $VERSION}" hard bun add -g "${LOG_PACKAGE_SOURCE:-$SPEC}"
 GLOBAL_DIR=$(bun pm ls -g 2>/dev/null | head -n 1 | sed 's/ node_modules .*$//')
 ROOT="$GLOBAL_DIR/node_modules/$PACKAGE"
 [ -f "$ROOT/package.json" ] || ROOT="${BUN_INSTALL:-$HOME/.bun}/install/global/node_modules/$PACKAGE"
@@ -110,15 +156,12 @@ INSTALLED=$(grep -o '"version": *"[^"]*"' "$ROOT/package.json" | head -n 1 | cut
 if [ -n "${LOG_VERSION:-}" ] && [ -z "${LOG_PACKAGE_SOURCE:-}" ] && [ "$INSTALLED" != "${LOG_VERSION#v}" ]; then fail "asked for $PACKAGE ${LOG_VERSION#v} but Bun installed $INSTALLED"; fi
 
 if ! command -v uv >/dev/null 2>&1; then
-  say "installing uv (it installs and manages Python)"
-  curl -LsSf https://astral.sh/uv/install.sh | sh
+  step "Installing uv, which manages Python" hard sh -c 'curl -LsSf https://astral.sh/uv/install.sh | sh'
   export PATH="$HOME/.local/bin:$HOME/.cargo/bin:$PATH"
 fi
 command -v uv >/dev/null 2>&1 || fail "uv didn't install. Install it from https://docs.astral.sh/uv and run this again."
 
-say "setting up Python 3.12 for the engines in $LOG_HOME/python"
-uv python install 3.12
-[ -d "$LOG_HOME/python" ] || uv venv --python 3.12 "$LOG_HOME/python"
+step "Setting up Python 3.12" hard python_ready
 PYTHON="$LOG_HOME/python/bin/python"
 [ -x "$PYTHON" ] || PYTHON="$LOG_HOME/python/Scripts/python.exe"
 
@@ -126,19 +169,20 @@ ENV_FILE="$LOG_HOME/.env"
 touch "$ENV_FILE"
 grep -q '^LOG_PYTHON=' "$ENV_FILE" || printf 'LOG_PYTHON=%s\n' "$PYTHON" >> "$ENV_FILE"
 
-say "running the after-install steps log update runs too: the Python engines, database migrations, skills, harness plugins and the pinned local models"
-LOG_PYTHON="$PYTHON" bun "$ROOT/scripts/update/postInstall.ts" || say "some after-install steps need a look (above); run bun $ROOT/scripts/update/postInstall.ts again any time"
-if [ -n "${LOG_TRACK:-}" ]; then LOG_HOME="$LOG_HOME" bun "$ROOT/scripts/update/track.ts" "$TRACK" || say "couldn't save the track; run log update --track $TRACK"; fi
-
-say "done. Your settings are in $ENV_FILE and your accounts will live in $LOG_HOME."
-log --help >/dev/null 2>&1 && say "log is on your PATH" || say "open a new terminal so 'log' is on your PATH"
+step "Adding the engines, skills and local models" soft env LOG_PYTHON="$PYTHON" bun "$ROOT/scripts/update/postInstall.ts"
+if [ -n "${LOG_TRACK:-}" ]; then step "Following the $TRACK track" soft env LOG_HOME="$LOG_HOME" bun "$ROOT/scripts/update/track.ts" "$TRACK"; fi
 install_skills
+
+printf '\n  %s%s log %s is ready%s\n' "$BLUE$BOLD" "$OK" "$INSTALLED" "$RESET"
+printf '  %sSettings  %s%s\n' "$DIM" "$ENV_FILE" "$RESET"
+printf '  %sInstall log  %s%s\n' "$DIM" "$LOG_FILE" "$RESET"
+log --help >/dev/null 2>&1 || printf '  %sOpen a new terminal so the log command is found.%s\n' "$DIM" "$RESET"
 
 LOG_BIN=$(command -v log 2>/dev/null || printf '%s' "${BUN_INSTALL:-$HOME/.bun}/bin/log")
 if [ "${LOG_SETUP:-1}" != 0 ] && [ -x "$LOG_BIN" ] && [ -r /dev/tty ] && [ -w /dev/tty ]; then
-  say "setting log up: pick your platforms, sign them in, and add extensions"
-  "$LOG_BIN" launch --setup </dev/tty >/dev/tty 2>&1 || say "setup stopped. Run log launch --setup any time to finish it"
+  printf '\n  %sNext, pick your platforms and sign them in.%s\n\n' "$BOLD" "$RESET"
+  "$LOG_BIN" launch --setup </dev/tty >/dev/tty 2>&1 || printf '\n  %sSetup stopped. Run %slog launch --setup%s%s any time to finish it.%s\n' "$DIM" "$RESET$BOLD" "$RESET" "$DIM" "$RESET"
 else
-  say "next: run log launch --setup to pick your platforms, sign them in and add extensions"
+  printf '\n  Next: run %slog launch --setup%s to pick your platforms and sign them in.\n\n' "$BOLD" "$RESET"
 fi
 say "installed log $INSTALLED"
