@@ -143,6 +143,35 @@ class PairingView(Strict):
     workspaceId: str
 
 
+class RuntimeLinkCreate(Strict):
+    challengeHash: str = Field(min_length=64, max_length=64)
+    deviceName: str = Field(min_length=1, max_length=60)
+
+
+class RuntimeLinkStarted(Strict):
+    pollToken: str
+    userCode: str
+    verifyUrl: str
+    expiresAt: datetime
+    intervalSeconds: int
+
+
+class RuntimeLinkPoll(Strict):
+    pollToken: str = Field(min_length=16, max_length=128)
+
+
+class RuntimeLinkState(Strict):
+    status: str
+    pairingToken: str | None = None
+
+
+class RuntimeLinkView(Strict):
+    userCode: str
+    deviceName: str
+    status: str
+    expiresAt: datetime
+
+
 class RuntimePair(Strict):
     pairingToken: str = Field(min_length=16, max_length=128)
     challengeProof: str = Field(min_length=16, max_length=256)

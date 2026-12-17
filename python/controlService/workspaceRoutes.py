@@ -1,5 +1,7 @@
 import hashlib
 import re
+import secrets
+import time
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
@@ -14,6 +16,7 @@ from controlService.errors import ApiError
 from controlService.hosted import hosted_workspaces, open_hosted, provision_hosted, remove_hosted, subscription_allows_hosted, subscription_of
 from controlService.models import (
     RuntimeCredential,
+    RuntimeLink,
     TeamWorkspaceSelection,
     Workspace,
     WorkspacePairing,
@@ -22,10 +25,34 @@ from controlService.models import (
 )
 from controlService.security import aware, new_token, same, token_hash
 from controlService.settings import PAIRING_SECONDS, PROTOCOL_VERSION, RUNTIME_CREDENTIAL_DAYS, Settings
-from controlService.views import PairingCreate, PairingView, RuntimeCredentialView, RuntimePair, WorkspaceCreate, WorkspaceSelect, WorkspaceView
+from controlService.views import PairingCreate, PairingView, RuntimeCredentialView, RuntimeLinkCreate, RuntimeLinkPoll, RuntimeLinkStarted, RuntimeLinkState, RuntimeLinkView, RuntimePair, WorkspaceCreate, WorkspaceSelect, WorkspaceView
 
 NO_STORE = {"Cache-Control": "no-store"}
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
+CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+LINK_SECONDS = 600
+LINK_POLL_SECONDS = 3
+APPROVE_TRIES_PER_HOUR = 10
+DEVICE_NAME = re.compile(r"[^A-Za-z0-9 ._'()-]")
+
+
+def new_user_code() -> str:
+    raw = "".join(CODE_ALPHABET[byte % len(CODE_ALPHABET)] for byte in secrets.token_bytes(8))
+    return f"{raw[:4]}-{raw[4:]}"
+
+
+def normal_code(code: str) -> str:
+    raw = re.sub(r"[^A-Z0-9]", "", code.upper())
+    return f"{raw[:4]}-{raw[4:]}" if len(raw) == 8 else ""
+
+
+def issue_pairing(db: Session, teamId, workspace: Workspace, userId, challengeHash: str) -> tuple[WorkspacePairing, str]:
+    now = datetime.now(timezone.utc)
+    db.execute(update(WorkspacePairing).where(WorkspacePairing.workspaceId == workspace.id, WorkspacePairing.consumedAt.is_(None), WorkspacePairing.revokedAt.is_(None)).values(revokedAt=now, updatedAt=now))
+    token = new_token()
+    pairing = WorkspacePairing(teamId=teamId, workspaceId=workspace.id, approvedBy=userId, tokenHash=token_hash(token), challengeHash=challengeHash, expiresAt=now + timedelta(seconds=PAIRING_SECONDS))
+    db.add(pairing)
+    return pairing, token
 
 
 def live_status(workspace: Workspace, bridges: Bridges) -> WorkspaceStatus:
@@ -134,11 +161,7 @@ def workspace_router(settings: Settings, open_db, bridges: Bridges, engine=None,
             raise ApiError("runtimeRevoked")
         if not HEX64.match(body.challengeHash):
             raise ApiError("invalidInput", "challengeHash is sha256 hex of the runtime's challenge proof")
-        now = datetime.now(timezone.utc)
-        db.execute(update(WorkspacePairing).where(WorkspacePairing.workspaceId == workspace.id, WorkspacePairing.consumedAt.is_(None), WorkspacePairing.revokedAt.is_(None)).values(revokedAt=now, updatedAt=now))
-        token = new_token()
-        pairing = WorkspacePairing(teamId=access.team.id, workspaceId=workspace.id, approvedBy=access.caller.user.id, tokenHash=token_hash(token), challengeHash=body.challengeHash, expiresAt=now + timedelta(seconds=PAIRING_SECONDS))
-        db.add(pairing)
+        pairing, token = issue_pairing(db, access.team.id, workspace, access.caller.user.id, body.challengeHash)
         db.commit()
         return PairingView(id=str(pairing.id), token=token, expiresAt=pairing.expiresAt, workspaceId=str(workspace.id))
 
@@ -189,6 +212,106 @@ def workspace_router(settings: Settings, open_db, bridges: Bridges, engine=None,
         db.add(workspace)
         db.commit()
         return RuntimeCredentialView(workspaceId=str(workspace.id), credential=secret, generation=credential.generation, expiresAt=credential.expiresAt)
+
+    approve_tries: dict[str, list[float]] = {}
+
+    def link_status(link: RuntimeLink, now: datetime) -> str:
+        if link.collectedAt:
+            return "collected"
+        if link.approvedAt:
+            return "approved"
+        return "expired" if aware(link.expiresAt) <= now else "pending"
+
+    def pending_link(db: Session, code: str) -> RuntimeLink:
+        now = datetime.now(timezone.utc)
+        link = db.exec(select(RuntimeLink).where(RuntimeLink.userCode == normal_code(code)).order_by(RuntimeLink.createdAt.desc())).first() if normal_code(code) else None
+        if not link or aware(link.expiresAt) <= now:
+            raise ApiError("notFound", "that link code is wrong or expired; run log runtime link again")
+        return link
+
+    @router.post("/runtime/links", response_model=RuntimeLinkStarted, status_code=201)
+    def start_link(body: RuntimeLinkCreate, response: Response, db: Session = Depends(open_db)):
+        response.headers.update(NO_STORE)
+        if not HEX64.match(body.challengeHash):
+            raise ApiError("invalidInput", "challengeHash is sha256 hex of the runtime's challenge proof")
+        now = datetime.now(timezone.utc)
+        poll = new_token()
+        code = new_user_code()
+        while db.exec(select(RuntimeLink.id).where(RuntimeLink.userCode == code, RuntimeLink.expiresAt > now)).first():
+            code = new_user_code()
+        name = DEVICE_NAME.sub("", body.deviceName).strip()[:60] or "This computer"
+        link = RuntimeLink(userCode=code, pollHash=token_hash(poll), challengeHash=body.challengeHash, deviceName=name, expiresAt=now + timedelta(seconds=LINK_SECONDS))
+        db.add(link)
+        db.commit()
+        return RuntimeLinkStarted(pollToken=poll, userCode=code, verifyUrl=f"{settings.consoleOrigin}/console/link?code={code}", expiresAt=link.expiresAt, intervalSeconds=LINK_POLL_SECONDS)
+
+    @router.post("/runtime/links/poll", response_model=RuntimeLinkState)
+    def poll_link(body: RuntimeLinkPoll, response: Response, db: Session = Depends(open_db)):
+        response.headers.update(NO_STORE)
+        now = datetime.now(timezone.utc)
+        link = db.exec(select(RuntimeLink).where(RuntimeLink.pollHash == token_hash(body.pollToken)).with_for_update()).first()
+        if not link:
+            raise ApiError("notFound", "no such link")
+        status = link_status(link, now)
+        if status != "approved":
+            return RuntimeLinkState(status=status)
+        token = link.pairingToken
+        link.pairingToken = None
+        link.collectedAt = now
+        link.updatedAt = now
+        db.add(link)
+        db.commit()
+        return RuntimeLinkState(status="approved", pairingToken=token)
+
+    @router.get("/teams/{teamId}/links/{code}", response_model=RuntimeLinkView)
+    def show_link(teamId: str, code: str, request: Request, response: Response, db: Session = Depends(open_db)):
+        response.headers.update(NO_STORE)
+        team_access(db, current_caller(request, db, settings, mutating=False), teamId, "workspaceAdmin")
+        link = pending_link(db, code)
+        return RuntimeLinkView(userCode=link.userCode, deviceName=link.deviceName, status=link_status(link, datetime.now(timezone.utc)), expiresAt=link.expiresAt)
+
+    @router.post("/teams/{teamId}/links/{code}/approve", response_model=WorkspaceView)
+    def approve_link(teamId: str, code: str, request: Request, response: Response, db: Session = Depends(open_db)):
+        response.headers.update(NO_STORE)
+        access = team_access(db, current_caller(request, db, settings, mutating=True), teamId, "workspaceAdmin")
+        userKey = str(access.caller.user.id)
+        clock = time.monotonic()
+        recent = [t for t in approve_tries.get(userKey, []) if clock - t < 3600]
+        if len(recent) >= APPROVE_TRIES_PER_HOUR:
+            raise ApiError("tooManyAttempts", "too many link codes tried; wait an hour")
+        approve_tries[userKey] = recent + [clock]
+        link = pending_link(db, code)
+        now = datetime.now(timezone.utc)
+        if link.approvedAt:
+            raise ApiError("conflict", "this computer is already linked")
+        workspace = db.exec(select(Workspace).where(Workspace.teamId == access.team.id, Workspace.provider == WorkspaceProvider.ownCloud, Workspace.status == WorkspaceStatus.pending).order_by(Workspace.createdAt.desc())).first()
+        if not workspace:
+            workspace = Workspace(teamId=access.team.id, createdBy=access.caller.user.id, provider=WorkspaceProvider.ownCloud)
+            db.add(workspace)
+            db.flush()
+        selection = selection_of(db, access.team.id)
+        current = db.get(Workspace, selection.workspaceId) if selection else None
+        if not selection:
+            db.add(TeamWorkspaceSelection(teamId=access.team.id, workspaceId=workspace.id, selectedBy=access.caller.user.id))
+        elif not current or current.status in (WorkspaceStatus.revoked, WorkspaceStatus.pending):
+            selection.workspaceId = workspace.id
+            selection.selectedBy = access.caller.user.id
+            selection.selectedAt = now
+            selection.generation += 1
+            db.add(selection)
+        pairing, token = issue_pairing(db, access.team.id, workspace, access.caller.user.id, link.challengeHash)
+        link.teamId = access.team.id
+        link.workspaceId = workspace.id
+        link.approvedBy = access.caller.user.id
+        link.approvedAt = now
+        link.pairingToken = token
+        link.updatedAt = now
+        db.add(link)
+        db.commit()
+        db.refresh(workspace)
+        approve_tries[userKey] = recent
+        selection = selection_of(db, access.team.id)
+        return workspace_view(workspace, selection.workspaceId if selection else None, bridges)
 
     @router.get("/runtime/dispatchKey")
     def dispatch_key(response: Response):

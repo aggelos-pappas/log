@@ -214,7 +214,10 @@ printf '  %sInstall log  %s%s\n' "$DIM" "$LOG_FILE" "$RESET"
 log --help >/dev/null 2>&1 || printf '  %sOpen a new terminal so the log command is found.%s\n' "$DIM" "$RESET"
 
 LOG_BIN=$(command -v log 2>/dev/null || printf '%s' "${BUN_INSTALL:-$HOME/.bun}/bin/log")
-if [ "${LOG_SETUP:-1}" != 0 ] && [ -x "$LOG_BIN" ] && [ -r /dev/tty ] && [ -w /dev/tty ]; then
+if [ "${LOG_LINK:-0}" = 1 ] && [ -x "$LOG_BIN" ] && [ -r /dev/tty ] && [ -w /dev/tty ]; then
+  printf '\n  %sNext, link this computer to your log account.%s\n' "$BOLD" "$RESET"
+  "$LOG_BIN" runtime link </dev/tty >/dev/tty 2>&1 || printf '\n  %sLinking stopped. Run %slog runtime link%s%s any time to finish it.%s\n' "$DIM" "$RESET$BOLD" "$RESET" "$DIM" "$RESET"
+elif [ "${LOG_SETUP:-1}" != 0 ] && [ -x "$LOG_BIN" ] && [ -r /dev/tty ] && [ -w /dev/tty ]; then
   printf '\n  %sNext, pick your platforms and sign them in.%s\n\n' "$BOLD" "$RESET"
   "$LOG_BIN" launch --setup </dev/tty >/dev/tty 2>&1 || printf '\n  %sSetup stopped. Run %slog launch --setup%s%s any time to finish it.%s\n' "$DIM" "$RESET$BOLD" "$RESET" "$DIM" "$RESET"
 else

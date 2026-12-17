@@ -1,15 +1,20 @@
 import { consoleErrorCode, isConsoleOperation, redactConsoleArgs, redactConsoleResult, runConsoleOperation, UNJOURNALED_TOOLS } from "../../console/operations/index.ts";
 import type { ConsoleOperationDeps } from "../../console/operations/index.ts";
-import { finishPairing, keepConnected, readBinding, startPairing } from "../../runtime/bridge/index.ts";
+import { finishPairing, keepConnected, readBinding, startLink, startPairing, waitForLink } from "../../runtime/bridge/index.ts";
+import type { Binding } from "../../runtime/bridge/index.ts";
+import { hostname } from "node:os";
 import type { Authority, ResultPayload, RunTool } from "../../runtime/bridge/index.ts";
 import type { PlayScope } from "../../mcp/server/helpers/index.ts";
 import { defaultDbPath, openDatabase, SCHEMA_VERSION } from "../../storage/schema/index.ts";
 import { workspaceAccounts } from "../../platformKit/account/index.ts";
-import { JSON_FLAG, parseArgs, parserSpecOf } from "../runner/helpers/index.ts";
+import { JSON_FLAG, openBrowser, parseArgs, parserSpecOf, refuse } from "../runner/helpers/index.ts";
 import type { Command, CommandInput } from "../runner/types.ts";
 
+export const LINK_ORIGIN = "https://log.listeningkit.com";
+
 export const RUNTIME_USAGE = [
-  "Usage: log runtime init --origin <https://app.log.listeningkit.com> [--json]   (makes this workspace's private pairing proof and prints the challenge hash to paste into the console)",
+  "Usage: log runtime link [--origin <https://log.listeningkit.com>] [--noOpen] [--noConnect]   (the easy way: opens the console in your browser to approve this computer with one click, pairs it and keeps it connected)",
+  "       log runtime init --origin <https://app.log.listeningkit.com> [--json]   (makes this workspace's private pairing proof and prints the challenge hash to paste into the console)",
   "       log runtime pair --token <pairing token> [--json]   (redeems the console's one-time pairing token and saves the runtime credential privately)",
   "       log runtime connect   (keeps the outbound bridge open: runs each signed request from the team's console or AI client here, journals it in log.db, reconnects on its own)",
   "       log runtime status [--json]   (which workspace this runtime is paired to, never the credential)",
@@ -21,6 +26,7 @@ export const RUNTIME_INPUT: CommandInput = {
     { words: ["pair"], effect: "write", summary: "Redeem the console's one-time pairing token and save the runtime credential privately", positionals: [], flags: [{ name: "token", kind: "string", description: "The one-time pairing token the console showed" }, JSON_FLAG] },
     { words: ["connect"], effect: "write", summary: "Keep the outbound bridge to the hosted service open and run each signed request here", positionals: [], flags: [] },
     { words: ["status"], summary: "Which workspace this runtime is paired to", positionals: [], flags: [JSON_FLAG] },
+    { words: ["link"], effect: "write", summary: "Approve this computer in the console with one click, then pair it and keep it connected", positionals: [], flags: [{ name: "origin", kind: "string", description: "The hosted log origin, https (default https://log.listeningkit.com)" }, { name: "noOpen", kind: "boolean", description: "Print the approval link instead of opening the browser" }, { name: "noConnect", kind: "boolean", description: "Pair only; don't keep the bridge open afterwards" }] },
   ],
 };
 
@@ -28,7 +34,7 @@ type ToolCaller = (name: string, input: Record<string, unknown>, scope?: PlaySco
 
 export const WATCHERS_EVERY_MS = 60_000;
 
-export const runtimeDeps: { callTool: () => Promise<ToolCaller>; connect: typeof keepConnected; dbPath: () => string; startWatchers: (callTool: ToolCaller) => Promise<unknown> } = {
+export const runtimeDeps: { callTool: () => Promise<ToolCaller>; connect: typeof keepConnected; dbPath: () => string; startWatchers: (callTool: ToolCaller) => Promise<unknown>; startLink: typeof startLink; waitForLink: typeof waitForLink; openBrowser: (url: string) => boolean } = {
   callTool: async () => {
     const { runToolCall } = await import("../../mcp/server/index.ts");
     const { settleLocation } = await import("../../mcp/apps/index.ts");
@@ -39,6 +45,9 @@ export const runtimeDeps: { callTool: () => Promise<ToolCaller>; connect: typeof
   connect: keepConnected,
   dbPath: () => defaultDbPath(),
   startWatchers: (callTool) => callTool("watchersStart", {}),
+  startLink,
+  waitForLink,
+  openBrowser,
 };
 
 export function accountsList(args: Record<string, unknown>): ResultPayload {
@@ -149,7 +158,33 @@ export function toolRunner(callTool: ToolCaller): RunTool {
   };
 }
 
-const SUBS = ["init", "pair", "connect", "status"] as const;
+const SUBS = ["init", "pair", "connect", "status", "link"] as const;
+
+async function runConnect(context: Parameters<Command["run"]>[0], binding: Binding): Promise<{ code: number; stdout?: string; stderr?: string }> {
+    const isolation = isolationRefusal(process.env);
+    if (isolation) return { code: 1, stderr: `log runtime connect: ${isolation}` };
+    const db = openDatabase(runtimeDeps.dbPath());
+    const callTool = await runtimeDeps.callTool();
+    const runTool = toolRunner(callTool);
+    const onLine = (line: string) => context.err?.(line);
+    const superviseWatchers = () => void runtimeDeps.startWatchers(callTool).catch((error: unknown) => onLine(`watchersStart: ${error instanceof Error ? error.message : String(error)}`));
+    superviseWatchers();
+    const watching = setInterval(superviseWatchers, WATCHERS_EVERY_MS);
+    watching.unref?.();
+    const closed = await runtimeDeps.connect({
+      binding,
+      db,
+      runTool,
+      isLive: (tool) => tool.endsWith("Live"),
+      redact: redactConsoleArgs,
+      redactResult: redactConsoleResult,
+      unjournaled: (tool) => UNJOURNALED_TOOLS.includes(tool),
+      hello: () => ({ runtimeVersion: "log", schemaVersion: SCHEMA_VERSION, capabilities: { persistentStorage: true, browserAvailable: Boolean(process.env.ADSPOWER_API_KEY || process.env.ADSPOWER_HOST), driver: process.env.ADSPOWER_API_KEY || process.env.ADSPOWER_HOST ? "adsPower" : "none", protocolVersion: 1, checkedAt: new Date().toISOString(), status: "passed" } }),
+      onLine,
+    }).finally(() => clearInterval(watching));
+    db.close();
+    return closed.code === 1000 ? { code: 0, stdout: "log runtime connect: stopped" } : { code: 1, stderr: `log runtime connect: closed ${closed.code} ${closed.reason}` };
+}
 
 export const runtimeCommand: Command = {
   usage: RUNTIME_USAGE,
@@ -162,7 +197,7 @@ export const runtimeCommand: Command = {
   args: "init --origin <url>|pair --token <t>|connect|status [--json]",
   async run(context, argv) {
     const sub = SUBS.find((s) => s === argv[0]);
-    if (!sub) return { code: 1, stderr: `log runtime: say init, pair, connect or status\n${RUNTIME_USAGE}` };
+    if (!sub) return { code: 1, stderr: `log runtime: say link, init, pair, connect or status\n${RUNTIME_USAGE}` };
     const form = RUNTIME_INPUT.forms[SUBS.indexOf(sub)];
     const parsed = parseArgs(argv.slice(1), parserSpecOf({ forms: [{ ...form, words: [] }] }));
     if (!parsed.ok) return { code: 1, stderr: `log runtime ${sub}: ${parsed.error}\n${RUNTIME_USAGE}` };
@@ -187,34 +222,33 @@ export const runtimeCommand: Command = {
       const view = { workspaceId: paired.workspaceId, installationId: paired.installationId, generation: paired.generation, expiresAt: paired.expiresAt, bridgeUrl: paired.bridgeUrl };
       return { code: 0, stdout: json ? JSON.stringify(view) : `log runtime pair: paired to workspace ${paired.workspaceId} (credential generation ${paired.generation}, saved privately, expires ${paired.expiresAt}). Next: log runtime connect` };
     }
+    if (sub === "link") {
+      const origin = String(parsed.flags["origin"] ?? LINK_ORIGIN);
+      const say = (line: string) => context.err?.(line);
+      let started;
+      try {
+        started = await runtimeDeps.startLink(origin, hostname());
+      } catch (error) {
+        return refuse("runtime link", "runtimeLinkRefused", error instanceof Error ? error.message : String(error));
+      }
+      if ("code" in started) return refuse("runtime link", "runtimeLinkRefused", `${started.code}: ${started.message}`);
+      const opened = !parsed.flags["noOpen"] && runtimeDeps.openBrowser(started.verifyUrl);
+      say(`\n  Link this computer to your log account\n\n  Code: ${started.userCode}\n  ${opened ? "Your browser opened. Check the code matches, then press Approve." : `Open ${started.verifyUrl} and press Approve.`}\n\n  Waiting for approval...`);
+      const approved = await runtimeDeps.waitForLink(origin, started);
+      if ("code" in approved) return refuse("runtime link", approved.code === "linkExpired" ? "runtimeLinkExpired" : "runtimeLinkRefused", `${approved.code}: ${approved.message}`);
+      const paired = await finishPairing(approved.pairingToken);
+      if ("code" in paired) return refuse("runtime link", "runtimeLinkRefused", `${paired.code}: ${paired.message}`);
+      say(`  Linked. This computer is now workspace ${paired.workspaceId}.`);
+      if (parsed.flags["noConnect"]) return { code: 0, stdout: "log runtime link: linked. Start it any time with log runtime connect" };
+      say("  Connected. Keep this window open while you use log from the console or your AI.\n");
+      return runConnect(context, paired);
+    }
     const binding = readBinding();
     if (sub === "status") {
       const view = binding ? { paired: true, origin: binding.origin, workspaceId: binding.workspaceId, installationId: binding.installationId, generation: binding.generation, expiresAt: binding.expiresAt } : { paired: false };
       return { code: 0, stdout: json ? JSON.stringify(view) : binding ? `log runtime status: paired to workspace ${binding.workspaceId} at ${binding.origin} (generation ${binding.generation}, expires ${binding.expiresAt})` : "log runtime status: not paired (log runtime init, then log runtime pair)" };
     }
-    if (!binding) return { code: 1, stderr: "log runtime connect: not paired yet (log runtime init --origin <url>, then log runtime pair --token <t>)" };
-    const isolation = isolationRefusal(process.env);
-    if (isolation) return { code: 1, stderr: `log runtime connect: ${isolation}` };
-    const db = openDatabase(runtimeDeps.dbPath());
-    const callTool = await runtimeDeps.callTool();
-    const runTool = toolRunner(callTool);
-    const onLine = (line: string) => context.err?.(line);
-    const superviseWatchers = () => void runtimeDeps.startWatchers(callTool).catch((error: unknown) => onLine(`watchersStart: ${error instanceof Error ? error.message : String(error)}`));
-    superviseWatchers();
-    const watching = setInterval(superviseWatchers, WATCHERS_EVERY_MS);
-    watching.unref?.();
-    const closed = await runtimeDeps.connect({
-      binding,
-      db,
-      runTool,
-      isLive: (tool) => tool.endsWith("Live"),
-      redact: redactConsoleArgs,
-      redactResult: redactConsoleResult,
-      unjournaled: (tool) => UNJOURNALED_TOOLS.includes(tool),
-      hello: () => ({ runtimeVersion: "log", schemaVersion: SCHEMA_VERSION, capabilities: { persistentStorage: true, browserAvailable: Boolean(process.env.ADSPOWER_API_KEY || process.env.ADSPOWER_HOST), driver: process.env.ADSPOWER_API_KEY || process.env.ADSPOWER_HOST ? "adsPower" : "none", protocolVersion: 1, checkedAt: new Date().toISOString(), status: "passed" } }),
-      onLine,
-    }).finally(() => clearInterval(watching));
-    db.close();
-    return closed.code === 1000 ? { code: 0, stdout: "log runtime connect: stopped" } : { code: 1, stderr: `log runtime connect: closed ${closed.code} ${closed.reason}` };
+    if (!binding) return { code: 1, stderr: "log runtime connect: not paired yet (log runtime link)" };
+    return runConnect(context, binding);
   },
 };

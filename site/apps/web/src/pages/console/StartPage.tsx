@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faArrowRight, faCheck, faCopy, faDesktop, faDownload, faRotateRight, faSpinner } from '@fortawesome/free-solid-svg-icons'
 import { cn, Spinner, toast } from '@listeningkit/ui'
-import { api, errorText, HOSTED_MCP_URL, useBilling, useSelectedTeam, useWorkspaces, type BillingView, type PairingView, type PlanView, type WorkspaceView } from '@/lib/controlApi'
+import { api, errorText, HOSTED_MCP_URL, useBilling, useSelectedTeam, useWorkspaces, type BillingView, type PlanView, type WorkspaceView } from '@/lib/controlApi'
 import { localConsole } from '@/lib/consoleMode'
 import { useErrorToast } from '@/lib/useErrorToast'
 import { brand, ConsoleLayout, Marked, Scribble, SectionHeading } from './ConsoleLayout'
@@ -75,55 +75,29 @@ function Stepper({ step, total }: { step: number; total: number }) {
   )
 }
 
-function ComputerSetup({ teamId, workspace }: { teamId: string; workspace: WorkspaceView | null }) {
-  const queryClient = useQueryClient()
-  const [hash, setHash] = useState('')
-  const [pairing, setPairing] = useState<PairingView | null>(null)
-  const [busy, setBusy] = useState(false)
-  const origin = typeof window === 'undefined' ? 'https://log.listeningkit.com' : window.location.origin
-  async function pair() {
-    setBusy(true)
-    try {
-      let target = workspace
-      if (!target) {
-        target = await api<WorkspaceView>(`/teams/${teamId}/workspaces`, { method: 'POST', body: { provider: 'ownCloud' } })
-        await queryClient.invalidateQueries({ queryKey: ['controlWorkspaces', teamId] })
-      }
-      setPairing(await api<PairingView>(`/teams/${teamId}/workspaces/${target.id}/pairings`, { method: 'POST', body: { challengeHash: hash.trim().toLowerCase() } }))
-    } catch (error) {
-      toast.error(errorText(error))
-    } finally {
-      setBusy(false)
-    }
-  }
-  const row = 'text-lg font-black tracking-[-0.3px] text-ink'
+export const LINK_COMMANDS = {
+  windows: '$env:LOG_LINK="1"; irm https://log.listeningkit.com/install.ps1 | iex',
+  unix: 'curl -fsSL https://log.listeningkit.com/install.sh | LOG_LINK=1 sh',
+}
+
+function ComputerSetup() {
+  const [os, setOs] = useState<'windows' | 'unix'>(() => (typeof navigator !== 'undefined' && /Win/i.test(navigator.userAgent) ? 'windows' : 'unix'))
+  const tab = (value: 'windows' | 'unix', label: string) => (
+    <button type="button" aria-pressed={os === value} onClick={() => setOs(value)} className={cn('rounded-[10px] px-3.5 py-1.5 text-sm font-bold transition-colors', os === value ? 'bg-white text-ink shadow-[0_1px_2px_rgba(13,42,76,0.12)]' : 'text-[#5B6B7E] hover:text-ink')}>{label}</button>
+  )
   return (
-    <ol className="space-y-7">
-      <li>
-        <p className={row}>1. Install log</p>
-        <CopyField value="curl -fsSL https://log.listeningkit.com/install.sh | sh" />
-        <p className="mt-2 text-sm font-medium text-[#8796A8]">On Windows: <code className="font-sans">irm https://log.listeningkit.com/install.ps1 | iex</code></p>
-      </li>
-      <li>
-        <p className={row}>2. Link it to this account</p>
-        <CopyField value={`log runtime init --origin ${origin}`} />
-      </li>
-      <li>
-        <p className={row}>3. Paste the code it shows</p>
-        <div className="mt-3 flex gap-2">
-          <input value={hash} onChange={(event) => setHash(event.target.value)} placeholder="64-character code" className="h-12 min-w-0 flex-1 rounded-[14px] bg-[#F8F9FA] px-4 text-base font-medium text-ink outline-none focus:ring-2 focus:ring-[#2A8CFF]" />
-          <button type="button" disabled={busy || !/^[0-9a-fA-F]{64}$/.test(hash.trim())} onClick={pair} className={brand.blue}>{busy ? 'Linking…' : 'Link'}</button>
+    <div className="space-y-6">
+      <div className={brand.frame}><div className={brand.inner}>
+        <div className="flex items-center justify-between gap-3">
+          <p className="text-lg font-black tracking-[-0.3px]">Paste this into {os === 'windows' ? 'PowerShell' : 'Terminal'}</p>
+          <div className="flex gap-1 rounded-[12px] bg-[#F8F9FA] p-1">{tab('windows', 'Windows')}{tab('unix', 'Mac & Linux')}</div>
         </div>
-      </li>
-      {pairing ? (
-        <li>
-          <p className={row}>4. Run these two and leave it running</p>
-          <CopyField value={`log runtime pair --token ${pairing.token}`} />
-          <CopyField value="log runtime connect" />
-          <p className="mt-3"><Working>Waiting for your computer to connect</Working></p>
-        </li>
-      ) : null}
-    </ol>
+        <CopyField value={LINK_COMMANDS[os]} label="Copy install command" />
+        <p className="mt-3 font-medium leading-6 text-[#5B6B7E]">It installs log, then opens this site to approve your computer. Press Approve and you're done.</p>
+      </div></div>
+      <p className="text-sm font-medium text-[#8796A8]">Already have log? Run <code className="font-sans font-bold text-ink">log runtime link</code> instead.</p>
+      <Working>Waiting for your computer</Working>
+    </div>
   )
 }
 
@@ -264,10 +238,10 @@ function HostedHome() {
   }, [teamId, active, hosted, owner, workspaces.isLoading, queryClient])
 
   useEffect(() => {
-    if (!teamId || ready || !selected) return
+    if (!teamId || ready || (!selected && where !== 'computer')) return
     const timer = window.setInterval(() => queryClient.invalidateQueries({ queryKey: ['controlWorkspaces', teamId] }), 3000)
     return () => window.clearInterval(timer)
-  }, [teamId, ready, selected, queryClient])
+  }, [teamId, ready, selected, where, queryClient])
 
   function choose(next: Where | null) {
     setWhere(next)
@@ -367,8 +341,8 @@ function HostedHome() {
     return (
       <ConsoleLayout title="" subtitle="">
         <h1 className={HEADLINE}>Run log on your <Scribble>computer</Scribble>.</h1>
-        <p className={cn(LEDE, 'mb-8')}>A few commands in a terminal. This page moves on when it connects.</p>
-        {teamId ? <ComputerSetup teamId={teamId} workspace={selected} /> : null}
+        <p className={cn(LEDE, 'mb-8')}>One command and one click. This page moves on by itself when your computer connects.</p>
+        <ComputerSetup />
         <div className="mt-8"><button type="button" onClick={() => choose(null)} className={brand.white}>Use the cloud instead</button></div>
       </ConsoleLayout>
     )

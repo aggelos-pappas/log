@@ -2522,6 +2522,20 @@ export const ERROR_CATALOG = {
     raisedIn: ['cli/runner', 'mcp/server'],
     action: "Read the input's kind and range in the tool's schema (logGet), fix that input, and call again."
   },
+  runtimeLinkExpired: {
+    layer: 'tool',
+    meaning: "The link code expired before anyone approved this computer in the console.",
+    retryable: true,
+    raisedIn: ['cli/runtime'],
+    action: 'Run log runtime link again and press Approve in the browser within 10 minutes.'
+  },
+  runtimeLinkRefused: {
+    layer: 'tool',
+    meaning: "The control service would not start, approve or finish linking this computer.",
+    retryable: false,
+    raisedIn: ['cli/runtime'],
+    action: 'Read the detail, check the origin and that you are signed in to the team that should own this computer, then run log runtime link again.'
+  },
   commandFailed: {
     layer: 'tool',
     meaning: "The command ended without success and gave no catalog code of its own; its reason is in stderr (or stdout).",

@@ -56,6 +56,35 @@ export function startPairing(origin: string, dir = runtimeDir()): { challengeHas
   return { challengeHash: createHash("sha256").update(pending.challengeProof).digest("hex"), installationId };
 }
 
+export interface LinkStarted {
+  userCode: string;
+  verifyUrl: string;
+  pollToken: string;
+  intervalSeconds: number;
+  expiresAt: string;
+}
+
+export async function startLink(origin: string, deviceName: string, dir = runtimeDir(), fetcher: typeof fetch = fetch): Promise<LinkStarted | Refusal> {
+  const { challengeHash } = startPairing(origin, dir);
+  const answer = await fetcher(`${normalOrigin(origin)}/api/v1/runtime/links`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ challengeHash, deviceName: deviceName.slice(0, 60) || "This computer" }) });
+  const body = (await answer.json().catch(() => ({}))) as Record<string, unknown>;
+  if (!answer.ok) return { ok: false, code: String(body.code ?? `http${answer.status}`), message: String(body.safeMessage ?? "the link could not start") };
+  return { userCode: String(body.userCode), verifyUrl: String(body.verifyUrl), pollToken: String(body.pollToken), intervalSeconds: Math.max(1, Number(body.intervalSeconds) || 3), expiresAt: String(body.expiresAt) };
+}
+
+export async function waitForLink(origin: string, started: Pick<LinkStarted, "pollToken" | "intervalSeconds" | "expiresAt">, fetcher: typeof fetch = fetch, sleep: (ms: number) => Promise<unknown> = (ms) => new Promise((done) => setTimeout(done, ms)), now: () => number = Date.now): Promise<{ pairingToken: string } | Refusal> {
+  const deadline = Date.parse(started.expiresAt);
+  while (now() < deadline) {
+    const answer = await fetcher(`${normalOrigin(origin)}/api/v1/runtime/links/poll`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ pollToken: started.pollToken }) }).catch(() => null);
+    const body = answer ? ((await answer.json().catch(() => ({}))) as Record<string, unknown>) : {};
+    if (answer?.ok && body.status === "approved" && typeof body.pairingToken === "string") return { pairingToken: body.pairingToken };
+    if (answer?.ok && (body.status === "expired" || body.status === "collected")) break;
+    if (answer && !answer.ok && answer.status !== 429 && answer.status < 500) return { ok: false, code: String(body.code ?? `http${answer.status}`), message: String(body.safeMessage ?? "the link was refused") };
+    await sleep(started.intervalSeconds * 1000);
+  }
+  return { ok: false, code: "linkExpired", message: "the link code expired before it was approved; run log runtime link again" };
+}
+
 export async function finishPairing(pairingToken: string, dir = runtimeDir(), fetcher: typeof fetch = fetch): Promise<Binding | Refusal> {
   const pending = readJson<PendingPairing>(pendingPath(dir));
   if (!pending) return { ok: false, code: "pairingNotStarted", message: "run log runtime init --origin <url> first" };

@@ -212,7 +212,11 @@ if (-not (Get-Command log -ErrorAction SilentlyContinue)) { Write-Host -NoNewlin
 $BunHome = if ($env:BUN_INSTALL) { $env:BUN_INSTALL } else { Join-Path $HOME ".bun" }
 $LogBin = if (Get-Command log -ErrorAction SilentlyContinue) { (Get-Command log).Source } else { Join-Path $BunHome "bin\log.exe" }
 Write-Host ""
-if ($env:LOG_SETUP -ne "0" -and (Test-Path $LogBin) -and [Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
+if ($env:LOG_LINK -eq "1" -and (Test-Path $LogBin)) {
+  Write-Host -NoNewline "  "; Paint "Next, link this computer to your log account." "1" $null; Write-Host ""
+  & $LogBin runtime link
+  if ($LASTEXITCODE -ne 0) { Write-Host ""; Write-Host "  Linking stopped. Run log runtime link any time to finish it." }
+} elseif ($env:LOG_SETUP -ne "0" -and (Test-Path $LogBin) -and [Environment]::UserInteractive -and -not [Console]::IsInputRedirected) {
   Write-Host -NoNewline "  "; Paint "Next, pick your platforms and sign them in." "1" $null; Write-Host ""; Write-Host ""
   & $LogBin launch --setup
   if ($LASTEXITCODE -ne 0) { Write-Host ""; Write-Host "  Setup stopped. Run log launch --setup any time to finish it." }

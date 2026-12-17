@@ -197,6 +197,25 @@ class WorkspacePairing(SQLModel, table=True):
     revokedAt: datetime | None = Field(default=None, sa_column=optionalStamp())
 
 
+class RuntimeLink(SQLModel, table=True):
+    __tablename__ = "runtimeLinks"
+    __table_args__ = (UniqueConstraint("pollHash"),)
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    createdAt: datetime = Field(default_factory=utcnow, sa_column=stamp())
+    updatedAt: datetime = Field(default_factory=utcnow, sa_column=stamp())
+    userCode: str = Field(index=True)
+    pollHash: str
+    challengeHash: str
+    deviceName: str
+    expiresAt: datetime = Field(sa_column=stamp())
+    teamId: uuid.UUID | None = Field(default=None, foreign_key="teams.id", ondelete="RESTRICT")
+    workspaceId: uuid.UUID | None = Field(default=None, foreign_key="workspaces.id", ondelete="RESTRICT")
+    approvedBy: uuid.UUID | None = Field(default=None, foreign_key="users.id", ondelete="RESTRICT")
+    approvedAt: datetime | None = Field(default=None, sa_column=optionalStamp())
+    pairingToken: str | None = None
+    collectedAt: datetime | None = Field(default=None, sa_column=optionalStamp())
+
+
 class RuntimeCredential(SQLModel, table=True):
     __tablename__ = "runtimeCredentials"
     __table_args__ = (UniqueConstraint("tokenHash"), Index("ixRuntimeCredentialsWorkspaceGeneration", "workspaceId", "generation"))

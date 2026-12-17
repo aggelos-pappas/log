@@ -18,6 +18,7 @@ import { AuthPage } from './pages/auth/AuthPage'
 import { SsoCallbackPage } from './pages/auth/SsoCallbackPage'
 import { ConnectionsPage } from './pages/console/ConnectionsPage'
 import { StartPage } from './pages/console/StartPage'
+import { LinkPage } from './pages/console/LinkPage'
 import { UsagePage } from './pages/console/UsagePage'
 import { PlatformsPage } from './pages/console/PlatformsPage'
 import { PlatformSchemaPage } from './pages/console/PlatformSchemaPage'
@@ -118,6 +119,7 @@ export function App() {
             <Route path="/sso-callback" element={localConsole ? <Navigate to="/console/start" replace /> : <SsoCallbackPage />} />
             <Route path="/console" element={<Navigate to="/console/start" replace />} />
             <Route path="/console/start" element={<StartPage />} />
+            <Route path="/console/link" element={localConsole ? <Navigate to="/console/start" replace /> : <LinkPage />} />
             <Route path="/console/connections" element={<ConnectionsPage />} />
             <Route path="/console/accounts" element={<Navigate to="/console/connections" replace />} />
             <Route path="/console/settings" element={<SettingsPage />} />
