@@ -1,0 +1,38 @@
+{
+  "manifest_version": 3,
+  "name": "log: connect your accounts",
+  "version": "0.2.0",
+  "description": "Connect the accounts you're already signed in to (X, LinkedIn, Slack, YouTube, Instagram, Reddit, TikTok) with log in one click. Sessions go only to your own log console.",
+  "action": {
+    "default_title": "Connect your signed-in accounts to log"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": [
+    "cookies",
+    "tabs"
+  ],
+  "host_permissions": [
+    "https://x.com/*",
+    "https://*.linkedin.com/*",
+    "https://*.slack.com/*",
+    "https://*.youtube.com/*",
+    "https://*.google.com/*",
+    "https://*.instagram.com/*",
+    "https://*.reddit.com/*",
+    "https://*.tiktok.com/*",
+    "https://log.listeningkit.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://log.listeningkit.com/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
+}

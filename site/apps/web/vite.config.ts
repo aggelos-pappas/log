@@ -2,6 +2,7 @@ import { defineConfig, searchForWorkspaceRoot } from 'vite'
 import react from '@vitejs/plugin-react'
 import path from 'path'
 import { consoleEvents, localConsoleMode } from './server/consoleEvents'
+import { extensionZipPlugin } from './server/extensionZip'
 
 const controlServiceUrl = process.env.CONTROL_SERVICE_URL || 'http://127.0.0.1:8765'
 const controlServiceIsRemote = controlServiceUrl.startsWith('https://')
@@ -10,7 +11,7 @@ const localConsoleApi = process.env.LOG_CONSOLE_API
 const localConsoleProxy = localConsoleApi ? { '/api/console': { target: localConsoleApi, changeOrigin: false } } : {}
 
 export default defineConfig({
-  plugins: [react(), ...(localConsoleApi ? [localConsoleMode()] : [consoleEvents()])],
+  plugins: [react(), extensionZipPlugin(), ...(localConsoleApi ? [localConsoleMode()] : [consoleEvents()])],
   define: {
     __BUILD_DATE__: JSON.stringify(new Date().toISOString().slice(0, 10)),
   },

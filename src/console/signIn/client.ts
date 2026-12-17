@@ -10,13 +10,17 @@ import { inProcessToolCaller } from "../accountCheck/index.ts";
 import type { CheckToolCaller } from "../accountCheck/index.ts";
 import { connectionIdOf, loadConnectionsView } from "../connections/index.ts";
 import { parseCookies } from "./helpers/cookies.ts";
-import { COOKIE_NAMES, PASSWORD_PLATFORMS, SIGN_IN_METHODS } from "./types.ts";
+import { COOKIE_NAMES, DIRECT_PASSWORD_PLATFORMS, PASSWORD_PLATFORMS, SIGN_IN_METHODS } from "./types.ts";
+import { cookieText, holdChallenge, runXLogin, takeChallenge, type XLoginAnswer, type XLoginRunner } from "./helpers/xPassword.ts";
+import { BROWSER_PLATFORMS, browserCookies, importBrowserSession } from "./helpers/browserImport.ts";
 import type { SignInMethod, SignInPrompts, SignInRequest, SignInResult } from "./types.ts";
 
 type Env = Record<string, string | undefined>;
 
 export interface ConsoleSignInDeps {
   callTool?: CheckToolCaller;
+  xLogin?: XLoginRunner;
+  importContext?: () => Promise<CommandContext>;
   actors?: (route: SignInRoute, cookieContext: () => Promise<CommandContext>, callTool: CheckToolCaller) => SignInActors;
   store?: SignInStore;
 }
@@ -39,6 +43,10 @@ export function signInRequestOf(input: Record<string, unknown>): SignInRequest {
   const method = input.method as SignInMethod;
   const account = text(input.account, 120).replace(/^@/, "");
   if (method === "browser") return { platform: platform as Platform, method, account };
+  if (method === "code") {
+    const password = typeof input.password === "string" && input.password ? text(input.password, 1024) : undefined;
+    return { platform: platform as Platform, method, account, challengeId: text(input.challengeId, 64), answer: text(input.answer, 320), ...(password ? { password } : {}) };
+  }
   if (method === "cookies") {
     if (typeof input.cookies !== "string" || !input.cookies.trim() || input.cookies.length > 65536) throw new Error("signInInputInvalid");
     return { platform: platform as Platform, method: "cookies", account, cookies: input.cookies };
@@ -107,7 +115,38 @@ export function saveAccountLogin(request: SignInRequest, env: Env = process.env)
   return { signedIn: false, next: "browserCheck", accountId: connectionIdOf(request.platform, String(row.accountName ?? row.name)), detail: "loginSaved", state: "signInNeeded" };
 }
 
+async function xLoginAnswered(request: SignInRequest, answer: XLoginAnswer, env: Env, deps: ConsoleSignInDeps): Promise<SignInResult> {
+  const accountId = connectionIdOf(request.platform, request.account);
+  if (!answer.ok) return { signedIn: false, next: "none", accountId, detail: answer.detail, state: "signInNeeded" };
+  if (answer.done) return machineSignIn({ platform: request.platform, method: "cookies", account: request.account, cookies: cookieText(answer.cookies) }, deps);
+  const id = holdChallenge({ account: request.account, platform: request.platform, state: answer.state, kind: answer.challenge }, Date.now(), env);
+  return { signedIn: false, next: "code", accountId, detail: answer.prompt, state: "signInNeeded", challenge: { id, kind: answer.challenge, prompt: answer.prompt } };
+}
+
+async function directPasswordSignIn(request: SignInRequest, env: Env, deps: ConsoleSignInDeps): Promise<SignInResult> {
+  const run = deps.xLogin ?? runXLogin;
+  if (request.method === "code") {
+    const held = takeChallenge(request.challengeId ?? "", Date.now(), env);
+    if (!held || held.account.toLowerCase() !== request.account.toLowerCase() || held.platform !== request.platform) return { signedIn: false, next: "none", accountId: connectionIdOf(request.platform, request.account), detail: "That code expired. Start the sign-in again.", state: "signInNeeded" };
+    return xLoginAnswered(request, await run({ step: "continue", state: held.state, answer: request.answer, ...(request.password ? { password: request.password } : {}) }), env, deps);
+  }
+  return xLoginAnswered(request, await run({ step: "begin", username: request.username, password: request.password }), env, deps);
+}
+
+export async function signInFromBrowser(input: Record<string, unknown>, deps: ConsoleSignInDeps = {}): Promise<SignInResult> {
+  const platform = String(input.platform ?? "") === "x" ? "twitter" : String(input.platform ?? "");
+  if (!(PLATFORMS as readonly string[]).includes(platform)) throw new Error("signInInputInvalid");
+  if (!BROWSER_PLATFORMS[platform as Platform]) throw new Error("cookieSignInUnavailable");
+  if (typeof input.cookies !== "string" || input.cookies.length > 65536) throw new Error("signInInputInvalid");
+  const cookies = browserCookies(input.cookies);
+  const context = await (deps.importContext ?? (() => cookieContext([])))();
+  return importBrowserSession(context, platform as Platform, cookies);
+}
+
 export async function signInConsoleAccount(input: Record<string, unknown>, env: Env = process.env, deps: ConsoleSignInDeps = {}): Promise<SignInResult> {
+  if (input.source === "browser" && input.method === "cookies") return signInFromBrowser(input, deps);
   const request = signInRequestOf(input);
+  if ((request.method === "password" || request.method === "code") && DIRECT_PASSWORD_PLATFORMS.includes(request.platform)) return directPasswordSignIn(request, env, deps);
+  if (request.method === "code") throw new Error("passwordSignInUnavailable");
   return request.method === "password" ? saveAccountLogin(request, env) : machineSignIn(request, deps);
 }

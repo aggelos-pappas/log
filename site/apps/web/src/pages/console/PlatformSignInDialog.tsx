@@ -46,9 +46,11 @@ export function PlatformSignInDialog({ platform, target, accounts, onClose, onSi
   const [form, setForm] = useState({ account: '', username: '', password: '', cookies: '' })
   const known = accounts.filter((account) => (account.platform === 'twitter' ? 'x' : account.platform) === platform.service)
   const hasBrowser = platform.service !== 'x'
-  const hasPassword = platform.service === 'facebook'
+  const hasPassword = platform.service === 'facebook' || platform.service === 'x'
+  const [challenge, setChallenge] = useState<{ id: string; kind: string; prompt: string } | null>(null)
+  const [code, setCode] = useState('')
   const [problem, setProblem] = useState<string | null>(null)
-  const ready = Boolean(target && form.account.trim() && (method === 'browser' ? true : method === 'password' ? form.username.trim() && form.password : form.cookies.trim()))
+  const ready = Boolean(target && form.account.trim() && (challenge ? code.trim().length > 0 : method === 'browser' ? true : method === 'password' ? form.username.trim() && form.password : form.cookies.trim()))
   useEffect(() => {
     const trigger = document.activeElement as HTMLElement | null
     const previousOverflow = document.body.style.overflow
@@ -63,7 +65,13 @@ export function PlatformSignInDialog({ platform, target, accounts, onClose, onSi
     setPending(true)
     setProblem(null)
     try {
-      const answer = await signInAccount(target, method === 'browser' ? { platform: platform.service, method, account: form.account.trim() } : method === 'password' ? { platform: platform.service, method, account: form.account.trim(), username: form.username.trim(), password: form.password } : { platform: platform.service, method, account: form.account.trim(), cookies: form.cookies })
+      const answer = challenge ? await signInAccount(target, { platform: platform.service, method: 'code', account: form.account.trim(), challengeId: challenge.id, answer: code.trim(), ...(challenge.kind === 'alternate' ? { password: form.password } : {}) }) : await signInAccount(target, method === 'browser' ? { platform: platform.service, method, account: form.account.trim() } : method === 'password' ? { platform: platform.service, method, account: form.account.trim(), username: form.username.trim(), password: form.password } : { platform: platform.service, method, account: form.account.trim(), cookies: form.cookies })
+      if (answer.next === 'code' && answer.challenge) {
+        setChallenge(answer.challenge)
+        setCode('')
+        return
+      }
+      setChallenge(null)
       if (!answer.signedIn && answer.next !== 'browserCheck') {
         setProblem(answer.detail || `${platform.label} didn’t sign in. Nothing was saved.`)
         return
@@ -89,17 +97,20 @@ export function PlatformSignInDialog({ platform, target, accounts, onClose, onSi
         <button type="button" onClick={() => setMethod('cookies')} className={`group flex w-full flex-col overflow-hidden rounded-xl border text-sm font-semibold ${hasPassword ? 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50' : 'border-[#2A8CFF] bg-[#2A8CFF] text-white hover:bg-blue-600'} focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500`}><SignInMethodPreview method="cookies" /><span className="flex min-h-12 items-center justify-center gap-3 px-4 py-3"><FontAwesomeIcon icon={faCookieBite} className="size-4" />Paste cookies</span></button>
         {hasBrowser ? <button type="button" onClick={() => setMethod('browser')} className="flex min-h-12 w-full items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-500"><FontAwesomeIcon icon={faDesktop} className="size-4" />Sign in in its own browser</button> : null}
       </div> : <form className="mt-6" onSubmit={(event) => { void submit(event) }} aria-busy={pending}>
-        <button type="button" disabled={pending} onClick={() => { setMethod(null); setShowPassword(false); setProblem(null) }} className="mb-5 inline-flex items-center gap-2 rounded-md py-1 text-sm font-semibold text-slate-500 hover:text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"><FontAwesomeIcon icon={faArrowLeft} className="size-3.5" />Back</button>
-        <div className="space-y-4">
+        <button type="button" disabled={pending} onClick={() => { setMethod(null); setShowPassword(false); setProblem(null); setChallenge(null); setCode('') }} className="mb-5 inline-flex items-center gap-2 rounded-md py-1 text-sm font-semibold text-slate-500 hover:text-slate-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-blue-500"><FontAwesomeIcon icon={faArrowLeft} className="size-3.5" />Back</button>
+        {challenge ? <div className="space-y-3">
+          <p className="rounded-[14px] bg-[#EFF6FF] px-4 py-3 text-[15px] font-medium leading-6 text-ink">{challenge.prompt || 'X wants a code to finish signing in.'}</p>
+          <label className="block text-sm font-semibold text-slate-700">{challenge.kind === 'alternate' ? 'Email or phone number' : 'Code'}<input autoFocus name="code" value={code} onChange={(event) => { setProblem(null); setCode(event.target.value) }} disabled={pending} autoComplete="one-time-code" inputMode={challenge.kind === 'alternate' ? 'email' : 'numeric'} autoCapitalize="none" spellCheck={false} className={field} /></label>
+        </div> : <div className="space-y-4">
           <label className="block text-sm font-semibold text-slate-700">Account<input autoFocus name="account" list={`${titleId}-accounts`} value={form.account} onChange={set('account')} disabled={pending} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder={platform.service === 'x' ? 'The handle, without @' : platform.service === 'linkedin' ? 'The part after linkedin.com/in/' : 'The account’s name in log'} className={field} /></label>
           <datalist id={`${titleId}-accounts`}>{known.map((account) => <option key={account.id} value={account.name} />)}</datalist>
           {method === 'browser' ? null : method === 'password' ? <>
             <label className="block text-sm font-semibold text-slate-700">Username<input name="username" value={form.username} onChange={set('username')} disabled={pending} autoComplete="off" autoCapitalize="none" spellCheck={false} placeholder="Username or email" className={field} /></label>
             <div><label htmlFor={`${titleId}-password`} className="block text-sm font-semibold text-slate-700">Password</label><div className="relative mt-2"><input id={`${titleId}-password`} name="password" type={showPassword ? 'text' : 'password'} value={form.password} onChange={set('password')} disabled={pending} autoComplete="off" className="h-11 w-full rounded-lg border border-slate-300 pl-3 pr-12 text-base outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100" /><button type="button" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword((visible) => !visible)} className="absolute inset-y-0 right-0 flex w-11 items-center justify-center rounded-r-lg text-slate-500 hover:text-blue-600"><FontAwesomeIcon icon={showPassword ? faEyeSlash : faEye} className="size-4" /></button></div></div>
           </> : <label className="block text-sm font-semibold text-slate-700">Cookies<textarea name="cookies" value={form.cookies} onChange={set('cookies')} disabled={pending} autoComplete="off" autoCapitalize="none" spellCheck={false} rows={7} placeholder="Paste your cookies" className="mt-2 w-full resize-y rounded-lg border border-slate-300 p-3 text-sm font-normal outline-none focus:border-blue-400 focus:ring-2 focus:ring-blue-100" /></label>}
-        </div>
+        </div>}
         {problem ? <p role="alert" className="mt-5 rounded-[14px] border-[3px] border-[#F7C9C9] bg-white px-4 py-3 text-[15px] font-medium leading-6 text-[#4A5B70]">{problem}</p> : null}
-        <div className="mt-6 flex justify-end border-t border-slate-100 pt-5"><button type="submit" disabled={!ready || pending} className="inline-flex items-center gap-2 rounded-lg bg-[#2A8CFF] px-4 py-2 text-sm font-semibold text-white hover:bg-blue-600 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400">{pending ? <><FontAwesomeIcon icon={faSpinner} className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />{method === 'browser' ? 'Opening browser…' : method === 'password' ? 'Signing in…' : 'Checking session…'}</> : 'Continue'}</button></div>
+        <div className="mt-6 flex justify-end border-t border-slate-100 pt-5"><button type="submit" disabled={!ready || pending} className="inline-flex items-center gap-2 rounded-lg bg-[#2A8CFF] px-4 py-2 text-sm font-semibold text-white hover:bg-blue-600 disabled:cursor-not-allowed disabled:bg-slate-100 disabled:text-slate-400">{pending ? <><FontAwesomeIcon icon={faSpinner} className="size-3.5 animate-spin motion-reduce:animate-none" aria-hidden="true" />{challenge ? 'Checking the code…' : method === 'browser' ? 'Opening browser…' : method === 'password' ? 'Signing in…' : 'Checking session…'}</> : challenge ? 'Finish signing in' : 'Continue'}</button></div>
       </form>}
     </div>
   </dialog>

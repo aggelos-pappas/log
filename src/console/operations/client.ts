@@ -91,7 +91,7 @@ export async function runConsoleOperation(tool: string, args: Record<string, unk
     return { accountId: account.id, platform: target.platform, account: target.account, connections };
   }
   if (tool === "accountSignIn") {
-    const result = await signInConsoleAccount(args, process.env, { callTool: deps.callTool, store: deps.signInStore, actors: deps.signInActors });
+    const result = await signInConsoleAccount(args, process.env, { callTool: deps.callTool, store: deps.signInStore, actors: deps.signInActors, xLogin: deps.xLogin });
     return { ...result, connections: loadConnectionsView() };
   }
   if (tool.startsWith("browser")) return browserOperation(tool, args, deps);

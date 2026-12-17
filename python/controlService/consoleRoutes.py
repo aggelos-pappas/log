@@ -73,11 +73,14 @@ class AccountBrowser(Strict):
 
 class AccountSignIn(Strict):
     platform: str = Field(min_length=1, max_length=20, pattern=r"^[a-z]+$")
-    method: str = Field(pattern=r"^(cookies|password|browser)$")
+    method: str = Field(pattern=r"^(cookies|password|browser|code)$")
     account: str = Field(min_length=1, max_length=120)
     cookies: str | None = Field(default=None, max_length=65536)
     username: str | None = Field(default=None, max_length=320)
     password: str | None = Field(default=None, max_length=1024)
+    challengeId: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
+    answer: str | None = Field(default=None, max_length=320)
+    source: str | None = Field(default=None, pattern=r"^browser$")
 
 
 class SignInLinkOpen(Strict):

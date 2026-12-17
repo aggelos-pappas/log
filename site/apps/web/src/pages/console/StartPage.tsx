@@ -14,6 +14,7 @@ import { loadConnections, type LocalConnection } from './connectionsData'
 import type { ConsoleTarget } from './consoleClient'
 import { loadLocalStart } from './startData'
 import { readFirstResult, READ_TOOLS, waitingPeople } from './firstResult'
+import { ExtensionConnect } from './ExtensionConnect'
 
 const AGENT_SETUP = 'set up log — https://log.listeningkit.com/mcp'
 const WHERE_KEY = 'logSetupWhere'
@@ -394,7 +395,7 @@ function HostedHome() {
         <Stepper step={3} total={total} />
         <h1 className={HEADLINE}>Connect an <Scribble>account</Scribble>.</h1>
         <p className={LEDE}>Sign in once. Your login stays on your own machine, never on this site.</p>
-        <div className="mt-7"><PlatformTiles onPick={setSignIn} /></div>
+        <div className="mt-7"><ExtensionConnect prompt target={target} onSignedIn={() => { void connections.refetch() }} /><PlatformTiles onPick={setSignIn} /></div>
         {dialog}
       </ConsoleLayout>
     )

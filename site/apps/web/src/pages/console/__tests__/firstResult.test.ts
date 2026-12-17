@@ -22,3 +22,13 @@ describe('who is waiting, read from the answer', () => {
     expect(people[0].when).toBe('2h')
   })
 })
+
+describe('sessions the log extension hands over', () => {
+  it('are taken only from the log extension, only for platforms it covers, once each', async () => {
+    const { handedSessions } = await import('../ExtensionConnect')
+    const cookies = [{ name: 'auth_token', value: 'v' }]
+    expect(handedSessions({ source: 'logConnectExtension', sessions: [{ platform: 'x', cookies }, { platform: 'linkedin', cookies }] }).map((session) => session.platform)).toEqual(['x', 'linkedin'])
+    expect(handedSessions({ source: 'other', sessions: [{ platform: 'x', cookies }] })).toEqual([])
+    expect(handedSessions({ source: 'logConnectExtension', sessions: [{ platform: 'facebook', cookies }, { platform: 'x', cookies: [] }, { platform: 'x', cookies }, { platform: 'x', cookies }] }).map((session) => session.platform)).toEqual(['x'])
+  })
+})

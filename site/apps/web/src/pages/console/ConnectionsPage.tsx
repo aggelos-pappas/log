@@ -11,6 +11,7 @@ import { localConsole } from '@/lib/consoleMode'
 import { useErrorToast } from '@/lib/useErrorToast'
 import { brand, ConsoleLayout, Marked, Scribble, SectionHeading } from './ConsoleLayout'
 import { PlatformTiles } from './StartPage'
+import { ExtensionConnect } from './ExtensionConnect'
 import { cn } from '@listeningkit/ui'
 import { AddKeyDialog, type KeyProvider } from './AddKeyDialog'
 import type { ConnectionItem } from './ConnectionList'
@@ -180,6 +181,7 @@ export function ConnectionsPage() {
 
   return <ConsoleLayout eyebrow={connected.length ? `${connected.length} connected` : 'Accounts'} title={<>Your <Scribble>accounts</Scribble>.</>} subtitle="The accounts your AI can read and reply on.">
     {!target ? <div className={brand.frame}><div className={cn(brand.inner, 'font-medium text-[#5B6B7E]')}>{workspaceState === 'offline' ? 'Your machine is offline. Your accounts show again when it reconnects.' : <>Finish setting up on <Link to="/console/start"><Marked>Home</Marked></Link> to add accounts.</>}</div></div> : null}
+    <ExtensionConnect prompt={Boolean(target)} target={target} onSignedIn={(answer) => keep(answer.connections)} />
     {target ? <section className="mb-14">
       {connections.isLoading ? <Spinner className="min-h-0 py-10" label="Asking your machine" />
         : connections.isError ? <button type="button" onClick={() => connections.refetch()} className={brand.white}>Try again</button>

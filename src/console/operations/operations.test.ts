@@ -164,7 +164,12 @@ describe("console operations on the runtime", () => {
     expect(JSON.stringify(result)).not.toContain("a".repeat(40));
     await expect(runConsoleOperation("accountSignIn", { platform: "discord", method: "cookies", account: "fakeGuild", cookies })).rejects.toThrow("cookieSignInUnavailable");
     await expect(runConsoleOperation("accountSignIn", { platform: "twitter", method: "cookies", account: "fakeBird", cookies: "ct0=only" })).rejects.toThrow("cookiesIncomplete");
-    await expect(runConsoleOperation("accountSignIn", { platform: "twitter", method: "password", account: "fakeBird", username: "u", password: "p" })).rejects.toThrow("passwordSignInUnavailable");
+    await expect(runConsoleOperation("accountSignIn", { platform: "linkedin", method: "password", account: "fakeBird", username: "u", password: "p" })).rejects.toThrow("passwordSignInUnavailable");
+    const xAsked: Record<string, unknown>[] = [];
+    const xLogin = async (spec: Record<string, unknown>) => { xAsked.push(spec); return { ok: false as const, code: "signInRefused", detail: "X refused" }; };
+    const refused = (await runConsoleOperation("accountSignIn", { platform: "twitter", method: "password", account: "fakeBird", username: "u", password: "p" }, { xLogin })) as Record<string, unknown>;
+    expect(xAsked).toEqual([{ step: "begin", username: "u", password: "p" }]);
+    expect(refused).toMatchObject({ signedIn: false, next: "none", detail: "X refused" });
   });
 
   test("accountSignIn by browser opens the account's own browser on any platform with one and leaves it waiting for the owner", async () => {

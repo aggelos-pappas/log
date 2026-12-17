@@ -40,7 +40,7 @@ export const RUNTIME_TWINS: Readonly<Record<string, ConsoleTwin>> = {
 
 export const SECRET_ARGS: Readonly<Partial<Record<ConsoleOperation, readonly string[]>>> = {
   credentialsSave: ["values"],
-  accountSignIn: ["cookies", "username", "password"],
+  accountSignIn: ["cookies", "username", "password", "answer", "challengeId"],
   signInLinkOpen: ["token"],
   browserInput: ["event"],
 };
@@ -97,6 +97,7 @@ export interface ConsoleOperationDeps {
   checkStore?: CheckStore;
   signInStore?: SignInStore;
   signInActors?: ConsoleSignInDeps["actors"];
+  xLogin?: ConsoleSignInDeps["xLogin"];
   requester?: string;
 }
 

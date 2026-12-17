@@ -283,60 +283,7 @@ class Client:
         response, _ = await self.get(f'https://twitter.com/i/js_inst?c_name=ui_metrics') # keep twitter.com here
         return response
 
-    async def login(
-        self,
-        *,
-        auth_info_1: str,
-        auth_info_2: str | None = None,
-        password: str,
-        totp_secret: str | None = None,
-        cookies_file: str | None = None,
-        enable_ui_metrics: bool = True
-    ) -> dict:
-        """
-        Logs into the account using the specified login information.
-        `auth_info_1` and `password` are required parameters.
-        `auth_info_2` is optional and can be omitted, but it is
-        recommended to provide if available.
-        The order in which you specify authentication information
-        (auth_info_1 and auth_info_2) is flexible.
-
-        Parameters
-        ----------
-        auth_info_1 : :class:`str`
-            The first piece of authentication information,
-            which can be a username, email address, or phone number.
-        auth_info_2 : :class:`str`, default=None
-            The second piece of authentication information,
-            which is optional but recommended to provide.
-            It can be a username, email address, or phone number.
-        password : :class:`str`
-            The password associated with the account.
-        totp_secret : :class:`str`, default=None
-            The TOTP (Time-Based One-Time Password) secret key used for
-            two-factor authentication (2FA).
-        cookies_file : :class:`str`, default=None
-            The file path used for storing and loading cookies.
-            If the specified file exists, cookies will be loaded from it, potentially bypassing the login process.
-            After a successful login, cookies will be saved to this file for future use.
-        enable_ui_metrics : :class:`bool`, default=True
-            If set to True, obfuscated ui_metrics function will be executed using js2py,
-            and the result will be sent to the API. Enabling this may reduce the risk of account suspension.
-
-        Examples
-        --------
-        >>> await client.login(
-        ...     auth_info_1='example_user',
-        ...     auth_info_2='email@example.com',
-        ...     password='00000000'
-        ... )
-        """
-        self.http.cookies.clear()
-
-        if cookies_file and os.path.exists(cookies_file):
-            self.load_cookies(cookies_file)
-            return
-
+    async def _login_opened(self, enable_ui_metrics: bool = True) -> Flow:
         guest_token = await self._get_guest_token()
 
         flow = Flow(self, guest_token)
@@ -412,6 +359,147 @@ class Client:
                 'link': 'next_link'
             }
         })
+        return flow
+
+    def _login_state(self, flow: Flow, kind: str) -> dict:
+        prompt = find_dict(flow.response, 'secondary_text', find_one=True)
+        text = prompt[0].get('text') if prompt and isinstance(prompt[0], dict) else None
+        return {
+            'done': False,
+            'challenge': kind,
+            'prompt': text,
+            'state': {'guestToken': flow.guest_token, 'flowToken': flow.token, 'taskId': flow.task_id, 'cookies': self.get_cookies()},
+        }
+
+    async def _login_finish(self, flow: Flow) -> dict:
+        if flow.task_id == 'AccountDuplicationCheck':
+            await flow.execute_task({
+                'subtask_id': 'AccountDuplicationCheck',
+                'check_logged_in_account': {'link': 'AccountDuplicationCheck_false'}
+            })
+        cookies = self.get_cookies()
+        if not cookies.get('auth_token') or not cookies.get('ct0'):
+            raise TwitterException('X did not finish the sign-in')
+        return {'done': True, 'cookies': cookies}
+
+    async def _login_after_password(self, flow: Flow) -> dict:
+        task = flow.task_id
+        if task == 'DenyLoginSubtask':
+            raise TwitterException(flow.response['subtasks'][0]['cta']['secondary_text']['text'])
+        if task == 'LoginAcid':
+            return self._login_state(flow, 'code')
+        if task == 'LoginTwoFactorAuthChallenge':
+            return self._login_state(flow, 'twoFactor')
+        if task == 'ArkoseLogin' or task == 'LoginArkoseChallenge':
+            return self._login_state(flow, 'captcha')
+        return await self._login_finish(flow)
+
+    async def login_begin(self, auth_info_1: str, password: str, enable_ui_metrics: bool = True) -> dict:
+        """
+        Starts a sign-in that can stop where X asks for something more.
+        Returns ``{'done': True, 'cookies': ...}`` or
+        ``{'done': False, 'challenge': 'alternate' | 'code' | 'twoFactor' | 'captcha', 'prompt': ..., 'state': ...}``;
+        hand ``state`` to :meth:`login_continue` with the person's answer.
+        """
+        self.http.cookies.clear()
+        flow = await self._login_opened(enable_ui_metrics)
+        await flow.execute_task({
+            'subtask_id': 'LoginEnterUserIdentifierSSO',
+            'settings_list': {
+                'setting_responses': [{'key': 'user_identifier', 'response_data': {'text_data': {'result': auth_info_1}}}],
+                'link': 'next_link'
+            }
+        })
+        if flow.task_id == 'DenyLoginSubtask':
+            raise TwitterException(flow.response['subtasks'][0]['cta']['secondary_text']['text'])
+        if flow.task_id == 'LoginEnterAlternateIdentifierSubtask':
+            return self._login_state(flow, 'alternate')
+        await flow.execute_task({
+            'subtask_id': 'LoginEnterPassword',
+            'enter_password': {'password': password, 'link': 'next_link'}
+        })
+        return await self._login_after_password(flow)
+
+    async def login_continue(self, state: dict, answer: str, password: str | None = None) -> dict:
+        """
+        Carries on a sign-in :meth:`login_begin` stopped, with the person's
+        answer to what X asked (their email or phone, or a code).
+        """
+        self.http.cookies.clear()
+        self.set_cookies(state.get('cookies') or {})
+        flow = Flow(self, state['guestToken'])
+        flow.response = {'flow_token': state['flowToken'], 'subtasks': [{'subtask_id': state['taskId']}]}
+        task = state['taskId']
+        if task == 'LoginEnterAlternateIdentifierSubtask':
+            await flow.execute_task({'subtask_id': task, 'enter_text': {'text': answer, 'link': 'next_link'}})
+            if flow.task_id == 'DenyLoginSubtask':
+                raise TwitterException(flow.response['subtasks'][0]['cta']['secondary_text']['text'])
+            if password is None:
+                raise TwitterException('the password is needed again')
+            await flow.execute_task({'subtask_id': 'LoginEnterPassword', 'enter_password': {'password': password, 'link': 'next_link'}})
+            return await self._login_after_password(flow)
+        if task in ('LoginAcid', 'LoginTwoFactorAuthChallenge'):
+            await flow.execute_task({'subtask_id': task, 'enter_text': {'text': answer, 'link': 'next_link'}})
+            if flow.task_id in ('LoginAcid', 'LoginTwoFactorAuthChallenge'):
+                return self._login_state(flow, 'code' if flow.task_id == 'LoginAcid' else 'twoFactor')
+            return await self._login_finish(flow)
+        raise TwitterException(f'X asked for {task}, which log cannot answer here')
+
+    async def login(
+        self,
+        *,
+        auth_info_1: str,
+        auth_info_2: str | None = None,
+        password: str,
+        totp_secret: str | None = None,
+        cookies_file: str | None = None,
+        enable_ui_metrics: bool = True
+    ) -> dict:
+        """
+        Logs into the account using the specified login information.
+        `auth_info_1` and `password` are required parameters.
+        `auth_info_2` is optional and can be omitted, but it is
+        recommended to provide if available.
+        The order in which you specify authentication information
+        (auth_info_1 and auth_info_2) is flexible.
+
+        Parameters
+        ----------
+        auth_info_1 : :class:`str`
+            The first piece of authentication information,
+            which can be a username, email address, or phone number.
+        auth_info_2 : :class:`str`, default=None
+            The second piece of authentication information,
+            which is optional but recommended to provide.
+            It can be a username, email address, or phone number.
+        password : :class:`str`
+            The password associated with the account.
+        totp_secret : :class:`str`, default=None
+            The TOTP (Time-Based One-Time Password) secret key used for
+            two-factor authentication (2FA).
+        cookies_file : :class:`str`, default=None
+            The file path used for storing and loading cookies.
+            If the specified file exists, cookies will be loaded from it, potentially bypassing the login process.
+            After a successful login, cookies will be saved to this file for future use.
+        enable_ui_metrics : :class:`bool`, default=True
+            If set to True, obfuscated ui_metrics function will be executed using js2py,
+            and the result will be sent to the API. Enabling this may reduce the risk of account suspension.
+
+        Examples
+        --------
+        >>> await client.login(
+        ...     auth_info_1='example_user',
+        ...     auth_info_2='email@example.com',
+        ...     password='00000000'
+        ... )
+        """
+        self.http.cookies.clear()
+
+        if cookies_file and os.path.exists(cookies_file):
+            self.load_cookies(cookies_file)
+            return
+
+        flow = await self._login_opened(enable_ui_metrics)
         await flow.execute_task({
             'subtask_id': 'LoginEnterUserIdentifierSSO',
             'settings_list': {

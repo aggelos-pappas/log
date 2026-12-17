@@ -67,7 +67,7 @@ describe("localAccount login is the console's password sign-in", () => {
 
   test("a platform with no password sign-in, an account not in the file and a bad value are refused with the console's codes, and nothing is written", async () => {
     const cases: [string, string, string[]][] = [
-      ["twitter", "fakeBird", ["bird@example.com", SECRET]],
+      ["linkedin", "fakeBird", ["bird@example.com", SECRET]],
       ["facebook", "fakeNobody", ["nobody@example.com", SECRET]],
       ["facebook", "fakeSeller", ["seller@example.com", "x".repeat(1025)]],
     ];
@@ -79,7 +79,7 @@ describe("localAccount login is the console's password sign-in", () => {
       expect(twin.error).toBe(fromConsole as never);
       expect(rows()).toEqual(ROWS.socialAccounts);
     }
-    expect(await consoleCode(password("twitter", "fakeBird"))).toBe("passwordSignInUnavailable");
+    expect(await consoleCode(password("linkedin", "fakeBird"))).toBe("passwordSignInUnavailable");
     expect(await consoleCode(password("facebook", "fakeNobody"))).toBe("accountNotFound");
   });
 

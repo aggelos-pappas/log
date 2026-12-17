@@ -13,8 +13,8 @@ export type LocalConnection = { governor: Governor | null; id: string; name: str
 export type SavedKeyField = { id: string; label: string; secret: boolean; required: boolean; inputType: 'url' | 'password' | 'text' | 'path'; hasValue: boolean; masked: string | null }
 export type ExtensionConnection = { key: string; state: 'configured' | 'notConfigured' | 'unavailable'; fields: SavedKeyField[]; persisted: boolean }
 export type LocalConnections = { accounts: LocalConnection[]; extensions: ExtensionConnection[]; browsers: BrowserChoice[] }
-export type SignInRequest = { platform: string; method: 'cookies' | 'password' | 'browser'; account: string; cookies?: string; username?: string; password?: string }
-export type SignInAnswer = { signedIn: boolean; next: 'none' | 'browserCheck'; accountId: string; detail: string; connections: LocalConnections }
+export type SignInRequest = { platform: string; method: 'cookies' | 'password' | 'browser' | 'code'; account: string; cookies?: string; username?: string; password?: string; challengeId?: string; answer?: string; source?: 'browser' }
+export type SignInAnswer = { signedIn: boolean; next: 'none' | 'browserCheck' | 'code'; accountId: string; detail: string; connections: LocalConnections; challenge: { id: string; kind: string; prompt: string } | null }
 
 export const KEY_MASK = '••••••••••••••••'
 const platformName = (value: unknown) => typeof value === 'string' && /^[a-z][a-zA-Z0-9]{1,31}$/.test(value)
@@ -134,6 +134,9 @@ export async function checkConnection(target: ConsoleTarget, accountId: string):
 
 export async function signInAccount(target: ConsoleTarget, request: SignInRequest): Promise<SignInAnswer> {
   const body = record(await consoleRequest(target, { local: '/api/console/signIn', hosted: '/console/signIn', method: 'POST' }, { body: request }))
-  if (typeof body.signedIn !== 'boolean' || (body.next !== 'none' && body.next !== 'browserCheck') || typeof body.accountId !== 'string') throw new Error('consoleResponseInvalid')
-  return { signedIn: body.signedIn, next: body.next, accountId: body.accountId, detail: String(body.detail ?? ''), connections: parseConnections(body.connections) }
+  if (typeof body.signedIn !== 'boolean' || (body.next !== 'none' && body.next !== 'browserCheck' && body.next !== 'code') || typeof body.accountId !== 'string') throw new Error('consoleResponseInvalid')
+  const held = body.next === 'code' && body.challenge && typeof body.challenge === 'object' ? body.challenge as Record<string, unknown> : {}
+  const challenge = body.next === 'code' && typeof held.id === 'string' && /^[0-9a-f]{32}$/.test(held.id) ? { id: held.id, kind: String(held.kind ?? 'code'), prompt: String(held.prompt ?? '') } : null
+  if (body.next === 'code' && !challenge) throw new Error('consoleResponseInvalid')
+  return { signedIn: body.signedIn, next: body.next, accountId: body.accountId, detail: String(body.detail ?? ''), connections: parseConnections(body.connections), challenge }
 }
