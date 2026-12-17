@@ -25,6 +25,7 @@ export function textLines(result: unknown, limit = 6): string[] {
     else if (value && typeof value === 'object') {
       const entry = value as Record<string, unknown>
       if (entry.type === 'text' && typeof entry.text === 'string') texts.push(entry.text)
+      else if (typeof entry.stdout === 'string') texts.push(entry.stdout)
       else if (Array.isArray(entry.content)) visit(entry.content)
     }
   }
@@ -32,7 +33,8 @@ export function textLines(result: unknown, limit = 6): string[] {
   return texts
     .flatMap((text) => text.split('\n'))
     .map((line) => line.replace(/\s+/g, ' ').trim())
-    .filter((line) => line.length > 0 && !/^[-=_]{3,}$/.test(line))
+    .filter((line) => line.length > 0 && !/^[-=_]{3,}$/.test(line) && !/^(governor|conversation)\b/i.test(line) && !/^log \w+ \w+:/.test(line))
+    .map((line) => line.replace(/^\d+\.\s+/, '').replace(/^them:\s*/, '“').replace(/^(“.*)$/, '$1”').replace(/ · \d{4}-\d{2}-\d{2}T[\d:.]+Z/, ''))
     .slice(0, limit)
 }
 

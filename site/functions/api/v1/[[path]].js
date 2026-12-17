@@ -5,7 +5,7 @@ export async function onRequest({ request }) {
   upstream.search = search
 
   const headers = new Headers()
-  for (const name of ['accept', 'content-type', 'origin', 'x-csrf-token']) {
+  for (const name of ['accept', 'content-type', 'origin', 'x-csrf-token', 'stripe-signature']) {
     const value = request.headers.get(name)
     if (value !== null) headers.set(name, value)
   }

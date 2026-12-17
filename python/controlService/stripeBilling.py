@@ -5,6 +5,7 @@ import time
 from dataclasses import dataclass
 
 import httpx
+from controlService.errors import ApiError
 
 STRIPE_API = "https://api.stripe.com/v1"
 
@@ -28,8 +29,13 @@ def plan_of(planId: str | None) -> Plan | None:
     return next((plan for plan in PLANS if plan.id == planId), None)
 
 
-class StripeError(RuntimeError):
-    pass
+class StripeError(ApiError):
+    def __init__(self, detail: str):
+        super().__init__("providerUnavailable", "Payments could not be reached just now. Try again in a moment.")
+        self.detail = detail
+
+    def __str__(self) -> str:
+        return self.detail
 
 
 class Stripe:

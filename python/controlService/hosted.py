@@ -34,7 +34,14 @@ def open_hosted(db: Session, settings: Settings, teamId: UUID, userId: UUID) -> 
     workspace = Workspace(teamId=teamId, createdBy=userId, provider=WorkspaceProvider.hosted)
     db.add(workspace)
     db.flush()
-    if not db.get(TeamWorkspaceSelection, teamId):
+    selection = db.get(TeamWorkspaceSelection, teamId)
+    if selection:
+        selection.workspaceId = workspace.id
+        selection.selectedBy = userId
+        selection.selectedAt = now
+        selection.generation += 1
+        db.add(selection)
+    else:
         db.add(TeamWorkspaceSelection(teamId=teamId, workspaceId=workspace.id, selectedBy=userId))
     proof = new_secret()
     token = new_token()

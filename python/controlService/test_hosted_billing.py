@@ -205,3 +205,27 @@ def test_the_return_from_checkout_turns_the_plan_on_at_once(world) -> None:
     assert view["status"] == "active" and view["plan"] == "pro"
     again = call(world, "owner", "POST", "billing/confirm", {"sessionId": "cs_paid"}).json()
     assert again["status"] == "active"
+
+
+def test_a_paid_cloud_machine_becomes_the_team_workspace(world) -> None:
+    own = call(world, "owner", "POST", "workspaces", {"provider": "ownCloud"})
+    assert own.status_code == 201
+    assert [entry["selected"] for entry in call(world, "owner", "GET", "workspaces").json()] == [True]
+    assert paid(world).status_code == 200
+    made = call(world, "owner", "POST", "workspaces", {"provider": "hosted"})
+    assert made.status_code == 201
+    chosen = {entry["provider"]: entry["selected"] for entry in call(world, "owner", "GET", "workspaces").json()}
+    assert chosen == {"ownCloud": False, "hosted": True}
+
+
+def test_a_stripe_refusal_is_a_plain_answer_not_a_crash(world, monkeypatch) -> None:
+    from controlService.stripeBilling import StripeError
+
+    def refuse(self, customer, returnUrl):
+        raise StripeError("stripe billing_portal/sessions: Permission denied")
+
+    monkeypatch.setattr(FakeStripe, "portal_url", refuse)
+    assert paid(world).status_code == 200
+    answer = call(world, "owner", "POST", "billing/portal")
+    assert answer.status_code == 501
+    assert answer.json()["code"] == "providerUnavailable"
