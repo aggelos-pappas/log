@@ -1,5 +1,7 @@
 {
-  "emails": [],
+  "emails": [
+    "hello@listeningkit.com"
+  ],
   "findings": [
     {
       "path": "src/cli/live/live.test.ts",

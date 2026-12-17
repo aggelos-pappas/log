@@ -1,4 +1,4 @@
-# log: connect your accounts (Chrome extension)
+# ListeningKit Connect (Chrome extension)
 
 One click connects the accounts you're already signed in to in Chrome, so nobody copies cookies or types passwords.
 

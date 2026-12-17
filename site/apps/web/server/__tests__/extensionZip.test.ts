@@ -10,7 +10,7 @@ describe('the extension download', () => {
     const zip = extensionZip()
     const text = new TextDecoder('latin1').decode(zip)
     expect(new DataView(zip.buffer).getUint32(0, true)).toBe(0x04034b50)
-    for (const name of ['logConnect/manifest.json', 'logConnect/background.js', 'logConnect/content.js']) expect(text).toContain(name)
+    for (const name of ['manifest.json', 'background.js', 'content.js', 'icons/128.png']) expect(text).toContain(name)
     expect(text).not.toContain('README.md')
   })
 

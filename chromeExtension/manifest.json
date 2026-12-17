@@ -1,10 +1,16 @@
 {
   "manifest_version": 3,
-  "name": "log: connect your accounts",
+  "name": "ListeningKit Connect",
   "version": "0.2.0",
-  "description": "Connect the accounts you're already signed in to (X, LinkedIn, Slack, YouTube, Instagram, Reddit, TikTok) with log in one click. Sessions go only to your own log console.",
+  "description": "Use the accounts you're already signed in to (X, LinkedIn, Instagram, Reddit and more) in Log by ListeningKit.",
   "action": {
-    "default_title": "Connect your signed-in accounts to log"
+    "default_title": "ListeningKit Connect",
+    "default_icon": {
+      "16": "icons/16.png",
+      "32": "icons/32.png",
+      "48": "icons/48.png",
+      "128": "icons/128.png"
+    }
   },
   "background": {
     "service_worker": "background.js"
@@ -34,5 +40,11 @@
       ],
       "run_at": "document_idle"
     }
-  ]
+  ],
+  "icons": {
+    "16": "icons/16.png",
+    "32": "icons/32.png",
+    "48": "icons/48.png",
+    "128": "icons/128.png"
+  }
 }

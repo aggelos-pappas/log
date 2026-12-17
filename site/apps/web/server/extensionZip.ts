@@ -5,6 +5,8 @@ import type { Plugin } from 'vite'
 export const EXTENSION_PATH = 'extension/logConnect.zip'
 const SOURCE = join(__dirname, '..', '..', '..', '..', 'chromeExtension')
 
+const DOS_DATE = (2026 - 1980) << 9 | 1 << 5 | 1
+
 const TABLE = Array.from({ length: 256 }, (_, index) => {
   let value = index
   for (let bit = 0; bit < 8; bit += 1) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1
@@ -34,6 +36,7 @@ export function zipOf(entries: { name: string; data: Uint8Array }[]): Uint8Array
     const local = new DataView(new ArrayBuffer(30))
     local.setUint32(0, 0x04034b50, true)
     local.setUint16(4, 20, true)
+    local.setUint16(12, DOS_DATE, true)
     local.setUint32(14, crc, true)
     local.setUint32(18, entry.data.length, true)
     local.setUint32(22, entry.data.length, true)
@@ -43,6 +46,7 @@ export function zipOf(entries: { name: string; data: Uint8Array }[]): Uint8Array
     head.setUint32(0, 0x02014b50, true)
     head.setUint16(4, 20, true)
     head.setUint16(6, 20, true)
+    head.setUint16(14, DOS_DATE, true)
     head.setUint32(16, crc, true)
     head.setUint32(20, entry.data.length, true)
     head.setUint32(24, entry.data.length, true)
@@ -66,7 +70,7 @@ export function zipOf(entries: { name: string; data: Uint8Array }[]): Uint8Array
 }
 
 export function extensionZip(source = SOURCE): Uint8Array {
-  return zipOf(filesOf(source).filter((path) => !path.endsWith('.md')).map((path) => ({ name: `logConnect/${relative(source, path).split('\\').join('/')}`, data: readFileSync(path) })))
+  return zipOf(filesOf(source).filter((path) => !path.endsWith('.md')).map((path) => ({ name: `${relative(source, path).split('\\').join('/')}`, data: readFileSync(path) })))
 }
 
 export function extensionZipPlugin(): Plugin {
