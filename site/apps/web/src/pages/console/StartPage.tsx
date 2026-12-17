@@ -267,7 +267,7 @@ function HostedHome() {
   const connections = useQuery({ queryKey: ['consoleConnections', teamId], queryFn: ({ signal }) => loadConnections(target!, signal), enabled: Boolean(target), retry: false, refetchInterval: (state) => (state.state.data?.accounts.length ? false : 5000) })
   const accounts = connections.data?.accounts ?? []
   const firstAccount = accounts.find((account) => READ_TOOLS[account.platform]) ?? accounts[0] ?? null
-  const chosen: Where | null = hosted || active ? 'cloud' : selected ? 'computer' : where
+  const chosen: Where | null = hosted || active ? 'cloud' : ready && selected ? 'computer' : where
 
   useEffect(() => {
     const sessionId = params.get('session')
