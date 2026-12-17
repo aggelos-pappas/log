@@ -119,9 +119,10 @@
     "react-markdown": "10.1.0",
     "remark-gfm": "4.0.1",
     "remark-parse": "11.0.0",
-    "unified": "11.0.5",
     "sharp": "^0.34.5",
     "sucrase": "3.35.1",
+    "typescript": "^5.9.3",
+    "unified": "11.0.5",
     "verso-db": "0.8.1",
     "wreq-js": "3.0.0",
     "xstate": "5.33.3",
@@ -137,8 +138,7 @@
     "jsdom": "25.0.1",
     "lefthook": "^2.2.2",
     "mermaid": "11.4.1",
-    "ts-morph": "^28.0.0",
-    "typescript": "^5.9.3"
+    "ts-morph": "^28.0.0"
   },
   "author": "matthewdonsemail-lab",
   "license": "MIT",

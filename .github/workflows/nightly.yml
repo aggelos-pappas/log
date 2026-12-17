@@ -49,7 +49,7 @@ jobs:
 
       - name: Publish to npm under the next dist-tag
         if: ${{ steps.version.outputs.version != 'skip' && env.NPM_TOKEN != '' }}
-        run: npm publish --tag next --provenance --access public --ignore-scripts
+        run: npm publish --tag next --access public --ignore-scripts
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
