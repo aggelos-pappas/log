@@ -10,6 +10,7 @@ const config = JSON.parse(
 ) as { readonly rewrites: readonly Rewrite[] }
 const mcpPage = readFileSync(fileURLToPath(new URL('../../landing/mcp/McpPage.tsx', import.meta.url)), 'utf8')
 const connectionsPage = readFileSync(fileURLToPath(new URL('../../pages/console/ConnectionsPage.tsx', import.meta.url)), 'utf8')
+const startPage = readFileSync(fileURLToPath(new URL('../../pages/console/StartPage.tsx', import.meta.url)), 'utf8')
 
 describe('hosted control routing', () => {
   it('gives every MCP client the public MCP transport, not the marketing-page origin', () => {
@@ -31,6 +32,7 @@ describe('hosted control routing', () => {
 
   it('gives every platform card a real sign-in action', () => {
     expect(PLATFORM_SETUP_COMMAND).toBe('log launch --setup')
-    expect(connectionsPage).toMatch(/onClick=\{\(\) => setSignInPlatform\(platform\)\}/)
+    expect(connectionsPage).toMatch(/<PlatformTiles all disabled=\{!running\} onPick=\{setSignInPlatform\} \/>/)
+    expect(startPage).toMatch(/onClick=\{\(\) => onPick\(platform\)\}/)
   })
 })

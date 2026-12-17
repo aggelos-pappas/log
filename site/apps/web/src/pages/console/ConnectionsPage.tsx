@@ -9,7 +9,9 @@ import { Spinner, toast } from '@listeningkit/ui'
 import { errorText } from '@/lib/controlApi'
 import { localConsole } from '@/lib/consoleMode'
 import { useErrorToast } from '@/lib/useErrorToast'
-import { ConsoleLayout, SectionHeading } from './ConsoleLayout'
+import { brand, ConsoleLayout, Marked, Scribble, SectionHeading } from './ConsoleLayout'
+import { PlatformTiles } from './StartPage'
+import { cn } from '@listeningkit/ui'
 import { AddKeyDialog, type KeyProvider } from './AddKeyDialog'
 import type { ConnectionItem } from './ConnectionList'
 import { PlatformSignInDialog } from './PlatformSignInDialog'
@@ -173,43 +175,45 @@ export function ConnectionsPage() {
   })
   const where = localConsole ? 'locally' : 'in your workspace'
 
-  const dot: Record<string, string> = { active: 'bg-emerald-500', error: 'bg-red-500', warning: 'bg-amber-500', neutral: 'bg-neutral-300' }
-  const row = 'flex items-center gap-3 rounded-2xl bg-white px-4 py-3.5 ring-1 ring-[#EEF1F4]'
-  const quiet = 'h-9 shrink-0 rounded-lg px-3 text-sm text-ink ring-1 ring-[#EEF1F4] transition-colors hover:bg-[#F8F9FA] disabled:opacity-50'
+  const dot: Record<string, string> = { active: 'bg-emerald-500', error: 'bg-red-500', warning: 'bg-amber-500', neutral: 'bg-[#C9D2DD]' }
+  const signedIn = accountItems.filter((item) => item.tone === 'active').length
 
-  return <ConsoleLayout title="Accounts" subtitle="The accounts your AI can read and reply on.">
-    {!target ? <div className="rounded-2xl bg-[#F8F9FA] p-6 text-[15px] text-neutral-500">{workspaceState === 'offline' ? 'Your workspace is offline. Accounts show again when it reconnects.' : <>Finish setting up on <Link to="/console/start" className="text-[#2B7FFF] hover:underline">Home</Link> to add accounts.</>}</div> : null}
-    {target ? <section className="mb-10">
-      <div className="mb-3 flex items-baseline justify-between">
-        <SectionHeading title="Your accounts" count={connected.length} />
-        <button type="button" onClick={() => connections.refetch()} disabled={connections.isFetching} aria-label="Refresh" className="flex size-8 items-center justify-center rounded-lg text-neutral-500 hover:bg-[#F8F9FA] hover:text-ink disabled:opacity-50"><FontAwesomeIcon icon={faRotateRight} className={`size-3.5 ${connections.isFetching ? 'animate-spin motion-reduce:animate-none' : ''}`} /></button>
-      </div>
-      {connections.isLoading ? <Spinner className="min-h-0 py-10" label="Asking your workspace" />
-        : connections.isError ? <button type="button" onClick={() => connections.refetch()} className={quiet}>Try again</button>
-        : accountItems.length ? <ul className="space-y-2">{accountItems.map((item) => <li key={item.id} className={row}>
-          <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center text-ink [&_svg]:!size-5">{item.icon}</span>
-          <span className="min-w-0 flex-1">
-            <span className="block truncate text-[15px] text-ink">{item.name}</span>
-            <span className="flex items-center gap-1.5 text-sm text-neutral-500"><span aria-hidden="true" className={`size-1.5 rounded-full ${dot[item.tone] ?? dot.neutral}`} />{item.subtitle} · {item.status}</span>
-          </span>
-          {item.browserAction ? <button type="button" onClick={item.browserAction.onClick} disabled={item.browserAction.disabled} title={item.browserAction.reason} className={`${quiet} hidden sm:block`}>{item.browserAction.label}</button> : null}
-          <button type="button" onClick={item.action.onClick} disabled={item.action.disabled} title={item.action.reason} aria-label={item.action.accessibleLabel} className={quiet}>{item.action.label}</button>
-        </li>)}</ul>
-        : <p className="rounded-2xl bg-[#F8F9FA] p-5 text-sm text-neutral-500">No accounts yet. Add one below.</p>}
+  return <ConsoleLayout eyebrow={connected.length ? `${connected.length} connected` : 'Accounts'} title={<>Your <Scribble>accounts</Scribble>.</>} subtitle="The accounts your AI can read and reply on.">
+    {!target ? <div className={brand.frame}><div className={cn(brand.inner, 'font-medium text-[#5B6B7E]')}>{workspaceState === 'offline' ? 'Your machine is offline. Your accounts show again when it reconnects.' : <>Finish setting up on <Link to="/console/start"><Marked>Home</Marked></Link> to add accounts.</>}</div></div> : null}
+    {target ? <section className="mb-14">
+      {connections.isLoading ? <Spinner className="min-h-0 py-10" label="Asking your machine" />
+        : connections.isError ? <button type="button" onClick={() => connections.refetch()} className={brand.white}>Try again</button>
+        : accountItems.length ? <div className={brand.panel}>
+          <div className="flex items-center gap-2.5 border-b border-[#EEF1F4] px-4 py-3.5 sm:px-5">
+            <b className="flex-1 text-base font-bold">{signedIn} of {accountItems.length} signed in</b>
+            <button type="button" onClick={() => connections.refetch()} disabled={connections.isFetching} aria-label="Refresh" className="flex size-8 items-center justify-center rounded-[10px] text-[#8796A8] hover:bg-[#F8F9FA] hover:text-ink disabled:opacity-50"><FontAwesomeIcon icon={faRotateRight} className={`size-3.5 ${connections.isFetching ? 'animate-spin motion-reduce:animate-none' : ''}`} /></button>
+          </div>
+          {accountItems.map((item) => <div key={item.id} className="flex items-center gap-3.5 border-b border-[#EEF1F4] px-4 py-3.5 last:border-0 sm:px-5">
+            <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-[12px] bg-ink text-white [&_svg]:!size-[18px]">{item.icon}</span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate font-bold">{item.name}</span>
+              <span className="flex items-center gap-1.5 text-sm font-medium text-[#5B6B7E]"><i aria-hidden="true" className={`size-2 rounded-full ${dot[item.tone] ?? dot.neutral}`} />{item.subtitle} · {item.status}</span>
+            </span>
+            {item.browserAction ? <button type="button" onClick={item.browserAction.onClick} disabled={item.browserAction.disabled} title={item.browserAction.reason} className={cn(brand.white, 'hidden sm:inline-flex')}>{item.browserAction.label}</button> : null}
+            <button type="button" onClick={item.action.onClick} disabled={item.action.disabled} title={item.action.reason} aria-label={item.action.accessibleLabel} className={brand.white}>{item.action.label}</button>
+          </div>)}
+        </div>
+        : <div className={brand.frame}><div className={cn(brand.inner, 'font-medium text-[#5B6B7E]')}>No accounts yet. Add one below.</div></div>}
     </section> : null}
     <section>
       <SectionHeading title="Add an account" />
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{PLATFORMS.map((platform) => <button key={platform.service} type="button" disabled={!running} onClick={() => setSignInPlatform(platform)} aria-haspopup="dialog" aria-label={`Sign in to ${platform.label}`} className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3.5 text-left text-[15px] text-ink ring-1 ring-[#EEF1F4] transition-shadow duration-150 hover:ring-[#2A8CFF] disabled:opacity-50 disabled:hover:ring-[#EEF1F4]"><FontAwesomeIcon icon={platform.icon} className="size-[18px]" />{platform.label}</button>)}</div>
+      <PlatformTiles all disabled={!running} onPick={setSignInPlatform} />
     </section>
-    <details className="group mt-12">
-      <summary className="cursor-pointer list-none text-sm text-neutral-500 hover:text-ink [&::-webkit-details-marker]:hidden">Advanced: browsers and API keys{connections.data ? ` · ${connections.data.extensions.filter((extension) => extension.state === 'configured').length} set ${where}` : ''}</summary>
-      <div className="mt-4 space-y-6">{EXTENSION_GROUPS.map((category) => {
+    <details className="group mt-14">
+      <summary className="cursor-pointer list-none text-[15px] font-bold text-ink/40 hover:text-ink [&::-webkit-details-marker]:hidden">Advanced: browsers and API keys{connections.data ? ` · ${connections.data.extensions.filter((extension) => extension.state === 'configured').length} set ${where}` : ''} →</summary>
+      <div className="mt-5 space-y-6">{EXTENSION_GROUPS.map((category) => {
         const providers = EXTENSION_PROVIDERS.filter((provider) => provider.category === category)
         const browsers = category === 'Browser' ? browserOptions.filter((browser) => !providers.some((provider) => provider.key === browser.name)) : []
-        return <div key={category}><p className="mb-2 text-xs text-neutral-500">{category}</p><ul className="space-y-2">
-          {browsers.map((browser) => <li key={browser.name} data-browser-entry={browser.name} data-browser-installed={String(browser.installed)} className={row}>{browser.logo ? <img src={browser.logo} alt="" className="size-7 rounded-md object-contain" /> : null}<span className="min-w-0 flex-1"><span className="block truncate text-[15px] text-ink">{browser.label}</span><span className="block truncate text-sm text-neutral-500">{installText(browser)}</span></span><button type="button" onClick={() => setKeyDialog({ open: true, provider: { key: browser.name, label: browser.label, logo: browser.logo ?? '', meta: 'Browser' } })} className={quiet}>Manage</button></li>)}
-          {providers.map((provider) => { const browser = browserOptions.find((option) => option.name === provider.key); const state = extensionStates.get(provider.key); return <li key={provider.key} data-browser-entry={browser ? browser.name : undefined} data-browser-installed={browser ? String(browser.installed) : undefined} className={row}><img src={provider.logo} alt="" className="size-7 rounded-md object-contain" /><span className="min-w-0 flex-1"><span className="block truncate text-[15px] text-ink">{provider.label}</span><span className="block truncate text-sm text-neutral-500">{state === 'configured' ? 'Set' : state === 'unavailable' ? 'Unavailable' : provider.meta}</span></span><button type="button" disabled={!running} onClick={() => setKeyDialog({ open: true, provider })} className={quiet}>{state === 'configured' ? 'Manage' : browser ? 'Set up' : 'Add key'}</button></li> })}
-        </ul></div>
+        const row = 'flex items-center gap-3 border-b border-[#EEF1F4] px-4 py-3 last:border-0'
+        return <div key={category}><p className="mb-2 text-[15px] font-bold text-ink/40">{category}</p><div className={brand.panel}>
+          {browsers.map((browser) => <div key={browser.name} data-browser-entry={browser.name} data-browser-installed={String(browser.installed)} className={row}>{browser.logo ? <img src={browser.logo} alt="" className="size-8 rounded-[10px] object-contain" /> : null}<span className="min-w-0 flex-1"><span className="block truncate font-bold">{browser.label}</span><span className="block truncate text-sm font-medium text-[#5B6B7E]">{installText(browser)}</span></span><button type="button" onClick={() => setKeyDialog({ open: true, provider: { key: browser.name, label: browser.label, logo: browser.logo ?? '', meta: 'Browser' } })} className={brand.white}>Manage</button></div>)}
+          {providers.map((provider) => { const browser = browserOptions.find((option) => option.name === provider.key); const state = extensionStates.get(provider.key); return <div key={provider.key} data-browser-entry={browser ? browser.name : undefined} data-browser-installed={browser ? String(browser.installed) : undefined} className={row}><img src={provider.logo} alt="" className="size-8 rounded-[10px] object-contain" /><span className="min-w-0 flex-1"><span className="block truncate font-bold">{provider.label}</span><span className="block truncate text-sm font-medium text-[#5B6B7E]">{state === 'configured' ? 'Set' : state === 'unavailable' ? 'Unavailable' : provider.meta}</span></span><button type="button" disabled={!running} onClick={() => setKeyDialog({ open: true, provider })} className={brand.white}>{state === 'configured' ? 'Manage' : browser ? 'Set up' : 'Add key'}</button></div> })}
+        </div></div>
       })}</div>
     </details>
     {browserCheckAccount && target ? <BrowserCheckDialog key={browserCheckAccount.id} account={browserCheckAccount} target={target} autoSignIn={browserCheck?.autoSignIn === true} onClose={() => { closeBrowserCheck(); void connections.refetch() }} onResolved={() => { closeBrowserCheck(); void connections.refetch() }} onConfigureProvider={() => { closeBrowserCheck(); setKeyDialog({ open: true, provider: EXTENSION_PROVIDERS.find((item) => item.key === 'adsPower')! }) }} /> : null}

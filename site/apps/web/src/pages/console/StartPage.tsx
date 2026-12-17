@@ -2,26 +2,28 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
-import { faCheck, faCopy, faDesktop, faMobileScreen, faRotateRight, faSpinner } from '@fortawesome/free-solid-svg-icons'
-import { Button, cn, Spinner, toast } from '@listeningkit/ui'
+import { faArrowRight, faCheck, faCopy, faRotateRight, faSpinner } from '@fortawesome/free-solid-svg-icons'
+import { cn, Spinner, toast } from '@listeningkit/ui'
 import { api, errorText, HOSTED_MCP_URL, useBilling, useSelectedTeam, useWorkspaces, type BillingView, type PairingView, type PlanView, type WorkspaceView } from '@/lib/controlApi'
 import { localConsole } from '@/lib/consoleMode'
 import { useErrorToast } from '@/lib/useErrorToast'
-import { ConsoleLayout } from './ConsoleLayout'
+import { brand, ConsoleLayout, Marked, Scribble, SectionHeading } from './ConsoleLayout'
 import { PLATFORMS, type Platform } from './ConnectionsPage'
 import { PlatformSignInDialog } from './PlatformSignInDialog'
 import { loadConnections, type LocalConnection } from './connectionsData'
 import type { ConsoleTarget } from './consoleClient'
 import { loadLocalStart } from './startData'
-import { readFirstResult, READ_TOOLS } from './firstResult'
+import { readFirstResult, READ_TOOLS, waitingPeople } from './firstResult'
 
 const AGENT_SETUP = 'set up log — https://log.listeningkit.com/mcp'
 const WHERE_KEY = 'logSetupWhere'
 const SEEN_KEY = 'logFirstResultSeen'
 const QUICK_PLATFORMS = ['x', 'discord', 'linkedin', 'instagram', 'slack', 'reddit']
+const AVATAR_COLORS = ['#2A8CFF', '#0D2A4C', '#61A5F0', '#1B6FD6']
+const HEADLINE = 'mt-6 text-[38px] font-black leading-[1.04] tracking-[-1.2px] sm:text-[52px] sm:tracking-[-1.6px]'
+const LEDE = 'mt-3 text-[17px] font-medium leading-7 text-[#5B6B7E] sm:text-[19px]'
 
 type Where = 'cloud' | 'computer'
-type StepState = 'done' | 'current' | 'next'
 
 function remembered(key: string): string | null {
   try { return window.localStorage.getItem(key) } catch { return null }
@@ -29,6 +31,18 @@ function remembered(key: string): string | null {
 
 function remember(key: string, value: string | null) {
   try { if (value === null) window.localStorage.removeItem(key); else window.localStorage.setItem(key, value) } catch { return }
+}
+
+function planName(plan: string | null | undefined): string {
+  return plan ? `${plan[0].toUpperCase()}${plan.slice(1)}` : ''
+}
+
+function platformOf(account: LocalConnection): Platform | undefined {
+  return PLATFORMS.find((entry) => entry.service === (account.platform === 'twitter' ? 'x' : account.platform))
+}
+
+function Working({ children }: { children: ReactNode }) {
+  return <span className="flex items-center gap-2.5 text-base font-medium text-[#5B6B7E]"><FontAwesomeIcon icon={faSpinner} className="size-4 animate-spin text-[#2A8CFF] motion-reduce:animate-none" />{children}</span>
 }
 
 function CopyField({ value, label }: { value: string; label?: string }) {
@@ -39,9 +53,9 @@ function CopyField({ value, label }: { value: string; label?: string }) {
     window.setTimeout(() => setCopied(false), 1600)
   }
   return (
-    <div className="flex items-center gap-2 rounded-xl bg-[#F8F9FA] p-1.5 pl-3.5">
-      <code className="min-w-0 flex-1 truncate font-sans text-sm text-ink">{value}</code>
-      <button type="button" onClick={copy} aria-label={label ?? 'Copy'} className="flex h-8 shrink-0 items-center gap-1.5 rounded-lg bg-white px-3 text-xs font-medium text-ink shadow-[0_1px_2px_rgba(13,42,76,0.12)] transition-colors hover:text-[#2A8CFF]">
+    <div className="mt-3 flex items-center gap-2.5 rounded-[14px] bg-[#F8F9FA] p-2 pl-3.5">
+      <code className="min-w-0 flex-1 truncate font-sans text-[15px] font-medium text-ink">{value}</code>
+      <button type="button" onClick={copy} aria-label={label ?? 'Copy'} className={brand.white}>
         <FontAwesomeIcon icon={copied ? faCheck : faCopy} className="size-3" />
         {copied ? 'Copied' : 'Copy'}
       </button>
@@ -49,56 +63,24 @@ function CopyField({ value, label }: { value: string; label?: string }) {
   )
 }
 
-function Working({ children }: { children: ReactNode }) {
-  return <p className="flex items-center gap-2.5 text-sm text-neutral-500"><FontAwesomeIcon icon={faSpinner} className="size-3.5 animate-spin text-[#2A8CFF] motion-reduce:animate-none" />{children}</p>
-}
-
-function planName(plan: string | null | undefined): string {
-  return plan ? `${plan[0].toUpperCase()}${plan.slice(1)}` : ''
-}
-
-function Step({ n, title, state, summary, children }: { n: number; title: string; state: StepState; summary?: string; children?: ReactNode }) {
+function Stepper({ step, total }: { step: number; total: number }) {
   return (
-    <li className={cn('relative rounded-3xl p-5 sm:p-6', state === 'current' ? 'bg-[#F8F9FA]' : '')}>
-      <div className="flex items-start gap-4">
-        <span aria-hidden="true" className={cn('flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-medium', state === 'done' ? 'bg-[#2A8CFF] text-white' : state === 'current' ? 'bg-ink text-white' : 'bg-[#EEF1F4] text-neutral-500')}>
-          {state === 'done' ? <FontAwesomeIcon icon={faCheck} className="size-3" /> : n}
-        </span>
-        <div className="min-w-0 flex-1 pt-0.5">
-          <h2 className={cn('text-[17px] font-medium tracking-[-0.3px]', state === 'next' ? 'text-neutral-500' : 'text-ink')}>{title}</h2>
-          {state !== 'current' && summary ? <p className="mt-0.5 text-sm text-neutral-500">{summary}</p> : null}
-          {state === 'current' ? <div className="mt-4">{children}</div> : null}
-        </div>
-      </div>
-    </li>
-  )
-}
-
-function Choice({ title, lede, note, onClick }: { title: string; lede: string; note: string; onClick: () => void }) {
-  return (
-    <button type="button" onClick={onClick} className="group flex w-full flex-col items-start rounded-2xl bg-white p-5 text-left shadow-[0_1px_2px_rgba(13,42,76,0.08)] ring-1 ring-[#EEF1F4] transition-shadow duration-150 hover:ring-[#2A8CFF]">
-      <span className="text-[15px] font-medium text-ink">{title}</span>
-      <span className="mt-1 text-sm leading-6 text-neutral-500">{lede}</span>
-      <span className="mt-3 text-xs font-medium text-[#2B7FFF]">{note}</span>
-    </button>
-  )
-}
-
-export function PlanPicker({ plans, busy, onPick }: { plans: PlanView[]; busy: string | null; onPick: (plan: PlanView) => void }) {
-  return (
-    <div className="grid gap-3">
-      {plans.map((plan) => (
-        <div key={plan.id} className="flex items-center gap-4 rounded-2xl bg-white p-4 ring-1 ring-[#EEF1F4]">
-          <div className="min-w-0 flex-1">
-            <p className="text-[15px] font-medium text-ink">{plan.name}</p>
-            <p className="text-sm text-neutral-500">Up to {plan.accounts} accounts</p>
-          </div>
-          <p className="text-[15px] text-ink"><span className="font-medium">${plan.monthlyUsd}</span><span className="text-neutral-500"> /mo</span></p>
-          <Button variant="blue" shadow="hard" disabled={busy !== null} onClick={() => onPick(plan)} className="h-10 rounded-xl px-4">{busy === plan.id ? 'Opening…' : 'Choose'}</Button>
-        </div>
-      ))}
-      <p className="text-xs text-neutral-500">Paid securely with Stripe. Cancel any time from Billing.</p>
+    <div>
+      <p className="text-[15px] font-bold text-ink/40">Step {step} of {total}</p>
+      <div className="mt-2 flex gap-1.5">{Array.from({ length: total }, (_, index) => <i key={index} className={cn('h-1.5 flex-1 rounded-full', index < step ? 'bg-[#2A8CFF]' : 'bg-[#EEF1F4]')} />)}</div>
     </div>
+  )
+}
+
+function ChoiceCard({ on, onClick, title, lede, note }: { on: boolean; onClick: () => void; title: string; lede: string; note: ReactNode }) {
+  return (
+    <button type="button" aria-pressed={on} onClick={onClick} className={cn('block w-full text-left transition-colors duration-150', on ? brand.frameOn : brand.frame)}>
+      <span className={cn(brand.inner, 'block')}>
+        <span className="block text-[22px] font-black tracking-[-0.4px] text-ink">{title}</span>
+        <span className="mt-1.5 block text-base font-medium leading-6 text-[#5B6B7E]">{lede}</span>
+        <span className="mt-3 block text-base font-bold text-[#2B7FFF]">{note}</span>
+      </span>
+    </button>
   )
 }
 
@@ -123,58 +105,56 @@ function ComputerSetup({ teamId, workspace }: { teamId: string; workspace: Works
       setBusy(false)
     }
   }
+  const row = 'text-lg font-black tracking-[-0.3px] text-ink'
   return (
-    <ol className="space-y-5 text-sm text-neutral-500">
+    <ol className="space-y-7">
       <li>
-        <p className="mb-2 text-ink">Install log</p>
+        <p className={row}>1. Install log</p>
         <CopyField value="curl -fsSL https://log.listeningkit.com/install.sh | sh" />
-        <p className="mt-1.5 text-xs">On Windows: <code className="font-sans">irm https://log.listeningkit.com/install.ps1 | iex</code></p>
+        <p className="mt-2 text-sm font-medium text-[#8796A8]">On Windows: <code className="font-sans">irm https://log.listeningkit.com/install.ps1 | iex</code></p>
       </li>
       <li>
-        <p className="mb-2 text-ink">Link it to this account</p>
+        <p className={row}>2. Link it to this account</p>
         <CopyField value={`log runtime init --origin ${origin}`} />
       </li>
       <li>
-        <p className="mb-2 text-ink">Paste the code it shows</p>
-        <div className="flex gap-2">
-          <input value={hash} onChange={(event) => setHash(event.target.value)} placeholder="64-character code" className="h-11 min-w-0 flex-1 rounded-xl bg-white px-3.5 text-sm text-ink outline-none ring-1 ring-[#EEF1F4] focus:ring-2 focus:ring-[#2A8CFF]" />
-          <Button variant="blue" shadow="hard" disabled={busy || !/^[0-9a-fA-F]{64}$/.test(hash.trim())} onClick={pair} className="h-11 rounded-xl px-4">{busy ? 'Linking…' : 'Link'}</Button>
+        <p className={row}>3. Paste the code it shows</p>
+        <div className="mt-3 flex gap-2">
+          <input value={hash} onChange={(event) => setHash(event.target.value)} placeholder="64-character code" className="h-12 min-w-0 flex-1 rounded-[14px] bg-[#F8F9FA] px-4 text-base font-medium text-ink outline-none focus:ring-2 focus:ring-[#2A8CFF]" />
+          <button type="button" disabled={busy || !/^[0-9a-fA-F]{64}$/.test(hash.trim())} onClick={pair} className={brand.blue}>{busy ? 'Linking…' : 'Link'}</button>
         </div>
       </li>
       {pairing ? (
         <li>
-          <p className="mb-2 text-ink">Run these two, then keep it running</p>
-          <div className="space-y-2">
-            <CopyField value={`log runtime pair --token ${pairing.token}`} />
-            <CopyField value="log runtime connect" />
-          </div>
-          <p className="mt-2 text-xs">This page moves on by itself once your computer connects.</p>
+          <p className={row}>4. Run these two and leave it running</p>
+          <CopyField value={`log runtime pair --token ${pairing.token}`} />
+          <CopyField value="log runtime connect" />
+          <p className="mt-3"><Working>Waiting for your computer to connect</Working></p>
         </li>
       ) : null}
     </ol>
   )
 }
 
-function ConnectPicker({ onPick }: { onPick: (platform: Platform) => void }) {
-  const [all, setAll] = useState(false)
-  const shown = all ? PLATFORMS : PLATFORMS.filter((platform) => QUICK_PLATFORMS.includes(platform.service))
+export function PlatformTiles({ onPick, disabled = false, all = false }: { onPick: (platform: Platform) => void; disabled?: boolean; all?: boolean }) {
+  const [more, setMore] = useState(all)
+  const shown = more ? PLATFORMS : PLATFORMS.filter((platform) => QUICK_PLATFORMS.includes(platform.service))
   return (
     <div>
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
         {shown.map((platform) => (
-          <button key={platform.service} type="button" onClick={() => onPick(platform)} className="flex items-center gap-3 rounded-2xl bg-white px-4 py-3.5 text-left text-[15px] text-ink ring-1 ring-[#EEF1F4] transition-shadow duration-150 hover:ring-[#2A8CFF]">
-            <FontAwesomeIcon icon={platform.icon} className="size-[18px]" />
+          <button key={platform.service} type="button" disabled={disabled} onClick={() => onPick(platform)} aria-haspopup="dialog" aria-label={`Sign in to ${platform.label}`} className={brand.tile}>
+            <span className={brand.tileIcon}><FontAwesomeIcon icon={platform.icon} className="size-4" /></span>
             {platform.label}
           </button>
         ))}
       </div>
-      {all ? null : <button type="button" onClick={() => setAll(true)} className="mt-3 text-sm text-[#2B7FFF] hover:underline">More platforms</button>}
-      <p className="mt-3 text-xs text-neutral-500">Sign in once. Your login stays in your own workspace, never on this site.</p>
+      {more ? null : <button type="button" onClick={() => setMore(true)} className="mt-4"><Marked>More platforms</Marked></button>}
     </div>
   )
 }
 
-function FirstResult({ target, account, onDone }: { target: ConsoleTarget; account: LocalConnection; onDone?: () => void }) {
+function WaitingPanel({ target, account }: { target: ConsoleTarget; account: LocalConnection }) {
   const query = useQuery({
     queryKey: ['firstResult', target.kind === 'hosted' ? target.teamId : 'local', account.id],
     queryFn: () => readFirstResult(target, account),
@@ -182,44 +162,51 @@ function FirstResult({ target, account, onDone }: { target: ConsoleTarget; accou
     refetchOnWindowFocus: false,
     staleTime: 60_000,
   })
-  const platform = PLATFORMS.find((entry) => READ_TOOLS[account.platform]?.service === entry.service)
+  const platform = platformOf(account)
+  const people = query.data ? waitingPeople(query.data.raw) : []
   return (
-    <div className="rounded-2xl bg-white p-5 ring-1 ring-[#EEF1F4]">
-      <div className="flex items-center gap-3">
-        {platform ? <FontAwesomeIcon icon={platform.icon} className="size-4 text-ink" /> : null}
-        <p className="min-w-0 flex-1 truncate text-[15px] font-medium text-ink">{READ_TOOLS[account.platform]?.title ?? 'Your account'} · {account.name}</p>
-        <button type="button" onClick={() => query.refetch()} disabled={query.isFetching} aria-label="Read again" className="flex size-8 items-center justify-center rounded-lg text-neutral-500 hover:bg-[#F8F9FA] hover:text-ink disabled:opacity-50">
-          <FontAwesomeIcon icon={faRotateRight} className={cn('size-3.5', query.isFetching ? 'animate-spin' : '')} />
+    <section className={brand.panel}>
+      <div className="flex items-center gap-2.5 border-b border-[#EEF1F4] px-4 py-3.5 sm:px-5">
+        <span className={brand.tileIcon}>{platform ? <FontAwesomeIcon icon={platform.icon} className="size-4" /> : null}</span>
+        <b className="min-w-0 flex-1 truncate text-base font-bold">{platform?.label ?? account.platform} · {account.name}</b>
+        {query.data ? <span className="rounded-[10px] bg-[#EFF6FF] px-2.5 py-1 text-[13px] font-bold text-[#2B7FFF]">{people.length} waiting</span> : null}
+        <button type="button" onClick={() => query.refetch()} disabled={query.isFetching} aria-label="Read again" className="flex size-8 items-center justify-center rounded-[10px] text-[#8796A8] hover:bg-[#F8F9FA] hover:text-ink disabled:opacity-50">
+          <FontAwesomeIcon icon={faRotateRight} className={cn('size-3.5', query.isFetching ? 'animate-spin motion-reduce:animate-none' : '')} />
         </button>
       </div>
-      <div className="mt-4">
-        {query.isLoading ? <Working>Reading your account…</Working>
-          : query.isError ? <p className="text-sm text-neutral-500">{errorText(query.error)}</p>
-          : query.data && query.data.lines.length ? (
-            <ul className="divide-y divide-[#EEF1F4]">
-              {query.data.lines.map((line, index) => <li key={index} className="py-2.5 text-sm leading-6 text-ink">{line}</li>)}
-            </ul>
-          ) : <p className="text-sm text-neutral-500">Nothing waiting on you right now.</p>}
-      </div>
-      {onDone && query.data ? <Button variant="ink" shadow="hard" onClick={onDone} className="mt-5 h-10 rounded-xl px-4">That’s it. Show me how to use it</Button> : null}
-    </div>
+      {query.isLoading ? <div className="px-5 py-5"><Working>Reading {account.name}…</Working></div>
+        : query.isError ? <p className="px-5 py-5 text-base font-medium text-[#5B6B7E]">{errorText(query.error)}</p>
+        : people.length ? people.map((person, index) => (
+          <div key={`${person.who}-${index}`} className="flex items-start gap-3.5 border-b border-[#EEF1F4] px-4 py-4 last:border-0 sm:px-5">
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-[12px] text-base font-black text-white" style={{ background: AVATAR_COLORS[index % AVATAR_COLORS.length] }}>{person.who.replace(/^@/, '').slice(0, 1).toUpperCase()}</span>
+            <div className="min-w-0 flex-1">
+              <p><span className="font-bold">{person.who}</span><span className="ml-1.5 text-sm font-medium text-[#8796A8]">{person.when}</span></p>
+              {person.text ? <p className="mt-0.5 font-medium text-[#4A5B70]">{person.text}</p> : null}
+            </div>
+          </div>
+        ))
+        : <p className="px-5 py-5 text-base font-medium text-[#5B6B7E]">Nobody is waiting on you here.</p>}
+    </section>
   )
 }
 
 function UseIt() {
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <div className="rounded-2xl bg-white p-5 ring-1 ring-[#EEF1F4]">
-        <p className="flex items-center gap-2 text-[15px] font-medium text-ink"><FontAwesomeIcon icon={faMobileScreen} className="size-4" />On your phone</p>
-        <p className="mt-1.5 text-sm leading-6 text-neutral-500">In the Claude or ChatGPT app, add a connector with this link. Then just ask, like “who is waiting on a reply?”</p>
-        <div className="mt-3"><CopyField value={HOSTED_MCP_URL} label="Copy connector link" /></div>
+    <section className="mt-16">
+      <SectionHeading title={<>Use it <Marked>anywhere</Marked>.</>} />
+      <div className="grid gap-3.5 sm:grid-cols-2">
+        <div className={brand.frame}><div className={brand.inner}>
+          <h3 className="text-xl font-black tracking-[-0.4px]">On your phone</h3>
+          <p className="mt-1.5 font-medium leading-6 text-[#5B6B7E]">In the Claude or ChatGPT app, add a connector with this link. Then ask “who is waiting on me?”</p>
+          <CopyField value={HOSTED_MCP_URL} label="Copy connector link" />
+        </div></div>
+        <div className={brand.frame}><div className={brand.inner}>
+          <h3 className="text-xl font-black tracking-[-0.4px]">On your computer</h3>
+          <p className="mt-1.5 font-medium leading-6 text-[#5B6B7E]">In Claude Code, Codex or Cursor, send this once.</p>
+          <CopyField value={AGENT_SETUP} label="Copy setup message" />
+        </div></div>
       </div>
-      <div className="rounded-2xl bg-white p-5 ring-1 ring-[#EEF1F4]">
-        <p className="flex items-center gap-2 text-[15px] font-medium text-ink"><FontAwesomeIcon icon={faDesktop} className="size-4" />On your computer</p>
-        <p className="mt-1.5 text-sm leading-6 text-neutral-500">In Claude Code, Codex or Cursor, send this once. It signs your agent in.</p>
-        <div className="mt-3"><CopyField value={AGENT_SETUP} label="Copy setup message" /></div>
-      </div>
-    </div>
+    </section>
   )
 }
 
@@ -228,17 +215,15 @@ function LocalHome() {
   useErrorToast(query.isError, query.error, 'Could not read this machine.')
   const data = query.data
   return (
-    <ConsoleLayout title="This machine" subtitle="log runs here. Your agent talks to it directly.">
-      <div className="space-y-8">
-        <div className="rounded-2xl bg-[#F8F9FA] p-5 text-sm">
-          {data ? (
-            <dl className="divide-y divide-[#EEF1F4]">
-              {[['Accounts', String(data.accounts)], ['MCP', data.mcp.running ? 'Running' : 'Not running yet'], ['Last activity', data.lastEventAt ? new Date(data.lastEventAt).toLocaleString() : 'None yet']].map(([label, value]) => <div key={label} className="flex justify-between gap-3 py-2"><dt className="text-neutral-500">{label}</dt><dd className="text-ink">{value}</dd></div>)}
-            </dl>
-          ) : <Spinner className="min-h-0 py-4" label="Reading this machine" />}
-        </div>
-        <UseIt />
-      </div>
+    <ConsoleLayout eyebrow="Local" title={<>This <Scribble>machine</Scribble>.</>} subtitle="log runs here. Your agent talks to it directly.">
+      <div className={brand.frame}><div className={brand.inner}>
+        {data ? (
+          <dl>
+            {[['Accounts', String(data.accounts)], ['MCP', data.mcp.running ? 'Running' : 'Not running yet'], ['Last activity', data.lastEventAt ? new Date(data.lastEventAt).toLocaleString() : 'None yet']].map(([label, value]) => <div key={label} className="flex justify-between gap-3 border-b border-[#EEF1F4] py-3 font-medium last:border-0"><dt className="text-[#8796A8]">{label}</dt><dd className="font-bold">{value}</dd></div>)}
+          </dl>
+        ) : <Spinner className="min-h-0 py-4" label="Reading this machine" />}
+      </div></div>
+      <UseIt />
     </ConsoleLayout>
   )
 }
@@ -252,8 +237,10 @@ function HostedHome() {
   const workspaces = useWorkspaces(teamId)
   const billing = useBilling(teamId)
   const [where, setWhere] = useState<Where | null>(() => remembered(WHERE_KEY) as Where | null)
+  const [picked, setPicked] = useState<Where>('cloud')
+  const [plan, setPlan] = useState<PlanView['id'] | null>(null)
   const [seenNow, setSeen] = useState(false)
-  const [busy, setBusy] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
   const [signIn, setSignIn] = useState<Platform | null>(null)
   const starting = useRef(false)
 
@@ -266,7 +253,7 @@ function HostedHome() {
   const target: ConsoleTarget | null = ready && teamId ? { kind: 'hosted', teamId } : null
   const connections = useQuery({ queryKey: ['consoleConnections', teamId], queryFn: ({ signal }) => loadConnections(target!, signal), enabled: Boolean(target), retry: false, refetchInterval: (state) => (state.state.data?.accounts.length ? false : 5000) })
   const accounts = connections.data?.accounts ?? []
-  const firstAccount = accounts.find((account) => READ_TOOLS[account.platform]) ?? accounts[0] ?? null
+  const readable = accounts.filter((account) => READ_TOOLS[account.platform])
   const chosen: Where | null = hosted || active ? 'cloud' : ready && selected ? 'computer' : where
 
   useEffect(() => {
@@ -276,7 +263,7 @@ function HostedHome() {
     remember(WHERE_KEY, 'cloud')
     if (!sessionId) return
     api<BillingView>(`/teams/${teamId}/billing/confirm`, { method: 'POST', body: { sessionId } })
-      .then((view) => { queryClient.setQueryData(['controlBilling', teamId], view); toast.success('Payment received. Your plan is on.') })
+      .then((view) => { queryClient.setQueryData(['controlBilling', teamId], view); toast.success('Paid. Your cloud machine is starting.') })
       .catch((error) => toast.error(errorText(error)))
       .finally(() => setParams({}, { replace: true }))
   }, [params, teamId, queryClient, setParams])
@@ -300,15 +287,15 @@ function HostedHome() {
     remember(WHERE_KEY, next)
   }
 
-  async function checkout(plan: PlanView) {
-    if (!teamId) return
-    setBusy(plan.id)
+  async function checkout() {
+    if (!teamId || !plan) return
+    setBusy(true)
     try {
-      const answer = await api<{ url: string }>(`/teams/${teamId}/billing/checkout`, { method: 'POST', body: { plan: plan.id } })
+      const answer = await api<{ url: string }>(`/teams/${teamId}/billing/checkout`, { method: 'POST', body: { plan } })
       window.location.assign(answer.url)
     } catch (error) {
       toast.error(errorText(error))
-      setBusy(null)
+      setBusy(false)
     }
   }
 
@@ -317,91 +304,110 @@ function HostedHome() {
     setSeen(true)
   }
 
+  const dialog = signIn && target ? <PlatformSignInDialog platform={signIn} target={target} accounts={accounts} onClose={() => setSignIn(null)} onSignedIn={() => { setSignIn(null); void connections.refetch(); toast.success('Connected. Reading it now.') }} /> : null
+  const back = <button type="button" onClick={() => choose(null)} className={brand.white}>Back</button>
+  const total = 4
+
   if (workspaces.isLoading || billing.isLoading) return <ConsoleLayout title="" subtitle=""><Spinner className="py-24" label="Loading" /></ConsoleLayout>
 
-  const setupDone = ready && accounts.length > 0 && seen
-  if (setupDone && target) {
+  if (ready && accounts.length > 0 && seen && target) {
+    const names = [...new Set(readable.map((account) => platformOf(account)?.label ?? account.platform))]
     return (
-      <ConsoleLayout title="Home" subtitle={hosted ? `Running in the cloud${billing.data?.plan ? ` · ${planName(billing.data.plan)} plan` : ''}` : 'Running on your computer'}>
-        <div className="space-y-10">
-          <section>
-            <div className="mb-3 flex items-baseline justify-between">
-              <h2 className="text-[17px] font-medium tracking-[-0.3px] text-ink">Waiting on you</h2>
-              <Link to="/console/connections" className="text-sm text-[#2B7FFF] hover:underline">{accounts.length} {accounts.length === 1 ? 'account' : 'accounts'}</Link>
-            </div>
-            <div className="space-y-3">
-              {accounts.filter((account) => READ_TOOLS[account.platform]).slice(0, 3).map((account) => <FirstResult key={account.id} target={target} account={account} />)}
-              {accounts.some((account) => READ_TOOLS[account.platform]) ? null : <p className="rounded-2xl bg-[#F8F9FA] p-5 text-sm text-neutral-500">Your agent can read and reply on these accounts. Ask it from your phone or computer.</p>}
-            </div>
-          </section>
-          <section>
-            <h2 className="mb-3 text-[17px] font-medium tracking-[-0.3px] text-ink">Use it anywhere</h2>
-            <UseIt />
-          </section>
+      <ConsoleLayout
+        eyebrow={hosted ? `Running in the cloud${billing.data?.plan ? ` · ${planName(billing.data.plan)} plan` : ''}` : 'Running on your computer'}
+        title={<>Who’s <Scribble>waiting</Scribble> on you.</>}
+        subtitle={names.length ? <>log reads your {names.map((name, index) => <span key={name}>{index ? (index === names.length - 1 ? ' and ' : ', ') : ''}<Marked>{name}</Marked></span>)}. Answer them here, or ask your AI from your phone.</> : 'Ask your AI to read and reply on your accounts.'}
+      >
+        <div className="space-y-5">
+          {readable.slice(0, 4).map((account) => <WaitingPanel key={account.id} target={target} account={account} />)}
+          {readable.length ? null : <div className={brand.frame}><div className={cn(brand.inner, 'font-medium text-[#5B6B7E]')}>Your AI can use these accounts. <Link to="/console/connections"><Marked>See your accounts</Marked></Link></div></div>}
         </div>
-        {signIn ? <PlatformSignInDialog platform={signIn} target={target} accounts={accounts} onClose={() => setSignIn(null)} onSignedIn={() => { setSignIn(null); void connections.refetch() }} /> : null}
+        <UseIt />
+        {dialog}
       </ConsoleLayout>
     )
   }
 
-  const plans = billing.data?.plans ?? []
-  const steps: { title: string; summary?: string; state: StepState; body: ReactNode }[] = []
-  steps.push({
-    title: 'Choose where log runs',
-    summary: chosen === 'cloud' ? 'In the cloud' : chosen === 'computer' ? 'On your computer' : undefined,
-    state: chosen ? 'done' : 'current',
-    body: (
-      <div className="grid gap-3 sm:grid-cols-2">
-        <Choice title="In the cloud" lede="Always on, even with your computer off. Works from your phone." note={plans.length ? `From $${Math.min(...plans.map((plan) => plan.monthlyUsd))}/month` : 'Monthly plan'} onClick={() => choose('cloud')} />
-        <Choice title="On my computer" lede="Free. Runs while your computer is on. Needs a terminal." note="Free" onClick={() => choose('computer')} />
-      </div>
-    ),
-  })
-  if (chosen !== 'computer') {
-    steps.push({
-      title: 'Pick a plan',
-      summary: active ? `${planName(billing.data?.plan)} plan, paid` : undefined,
-      state: active ? 'done' : chosen === 'cloud' ? 'current' : 'next',
-      body: owner ? (
-        <div>
-          {billing.data?.available === false ? <p className="mb-3 text-sm text-neutral-500">Cloud plans open soon.</p> : null}
-          <PlanPicker plans={plans} busy={busy} onPick={checkout} />
-          <button type="button" onClick={() => choose(null)} className="mt-4 text-sm text-neutral-500 hover:text-ink">Back</button>
+  if (!chosen) {
+    const plans = billing.data?.plans ?? []
+    return (
+      <ConsoleLayout title="" subtitle="">
+        <Stepper step={1} total={total} />
+        <h1 className={HEADLINE}>Where should <Scribble>log</Scribble> run?</h1>
+        <p className={LEDE}>Pick one. You can switch later.</p>
+        <div className="mt-7 grid gap-3.5 sm:grid-cols-2">
+          <ChoiceCard on={picked === 'cloud'} onClick={() => setPicked('cloud')} title="In the cloud" lede="On all day, even with your laptop shut. Works from your phone." note={plans.length ? `From $${Math.min(...plans.map((entry) => entry.monthlyUsd))} a month` : 'Monthly plan'} />
+          <ChoiceCard on={picked === 'computer'} onClick={() => setPicked('computer')} title="On my computer" lede="Free. Runs while your computer is on. Needs a terminal." note="Free" />
         </div>
-      ) : <p className="text-sm text-neutral-500">Ask the team owner to pick a plan.</p>,
-    })
-    steps.push({
-      title: 'Start your cloud machine',
-      summary: ready ? 'Running' : undefined,
-      state: ready ? 'done' : active ? 'current' : 'next',
-      body: selected?.status === 'incompatible' ? <p className="text-sm text-neutral-500">It did not start. We have been told and will fix it.</p> : <Working>Starting it for you. This takes about 30 seconds.</Working>,
-    })
-  } else {
-    steps.push({
-      title: 'Connect your computer',
-      summary: ready ? 'Connected' : undefined,
-      state: ready ? 'done' : 'current',
-      body: teamId ? <div><ComputerSetup teamId={teamId} workspace={selected} /><button type="button" onClick={() => choose(null)} className="mt-5 text-sm text-neutral-500 hover:text-ink">Back</button></div> : null,
-    })
+        <div className="mt-7"><button type="button" onClick={() => choose(picked)} className={brand.blue}>Continue <FontAwesomeIcon icon={faArrowRight} className="size-4" /></button></div>
+      </ConsoleLayout>
+    )
   }
-  steps.push({
-    title: 'Connect an account',
-    summary: accounts.length ? `${accounts.length} connected` : undefined,
-    state: accounts.length ? 'done' : ready ? 'current' : 'next',
-    body: <ConnectPicker onPick={setSignIn} />,
-  })
-  steps.push({
-    title: 'See it work',
-    state: ready && accounts.length ? 'current' : 'next',
-    body: target && firstAccount ? <FirstResult target={target} account={firstAccount} onDone={finish} /> : null,
-  })
 
+  if (chosen === 'cloud' && !active) {
+    const plans = billing.data?.plans ?? []
+    return (
+      <ConsoleLayout title="" subtitle="">
+        <Stepper step={2} total={total} />
+        <h1 className={HEADLINE}>Pick a <Scribble>plan</Scribble>.</h1>
+        <p className={LEDE}>Every plan runs log in the cloud. Cancel any time.</p>
+        {owner ? <>
+          <div className="mt-7 grid gap-3.5 sm:grid-cols-3">
+            {plans.map((entry) => (
+              <button key={entry.id} type="button" aria-pressed={plan === entry.id} onClick={() => setPlan(entry.id)} className={cn('block w-full text-left transition-colors duration-150', plan === entry.id ? brand.frameOn : brand.frame)}>
+                <span className={cn(brand.inner, 'block')}>
+                  <span className="block text-xl font-black tracking-[-0.4px]">{entry.name}</span>
+                  <span className="mt-1 block font-medium text-[#5B6B7E]">Up to {entry.accounts} accounts</span>
+                  <span className="mt-3 block text-[34px] font-black tracking-[-1px]">${entry.monthlyUsd}<span className="text-[15px] font-medium tracking-normal text-[#8796A8]"> /month</span></span>
+                </span>
+              </button>
+            ))}
+          </div>
+          {billing.data?.available === false ? <p className="mt-4 font-medium text-[#5B6B7E]">Cloud plans open soon.</p> : null}
+          <div className="mt-7 flex flex-wrap gap-3"><button type="button" disabled={busy || !plan || billing.data?.available === false} onClick={checkout} className={brand.blue}>{busy ? 'Opening Stripe…' : plan ? <>Pay with Stripe <FontAwesomeIcon icon={faArrowRight} className="size-4" /></> : 'Pick a plan'}</button>{back}</div>
+        </> : <p className="mt-7 font-medium text-[#5B6B7E]">Ask your team owner to pick a plan.</p>}
+      </ConsoleLayout>
+    )
+  }
+
+  if (!ready) {
+    return (
+      <ConsoleLayout title="" subtitle="">
+        <Stepper step={2} total={total} />
+        {chosen === 'cloud' ? <>
+          <h1 className={HEADLINE}>Starting your <Scribble>machine</Scribble>.</h1>
+          <p className={LEDE}>{planName(billing.data?.plan)} plan, paid. This takes about a minute.</p>
+          <div className="mt-7">{selected?.status === 'incompatible' ? <p className="font-medium text-[#5B6B7E]">It didn’t start. We’ve been told and we’re on it.</p> : <Working>Starting it for you</Working>}</div>
+        </> : <>
+          <h1 className={HEADLINE}>Connect your <Scribble>computer</Scribble>.</h1>
+          <p className={cn(LEDE, 'mb-8')}>A few commands in a terminal. This page moves on when it connects.</p>
+          {teamId ? <ComputerSetup teamId={teamId} workspace={selected} /> : null}
+          <div className="mt-8">{back}</div>
+        </>}
+      </ConsoleLayout>
+    )
+  }
+
+  if (!accounts.length) {
+    return (
+      <ConsoleLayout title="" subtitle="">
+        <Stepper step={3} total={total} />
+        <h1 className={HEADLINE}>Connect an <Scribble>account</Scribble>.</h1>
+        <p className={LEDE}>Sign in once. Your login stays on your own machine, never on this site.</p>
+        <div className="mt-7"><PlatformTiles onPick={setSignIn} /></div>
+        {dialog}
+      </ConsoleLayout>
+    )
+  }
+
+  const first = readable[0] ?? accounts[0]
   return (
-    <ConsoleLayout title="Set up log" subtitle="A few steps, then your AI can read and reply on your accounts.">
-      <ol className="-mx-5 space-y-1 sm:-mx-6">
-        {steps.map((step, index) => <Step key={step.title} n={index + 1} title={step.title} summary={step.summary} state={step.state}>{step.body}</Step>)}
-      </ol>
-      {signIn && target ? <PlatformSignInDialog platform={signIn} target={target} accounts={accounts} onClose={() => setSignIn(null)} onSignedIn={() => { setSignIn(null); void connections.refetch() }} /> : null}
+    <ConsoleLayout title="" subtitle="">
+      <Stepper step={4} total={total} />
+      <h1 className={HEADLINE}>It <Scribble>works</Scribble>.</h1>
+      <p className={LEDE}>log just read <Marked>{first.name}</Marked>. This is who is waiting on you.</p>
+      <div className="mt-7">{READ_TOOLS[first.platform] && target ? <WaitingPanel target={target} account={first} /> : <div className={brand.frame}><div className={cn(brand.inner, 'font-medium text-[#5B6B7E]')}>{first.name} is connected.</div></div>}</div>
+      <div className="mt-7"><button type="button" onClick={finish} className={brand.blue}>Show me how to use it <FontAwesomeIcon icon={faArrowRight} className="size-4" /></button></div>
     </ConsoleLayout>
   )
 }

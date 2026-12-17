@@ -84,7 +84,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
-      <div aria-live="polite" aria-atomic="false" className="fixed bottom-3 right-3 z-[10002] flex flex-col gap-2">
+      <div aria-live="polite" aria-atomic="false" className="fixed bottom-20 right-3 z-[10002] flex flex-col gap-2 md:bottom-5 md:right-5">
         {toasts.map(toast => (
           <ToastItem key={toast.id} toast={toast} onDismiss={dismiss} />
         ))}
@@ -94,50 +94,25 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 }
 
 function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: (id: string) => void }) {
-  const clip = useSquircleClip<HTMLDivElement>(14);
-  const border = useSquircleBorder<HTMLDivElement>(14);
+  const clip = useSquircleClip<HTMLDivElement>(20);
+  const border = useSquircleBorder<HTMLDivElement>(20);
   const ref = useComposedRef(clip.ref, border.ref);
-
-  const bgColors = {
-    success: 'bg-emerald-50',
-    error: 'bg-rose-50',
-    info: 'bg-blue-50',
-    warning: 'bg-amber-50',
-  };
-
-  const borderColors = {
-    success: '#a7f3d0',
-    error: '#fecdd3',
-    info: '#bfdbfe',
-    warning: '#fde68a',
-  };
-
-  const textColors = {
-    success: 'text-emerald-800',
-    error: 'text-rose-800',
-    info: 'text-blue-800',
-    warning: 'text-amber-800',
-  };
+  const bad = toast.type === 'error' || toast.type === 'warning';
 
   return (
-    <div ref={ref} style={clip.style} className={`relative w-72 ${bgColors[toast.type]} p-3 shadow-lg animate-in slide-in-from-right`}>
-      <div className="flex items-start justify-between">
-        <div className="flex-1">
-          <p className={`text-sm font-medium ${textColors[toast.type]}`}>{toast.title}</p>
-          {toast.message && (
-            <p className={`text-sm mt-1 ${textColors[toast.type]} opacity-80`}>{toast.message}</p>
-          )}
-        </div>
-        <button
-          onClick={() => onDismiss(toast.id)}
-          className="ml-2 text-current opacity-50 hover:opacity-100"
-        >
-          <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-          </svg>
-        </button>
+    <div ref={ref} style={clip.style} className="relative flex w-[22rem] max-w-[calc(100vw-1.5rem)] items-start gap-3 bg-white p-3.5 pr-3 font-sans text-ink shadow-[0_12px_30px_rgba(13,42,76,0.12)] animate-in slide-in-from-right">
+      <img src="/logo.svg" alt="" className={`size-8 shrink-0 rounded-[10px] ${bad ? 'opacity-90 saturate-0' : ''}`} />
+      <div className="min-w-0 flex-1">
+        <p className="text-[15px] font-bold leading-5">log<span className="ml-1.5 text-[13px] font-medium text-[#8796A8]">now</span></p>
+        <p className="mt-0.5 text-[15px] font-medium leading-5 text-[#4A5B70]">{toast.title}</p>
+        {toast.message && <p className="mt-0.5 text-sm font-medium text-[#8796A8]">{toast.message}</p>}
       </div>
-      <SquircleBorder border={border.state} stroke={borderColors[toast.type]} strokeWidth={2} transitionStroke={false} />
+      <button type="button" aria-label="Dismiss" onClick={() => onDismiss(toast.id)} className="shrink-0 p-1 text-[#8796A8] hover:text-ink">
+        <svg className="size-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
+        </svg>
+      </button>
+      <SquircleBorder border={border.state} stroke={bad ? '#F7C9C9' : '#CFE3FB'} strokeWidth={3} transitionStroke={false} />
     </div>
   );
 }

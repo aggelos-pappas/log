@@ -69,6 +69,14 @@
 }
 
 @font-face {
+  font-family: 'Satoshi';
+  src: url('/fonts/satoshi-webfont/Satoshi-Black.woff') format('woff');
+  font-weight: 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
   font-family: 'Geist';
   src: url('/fonts/geist-latin-wght-normal.woff2') format('woff2');
   font-weight: 100 900;

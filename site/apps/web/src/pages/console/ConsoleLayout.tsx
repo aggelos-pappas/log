@@ -92,13 +92,13 @@ export function AccountMenu() {
       navigate('/sign-in', { replace: true })
     }
   }
-  const item = 'block w-full rounded-lg px-3 py-2 text-left text-sm text-ink hover:bg-[#F8F9FA]'
+  const item = 'block w-full rounded-[10px] px-3 py-2 text-left text-[15px] font-bold text-ink hover:bg-[#F8F9FA]'
   return <>
-    <button ref={refs.setReference} type="button" {...getReferenceProps()} aria-label="Account" className="flex size-9 items-center justify-center rounded-full bg-[#EFF6FF] text-xs font-medium text-[#2B7FFF] transition-colors hover:bg-[#E0EDFE]">
+    <button ref={refs.setReference} type="button" {...getReferenceProps()} aria-label="Account" className="flex size-9 items-center justify-center rounded-[12px] bg-[#EFF6FF] text-sm font-bold text-[#2B7FFF] transition-colors hover:bg-[#E0EDFE]">
       {email.slice(0, 1).toUpperCase() || 'L'}
     </button>
     {open ? <FloatingPortal><FloatingFocusManager context={context} modal={false}>
-      <div ref={refs.setFloating} style={floatingStyles} {...getFloatingProps()} className="z-[60] w-64 rounded-2xl border border-[#EEF1F4] bg-white p-1.5 shadow-[0_12px_32px_rgba(13,42,76,0.12)]">
+      <div ref={refs.setFloating} style={floatingStyles} {...getFloatingProps()} className="z-[60] w-64 rounded-[20px] border-[3px] border-[#CFE3FB] bg-white p-1.5 font-sans shadow-[0_12px_32px_rgba(13,42,76,0.12)]">
         <p className="truncate px-3 pb-1 pt-2 text-xs text-neutral-500">{email}</p>
         {teams.length > 1 ? <>
           <div className="my-1 h-px bg-[#EEF1F4]" />
@@ -122,13 +122,22 @@ export function LocalChip() {
   )
 }
 
-export function PageHero({ title, lede, children }: { title: string; lede: string; children?: ReactNode }) {
+export function Scribble({ children }: { children: ReactNode }) {
+  return <span className="font-['Cabin_Sketch',cursive] font-bold tracking-normal text-[#2A8CFF] [paint-order:stroke_fill] [-webkit-text-stroke:1px_#0D2A4C]">{children}</span>
+}
+
+export function Marked({ children }: { children: ReactNode }) {
+  return <span className="font-bold text-[#2A8CFF] underline decoration-dashed decoration-2 underline-offset-4">{children}</span>
+}
+
+export function PageHero({ title, lede, eyebrow, children }: { title: ReactNode; lede: ReactNode; eyebrow?: ReactNode; children?: ReactNode }) {
   return (
     <header className="mb-8">
+      {eyebrow ? <p className="text-[15px] font-bold text-ink/40">{eyebrow}</p> : null}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="text-[28px] font-medium leading-tight tracking-[-0.8px] text-ink sm:text-[32px]">{title}</h1>
-          {lede ? <p className="mt-2 max-w-xl text-[15px] leading-6 text-neutral-500">{lede}</p> : null}
+          <h1 className="mt-1.5 text-[38px] font-black leading-[1.04] tracking-[-1.2px] text-ink sm:text-[52px] sm:tracking-[-1.6px]">{title}</h1>
+          {lede ? <p className="mt-3 max-w-xl text-[17px] font-medium leading-7 text-[#5B6B7E] sm:text-[19px]">{lede}</p> : null}
         </div>
         {children}
       </div>
@@ -136,16 +145,29 @@ export function PageHero({ title, lede, children }: { title: string; lede: strin
   )
 }
 
-export function SectionHeading({ title, count, quiet = false }: { title: string; count?: number; quiet?: boolean }) {
+export function SectionHeading({ title, count, quiet = false }: { title: ReactNode; count?: number; quiet?: boolean }) {
   return (
-    <div className={cn('mb-3 flex items-baseline gap-2', quiet ? 'mt-8' : '')}>
-      <h2 className="text-[15px] font-medium tracking-[-0.2px] text-ink">{title}</h2>
-      {count === undefined ? null : <span className="text-xs text-neutral-500">{count}</span>}
+    <div className={cn('mb-4 flex items-baseline gap-2', quiet ? 'mt-8' : '')}>
+      <h2 className={cn('font-black tracking-[-0.8px] text-ink', quiet ? 'text-xl' : 'text-[28px] sm:text-[34px]')}>{title}</h2>
+      {count === undefined ? null : <span className="text-[15px] font-bold text-ink/40">{count}</span>}
     </div>
   )
 }
 
-export function ConsoleLayout({ title, subtitle, children, wide = false }: { title: string; subtitle: string; children: ReactNode; wide?: boolean }) {
+export const brand = {
+  panel: 'overflow-hidden rounded-[24px] border-[3px] border-[#CFE3FB] bg-white',
+  frame: 'rounded-[24px] bg-[#F8F9FA] p-2',
+  frameOn: 'rounded-[24px] bg-[#2A8CFF] p-2',
+  inner: 'h-full rounded-[18px] bg-white p-5',
+  tile: 'flex items-center gap-3 rounded-[16px] bg-[#F8F9FA] px-4 py-3.5 text-left text-base font-bold text-ink transition-colors duration-150 hover:bg-[#EEF1F4] disabled:opacity-50',
+  tileIcon: 'flex size-8 shrink-0 items-center justify-center rounded-[10px] bg-white text-ink shadow-[0_1px_2px_rgba(13,42,76,0.12)]',
+  blue: 'inline-flex h-12 items-center justify-center gap-2 rounded-[12px] bg-[#2A8CFF] px-5 text-base font-bold text-white shadow-[inset_0_1px_0_#5da8ff,inset_0_-2px_0_#117eff,0_0_3px_rgba(0,0,0,0.2)] transition-transform active:translate-y-[2px] disabled:opacity-50',
+  ink: 'inline-flex h-10 items-center justify-center gap-2 rounded-[12px] bg-ink px-4 text-sm font-bold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.25),inset_0_-2px_0_rgba(0,0,0,0.6),0_0_3px_rgba(0,0,0,0.2)] transition-transform active:translate-y-[2px] disabled:opacity-50',
+  white: 'inline-flex h-10 items-center justify-center gap-2 rounded-[12px] bg-white px-4 text-sm font-bold text-ink shadow-[inset_0_-2px_0_rgba(13,42,76,0.15),0_0_3px_rgba(0,0,0,0.2)] transition-transform active:translate-y-[2px] disabled:opacity-50',
+  muted: 'text-[#5B6B7E] font-medium',
+}
+
+export function ConsoleLayout({ title, subtitle, eyebrow, children, wide = false }: { title: ReactNode; subtitle: ReactNode; eyebrow?: ReactNode; children: ReactNode; wide?: boolean }) {
   const { pathname, search } = useLocation()
   const active = useMemo(() => TABS.find((item) => item.match.some((path) => pathname.startsWith(path)))?.to ?? '', [pathname])
   const { session, team } = useSelectedTeam()
@@ -163,31 +185,32 @@ export function ConsoleLayout({ title, subtitle, children, wide = false }: { tit
     if (!team) return <Navigate to="/teams" replace />
   }
 
+  const pill = 'flex items-center gap-1.5 rounded-[16px] bg-[#F8F9FA] p-1.5 shadow-[0_2px_14px_rgba(13,42,76,0.08)]'
   return (
-    <div className="relative z-10 min-h-screen bg-white font-['Geist',system-ui,sans-serif] text-ink">
-      <header className="sticky top-0 z-50 border-b border-[#EEF1F4] bg-white/90 backdrop-blur">
-        <div className="mx-auto flex h-16 max-w-5xl items-center gap-4 px-4 sm:px-6">
-          <Link to="/console/start" className="flex min-w-0 items-center gap-2.5" aria-label="log home">
-            <img src="/logo.svg" alt="" className="size-8 rounded-[9px]" />
-            <span className="truncate text-[15px] font-medium tracking-[-0.3px]">{localConsole ? 'This machine' : team?.name ?? 'log'}</span>
+    <div className="relative z-10 min-h-screen bg-white font-sans text-ink antialiased">
+      <header className="sticky top-0 z-50 bg-gradient-to-b from-white via-white/90 to-white/0">
+        <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3.5 sm:px-5">
+          <Link to="/console/start" className={pill} aria-label="log home">
+            <img src="/logo.svg" alt="" className="size-9 rounded-[11px]" />
+            <span className="max-w-[10rem] truncate pl-1 pr-2.5 text-base font-bold">{localConsole ? 'This machine' : team?.name ?? 'log'}</span>
           </Link>
-          <nav aria-label="Console" className="mx-auto hidden items-center gap-1 rounded-full bg-[#F8F9FA] p-1 md:flex">
+          <nav aria-label="Console" className={cn(pill, 'mx-auto hidden md:flex')}>
             {TABS.map((item) => (
-              <NavLink key={item.to} to={item.to} aria-current={active === item.to ? 'page' : undefined} className={cn('rounded-full px-4 py-1.5 text-sm transition-colors duration-150', active === item.to ? 'bg-white text-ink shadow-[0_1px_2px_rgba(13,42,76,0.10)]' : 'text-neutral-500 hover:text-ink')}>
+              <NavLink key={item.to} to={item.to} aria-current={active === item.to ? 'page' : undefined} className={cn('rounded-[12px] px-4 py-2 text-[15px] font-bold transition-colors duration-150', active === item.to ? 'bg-[#2A8CFF] text-white shadow-[inset_0_1px_0_#5da8ff,inset_0_-2px_0_#117eff,0_0_3px_rgba(0,0,0,0.2)]' : 'text-[#4A5B70] hover:text-ink')}>
                 {item.title}
               </NavLink>
             ))}
           </nav>
-          <div className="ml-auto md:ml-0">{localConsole ? null : <AccountMenu />}</div>
+          <div className={cn(pill, 'ml-auto md:ml-0')}>{localConsole ? <span className="px-2 text-sm font-bold text-ink/40">Local</span> : <AccountMenu />}</div>
         </div>
       </header>
-      <main className={cn('mx-auto w-full px-4 pb-28 pt-8 sm:px-6 sm:pt-12 md:pb-16', wide ? 'max-w-5xl' : 'max-w-3xl')}>
-        {title ? <PageHero title={title} lede={subtitle} /> : null}
+      <main className={cn('mx-auto w-full px-4 pb-32 pt-6 sm:px-5 sm:pt-10 md:pb-20', wide ? 'max-w-5xl' : 'max-w-[880px]')}>
+        {title ? <PageHero title={title} lede={subtitle} eyebrow={eyebrow} /> : null}
         {children}
       </main>
       <nav aria-label="Console sections" style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }} className="fixed inset-x-0 bottom-0 z-50 grid border-t border-[#EEF1F4] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
         {TABS.map((item) => (
-          <NavLink key={item.to} to={item.to} aria-current={active === item.to ? 'page' : undefined} className={cn('flex flex-col items-center gap-1 py-2.5 text-[11px]', active === item.to ? 'text-[#2A8CFF]' : 'text-neutral-500')}>
+          <NavLink key={item.to} to={item.to} aria-current={active === item.to ? 'page' : undefined} className={cn('flex flex-col items-center gap-1 py-2.5 text-xs font-bold', active === item.to ? 'text-[#2A8CFF]' : 'text-[#8796A8]')}>
             <FontAwesomeIcon icon={item.icon} className="size-[18px]" />
             {item.title}
           </NavLink>

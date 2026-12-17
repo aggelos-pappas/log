@@ -11,3 +11,14 @@ describe('the first result a new account shows', () => {
     expect(textLines({ content: [{ type: 'text', text: '@sam · yesterday · see you then' }] })).toEqual(['@sam · yesterday · see you then'])
   })
 })
+
+describe('who is waiting, read from the answer', () => {
+  it('turns each numbered person and what they said into a row', async () => {
+    const { waitingPeople } = await import('../firstResult')
+    const now = Date.parse('2026-12-17T12:00:00Z')
+    const answer = { stdout: 'log twitter dms: @abelqxr, 2 conversations waiting on a reply:\n  1. @andre · 2026-12-17T10:00:00Z · unread, waiting on you\n     them: want to start today?\n     conversation 1-2\n  2. @matthewsoldit · 2026-10-25T11:30:14.845000Z · unread, waiting on you\n     them: test dm from log cli\n  governor: 7/500 requests' }
+    const people = waitingPeople(answer, now)
+    expect(people.map((person) => [person.who, person.text])).toEqual([['@andre', 'want to start today?'], ['@matthewsoldit', 'test dm from log cli']])
+    expect(people[0].when).toBe('2h')
+  })
+})
