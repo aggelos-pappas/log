@@ -166,6 +166,7 @@ Newest first. `log update` moves you to the newest one ([how updates work](docs/
 <!-- releases:start: written by `bun run docs:releases` from CHANGELOG.md and src/models/manifest, not edited by hand -->
 | Version | Date | What's in it | Models |
 | --- | --- | --- | --- |
+| [0.8.0](https://github.com/matthewdonsemail-lab/log/compare/v0.7.0...v0.8.0) | 2026-12-17 | link a computer with one command and one click | same as 0.7.0 |
 | [0.7.0](https://github.com/matthewdonsemail-lab/log/compare/v0.6.0...v0.7.0) | 2026-12-17 | a simple guided setup and a three-tab console (+36 more) | same as 0.6.0 |
 | [0.6.0](https://github.com/matthewdonsemail-lab/log/compare/v0.5.0...v0.6.0) | 2026-12-12 | add Antigravity harness, MCP Apps entrypoints, /antigravity page, and rename memoryMap to logMap (+284 more) | added: Qwen3.5-0.8B-GGUF@1c0b529, llama.cpp@b12909 |
 | [0.5.0](https://github.com/matthewdonsemail-lab/log/compare/v0.4.0...v0.5.0) | 2026-11-26 | the relationship state machine as a Hermes GenUI block, its states explaining each point (+44 more) | added: gliner2.5-small-v1@b5d42bf |
