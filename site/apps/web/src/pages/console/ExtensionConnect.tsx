@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faCheck, faDesktop, faDownload } from '@fortawesome/free-solid-svg-icons'
 import { cn, toast } from '@listeningkit/ui'
@@ -28,6 +28,32 @@ export function handedSessions(data: unknown): HandedSession[] {
 }
 
 export const EXTENSION_ZIP = '/extension/logConnect.zip'
+
+export function useBrowserSessions() {
+  const [present, setPresent] = useState(() => typeof document !== 'undefined' && document.documentElement.dataset.logExtension === '1')
+  const [sessions, setSessions] = useState<HandedSession[] | null>(null)
+  const [asking, setAsking] = useState(false)
+  useEffect(() => {
+    const listen = (event: MessageEvent) => {
+      if (event.source !== window || event.origin !== window.location.origin) return
+      const data = event.data as Record<string, unknown> | null
+      if (!data || data.source !== 'logConnectExtension') return
+      setPresent(true)
+      if (data.type === 'ready') return
+      setAsking(false)
+      setSessions(handedSessions(data))
+    }
+    window.addEventListener('message', listen)
+    return () => window.removeEventListener('message', listen)
+  }, [])
+  const gather = useCallback(() => {
+    setAsking(true)
+    window.postMessage({ source: 'logConsole', type: 'gather' }, window.location.origin)
+    window.setTimeout(() => setAsking(false), 15000)
+  }, [])
+  useEffect(() => { if (present && sessions === null && !asking) gather() }, [present, sessions, asking, gather])
+  return { present, sessions, asking, gather }
+}
 
 function extensionPresent(): boolean {
   return typeof document !== 'undefined' && document.documentElement.dataset.logExtension === '1'
