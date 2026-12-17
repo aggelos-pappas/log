@@ -2,6 +2,59 @@
 
 Every release, newest first. release-please writes each new section from the commits; `bun run docs:releases` adds its `Models:` line from `src/models/manifest` and rebuilds the Releases table in the README.
 
+## [0.7.0](https://github.com/matthewdonsemail-lab/log/compare/v0.6.0...v0.7.0) (2026-12-17)
+
+Models: patronus-studio/wolf-defender-prompt-injection-small@2484cc9a13550aa4f2c29b577ff3ef331dc6ba07, Xenova/all-MiniLM-L6-v2@751bff37182d3f1213fa05d7196b954e230abad9, SamLowe/roberta-base-go_emotions-onnx@90ee0c1c4796d370e68968687b8ba51fc11224f4, onnx-community/LFM2.5-VL-450M-ONNX@24e63007ff1aaafbde27c89eb01a0513f4f61482, myuri@5.0.0, fastino/gliner2.5-small-v1@b5d42bf7dc7d01c40304ae4ed43c2f13c325a75b, ggml-org/Qwen3.5-0.8B-GGUF@1c0b5292de5ccd62235595d1557c0d70d46c3d9d, ggml-org/llama.cpp@b12909
+
+
+### Features
+
+* a simple guided setup and a three-tab console ([#572](https://github.com/matthewdonsemail-lab/log/issues/572)) ([2064181](https://github.com/matthewdonsemail-lab/log/commit/20641811e49c4629a47f2b435b607176783a2c25))
+* **cards:** a mini profile pops up when you hover a liker's name ([ac97b3d](https://github.com/matthewdonsemail-lab/log/commit/ac97b3d61df7722f15afd282fe0572378d7f4854))
+* **cards:** hover any person shows a glass mini profile, with underline and platform badge ([8dba95d](https://github.com/matthewdonsemail-lab/log/commit/8dba95d1fb73643c259bdf1ff13c56c44232aa80))
+* **cards:** links in cards become OpenGraph previews, styled like the embed ([f8a3c9c](https://github.com/matthewdonsemail-lab/log/commit/f8a3c9c7188c4ab01b3c821c47ddcd5a7fc43a21))
+* **cards:** the hover profile is a liquid-glass panel that morphs in, and aggregates show the people list ([adaef32](https://github.com/matthewdonsemail-lab/log/commit/adaef3256d8942e9cb04695c5aedfa144405a86b))
+* **gmail:** add Gmail as a platform, with sign-in, email tools and cards ([7330802](https://github.com/matthewdonsemail-lab/log/commit/733080253518ae5ac28b9a9cb72a03c6d2831350))
+* hosted workspaces, a paid team's log on its own Fly machine ([dea5316](https://github.com/matthewdonsemail-lab/log/commit/dea53164f17c6ef80514df033fa588e0de0486e6))
+* **map:** the map app, X message requests and encrypted messages, Discord server icons ([07e9bcd](https://github.com/matthewdonsemail-lab/log/commit/07e9bcdd5cdc50c3af97c3a3ba04a14576afec43))
+* setup in three steps, and the computer's accounts connect themselves ([#579](https://github.com/matthewdonsemail-lab/log/issues/579)) ([3e418d2](https://github.com/matthewdonsemail-lab/log/commit/3e418d2c50f8f5a4025cc1b04655f2e7b8bb0d3c))
+* the console in the listeningkit.com style ([#575](https://github.com/matthewdonsemail-lab/log/issues/575)) ([5880b20](https://github.com/matthewdonsemail-lab/log/commit/5880b206fd5a23664050812f3d5bbfe55d087e8b))
+* the installer draws the log logo and Windows gets a spinner ([#583](https://github.com/matthewdonsemail-lab/log/issues/583)) ([4882c3c](https://github.com/matthewdonsemail-lab/log/commit/4882c3c573933af7a01a662b27c1662091e6fff9))
+
+
+### Bug Fixes
+
+* an unfinished computer workspace no longer locks the setup choice ([#573](https://github.com/matthewdonsemail-lab/log/issues/573)) ([723c555](https://github.com/matthewdonsemail-lab/log/commit/723c555455a51841b22f23639c0774466f15f160))
+* **auth:** restore production Clerk and route session requests through Cloudflare Pages ([60f5f73](https://github.com/matthewdonsemail-lab/log/commit/60f5f73fbd122986e9ca81714770351cdf8d23b6))
+* **cards:** the hover mini profile shows at the cursor, on names and pictures ([e2b5eec](https://github.com/matthewdonsemail-lab/log/commit/e2b5eec65f5da00d21c7b23e0349f546e8c6b791))
+* **cards:** the hover panel sits above the cards and its avatars render ([1f08d6d](https://github.com/matthewdonsemail-lab/log/commit/1f08d6db8f71034c77bd27c1e86e8c8159dfaf0a))
+* **cards:** the panel content is clipped to the glass as it morphs ([0264a3f](https://github.com/matthewdonsemail-lab/log/commit/0264a3f8f3578eac88a886841aa401cbb769a5c3))
+* **cards:** the panel content renders at its own size, no zoom or repeat ([4d2c199](https://github.com/matthewdonsemail-lab/log/commit/4d2c1990e3597707aad9221156e1b99582a26e0f))
+* **cards:** the panel measures at its own width, not max-content ([561bf00](https://github.com/matthewdonsemail-lab/log/commit/561bf00c7c37ed2eb2b39de253704f86550215f3))
+* **cards:** the panel platform badge sits in the photo corner, not over it ([a826774](https://github.com/matthewdonsemail-lab/log/commit/a826774a1f05d82bd54a9e9e16dd0d3bbcd59add))
+* first Google or GitHub sign-in no longer hangs on Finishing sign-in ([#571](https://github.com/matthewdonsemail-lab/log/issues/571)) ([d010424](https://github.com/matthewdonsemail-lab/log/commit/d0104241f112d9e231cc9fcc63994fe468fdbb3f))
+* **gmail:** YouTube keeps its own sign-in state, and a wrong thread id gets a clear refusal ([90efe55](https://github.com/matthewdonsemail-lab/log/commit/90efe559141d18bdd7bb959c37cfee0f809ba749))
+* **hosted:** unpaid machines always stop, one per team, no secrets in the image ([43037f9](https://github.com/matthewdonsemail-lab/log/commit/43037f9f07b52f39315dd150f8a0f0b1e38fdb4a))
+* **map:** force the html-in-canvas polyfill so cards render on browsers without the WebGPU element-copy API ([655585e](https://github.com/matthewdonsemail-lab/log/commit/655585edb680356d27be75cf8826038bc90a765f))
+* **map:** the context list is in time order, not ranked by kind ([3b471c0](https://github.com/matthewdonsemail-lab/log/commit/3b471c0ef6830eb0be2d526d6af54f0e2a964c81))
+* **map:** the hover light is a card-wide gradient, not a circle that follows the cursor ([9d6a127](https://github.com/matthewdonsemail-lab/log/commit/9d6a127dff2e445342465a0d5a69eeeec3d31834))
+* **map:** the light ring matches the card's squircle corners and press scale ([b01637f](https://github.com/matthewdonsemail-lab/log/commit/b01637f08a6cc2f22e470ae3f189fd4ed4ccb061))
+* **map:** the map has Gmail's card, so it opens once Gmail is in ([4cbbbb0](https://github.com/matthewdonsemail-lab/log/commit/4cbbbb07ea8c5c6e95492665b87e8713f800e828))
+* **reads:** a Discord send names the chat even when addressed by its id ([6ea5060](https://github.com/matthewdonsemail-lab/log/commit/6ea506060ffce1510bdbb1da3c2b62d0f0782e97))
+* **reads:** chat reads show names, not ids: the chat, tags and who a reply answers ([7299bc9](https://github.com/matthewdonsemail-lab/log/commit/7299bc946e566890ac468653a8e629a32f6a1385))
+* **reads:** the two Discord read tests expect the named reply, and the live watch line names who a reply answers ([c5ba227](https://github.com/matthewdonsemail-lab/log/commit/c5ba227056b38ea0237853c6753ae019177f3eb5))
+* **report:** a report draws without the map kit, and the card check passes again ([b37dc98](https://github.com/matthewdonsemail-lab/log/commit/b37dc98941afe242055b61c26414d6524bbd6c3e))
+* sign-in offers passwords only where they work and shows errors inside the box ([#576](https://github.com/matthewdonsemail-lab/log/issues/576)) ([4ec0d32](https://github.com/matthewdonsemail-lab/log/commit/4ec0d32165e0d40d0c0129e7f45eb182e70d4c38))
+* Telegram stops dropping, pushes show the message, main's tests pass ([#558](https://github.com/matthewdonsemail-lab/log/issues/558)) ([5fa3f47](https://github.com/matthewdonsemail-lab/log/commit/5fa3f4755761399b41e8b0d04773bd830fe3c340))
+* **telegram:** Telegram messages reach the owner ([323ec44](https://github.com/matthewdonsemail-lab/log/commit/323ec44939fddbe5ff7aa0dabd7a24e4e48e1cf7))
+* **tests:** a tool that stalls once under load gets a second run before it counts as hung ([38f8edc](https://github.com/matthewdonsemail-lab/log/commit/38f8edcc86bea7bbbbd002e28a352e2510836d0c))
+* the extension description drops the platform list ([#581](https://github.com/matthewdonsemail-lab/log/issues/581)) ([f9cbc09](https://github.com/matthewdonsemail-lab/log/commit/f9cbc094ed4960867b01323a41544664b65cbbec))
+
+
+### Performance Improvements
+
+* **map:** the glass only redraws at full rate when something changes ([f5209e6](https://github.com/matthewdonsemail-lab/log/commit/f5209e6a44e44fedfe1e2c469f25e1f454924503))
+
 ## [0.6.0](https://github.com/matthewdonsemail-lab/log/compare/v0.5.0...v0.6.0) (2026-12-12)
 
 Models: patronus-studio/wolf-defender-prompt-injection-small@2484cc9a13550aa4f2c29b577ff3ef331dc6ba07, Xenova/all-MiniLM-L6-v2@751bff37182d3f1213fa05d7196b954e230abad9, SamLowe/roberta-base-go_emotions-onnx@90ee0c1c4796d370e68968687b8ba51fc11224f4, onnx-community/LFM2.5-VL-450M-ONNX@24e63007ff1aaafbde27c89eb01a0513f4f61482, myuri@5.0.0, fastino/gliner2.5-small-v1@b5d42bf7dc7d01c40304ae4ed43c2f13c325a75b, ggml-org/Qwen3.5-0.8B-GGUF@1c0b5292de5ccd62235595d1557c0d70d46c3d9d, ggml-org/llama.cpp@b12909
