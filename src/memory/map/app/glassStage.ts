@@ -32,10 +32,16 @@ async function startWebGpu(canvas: HTMLCanvasElement, glassScene: Scene, frame: 
   contentSource.setDevice(glassRenderer.device, glassRenderer.format);
 
   const size = new THREE.Vector2();
+  let sinceChange = 0;
+  let ticks = 0;
+  const markDirty = () => { sinceChange = 0; };
+  const unsubscribe = glassScene._subscribe(markDirty);
+  canvas.addEventListener("paint", markDirty);
   const resize = () => {
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
     camera.aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
     camera.updateProjectionMatrix();
+    markDirty();
     resized();
   };
   const observer = new ResizeObserver(resize);
@@ -43,6 +49,9 @@ async function startWebGpu(canvas: HTMLCanvasElement, glassScene: Scene, frame: 
   resize();
   renderer.setAnimationLoop(() => {
     frame();
+    sinceChange += 1;
+    ticks += 1;
+    if (sinceChange > 45 && ticks % 15 !== 0) return;
     renderer.getDrawingBufferSize(size);
     backdrop.setSize(size.x, size.y);
     renderer.setRenderTarget(backdrop);
@@ -54,6 +63,8 @@ async function startWebGpu(canvas: HTMLCanvasElement, glassScene: Scene, frame: 
   return () => {
     renderer.setAnimationLoop(null);
     observer.disconnect();
+    unsubscribe();
+    canvas.removeEventListener("paint", markDirty);
     glassRenderer.destroy();
     contentSource.destroy();
     stopSkipping();
@@ -72,10 +83,16 @@ async function startWebGl(canvas: HTMLCanvasElement, glassScene: Scene, frame: (
   const backdrop = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, colorSpace: THREE.SRGBColorSpace });
   const glassRenderer = new WebglGlassRenderer(renderer, glassScene);
   const size = new THREE.Vector2();
+  let sinceChange = 0;
+  let ticks = 0;
+  const markDirty = () => { sinceChange = 0; };
+  const unsubscribe = glassScene._subscribe(markDirty);
+  canvas.addEventListener("paint", markDirty);
   const resize = () => {
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
     camera.aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
     camera.updateProjectionMatrix();
+    markDirty();
     resized();
   };
   const observer = new ResizeObserver(resize);
@@ -83,6 +100,9 @@ async function startWebGl(canvas: HTMLCanvasElement, glassScene: Scene, frame: (
   resize();
   renderer.setAnimationLoop(() => {
     frame();
+    sinceChange += 1;
+    ticks += 1;
+    if (sinceChange > 45 && ticks % 15 !== 0) return;
     renderer.getDrawingBufferSize(size);
     backdrop.setSize(size.x, size.y);
     renderer.setRenderTarget(backdrop);
@@ -92,6 +112,8 @@ async function startWebGl(canvas: HTMLCanvasElement, glassScene: Scene, frame: (
   return () => {
     renderer.setAnimationLoop(null);
     observer.disconnect();
+    unsubscribe();
+    canvas.removeEventListener("paint", markDirty);
     glassRenderer.dispose();
     backdrop.dispose();
     renderer.dispose();
