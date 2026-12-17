@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "ListeningKit Connect",
   "version": "0.2.0",
-  "description": "Use the accounts you're already signed in to (X, LinkedIn, Instagram, Reddit and more) in Log by ListeningKit.",
+  "description": "Connect the social accounts you're already signed in to with Log by ListeningKit, in one click.",
   "action": {
     "default_title": "ListeningKit Connect",
     "default_icon": {
