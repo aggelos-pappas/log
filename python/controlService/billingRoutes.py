@@ -141,7 +141,9 @@ def record_event(engine: Engine, event: dict) -> UUID | None:
         subscription = subscription or TeamSubscription(teamId=team)
         was = subscription.status
         plan = (obj.get("metadata") or {}).get("plan")
-        if kind == "checkout.session.completed":
+        if kind == "checkout.session.completed" and was == SubscriptionStatus.canceled and obj.get("subscription") and obj.get("subscription") == subscription.stripeSubscriptionId:
+            pass
+        elif kind == "checkout.session.completed":
             subscription.plan = plan or subscription.plan
             subscription.stripeCustomerId = obj.get("customer") or subscription.stripeCustomerId
             subscription.stripeSubscriptionId = obj.get("subscription") or subscription.stripeSubscriptionId

@@ -166,6 +166,18 @@ def test_unpaid_stops_the_machine_paid_again_starts_it_cancel_stops(world) -> No
     assert len(world["fly"].stopped) == 2
 
 
+def test_a_late_checkout_never_turns_a_canceled_plan_back_on(world) -> None:
+    paid(world)
+    call(world, "owner", "POST", "workspaces", {"provider": "hosted"})
+    stripe_post(world, {"id": "evt_gone", "type": "customer.subscription.deleted", "data": {"object": {"id": "sub_1", "status": "canceled"}}})
+    assert call(world, "owner", "GET", "billing").json()["status"] == "canceled"
+    stripe_post(world, {"id": "evt_late", "type": "checkout.session.completed", "data": {"object": {"client_reference_id": world["teamId"], "customer": "cus_1", "subscription": "sub_1", "metadata": {"plan": "solo"}}}})
+    assert call(world, "owner", "GET", "billing").json()["status"] == "canceled"
+    assert len(world["fly"].started) == 0
+    stripe_post(world, {"id": "evt_new", "type": "checkout.session.completed", "data": {"object": {"client_reference_id": world["teamId"], "customer": "cus_1", "subscription": "sub_2", "metadata": {"plan": "pro"}}}})
+    assert call(world, "owner", "GET", "billing").json()["status"] == "active"
+
+
 def test_hosted_is_unavailable_without_its_settings(tmp_path: Path) -> None:
     url = f"sqlite:///{tmp_path / 'bare.db'}"
     engine = make_engine(url)
