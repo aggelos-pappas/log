@@ -21,6 +21,10 @@ from .utils import float_to_hex, is_odd, base64_encode, handle_x_migration
 ON_DEMAND_FILE_REGEX = re.compile(
     r""",(\d+):["']ondemand\.s["']""", flags=(re.VERBOSE | re.MULTILINE))
 ON_DEMAND_HASH_PATTERN = r',{}:"([0-9a-f]+)"'
+X_WEB_BASE = "https://abs.twimg.com/x-web/x-web/"
+X_WEB_ENTRY_REGEX = re.compile(r"""x-web/x-web/(entry-client[\w-]*\.js)""")
+X_WEB_STARTUP_REGEX = re.compile(r"""assets/(startup-dynamic[\w-]*\.js)""")
+X_WEB_LAZY_DEFAULT_REGEX = re.compile(r"""import\(`\./([\w-]+\.js)`\)\.then\(\w+=>\w+\.default\(\)\)""")
 INDICES_REGEX = re.compile(
     r"""(\(\w{1}\[(\d{1,2})\],\s*16\))+""", flags=(re.VERBOSE | re.MULTILINE))
 
@@ -93,9 +97,27 @@ class ClientTransaction:
                 for item in key_byte_indices_match:
                     key_byte_indices.append(item.group(2))
         if not key_byte_indices:
+            key_byte_indices = await self.get_x_web_indices(body, session, headers)
+        if not key_byte_indices:
             raise Exception("Couldn't get KEY_BYTE indices")
         key_byte_indices = list(map(int, key_byte_indices))
         return key_byte_indices[0], key_byte_indices[1:]
+
+    async def get_x_web_indices(self, body, session, headers):
+        entry = X_WEB_ENTRY_REGEX.search(body)
+        if not entry:
+            return []
+        entry_text = (await session.request(method="GET", url=X_WEB_BASE + entry.group(1), headers=headers)).text
+        startup = X_WEB_STARTUP_REGEX.search(str(entry_text))
+        if not startup:
+            return []
+        startup_text = (await session.request(method="GET", url=X_WEB_BASE + "assets/" + startup.group(1), headers=headers)).text
+        for name in dict.fromkeys(X_WEB_LAZY_DEFAULT_REGEX.findall(str(startup_text))):
+            module_text = (await session.request(method="GET", url=X_WEB_BASE + "assets/" + name, headers=headers)).text
+            found = [item.group(2) for item in INDICES_REGEX.finditer(str(module_text))]
+            if found:
+                return found
+        return []
 
     def validate_response(self, response: bs4.BeautifulSoup):
         if not isinstance(response, bs4.BeautifulSoup):

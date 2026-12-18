@@ -90,3 +90,35 @@ def test_a_key_made_this_run_is_not_made_again(tmp_path, monkeypatch):
         assert calls == ["<html>"]
         return
     raise AssertionError("a fresh key was thrown away")
+
+
+class Pages:
+    def __init__(self, pages: dict[str, str]) -> None:
+        self.pages = pages
+        self.asked: list[str] = []
+
+    async def request(self, method: str, url: str, headers=None):
+        self.asked.append(url)
+        return SimpleNamespace(text=self.pages.get(url, ""))
+
+
+def test_the_key_byte_indices_are_found_in_the_x_web_build():
+    from twikit.x_client_transaction.transaction import ClientTransaction
+
+    base = "https://abs.twimg.com/x-web/x-web/"
+    home = '<script>import("https://abs.twimg.com/x-web/x-web/entry-client-logged-out-abc12.js")</script>'
+    session = Pages({
+        base + "entry-client-logged-out-abc12.js": 'import(`./assets/startup-dynamic-def34.js`)',
+        base + "assets/startup-dynamic-def34.js": 'a??=B(()=>import(`./other1.js`).then(e=>e.default()));b??=B(()=>import(`./sign2.js`).then(e=>e.default()))',
+        base + "assets/other1.js": "nothing here",
+        base + "assets/sign2.js": "x=(a[47], 16);y=(a[16], 16);z=(a[17], 16);w=(a[20], 16)",
+    })
+    found = asyncio.run(ClientTransaction().get_x_web_indices(home, session, {}))
+    assert found == ["47", "16", "17", "20"]
+    assert session.asked[-1] == base + "assets/sign2.js"
+
+
+def test_a_page_without_the_x_web_build_gives_no_indices():
+    from twikit.x_client_transaction.transaction import ClientTransaction
+
+    assert asyncio.run(ClientTransaction().get_x_web_indices("<html></html>", Pages({}), {})) == []
