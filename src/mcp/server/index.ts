@@ -648,7 +648,6 @@ export function serveLogMcpHttp(options: LogMcpHttpOptions = {}): { url: string;
   if (!LOOPBACK.has(host) && !token) throw new Error(`log MCP over HTTP on ${host} needs a token: set LOG_MCP_TOKEN (only loopback runs without one)`);
   const sessions = new Map<string, WebStandardStreamableHTTPServerTransport>();
   const stateless = statelessLogHandlers(options.context ?? {}, { ...(options.server ?? {}), scope: playScope("http:stateless"), principal: "http" });
-  const rebinding = !LOOPBACK.has(host);
   const allowedHosts = () => (LOOPBACK.has(host) ? ["127.0.0.1", "localhost", "[::1]"].flatMap((h) => [h, `${h}:${server.port}`]) : [host, `${host}:${server.port}`]);
   const server = Bun.serve({
     hostname: host,
@@ -667,10 +666,10 @@ export function serveLogMcpHttp(options: LogMcpHttpOptions = {}): { url: string;
       }
       if (url.pathname !== "/mcp") return new Response("Not found: the MCP endpoint is /mcp", { status: 404 });
       if (!authorized(request, token)) return new Response("Unauthorized", { status: 401, headers: { "WWW-Authenticate": "Bearer" } });
+      if (!hostAllowed(request.headers, allowedHosts())) return Response.json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Host or Origin not allowed" } }, { status: 403 });
       if (request.method === "POST") {
         const body = await request.clone().json().catch(() => undefined);
         if (isModernHttp(request.headers, body)) {
-          if (rebinding && !hostAllowed(request.headers, allowedHosts())) return Response.json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Host or Origin not allowed" } }, { status: 403 });
           return statelessHttp(request.headers, body, stateless, request.signal);
         }
       }
@@ -682,7 +681,7 @@ export function serveLogMcpHttp(options: LogMcpHttpOptions = {}): { url: string;
           sessionIdGenerator: () => crypto.randomUUID(),
           onsessioninitialized: (sessionId) => void sessions.set(sessionId, fresh),
           onsessionclosed: (sessionId) => void sessions.delete(sessionId),
-          enableDnsRebindingProtection: rebinding,
+          enableDnsRebindingProtection: true,
           allowedHosts: allowedHosts(),
         });
         await createLogMcpServer(options.context ?? {}, { ...(options.server ?? {}), playOwner: `http:${crypto.randomUUID()}` }).connect(fresh);
