@@ -341,13 +341,24 @@ export function killTree(pid: number): void {
   }
 }
 
-export function stopStaleWatchers(platform: string, accounts: readonly string[], stamp: number, alive: (pid: number) => boolean = processAlive, kill: (pid: number) => void = killTree): string[] {
+export function pidReused(pid: number, writtenAtMs: number, startedOf: (pid: number) => string | null = processStartedAt, toleranceMs = 5_000): boolean {
+  if (pid === process.pid || pid === process.ppid) return true
+  const started = startedOf(pid)
+  return !!started && Date.parse(started) > writtenAtMs + toleranceMs
+}
+
+export function stopStaleWatchers(platform: string, accounts: readonly string[], stamp: number, alive: (pid: number) => boolean = processAlive, kill: (pid: number) => void = killTree, startedOf: (pid: number) => string | null = processStartedAt): string[] {
   const stopped: string[] = []
   for (const account of accounts) {
     const path = watchPidPath(platform, account)
     if (!existsSync(path)) continue
     const pid = Number(readFileSync(path, 'utf8').trim()) || 0
-    if (!pid || !alive(pid) || statSync(path).mtimeMs >= stamp) continue
+    const writtenAt = statSync(path).mtimeMs
+    if (!pid || !alive(pid) || writtenAt >= stamp) continue
+    if (pidReused(pid, writtenAt, startedOf)) {
+      rmSync(path, { force: true })
+      continue
+    }
     kill(pid)
     const holder = watchHolder(platform, account, alive)
     if (holder && holder !== pid) kill(holder)

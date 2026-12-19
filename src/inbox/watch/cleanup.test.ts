@@ -19,11 +19,35 @@ describe("nothing runs stale (rule 108)", () => {
     }
     utimesSync(join(root, "twitter", "old", "watch.pid"), new Date(1000), new Date(1000));
     const killed: number[] = [];
-    const stopped = stopStaleWatchers("twitter", ["old", "fresh"], Date.now() - 60_000, () => true, (pid) => killed.push(pid));
+    const stopped = stopStaleWatchers("twitter", ["old", "fresh"], Date.now() - 60_000, () => true, (pid) => killed.push(pid), () => new Date(500).toISOString());
     expect(stopped).toEqual(["old"]);
     expect(killed).toEqual([111]);
     expect(existsSync(join(root, "twitter", "old", "watch.pid"))).toBe(false);
     expect(existsSync(join(root, "twitter", "fresh", "watch.pid"))).toBe(true);
+  });
+
+  test("a pid file left from before a reboot, whose pid now belongs to a newer process, is cleared and nothing is killed", () => {
+    const root = process.env.LOG_INBOX_STATE!;
+    mkdirSync(join(root, "twitter", "acct"), { recursive: true });
+    const file = join(root, "twitter", "acct", "watch.pid");
+    writeFileSync(file, "624");
+    utimesSync(file, new Date(1000), new Date(1000));
+    const killed: number[] = [];
+    const stopped = stopStaleWatchers("twitter", ["acct"], Date.now() - 60_000, () => true, (pid) => killed.push(pid), () => new Date().toISOString());
+    expect(stopped).toEqual([]);
+    expect(killed).toEqual([]);
+    expect(existsSync(file)).toBe(false);
+  });
+
+  test("the supervisor never kills its own process or its parent from a stale pid file", () => {
+    const root = process.env.LOG_INBOX_STATE!;
+    mkdirSync(join(root, "twitter", "self"), { recursive: true });
+    const file = join(root, "twitter", "self", "watch.pid");
+    writeFileSync(file, String(process.pid));
+    utimesSync(file, new Date(1000), new Date(1000));
+    const killed: number[] = [];
+    expect(stopStaleWatchers("twitter", ["self"], Date.now() - 60_000, () => true, (pid) => killed.push(pid), () => null)).toEqual([]);
+    expect(killed).toEqual([]);
   });
 
   test("an account in its governor cool-off gets no watcher restarts until it ends", () => {
