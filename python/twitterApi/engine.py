@@ -1581,11 +1581,65 @@ def tick(beat: dict[str, float] | None, name: str) -> None:
         beat[name] = time.monotonic()
 
 
+WATCH_SHARE = 0.5
+WATCH_POLLS = 3
+REST_TICK_SECONDS = 30.0
+DAILY_CAP_REACHED = "daily cap reached"
+
+
+def seconds_to_midnight(now: float | None = None) -> float:
+    now = time.time() if now is None else now
+    t = time.localtime(now)
+    midnight = time.mktime((t.tm_year, t.tm_mon, t.tm_mday + 1, 0, 0, 0, 0, 0, -1))
+    return max(60.0, midnight - now)
+
+
+def paced_wait(governor: Any, base: float, cost: int = 1, now: float | None = None) -> float:
+    if governor is None:
+        return base
+    try:
+        status = governor.status()
+        cap, used = int(status["daily_cap"]), int(status["day_count"])
+    except Exception:
+        return base
+    left = seconds_to_midnight(now)
+    budget = int(cap * WATCH_SHARE) - used
+    if budget <= 0:
+        return left + random.uniform(60, 300)
+    return max(base, left * cost * WATCH_POLLS / budget)
+
+
+def watch_budget_spent(governor: Any) -> bool:
+    if governor is None:
+        return False
+    try:
+        status = governor.status()
+        return int(status["day_count"]) >= int(int(status["daily_cap"]) * WATCH_SHARE)
+    except Exception:
+        return False
+
+
+async def rest(seconds: float, beat: dict[str, float] | None, name: str) -> None:
+    end = time.monotonic() + seconds
+    while True:
+        tick(beat, name)
+        remaining = end - time.monotonic()
+        if remaining <= 0:
+            return
+        await asyncio.sleep(min(REST_TICK_SECONDS, remaining))
+
+
+async def wait_for_budget(governor: Any, beat: dict[str, float] | None, name: str) -> None:
+    while watch_budget_spent(governor):
+        await rest(seconds_to_midnight() + random.uniform(60, 300), beat, name)
+
+
 async def badge_poll(client: Any, cookies: dict[str, str], spec: dict[str, Any], governor: Any, every: float = BADGE_POLL_SECONDS, beat: dict[str, float] | None = None) -> str | None:
     account = str(spec["account"])
     last: dict[str, Any] | None = None
     while True:
         tick(beat, "badge")
+        await wait_for_budget(governor, beat, "badge")
         try:
             if governor is not None:
                 governor.before_request(is_mutation=False, quiet=True)
@@ -1607,10 +1661,13 @@ async def badge_poll(client: Any, cookies: dict[str, str], spec: dict[str, Any],
             error = (redact(e, cookies) or type(e).__name__)[:200]
             if isinstance(e, asyncio.TimeoutError):
                 error = f"TimeoutError: no answer from x in {BADGE_POLL_TIMEOUT_SECONDS}s"
+            if DAILY_CAP_REACHED in error:
+                await rest(seconds_to_midnight() + random.uniform(60, 300), beat, "badge")
+                continue
             live_line({"type": "pollRefused", "error": error})
             if not network_only(error):
                 return POLL_STOPPED
-        await asyncio.sleep(every * random.uniform(0.95, 1.05))
+        await rest(paced_wait(governor, every) * random.uniform(0.95, 1.05), beat, "badge")
 
 
 def own_activity_path(account: str) -> Path:
@@ -1641,6 +1698,7 @@ async def replies_poll(client: Any, cookies: dict[str, str], spec: dict[str, Any
     await asyncio.sleep(15)
     while True:
         tick(beat, "replies")
+        await wait_for_budget(governor, beat, "replies")
         try:
             answer = await asyncio.wait_for(own_activity(client, cookies, {**spec, "kinds": ["replies"]}, governor), timeout=BADGE_POLL_TIMEOUT_SECONDS * 2)
             for item in answer["items"]:
@@ -1649,10 +1707,13 @@ async def replies_poll(client: Any, cookies: dict[str, str], spec: dict[str, Any
             raise
         except Exception as e:
             error = (redact(e, cookies) or type(e).__name__)[:200]
+            if DAILY_CAP_REACHED in error:
+                await rest(seconds_to_midnight() + random.uniform(60, 300), beat, "replies")
+                continue
             live_line({"type": "ownActivityRefused", "error": error})
             if any(code in error for code in ("401", "403", "429", "challenge", "suspended", "locked", "unauthorized")):
                 return POLL_STOPPED
-        await asyncio.sleep(every * random.uniform(0.9, 1.1))
+        await rest(paced_wait(governor, every) * random.uniform(0.9, 1.1), beat, "replies")
 
 
 async def own_poll(client: Any, cookies: dict[str, str], spec: dict[str, Any], governor: Any, beat: dict[str, float] | None = None) -> str | None:
@@ -1663,6 +1724,7 @@ async def own_poll(client: Any, cookies: dict[str, str], spec: dict[str, Any], g
     await asyncio.sleep(60)
     while True:
         tick(beat, "own")
+        await wait_for_budget(governor, beat, "own")
         found = False
         try:
             answer = await asyncio.wait_for(own_activity(client, cookies, {**spec, "kinds": ["likes", "following"]}, governor), timeout=BADGE_POLL_TIMEOUT_SECONDS * 3)
@@ -1673,11 +1735,14 @@ async def own_poll(client: Any, cookies: dict[str, str], spec: dict[str, Any], g
             raise
         except Exception as e:
             error = (redact(e, cookies) or type(e).__name__)[:200]
+            if DAILY_CAP_REACHED in error:
+                await rest(seconds_to_midnight() + random.uniform(60, 300), beat, "own")
+                continue
             live_line({"type": "ownActivityRefused", "error": error})
             if any(code in error for code in ("401", "403", "429", "challenge", "suspended", "locked", "unauthorized")):
                 return POLL_STOPPED
         wait, step = next_wait(step, found)
-        await asyncio.sleep(wait)
+        await rest(paced_wait(governor, wait, cost=2), beat, "own")
 
 
 POLL_STOPPED = "stopped"

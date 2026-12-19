@@ -293,8 +293,14 @@ export function notThePlatform(detail: string | null | undefined): boolean {
   return NETWORK_FAILURE.test(detail) || OWN_FAILURE.test(detail) || CHAT_ACCESS_REFUSAL.test(detail) || OWN_GOVERNOR_CAP.test(detail)
 }
 
-export function catchUpRunner(platform: string, account: string, catchUp: CatchUp | undefined, log: (line: string) => void = () => {}): { run: () => Promise<CatchUpRun>; settled: () => Promise<void> } {
+export function nextLocalMidnight(now: number): number {
+  const day = new Date(now)
+  return new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime()
+}
+
+export function catchUpRunner(platform: string, account: string, catchUp: CatchUp | undefined, log: (line: string) => void = () => {}, now: () => number = Date.now): { run: () => Promise<CatchUpRun>; settled: () => Promise<void> } {
   let running: Promise<CatchUpRun> | null = null
+  let capHeldUntil = 0
   const machine = gapCatchUpMachine({ platform, account, behind: () => behindOf(platform, account), mark: markGap, notThePlatform, catchUp, log })
   const once = () =>
     new Promise<CatchUpRun>((resolve, reject) => {
@@ -304,7 +310,17 @@ export function catchUpRunner(platform: string, account: string, catchUp: CatchU
     })
   return {
     run: () => {
-      if (!running) running = once().finally(() => (running = null))
+      if (now() < capHeldUntil) return Promise.resolve({ end: 'retryLater', appended: 0, detail: `waiting for the next day: ${account} hit its own daily cap` })
+      if (!running)
+        running = once()
+          .then((ran) => {
+            if (ran.end === 'retryLater' && ran.detail && OWN_GOVERNOR_CAP.test(ran.detail) && /daily/i.test(ran.detail)) {
+              capHeldUntil = nextLocalMidnight(now())
+              log(`${platform} ${account}: its own daily cap is spent, so the catch-up waits for the next day instead of trying every check`)
+            }
+            return ran
+          })
+          .finally(() => (running = null))
       return running
     },
     settled: async () => {

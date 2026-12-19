@@ -66,6 +66,25 @@ describe("catching up after a gap (rule 135)", () => {
     expect(handleOfUserId("twitter", "other", "1987816842371743744")).toBeNull();
   });
 
+  test("a catch-up stopped by the account's own daily cap waits for the next day instead of trying every check", async () => {
+    openGap("twitter", "acct", "2026-12-19T07:59:18Z", "socketDropped");
+    let clock = new Date(2026, 11, 19, 9, 0, 0).getTime();
+    let calls = 0;
+    const lines: string[] = [];
+    const runner = catchUpRunner("twitter", "acct", async () => (calls++, { appended: 0, refused: "governorBlocked: daily cap reached (500/day) — resume tomorrow" }), (line) => lines.push(line), () => clock);
+    expect(await runner.run()).toMatchObject({ end: "retryLater" });
+    expect(calls).toBe(1);
+    clock += 30_000;
+    expect(await runner.run()).toMatchObject({ end: "retryLater", detail: expect.stringContaining("next day") });
+    expect(await runner.run()).toMatchObject({ end: "retryLater" });
+    expect(calls).toBe(1);
+    expect(lines.filter((line) => line.includes("waits for the next day"))).toHaveLength(1);
+    clock = new Date(2026, 11, 20, 0, 0, 1).getTime();
+    await runner.run();
+    expect(calls).toBe(2);
+    expect(behindOf("twitter", "acct")).toMatchObject({ status: "open" });
+  });
+
   test("the catch-up machine says how each run ended", async () => {
     expect(await catchUpRunner("slack", "none", async () => ({ appended: 1 })).run()).toMatchObject({ end: "nothingBehind" });
     openGap("slack", "acct", "2026-11-04T00:00:00Z", "socketDropped");

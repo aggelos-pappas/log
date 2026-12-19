@@ -110,3 +110,70 @@ def test_the_reply_poll_deadline_is_past_its_own_wait_and_timeout():
     assert deadlines["replies"] > e.replies_every() * 1.1 + e.BADGE_POLL_TIMEOUT_SECONDS * 2
     assert deadlines["own"] > deadlines["replies"]
     json.dumps(deadlines)
+
+
+class FakeGovernor:
+    def __init__(self, used: int, cap: int = 500):
+        self.used, self.cap = used, cap
+
+    def status(self):
+        return {"day_count": self.used, "daily_cap": self.cap}
+
+    def before_request(self, is_mutation=False, quiet=False):
+        if self.used >= self.cap:
+            raise RuntimeError(f"daily cap reached ({self.cap}/day) — resume tomorrow")
+        self.used += 1
+
+
+def test_the_watch_polls_slow_down_so_they_never_spend_more_than_half_the_daily_cap():
+    noon = 1797681600.0
+    left = e.seconds_to_midnight(noon)
+    wait = e.paced_wait(FakeGovernor(used=0), 120.0, now=noon)
+    assert wait >= 120.0
+    assert e.WATCH_POLLS * left / wait <= 500 * e.WATCH_SHARE
+    assert e.paced_wait(FakeGovernor(used=200), 120.0, now=noon) > wait
+
+
+def test_once_half_the_daily_cap_is_spent_the_watch_polls_wait_for_the_next_day():
+    noon = 1797681600.0
+    assert e.paced_wait(FakeGovernor(used=250), 120.0, now=noon) >= e.seconds_to_midnight(noon)
+    assert e.watch_budget_spent(FakeGovernor(used=250))
+    assert not e.watch_budget_spent(FakeGovernor(used=249))
+    assert e.paced_wait(None, 120.0) == 120.0
+
+
+def test_a_poll_that_meets_the_daily_cap_rests_instead_of_stopping_or_retrying():
+    calls = {"gql": 0}
+    rested: list[float] = []
+
+    class Gql:
+        async def gql_get(self, *args, **kwargs):
+            calls["gql"] += 1
+            return {}, None
+
+    class Client:
+        gql = Gql()
+        _base_headers: dict = {}
+
+    async def main():
+        original_rest, original_spent, original_line = e.rest, e.watch_budget_spent, e.live_line
+        lines: list[dict] = []
+
+        async def fake_rest(seconds, beat, name):
+            rested.append(seconds)
+            if len(rested) >= 2:
+                raise asyncio.CancelledError
+
+        e.rest, e.watch_budget_spent, e.live_line = fake_rest, (lambda governor: False), lines.append
+        try:
+            await e.badge_poll(Client(), {}, {"account": "a"}, FakeGovernor(used=500))
+        except asyncio.CancelledError:
+            pass
+        finally:
+            e.rest, e.watch_budget_spent, e.live_line = original_rest, original_spent, original_line
+        return lines
+
+    lines = asyncio.run(main())
+    assert calls["gql"] == 0
+    assert all(seconds >= 60 for seconds in rested)
+    assert not any(line.get("type") == "pollRefused" for line in lines)
