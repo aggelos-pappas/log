@@ -14,7 +14,7 @@ from controlService.dispatcher import Actor, Dispatcher
 from controlService.errors import ApiError
 from controlService.mcpRevision import DISCOVER_METHOD, HEADER_MISMATCH, INVALID_PARAMS, LIST_CACHE, METHOD_NOT_FOUND, answered_action, arguments_digest, caller_of, complete, discover_result, header_mismatch, http_status, input_required, is_modern, url_elicitation_capable
 from controlService.oauthRoutes import bearer_grant
-from controlService.settings import MCP_PROTOCOL_VERSIONS, Settings
+from controlService.settings import MCP_PROTOCOL_VERSIONS, SCOPES, Settings
 from controlService.tools import APP_TOOLS, MCP_APP_MIME_TYPE, READ_TOOLS, UI_EXTENSION_ID
 
 INSTRUCTIONS = Path(__file__).with_name("serverInstructions.txt").read_text(encoding="utf-8").strip()
@@ -78,7 +78,7 @@ def session_ui(secret: str, grantId, value: str | None) -> bool:
 
 def mcp_router(settings: Settings, engine: Engine, dispatcher: Dispatcher) -> APIRouter:
     router = APIRouter()
-    challenge = f'Bearer resource_metadata="{settings.appOrigin}/.well-known/oauth-protected-resource", scope="log:read"'
+    challenge = f'Bearer resource_metadata="{settings.appOrigin}/.well-known/oauth-protected-resource", scope="{" ".join(SCOPES)}"'
 
     def authorize(request: Request) -> Actor | None:
         header = request.headers.get("authorization") or ""

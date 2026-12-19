@@ -84,7 +84,7 @@ def pkce_s256(verifier: str) -> str:
 
 
 def parse_scopes(text: str | None) -> list[str] | None:
-    asked = [item for item in (text or "log:read").split() if item]
+    asked = [item for item in (text or " ".join(SCOPES)).split() if item]
     if any(item not in SCOPES for item in asked):
         return None
     return sorted(set(asked))

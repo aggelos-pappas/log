@@ -79,3 +79,16 @@ def test_console_origin_can_start_a_same_site_proxied_sign_in(tmp_path: Path) ->
     assert response.status_code == 200
     assert response.json()["challengeId"]
 
+
+
+def test_an_app_that_asks_for_no_scope_is_offered_read_and_write(tmp_path: Path) -> None:
+    from controlService.oauthRoutes import parse_scopes
+
+    assert parse_scopes(None) == ["log:read", "log:write"]
+    assert parse_scopes("") == ["log:read", "log:write"]
+    assert parse_scopes("log:read") == ["log:read"]
+    assert parse_scopes("log:admin") is None
+    with client(f"sqlite:///{tmp_path / 'challenge.db'}") as app:
+        response = app.post("/mcp", json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"})
+    assert response.status_code == 401
+    assert 'scope="log:read log:write"' in response.headers["www-authenticate"]
