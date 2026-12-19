@@ -1,5 +1,10 @@
+import { rmSync } from "node:fs";
+import { dirname } from "node:path";
 import type { Platform } from "../../../cli/runner/helpers/platforms.ts";
 import type { CommandContext } from "../../../cli/runner/types.ts";
+import { platformStateRoot } from "../../../directApi/engine/client.ts";
+import { browserFile, isMobileBrowser, saveBrowser } from "../../../linkedin/account/browser/index.ts";
+import type { LinkedinBrowser } from "../../../linkedin/account/browser/types.ts";
 import { toFacebookAccount, type SocialAccountRow } from "../../../platformKit/socialAccount/index.ts";
 import { connectionIdOf } from "../../connections/index.ts";
 import type { SignInResult } from "../types.ts";
@@ -32,6 +37,20 @@ export function browserCookies(text: string): Record<string, string> {
   return cookies;
 }
 
+const IDENTITY_LIMITS: Record<keyof LinkedinBrowser, number> = { userAgent: 512, secChUa: 512, secChUaMobile: 2, secChUaPlatform: 64, acceptLanguage: 256, xLiTrack: 2048 };
+
+export function browserIdentityOf(value: unknown): LinkedinBrowser | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const entry = value as Record<string, unknown>;
+  const identity: Partial<LinkedinBrowser> = {};
+  for (const [key, limit] of Object.entries(IDENTITY_LIMITS) as [keyof LinkedinBrowser, number][]) {
+    const field = entry[key];
+    if (typeof field === "string" && field.trim() && field.length <= limit && !/[\r\n]/.test(field)) identity[key] = field.trim();
+  }
+  if (!identity.userAgent || identity.userAgent.length < 10) return null;
+  return identity as LinkedinBrowser;
+}
+
 function nameOf(answer: Record<string, unknown>): string {
   for (const key of ["screenName", "username", "userName", "handle", "publicId", "name"]) {
     const value = answer[key];
@@ -40,9 +59,21 @@ function nameOf(answer: Record<string, unknown>): string {
   return "";
 }
 
-export async function importBrowserSession(context: CommandContext, platform: Platform, cookies: Record<string, string>, now: Date = new Date()): Promise<SignInResult> {
+export async function importBrowserSession(context: CommandContext, platform: Platform, cookies: Record<string, string>, now: Date = new Date(), browser: LinkedinBrowser | null = null, stateRoot: string = platformStateRoot(platform)): Promise<SignInResult> {
   const known = BROWSER_PLATFORMS[platform];
   if (!known) throw new Error("cookieSignInUnavailable");
+  const refusedEarly = (detail: string): SignInResult => ({ signedIn: false, next: "none", accountId: "", detail, state: "signInNeeded" });
+  const carriesIdentity = platform === "linkedin" && browser !== null;
+  if (carriesIdentity && isMobileBrowser(browser)) return refusedEarly("This browser looks like a phone. Connect LinkedIn from desktop Chrome.");
+  if (carriesIdentity) saveBrowser(stateRoot, "browserImport", browser);
+  try {
+    return await importChecked(context, platform, known, cookies, now, carriesIdentity ? browser : null, stateRoot);
+  } finally {
+    if (carriesIdentity) rmSync(dirname(browserFile(stateRoot, "browserImport")), { recursive: true, force: true });
+  }
+}
+
+async function importChecked(context: CommandContext, platform: Platform, known: { engine: EngineKey; store: string }, cookies: Record<string, string>, now: Date, browser: LinkedinBrowser | null, stateRoot: string): Promise<SignInResult> {
   const engine = context[known.engine] as ((account: unknown, spec: { action: string }) => unknown) | undefined;
   if (!engine) throw new Error("signInRouteUnavailable");
   const probe = toFacebookAccount({ id: "browserImport", accountName: "browserImport", name: "browserImport", platform: known.store, cookies } as SocialAccountRow);
@@ -52,6 +83,7 @@ export async function importBrowserSession(context: CommandContext, platform: Pl
   if (answer.ok !== true || answer.loginState !== "loggedIn") return refused(`${String(answer.detail ?? "The browser's session wasn't accepted")}`.split("\n")[0].slice(0, 300));
   const name = nameOf(answer);
   if (!name) return refused("Signed in, but the account's name didn't come back. Paste cookies instead.");
+  if (browser) saveBrowser(stateRoot, name, browser);
   const rows = (await context.accounts.list("socialAccounts")) as unknown as { id: string; platform?: string; accountName?: string }[];
   const found = rows.find((row) => String(row.platform ?? "").toUpperCase() === known.store && String(row.accountName ?? "").toLowerCase() === name.toLowerCase());
   const fields = { cookies: { ...cookies, ...(run?.refreshed ?? {}) }, sessionState: "loggedIn", sessionCheckedAt: now.toISOString() };

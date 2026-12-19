@@ -32,3 +32,16 @@ describe('sessions the log extension hands over', () => {
     expect(handedSessions({ source: 'logConnectExtension', sessions: [{ platform: 'facebook', cookies }, { platform: 'x', cookies: [] }, { platform: 'x', cookies }, { platform: 'x', cookies }] }).map((session) => session.platform)).toEqual(['x'])
   })
 })
+
+describe('the browser this page runs in, handed over with its sessions', () => {
+  it('says what the browser itself would send as headers', async () => {
+    const { browserIdentity } = await import('../ExtensionConnect')
+    const nav = { userAgent: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/142 Safari/537.36', languages: ['en-US', 'en'], userAgentData: { brands: [{ brand: 'Chromium', version: '142' }, { brand: 'Google Chrome', version: '142' }], mobile: false, platform: 'Windows' } }
+    expect(browserIdentity(nav)).toEqual({ userAgent: nav.userAgent, secChUa: '"Chromium";v="142", "Google Chrome";v="142"', secChUaMobile: '?0', secChUaPlatform: '"Windows"', acceptLanguage: 'en-US,en;q=0.9' })
+  })
+
+  it('keeps only the user agent where the browser has no client hints', async () => {
+    const { browserIdentity } = await import('../ExtensionConnect')
+    expect(browserIdentity({ userAgent: 'Mozilla/5.0 (Macintosh) Safari/605.1.15' })).toEqual({ userAgent: 'Mozilla/5.0 (Macintosh) Safari/605.1.15' })
+  })
+})

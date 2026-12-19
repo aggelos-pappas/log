@@ -14,7 +14,7 @@ import { loadConnections, type LocalConnection } from './connectionsData'
 import type { ConsoleTarget } from './consoleClient'
 import { loadLocalStart } from './startData'
 import { readFirstResult, READ_TOOLS, waitingPeople } from './firstResult'
-import { EXTENSION_ZIP, ExtensionConnect, useBrowserSessions } from './ExtensionConnect'
+import { EXTENSION_ZIP, ExtensionConnect, browserIdentity, useBrowserSessions } from './ExtensionConnect'
 import { signInAccount } from './connectionsData'
 
 const AGENT_SETUP = 'set up log — https://log.listeningkit.com/mcp'
@@ -280,7 +280,7 @@ function HostedHome() {
         if (!session) { setConnectState((current) => ({ ...current, [name]: 'failed' })); continue }
         setConnectState((current) => ({ ...current, [name]: 'busy' }))
         try {
-          const answer = await signInAccount(target, { platform: name, method: 'cookies', account: 'browser', cookies: session.cookies, source: 'browser' })
+          const answer = await signInAccount(target, { platform: name, method: 'cookies', account: 'browser', cookies: session.cookies, source: 'browser', browser: browserIdentity() })
           setConnectState((current) => ({ ...current, [name]: answer.signedIn ? 'done' : 'failed' }))
         } catch {
           setConnectState((current) => ({ ...current, [name]: 'failed' }))

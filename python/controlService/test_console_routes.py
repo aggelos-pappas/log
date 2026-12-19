@@ -181,3 +181,14 @@ def test_picking_an_account_browser_relays_the_name_and_the_runtime_checks_it(wo
     response = call(world, "owner", "POST", "accountBrowser", {"accountId": "a" * 24, "browser": "brave"})
     assert response.status_code == 200
     assert link.sent[0]["payload"] == {"tool": "accountBrowser", "args": {"accountId": "a" * 24, "browser": "brave"}}
+
+
+def test_a_browser_sign_in_carries_the_browser_identity_and_nothing_else(world: World) -> None:
+    link = attach(world, result("accountSignIn", {"signedIn": True}))
+    browser = {"userAgent": "Mozilla/5.0 (Windows NT 10.0) Chrome/142", "secChUaMobile": "?0"}
+    body = {"platform": "linkedin", "method": "cookies", "account": "browser", "cookies": "[]", "source": "browser", "browser": browser}
+    assert call(world, "owner", "POST", "signIn", {**body, "browser": {**browser, "cookie": "x"}}).status_code == 400
+    assert call(world, "owner", "POST", "signIn", {**body, "browser": {"secChUaMobile": "?0"}}).status_code == 400
+    assert link.sent == []
+    assert call(world, "owner", "POST", "signIn", body).status_code == 200
+    assert link.sent[0]["payload"]["args"]["browser"] == browser

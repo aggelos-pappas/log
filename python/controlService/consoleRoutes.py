@@ -71,6 +71,14 @@ class AccountBrowser(Strict):
     browser: str = Field(min_length=1, max_length=20, pattern=r"^[a-zA-Z]+$")
 
 
+class BrowserIdentity(Strict):
+    userAgent: str = Field(min_length=10, max_length=512)
+    secChUa: str | None = Field(default=None, max_length=512)
+    secChUaMobile: str | None = Field(default=None, pattern=r"^\?[01]$")
+    secChUaPlatform: str | None = Field(default=None, max_length=64)
+    acceptLanguage: str | None = Field(default=None, max_length=256)
+
+
 class AccountSignIn(Strict):
     platform: str = Field(min_length=1, max_length=20, pattern=r"^[a-z]+$")
     method: str = Field(pattern=r"^(cookies|password|browser|code)$")
@@ -81,6 +89,7 @@ class AccountSignIn(Strict):
     challengeId: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
     answer: str | None = Field(default=None, max_length=320)
     source: str | None = Field(default=None, pattern=r"^browser$")
+    browser: BrowserIdentity | None = None
 
 
 class SignInLinkOpen(Strict):

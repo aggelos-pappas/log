@@ -13,7 +13,8 @@ export type LocalConnection = { governor: Governor | null; id: string; name: str
 export type SavedKeyField = { id: string; label: string; secret: boolean; required: boolean; inputType: 'url' | 'password' | 'text' | 'path'; hasValue: boolean; masked: string | null }
 export type ExtensionConnection = { key: string; state: 'configured' | 'notConfigured' | 'unavailable'; fields: SavedKeyField[]; persisted: boolean }
 export type LocalConnections = { accounts: LocalConnection[]; extensions: ExtensionConnection[]; browsers: BrowserChoice[] }
-export type SignInRequest = { platform: string; method: 'cookies' | 'password' | 'browser' | 'code'; account: string; cookies?: string; username?: string; password?: string; challengeId?: string; answer?: string; source?: 'browser' }
+export type SignInRequest = { platform: string; method: 'cookies' | 'password' | 'browser' | 'code'; account: string; cookies?: string; username?: string; password?: string; challengeId?: string; answer?: string; source?: 'browser'; browser?: BrowserIdentity }
+export type BrowserIdentity = { userAgent: string; secChUa?: string; secChUaMobile?: string; secChUaPlatform?: string; acceptLanguage?: string }
 export type SignInAnswer = { signedIn: boolean; next: 'none' | 'browserCheck' | 'code'; accountId: string; detail: string; connections: LocalConnections; challenge: { id: string; kind: string; prompt: string } | null }
 
 export const KEY_MASK = '••••••••••••••••'

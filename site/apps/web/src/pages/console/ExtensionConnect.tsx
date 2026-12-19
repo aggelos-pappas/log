@@ -5,7 +5,7 @@ import { cn, toast } from '@listeningkit/ui'
 import { errorText } from '@/lib/controlApi'
 import { brand } from './ConsoleLayout'
 import { PLATFORMS } from './ConnectionsPage'
-import { signInAccount, type SignInAnswer } from './connectionsData'
+import { signInAccount, type BrowserIdentity, type SignInAnswer } from './connectionsData'
 import type { ConsoleTarget } from './consoleClient'
 
 export type HandedSession = { platform: string; cookies: string }
@@ -25,6 +25,22 @@ export function handedSessions(data: unknown): HandedSession[] {
     sessions.push({ platform, cookies: JSON.stringify(cookies) })
   }
   return sessions
+}
+
+type UaBrand = { brand: string; version: string }
+type UaData = { brands?: UaBrand[]; mobile?: boolean; platform?: string }
+type BrowserNavigator = { userAgent: string; languages?: readonly string[]; userAgentData?: UaData }
+
+export function browserIdentity(nav: BrowserNavigator | undefined = typeof navigator === 'undefined' ? undefined : navigator as unknown as BrowserNavigator): BrowserIdentity | undefined {
+  if (!nav?.userAgent) return undefined
+  const identity: BrowserIdentity = { userAgent: nav.userAgent }
+  const data = nav.userAgentData
+  if (data?.brands?.length) identity.secChUa = data.brands.map((entry) => `"${entry.brand}";v="${entry.version}"`).join(', ')
+  if (data && typeof data.mobile === 'boolean') identity.secChUaMobile = data.mobile ? '?1' : '?0'
+  if (data?.platform) identity.secChUaPlatform = `"${data.platform}"`
+  const languages = (nav.languages ?? []).slice(0, 5)
+  if (languages.length) identity.acceptLanguage = languages.map((language, index) => index === 0 ? language : `${language};q=${(1 - index / 10).toFixed(1)}`).join(',')
+  return identity
 }
 
 export const EXTENSION_ZIP = '/extension/logConnect.zip'
@@ -115,7 +131,7 @@ export function ExtensionConnect({ target, onSignedIn, prompt = false }: { targe
     if (!target) return
     setBusy(session.platform)
     try {
-      const answer = await signInAccount(target, { platform: session.platform, method: 'cookies', account: 'browser', cookies: session.cookies, source: 'browser' })
+      const answer = await signInAccount(target, { platform: session.platform, method: 'cookies', account: 'browser', cookies: session.cookies, source: 'browser', browser: browserIdentity() })
       if (!answer.signedIn) { toast.error(answer.detail || 'That session wasn’t accepted.'); return }
       setDone((current) => ({ ...current, [session.platform]: answer.detail.replace(/ is connected$/, '') }))
       toast.success(answer.detail || 'Connected.')

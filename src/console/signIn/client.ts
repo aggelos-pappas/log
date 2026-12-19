@@ -12,7 +12,7 @@ import { connectionIdOf, loadConnectionsView } from "../connections/index.ts";
 import { parseCookies } from "./helpers/cookies.ts";
 import { COOKIE_NAMES, DIRECT_PASSWORD_PLATFORMS, PASSWORD_PLATFORMS, SIGN_IN_METHODS } from "./types.ts";
 import { cookieText, holdChallenge, runXLogin, takeChallenge, type XLoginAnswer, type XLoginRunner } from "./helpers/xPassword.ts";
-import { BROWSER_PLATFORMS, browserCookies, importBrowserSession } from "./helpers/browserImport.ts";
+import { BROWSER_PLATFORMS, browserCookies, browserIdentityOf, importBrowserSession } from "./helpers/browserImport.ts";
 import type { SignInMethod, SignInPrompts, SignInRequest, SignInResult } from "./types.ts";
 
 type Env = Record<string, string | undefined>;
@@ -23,6 +23,8 @@ export interface ConsoleSignInDeps {
   importContext?: () => Promise<CommandContext>;
   actors?: (route: SignInRoute, cookieContext: () => Promise<CommandContext>, callTool: CheckToolCaller) => SignInActors;
   store?: SignInStore;
+  now?: () => Date;
+  importStateRoot?: string;
 }
 
 export const signInDeps: { context: () => Promise<Partial<CommandContext>> } = {
@@ -140,7 +142,7 @@ export async function signInFromBrowser(input: Record<string, unknown>, deps: Co
   if (typeof input.cookies !== "string" || input.cookies.length > 65536) throw new Error("signInInputInvalid");
   const cookies = browserCookies(input.cookies);
   const context = await (deps.importContext ?? (() => cookieContext([])))();
-  return importBrowserSession(context, platform as Platform, cookies);
+  return importBrowserSession(context, platform as Platform, cookies, deps.now?.() ?? new Date(), browserIdentityOf(input.browser), deps.importStateRoot);
 }
 
 export async function signInConsoleAccount(input: Record<string, unknown>, env: Env = process.env, deps: ConsoleSignInDeps = {}): Promise<SignInResult> {

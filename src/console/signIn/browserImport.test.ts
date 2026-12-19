@@ -1,7 +1,10 @@
 import { describe, expect, test } from "bun:test";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { CommandContext } from "../../cli/runner/types.ts";
 import { signInConsoleAccount } from "./client.ts";
-import { browserCookies } from "./helpers/browserImport.ts";
+import { browserCookies, browserIdentityOf } from "./helpers/browserImport.ts";
 
 type Row = { id: string; platform: string; accountName: string; cookies?: Record<string, string> };
 
@@ -53,5 +56,37 @@ describe("a session the browser was already signed in with", () => {
     await expect(signInConsoleAccount({ platform: "facebook", method: "cookies", account: "browser", cookies, source: "browser" }, {}, { importContext: async () => context })).rejects.toThrow("cookieSignInUnavailable");
     expect(() => browserCookies("[]")).toThrow("cookiesIncomplete");
     expect(() => browserCookies("not json")).toThrow("cookiesIncomplete");
+  });
+
+  test("LinkedIn goes out with the browser's own identity, kept for the account it turns out to be", async () => {
+    const root = mkdtempSync(join(tmpdir(), "browserIdentity-"));
+    const browser = { userAgent: "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/142 Safari/537.36", secChUa: '"Chromium";v="142"', secChUaMobile: "?0", secChUaPlatform: '"Windows"', acceptLanguage: "en-US,en;q=0.9" };
+    const seen: unknown[] = [];
+    const { context, created } = world({ ok: true, loginState: "loggedIn", screenName: "samk" });
+    const engine = context.directLinkedin as unknown as (account: unknown) => unknown;
+    (context as unknown as Record<string, unknown>).directLinkedin = (account: unknown) => { seen.push(JSON.parse(readFileSync(join(root, "browserImport", "browser.json"), "utf8"))); return engine(account) };
+    const answer = await signInConsoleAccount({ platform: "linkedin", method: "cookies", account: "browser", cookies, source: "browser", browser }, {}, { importContext: async () => context, importStateRoot: root });
+    expect(answer).toMatchObject({ signedIn: true, detail: "samk is connected" });
+    expect(seen).toEqual([browser]);
+    expect(JSON.parse(readFileSync(join(root, "samk", "browser.json"), "utf8"))).toEqual(browser);
+    expect(existsSync(join(root, "browserImport"))).toBe(false);
+    expect(created).toHaveLength(1);
+  });
+
+  test("a phone's browser is turned away before LinkedIn sees anything", async () => {
+    const root = mkdtempSync(join(tmpdir(), "browserIdentity-"));
+    const { context, pinged, created } = world({ ok: true, loginState: "loggedIn", screenName: "samk" });
+    const browser = { userAgent: "Mozilla/5.0 (Linux; Android 14) Chrome/142 Mobile Safari/537.36", secChUaMobile: "?1" };
+    const answer = await signInConsoleAccount({ platform: "linkedin", method: "cookies", account: "browser", cookies, source: "browser", browser }, {}, { importContext: async () => context, importStateRoot: root });
+    expect(answer.signedIn).toBe(false);
+    expect(pinged).toHaveLength(0);
+    expect(created).toHaveLength(0);
+    expect(existsSync(join(root, "browserImport"))).toBe(false);
+  });
+
+  test("an identity is only what a browser could send", () => {
+    expect(browserIdentityOf({ userAgent: "Mozilla/5.0 (X11) Chrome/142", secChUa: "a\nb", extra: "x" })).toEqual({ userAgent: "Mozilla/5.0 (X11) Chrome/142" });
+    expect(browserIdentityOf({ userAgent: "short" })).toBeNull();
+    expect(browserIdentityOf("Mozilla/5.0")).toBeNull();
   });
 });
