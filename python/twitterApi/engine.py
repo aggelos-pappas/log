@@ -1095,9 +1095,18 @@ async def xchat_conversation(client: Any, cookies: dict[str, str], spec: dict[st
     from twitterApi import inboxSync
 
     shown = [m for m in merged if inboxSync.shown(m)]
-    messages = [xchat_message(m, me, handles) for m in shown if m.get("text") is not None or m.get("media")][-limit:]
+    messages = [xchat_shown(m, me, handles) for m in shown if m.get("text") is not None or m.get("media") or m.get("error")][-limit:]
     unnamed = {u: HANDLE_ERRORS.get(u, "no screen_name in X's answer") for u in dict.fromkeys(m["senderId"] for m in messages) if u and u != me and not handles.get(u)}
-    return {"ok": True, "loginState": "loggedIn", "userId": me, "conversationId": conversation_id, "box": "xchat", "hasMore": page.get("has_more"), "olderPages": page.get("older_pages") or [], "fromStore": len(held), "messages": messages, **({"unnamed": unnamed} if unnamed else {})}
+    unopened = sum(1 for m in messages if m.get("unopened"))
+    return {"ok": True, "loginState": "loggedIn", "userId": me, "conversationId": conversation_id, "box": "xchat", "hasMore": page.get("has_more"), "olderPages": page.get("older_pages") or [], "fromStore": len(held), "messages": messages, **({"unopened": unopened} if unopened else {}), **({"unnamed": unnamed} if unnamed else {})}
+
+
+def xchat_shown(m: dict[str, Any], me: str, handles: dict[str, str]) -> dict[str, Any]:
+    out = xchat_message(m, me, handles)
+    if m.get("text") is None and not m.get("media"):
+        out["unopened"] = True
+        out["error"] = str(m.get("error") or "no key")[:200]
+    return out
 
 
 MEDIA_PER_READ = 8
@@ -1217,7 +1226,9 @@ async def with_person(client: Any, cookies: dict[str, str], spec: dict[str, Any]
         m["fromMe"] = m["senderId"] == me
         m["from"] = m.get("from") or (handle if m["senderId"] == them else None)
     messages.sort(key=lambda m: m.get("time") or "")
-    return {"ok": True, "loginState": "loggedIn", "userId": me, "with": {"userId": them, "handle": handle}, "conversationId": " + ".join(ids), "limits": limits, "olderPages": older_pages, "messages": messages[-limit:]}
+    shown = messages[-limit:]
+    unopened = sum(1 for m in shown if m.get("unopened"))
+    return {"ok": True, "loginState": "loggedIn", "userId": me, "with": {"userId": them, "handle": handle}, "conversationId": " + ".join(ids), "limits": limits, "olderPages": older_pages, "messages": shown, **({"unopened": unopened} if unopened else {})}
 
 
 async def conversation(client: Any, cookies: dict[str, str], conversation_id: str, limit: int) -> dict[str, Any]:
@@ -1821,7 +1832,9 @@ async def xchat_stream(client: Any, cookies: dict[str, str], spec: dict[str, Any
     seconds = spec.get("seconds")
     handles: dict[str, str | None] = {}
     messages = 0
-    unopened: dict[str, dict[str, Any]] = {}
+    unopened: dict[str, dict[str, Any]] = held_unopened(spec, me) if unlocked else {}
+    for key, held in unopened.items():
+        live_line({"type": "unopened", "state": "waitingForKey", "eventId": key, "conversationId": held["event"].get("conversation_id"), "error": held["error"], "fromStore": True})
 
     async def deliver(event: dict[str, Any], late: dict[str, Any] | None = None) -> None:
         nonlocal messages
@@ -1871,6 +1884,7 @@ async def xchat_stream(client: Any, cookies: dict[str, str], spec: dict[str, Any
                 key = str(event.get("event_id") or event["original_b64"][:40])
                 error = redact(str(event.get("error") or "no error given"), cookies)[:200]
                 unopened.setdefault(key, {"event": event, "tries": 0, "since": time.time(), "error": error, "due": time.time() + XCHAT_REOPEN_AFTER[0]})
+                inboxSync.push_message(sync_path(spec), me, {**event, "error": error}, None)
                 live_line({"type": "unopened", "state": "waitingForKey", "eventId": key, "conversationId": event.get("conversation_id"), "error": error})
                 continue
             await deliver(event)
@@ -1881,6 +1895,24 @@ async def xchat_stream(client: Any, cookies: dict[str, str], spec: dict[str, Any
 
 
 XCHAT_REOPEN_AFTER = (5, 30, 120, 600, 1800)
+
+
+def held_unopened(spec: dict[str, Any], me: str) -> dict[str, dict[str, Any]]:
+    from twitterApi import inboxSync
+
+    if not spec.get("account"):
+        return {}
+    state = inboxSync.read_state(sync_path(spec))
+    since = (time.time() - UNOPENED_DAYS * 86400) * 1000
+    now = time.time()
+    out: dict[str, dict[str, Any]] = {}
+    for cid, conv in ((state or {}).get("xchat") or {}).items():
+        for m in conv.get("messages") or []:
+            if m.get("text") is not None or not m.get("original_b64") or not m.get("event_id") or not inboxSync.shown(m) or int(m.get("time_ms") or 0) < since:
+                continue
+            event = {**m, "conversation_id": m.get("conversation_id") or cid}
+            out[str(m["event_id"])] = {"event": event, "tries": 0, "since": now, "error": str(m.get("error") or "no error given")[:200], "due": now + XCHAT_REOPEN_AFTER[0]}
+    return out
 XCHAT_REOPEN_LATE = 1800
 XCHAT_REOPEN_LATE_TRIES = 48
 XCHAT_REOPEN_TICK = 5

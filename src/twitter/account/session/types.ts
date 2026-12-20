@@ -139,6 +139,8 @@ export interface TwitterDmMessage {
   fromMe?: boolean
   from?: string | null
   media?: TwitterDmMedia[]
+  unopened?: boolean
+  error?: string
 }
 
 export interface TwitterDmMedia {
@@ -216,6 +218,7 @@ export interface TwitterSessionAnswer {
   waitingOnYou?: number
   reactedToYou?: number
   messages?: TwitterDmMessage[]
+  unopened?: number
   conversations?: TwitterDmConversation[]
   sync?: TwitterInboxSync
   forcedPast?: string

@@ -245,7 +245,7 @@ def push_message(path: Path | None, me: str, event: dict[str, Any], handle: str 
     sender = str(event.get("sender_id") or "")
     if handle and sender and sender != me:
         conv["handles"].setdefault(sender, handle)
-    kept = {k: event.get(k) for k in ("event_id", "sender_id", "time_ms", "text", "conversation_id")} | {k: event[k] for k in ("kind", "error") if event.get(k) is not None}
+    kept = {k: event.get(k) for k in ("event_id", "sender_id", "time_ms", "text", "conversation_id")} | {k: event[k] for k in ("kind", "error") if event.get(k) is not None} | ({"original_b64": event["original_b64"]} if event.get("text") is None and event.get("original_b64") else {})
     added = add_messages(conv, [kept])
     if shown(kept):
         mark_last(conv, event.get("time_ms"), sender)
