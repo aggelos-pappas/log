@@ -27,7 +27,27 @@ A team that picks a plan in the console's Subscription page gets log on a machin
 
 Without all four of the first, billing says it is not open and hosted workspaces are refused; nothing else changes. The migration `hostedWorkspaces` adds `hosted` to `workspaceProvider` and the two tables; `hostedSettled` adds `settledAt` and the one-hosted-workspace index.
 
-## Building the image
+## How a hosted machine gets new log code
+
+A machine runs the image it was made with: the image copies the repo in, and the machine never pulls from GitHub. New code reaches the machines through `.github/workflows/hostedImage.yml`, on every push to `main` (or run by hand):
+
+1. It builds `docker/hostedWorkspace/Dockerfile` on Fly's remote builder and pushes it to `registry.fly.io/<FLY_IMAGE_APP>` twice: as `main-<12-character commit>` and as `latest`.
+2. `python -m controlService.rollHosted <image>` (from `python/`) lists every `logw-` app in `FLY_ORG` and points each machine at the new image through the Machines API (`FlyMachines.roll_image`). A running machine restarts once on it and keeps its volume, so it reconnects without pairing again. A stopped one (an unpaid team) gets the image but stays stopped (`skip_launch`). One already on it is left alone. It prints one line per machine, and an app that fails fails the run after the rest are tried.
+3. Set the control service's `HOSTED_IMAGE` to `registry.fly.io/<FLY_IMAGE_APP>:latest`, so a team that starts later gets the newest image too.
+
+A restart stops whatever that machine's account browsers and watchers were doing. The watchers catch up through their own owners when it reconnects.
+
+The workflow needs, in the repo's GitHub settings:
+
+| Setting | Kind | What |
+|---|---|---|
+| `FLY_API_TOKEN` | secret | A Fly org token that can build in the image app and update the `logw-` apps' machines |
+| `FLY_IMAGE_APP` | variable | The Fly app the image is pushed to |
+| `FLY_ORG` | variable | Fly org of the `logw-` apps, default `personal` |
+
+Without the token or the image app, the run fails at its first step and changes nothing.
+
+## Building the image by hand
 
 From the repo root, with the Fly CLI signed in:
 

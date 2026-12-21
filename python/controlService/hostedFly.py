@@ -93,6 +93,24 @@ class FlyMachines:
                 self._machines("POST", f"/apps/{app}/machines/{row['id']}/start", {})
         return len(rows)
 
+    def hosted_apps(self) -> list[str]:
+        found = self._machines("GET", f"/apps?org_slug={self.org}")
+        rows = found.get("apps", []) if isinstance(found, dict) else []
+        return sorted(str(row["name"]) for row in rows if str(row.get("name", "")).startswith("logw-"))
+
+    def roll_image(self, app: str, image: str) -> list[tuple[str, str]]:
+        rolled: list[tuple[str, str]] = []
+        for row in self.machines(app):
+            config = dict(row.get("config") or {})
+            if config.get("image") == image:
+                rolled.append((str(row["id"]), "alreadyCurrent"))
+                continue
+            config["image"] = image
+            stopped = row.get("state") != "started"
+            self._machines("POST", f"/apps/{app}/machines/{row['id']}", {"config": config, "skip_launch": stopped})
+            rolled.append((str(row["id"]), "updatedStopped" if stopped else "updatedRestarted"))
+        return rolled
+
     def delete_app(self, app: str) -> None:
         self._machines("DELETE", f"/apps/{app}?force=true", ok=(200, 202, 204, 404))
 

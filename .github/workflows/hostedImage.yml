@@ -1,0 +1,47 @@
+name: hostedImage
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: hostedImage
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+      FLY_ORG: ${{ vars.FLY_ORG }}
+      FLY_IMAGE_APP: ${{ vars.FLY_IMAGE_APP }}
+    steps:
+      - name: Settings are there
+        run: |
+          if [ -z "$FLY_API_TOKEN" ] || [ -z "$FLY_IMAGE_APP" ]; then
+            echo "::error::Set the FLY_API_TOKEN secret and the FLY_IMAGE_APP variable (see docs/hostedWorkspaces.md)"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: superfly/flyctl-actions/setup-flyctl@master
+
+      - name: Build the hosted image on Fly's remote builder
+        run: |
+          flyctl deploy . --app "$FLY_IMAGE_APP" --dockerfile docker/hostedWorkspace/Dockerfile --build-only --push --remote-only --image-label "main-${GITHUB_SHA::12}"
+          flyctl deploy . --app "$FLY_IMAGE_APP" --dockerfile docker/hostedWorkspace/Dockerfile --build-only --push --remote-only --image-label latest
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Move every hosted workspace to the new image
+        working-directory: python
+        run: |
+          pip install --quiet httpx
+          python -m controlService.rollHosted "registry.fly.io/${FLY_IMAGE_APP}:main-${GITHUB_SHA::12}"
