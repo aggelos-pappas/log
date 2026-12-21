@@ -8,7 +8,7 @@ RUN /tmp/m/bin/maturin build --release --out /wheels
 
 FROM debian:bookworm-slim
 ENV DEBIAN_FRONTEND=noninteractive
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip git tini procps && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl unzip git tini procps xvfb xauth fonts-liberation fonts-noto-color-emoji && rm -rf /var/lib/apt/lists/*
 RUN curl -fsSL https://bun.sh/install | bash && ln -s /root/.bun/bin/bun /usr/local/bin/bun
 RUN curl -LsSf https://astral.sh/uv/install.sh | sh && ln -s /root/.local/bin/uv /usr/local/bin/uv
 WORKDIR /app
@@ -18,7 +18,12 @@ RUN uv venv --python 3.12 /app/.venv \
  && uv pip install --python /app/.venv -r vendor/twikit/requirements.txt ./vendor/fbk ./vendor/endcord ./vendor/openLinkedinApi
 COPY --from=chatxdk /wheels /wheels
 RUN uv pip install --python /app/.venv /wheels/*.whl && /app/.venv/bin/python -c "import chat_xdk"
+RUN uv pip install --python /app/.venv "camoufox[geoip]==0.5.8" "playwright==1.60.0" \
+ && /app/.venv/bin/python -m playwright install-deps firefox \
+ && rm -rf /var/lib/apt/lists/* \
+ && /app/.venv/bin/python python/browser/camoufoxSource.py fetch \
+ && /app/.venv/bin/python -c "import camoufox.pkgman as p; p.camoufox_path()"
 RUN chmod 755 /app/docker/hostedWorkspace/boot.sh
-ENV LOG_HOME=/data/logHome LOG_ACCOUNTS=local LOG_PYTHON=/app/.venv/bin/python
+ENV LOG_HOME=/data/logHome LOG_ACCOUNTS=local LOG_PYTHON=/app/.venv/bin/python LOG_BROWSER_WINDOW=visible DISPLAY=:99
 ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["/app/docker/hostedWorkspace/boot.sh"]

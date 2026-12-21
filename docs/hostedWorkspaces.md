@@ -9,7 +9,7 @@ A team that picks a plan in the console's Subscription page gets log on a machin
 1. **Plan.** A team owner picks Solo ($49, 3 accounts), Pro ($99, 10) or Agency ($299, 30) on `/console/subscription`. `POST /api/v1/teams/{teamId}/billing/checkout` opens Stripe Checkout (the price is made once per plan, by its lookup key `log_hosted_<plan>_monthly_usd`).
 2. **Paid.** Stripe calls `POST /api/v1/billing/stripeWebhook` (signature checked, each event kept once in `stripeEvents`). `checkout.session.completed` sets the team's `teamSubscriptions` row to `active`.
 3. **Start.** The owner presses Start hosted workspace: `POST /api/v1/teams/{teamId}/workspaces {"provider":"hosted"}`. It is refused without an active plan (`forbidden`), when the team already has one (`conflict`, held by the unique index `ixWorkspacesOneHosted`, so two requests at once still make one machine), and when the service has no Fly or Stripe settings (`providerUnavailable`). The control service makes the workspace, a one-time pairing whose challenge proof only it and the machine know, and then, in the background, the Fly app `logw-<workspace id>`: its secrets (origin, pairing token, proof, installation id, a fresh `LOG_STORE_PASSPHRASE`), an encrypted 3 GB volume and one shared-cpu 1 GB machine running `HOSTED_IMAGE`.
-4. **Pair.** The machine boots `docker/hostedWorkspace/boot.sh`: it writes the pairing it was handed into `$LOG_HOME/runtime/pairing.json`, redeems it with `log runtime pair`, and keeps `log runtime connect` open. The credential lives on its volume, so a restart reconnects without pairing again.
+4. **Pair.** The machine boots `docker/hostedWorkspace/boot.sh`: it starts the virtual display the account browsers open on, writes the pairing it was handed into `$LOG_HOME/runtime/pairing.json`, redeems it with `log runtime pair`, and keeps `log runtime connect` open. The credential lives on its volume, so a restart reconnects without pairing again.
 5. **Use.** Console pages and AI clients on the hosted MCP reach it through the bridge, signed dispatches as for any runtime.
 6. **Unpaid, paid again, canceled.** `customer.subscription.updated` to `past_due`, `unpaid` or `paused` stops the team's machine; back to `active` starts it; `customer.subscription.deleted` stops it. The volume stays, so nothing is lost while it is stopped. An event counts as settled (`stripeEvents.settledAt`) only once Fly has taken the stop or start. If Fly doesn't answer, the webhook answers 503, Stripe delivers the event again, and that delivery sets the machine to what the team's plan says by then, so an old event never stops a team that has paid since.
 7. **Remove.** Revoking a hosted workspace (`POST .../workspaces/{id}/revoke`) closes its bridge and deletes its Fly app and volume.
@@ -35,7 +35,13 @@ From the repo root, with the Fly CLI signed in:
 flyctl deploy . --app <image app> --dockerfile docker/hostedWorkspace/Dockerfile --build-only --push --image-label <label> --remote-only
 ```
 
-It builds X Chat's `chat_xdk` for Linux from `vendor/chatXdk` (with juicebox-sdk 0.3.7 beside it) and installs the Python engines' dependencies. 462 MB.
+It builds X Chat's `chat_xdk` for Linux from `vendor/chatXdk` (with juicebox-sdk 0.3.7 beside it) and installs the Python engines' dependencies. 462 MB before the browser.
+
+## The account's browser on the machine
+
+The machine runs each account's own browser, as a local install does, so signing in through the live view and the browser check work there too (issue #600). The image installs Camoufox 0.5.8 with its GeoIP data, Playwright 1.60 and Firefox's system libraries, and fetches the Camoufox build (through `python/browser/camoufoxSource.py`, so `LOG_CAMOUFOX_SOURCE` still picks the release source). Launches stay headed, as `proxyGate` requires: `boot.sh` starts Xvfb on `:99` (1440x900) before `log runtime connect`, and the image sets `DISPLAY=:99` and `LOG_BROWSER_WINDOW=visible`, since nobody sees that display and the live view streams it. A session saved from the browser (`repl saveState`) goes into log.db under `$LOG_HOME`, on the volume.
+
+The machine is still one shared CPU with 1 GB (`hostedFly.provision`). That size hasn't been checked with a browser open.
 
 `Dockerfile.dockerignore` keeps every `.env` file, key file and private folder out of the image. Add any new private path there as well as to `.gitignore`.
 
