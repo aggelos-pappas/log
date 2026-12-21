@@ -25,6 +25,7 @@ X_WEB_BASE = "https://abs.twimg.com/x-web/x-web/"
 X_WEB_ENTRY_REGEX = re.compile(r"""x-web/x-web/(entry-client[\w-]*\.js)""")
 X_WEB_STARTUP_REGEX = re.compile(r"""assets/(startup-dynamic[\w-]*\.js)""")
 X_WEB_LAZY_DEFAULT_REGEX = re.compile(r"""import\(`\./([\w-]+\.js)`\)\.then\(\w+=>\w+\.default\(\)\)""")
+FRAME_ID = re.compile(r"loading-x-anim-\d+")
 INDICES_REGEX = re.compile(
     r"""(\(\w{1}\[(\d{1,2})\],\s*16\))+""", flags=(re.VERBOSE | re.MULTILINE))
 
@@ -39,7 +40,7 @@ class ClientTransaction:
         self.home_page_response = None
 
     def state(self):
-        if not self.home_page_response:
+        if not self.home_page_response or not getattr(self, "animation_key", None):
             return None
         return {
             "key": self.key,
@@ -136,9 +137,9 @@ class ClientTransaction:
         return list(base64.b64decode(bytes(key, 'utf-8')))
 
     def get_frames(self, response=None):
-        # loading-x-anim-0...loading-x-anim-3
         response = self.validate_response(response) or self.home_page_response
-        return response.select("[id^='loading-x-anim']")
+        frames = [frame for frame in response.select("[id^='loading-x-anim-']") if FRAME_ID.fullmatch(frame.get("id") or "")]
+        return sorted(frames, key=lambda frame: int(frame["id"].rsplit("-", 1)[1]))
 
     def get_2d_array(self, key_bytes: List[Union[float, int]], response, frames: bs4.ResultSet = None):
         if not frames:
