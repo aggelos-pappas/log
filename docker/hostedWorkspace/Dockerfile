@@ -23,7 +23,7 @@ RUN uv pip install --python /app/.venv "camoufox[geoip]==0.5.8" "playwright==1.6
  && rm -rf /var/lib/apt/lists/* \
  && /app/.venv/bin/python python/browser/camoufoxSource.py fetch \
  && /app/.venv/bin/python -c "import camoufox.pkgman as p; p.camoufox_path()"
-RUN chmod 755 /app/docker/hostedWorkspace/boot.sh
-ENV LOG_HOME=/data/logHome LOG_ACCOUNTS=local LOG_PYTHON=/app/.venv/bin/python LOG_BROWSER_WINDOW=visible DISPLAY=:99
+RUN chmod 755 /app/docker/hostedWorkspace/boot.sh /app/docker/hostedWorkspace/heartbeat.sh
+ENV LOG_HOME=/data/logHome LOG_ACCOUNTS=local LOG_PYTHON=/app/.venv/bin/python LOG_BROWSER_WINDOW=visible DISPLAY=:99 BUN_INSTALL=/data/.bun LOG_TRACK=nightly LOG_UPDATE_EVERY_SECONDS=600
 ENTRYPOINT ["/usr/bin/tini", "--"]
 CMD ["/app/docker/hostedWorkspace/boot.sh"]

@@ -9,7 +9,7 @@ A team that picks a plan in the console's Subscription page gets log on a machin
 1. **Plan.** A team owner picks Solo ($49, 3 accounts), Pro ($99, 10) or Agency ($299, 30) on `/console/subscription`. `POST /api/v1/teams/{teamId}/billing/checkout` opens Stripe Checkout (the price is made once per plan, by its lookup key `log_hosted_<plan>_monthly_usd`).
 2. **Paid.** Stripe calls `POST /api/v1/billing/stripeWebhook` (signature checked, each event kept once in `stripeEvents`). `checkout.session.completed` sets the team's `teamSubscriptions` row to `active`.
 3. **Start.** The owner presses Start hosted workspace: `POST /api/v1/teams/{teamId}/workspaces {"provider":"hosted"}`. It is refused without an active plan (`forbidden`), when the team already has one (`conflict`, held by the unique index `ixWorkspacesOneHosted`, so two requests at once still make one machine), and when the service has no Fly or Stripe settings (`providerUnavailable`). The control service makes the workspace, a one-time pairing whose challenge proof only it and the machine know, and then, in the background, the Fly app `logw-<workspace id>`: its secrets (origin, pairing token, proof, installation id, a fresh `LOG_STORE_PASSPHRASE`), an encrypted 3 GB volume and one shared-cpu 1 GB machine running `HOSTED_IMAGE`.
-4. **Pair.** The machine boots `docker/hostedWorkspace/boot.sh`: it starts the virtual display the account browsers open on, writes the pairing it was handed into `$LOG_HOME/runtime/pairing.json`, redeems it with `log runtime pair`, and keeps `log runtime connect` open. The credential lives on its volume, so a restart reconnects without pairing again.
+4. **Pair.** The machine boots `docker/hostedWorkspace/boot.sh`: it starts the virtual display the account browsers open on, writes the pairing it was handed into `$LOG_HOME/runtime/pairing.json`, redeems it with `log runtime pair`, and hands over to `heartbeat.sh`, which keeps `log runtime connect` open and up to date (see below). The credential lives on its volume, so a restart reconnects without pairing again.
 5. **Use.** Console pages and AI clients on the hosted MCP reach it through the bridge, signed dispatches as for any runtime.
 6. **Unpaid, paid again, canceled.** `customer.subscription.updated` to `past_due`, `unpaid` or `paused` stops the team's machine; back to `active` starts it; `customer.subscription.deleted` stops it. The volume stays, so nothing is lost while it is stopped. An event counts as settled (`stripeEvents.settledAt`) only once Fly has taken the stop or start. If Fly doesn't answer, the webhook answers 503, Stripe delivers the event again, and that delivery sets the machine to what the team's plan says by then, so an old event never stops a team that has paid since.
 7. **Remove.** Revoking a hosted workspace (`POST .../workspaces/{id}/revoke`) closes its bridge and deletes its Fly app and volume.
@@ -29,23 +29,18 @@ Without all four of the first, billing says it is not open and hosted workspaces
 
 ## How a hosted machine gets new log code
 
-A machine runs the image it was made with: the image copies the repo in, and the machine never pulls from GitHub. New code reaches the machines through `.github/workflows/hostedImage.yml`, on every push to `main` (or run by hand):
+The machine updates itself. It needs no Fly token, GitHub secret or redeploy.
 
-1. It builds `docker/hostedWorkspace/Dockerfile` on Fly's remote builder and pushes it to `registry.fly.io/<FLY_IMAGE_APP>` twice: as `main-<12-character commit>` and as `latest`.
-2. `python -m controlService.rollHosted <image>` (from `python/`) lists every `logw-` app in `FLY_ORG` and points each machine at the new image through the Machines API (`FlyMachines.roll_image`). A running machine restarts once on it and keeps its volume, so it reconnects without pairing again. A stopped one (an unpaid team) gets the image but stays stopped (`skip_launch`). One already on it is left alone. It prints one line per machine, and an app that fails fails the run after the rest are tried.
-3. Set the control service's `HOSTED_IMAGE` to `registry.fly.io/<FLY_IMAGE_APP>:latest`, so a team that starts later gets the newest image too.
+- **Where log runs:** on first boot, `docker/hostedWorkspace/heartbeat.sh` installs `@listeningkit/log` from npm onto the volume (`BUN_INSTALL=/data/.bun`) and runs `log runtime connect` from there. log sees that as a `bunGlobal` install, which `log update` knows how to update. If the npm install fails, the machine runs the image's own copy in `/app` and tries the install again on the next beat.
+- **Where updates come from:** every push to `main` that passes `check` is published to npm under the `next` tag by the `nightly` workflow. The image sets `LOG_TRACK=nightly`, so a machine follows `next`. Set `LOG_TRACK=stable` to follow only releases (`latest`).
+- **The heartbeat:** every `LOG_UPDATE_EVERY_SECONDS` (600 by default), it runs `log update --apply --approvedBy hostedHeartbeat`. That's the same routine as a local update:
+  - It waits for a running job or a sending queue to finish, and refuses if one doesn't.
+  - It stops the watchers and browsers, installs the new version, verifies it, and rolls back on failure.
+  - It starts the watchers and browsers again.
+  - When the installed version changed, the heartbeat stops `runtime connect` and starts it on the new code. The bridge reconnects without pairing again.
+  - If `runtime connect` exits, the next beat starts it again.
 
-A restart stops whatever that machine's account browsers and watchers were doing. The watchers catch up through their own owners when it reconnects.
-
-The workflow needs, in the repo's GitHub settings:
-
-| Setting | Kind | What |
-|---|---|---|
-| `FLY_API_TOKEN` | secret | A Fly org token that can build in the image app and update the `logw-` apps' machines |
-| `FLY_IMAGE_APP` | variable | The Fly app the image is pushed to |
-| `FLY_ORG` | variable | Fly org of the `logw-` apps, default `personal` |
-
-Without the token or the image app, the run fails at its first step and changes nothing.
+**What a heartbeat can't bring:** changes to the image itself (the Camoufox version, system packages, the Python packages installed into `/app/.venv`). Those still need a rebuilt image (below) and a new `HOSTED_IMAGE`. Machines made earlier keep their image until it's changed on them.
 
 ## Building the image by hand
 
@@ -59,7 +54,7 @@ It builds X Chat's `chat_xdk` for Linux from `vendor/chatXdk` (with juicebox-sdk
 
 ## The account's browser on the machine
 
-The machine runs each account's own browser, as a local install does, so signing in through the live view and the browser check work there too (issue #600). The image installs Camoufox 0.5.8 with its GeoIP data, Playwright 1.60 and Firefox's system libraries, and fetches the Camoufox build (through `python/browser/camoufoxSource.py`, so `LOG_CAMOUFOX_SOURCE` still picks the release source). Launches stay headed, as `proxyGate` requires: `boot.sh` starts Xvfb on `:99` (1440x900) before `log runtime connect`, and the image sets `DISPLAY=:99` and `LOG_BROWSER_WINDOW=visible`, since nobody sees that display and the live view streams it. A session saved from the browser (`repl saveState`) goes into log.db under `$LOG_HOME`, on the volume.
+The machine runs each account's own browser, as a local install does, so signing in through the live view and the browser check work there too (issue #600). The image installs Camoufox 0.5.8 with its GeoIP data, Playwright 1.60 and Firefox's system libraries, and fetches the Camoufox build (through `python/browser/camoufoxSource.py`, so `LOG_CAMOUFOX_SOURCE` still picks the release source). Launches stay headed, as `proxyGate` requires: `boot.sh` starts Xvfb on `:99` (1440x900) before the heartbeat starts `log runtime connect`, and the image sets `DISPLAY=:99` and `LOG_BROWSER_WINDOW=visible`, since nobody sees that display and the live view streams it. A session saved from the browser (`repl saveState`) goes into log.db under `$LOG_HOME`, on the volume.
 
 The machine is still one shared CPU with 1 GB (`hostedFly.provision`). That size hasn't been checked with a browser open.
 
