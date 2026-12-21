@@ -240,6 +240,21 @@ export class RedditClient {
     return this.#session.close();
   }
 
+  async signedInName(signal?: AbortSignal): Promise<string | null> {
+    const response = await this.#session.fetch(new URL("/api/me.json", this.#origin), {
+      headers: { accept: "application/json" },
+      ...(signal === undefined ? {} : { signal }),
+    });
+    if (!response.ok) return null;
+    let body: { data?: { name?: unknown } } | null = null;
+    try {
+      body = JSON.parse(await response.text()) as { data?: { name?: unknown } };
+    } catch {
+      return null;
+    }
+    return typeof body?.data?.name === "string" && body.data.name ? body.data.name : null;
+  }
+
   exportSession(): RedditSessionState {
     return RedditSessionState.fromCookies(
       this.#session.getCookies(this.#origin),

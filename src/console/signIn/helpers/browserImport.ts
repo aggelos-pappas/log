@@ -51,10 +51,14 @@ export function browserIdentityOf(value: unknown): LinkedinBrowser | null {
   return identity as LinkedinBrowser;
 }
 
-function nameOf(answer: Record<string, unknown>): string {
+const PROBE = "browserImport";
+
+export function nameOf(answer: Record<string, unknown>): string {
   for (const key of ["screenName", "username", "userName", "handle", "publicId", "name"]) {
     const value = answer[key];
-    if (typeof value === "string" && NAME.test(value.replace(/^@/, ""))) return value.replace(/^@/, "");
+    if (typeof value !== "string") continue;
+    const name = value.replace(/^@/, "").replace(/\s+/g, "");
+    if (NAME.test(name) && name !== PROBE) return name;
   }
   return "";
 }
@@ -65,18 +69,18 @@ export async function importBrowserSession(context: CommandContext, platform: Pl
   const refusedEarly = (detail: string): SignInResult => ({ signedIn: false, next: "none", accountId: "", detail, state: "signInNeeded" });
   const carriesIdentity = platform === "linkedin" && browser !== null;
   if (carriesIdentity && isMobileBrowser(browser)) return refusedEarly("This browser looks like a phone. Connect LinkedIn from desktop Chrome.");
-  if (carriesIdentity) saveBrowser(stateRoot, "browserImport", browser);
+  if (carriesIdentity) saveBrowser(stateRoot, PROBE, browser);
   try {
     return await importChecked(context, platform, known, cookies, now, carriesIdentity ? browser : null, stateRoot);
   } finally {
-    if (carriesIdentity) rmSync(dirname(browserFile(stateRoot, "browserImport")), { recursive: true, force: true });
+    if (carriesIdentity) rmSync(dirname(browserFile(stateRoot, PROBE)), { recursive: true, force: true });
   }
 }
 
 async function importChecked(context: CommandContext, platform: Platform, known: { engine: EngineKey; store: string }, cookies: Record<string, string>, now: Date, browser: LinkedinBrowser | null, stateRoot: string): Promise<SignInResult> {
   const engine = context[known.engine] as ((account: unknown, spec: { action: string }) => unknown) | undefined;
   if (!engine) throw new Error("signInRouteUnavailable");
-  const probe = toFacebookAccount({ id: "browserImport", accountName: "browserImport", name: "browserImport", platform: known.store, cookies } as SocialAccountRow);
+  const probe = toFacebookAccount({ id: PROBE, accountName: PROBE, name: PROBE, platform: known.store, cookies } as SocialAccountRow);
   const run = (await engine(probe, { action: "ping" })) as { answer?: Record<string, unknown>; refreshed?: Record<string, string> } | null;
   const answer = run?.answer ?? {};
   const refused = (detail: string): SignInResult => ({ signedIn: false, next: "none", accountId: "", detail, state: "signInNeeded" });

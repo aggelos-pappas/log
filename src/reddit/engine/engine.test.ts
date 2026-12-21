@@ -28,9 +28,10 @@ function feedPost(id: string, daysAgo: number, body: string | null = null, bodyH
   };
 }
 
-function fakeClient(pages: Array<RedditFeedPost[] | Error>, cookies: Record<string, string> = { reddit_session: "s" }): RedditClient {
+function fakeClient(pages: Array<RedditFeedPost[] | Error>, cookies: Record<string, string> = { reddit_session: "s" }, signedIn: string | null = null): RedditClient {
   return {
     username: "acct",
+    signedInName: async () => signedIn,
     feeds: {
       getSubreddit: async () => ({
         pages: async function* () {
@@ -118,6 +119,11 @@ describe("reddit bridge on reverseChud", () => {
   test("ping answers the account and the cookies Reddit refreshed", async () => {
     const answer = await runRedditBridge({ ...BASE, action: "ping" }, deps(fakeClient([], { reddit_session: "new", token_v2: "t" })));
     expect(answer).toMatchObject({ ok: true, loginState: "loggedIn", screenName: "acct", refreshedCookies: { reddit_session: "new", token_v2: "t" } });
+  });
+
+  test("ping names the account Reddit says is signed in, not the name it was given", async () => {
+    const answer = await runRedditBridge({ ...BASE, action: "ping" }, deps(fakeClient([], { reddit_session: "s" }, "RealRedditor")));
+    expect(answer).toMatchObject({ ok: true, screenName: "RealRedditor" });
   });
 
   test("subreddits keep today's answer shape", async () => {

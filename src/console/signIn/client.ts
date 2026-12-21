@@ -1,15 +1,15 @@
-import { PLATFORMS } from "../../cli/runner/helpers/platforms.ts";
+import { PLATFORM_SITES, PLATFORMS } from "../../cli/runner/helpers/platforms.ts";
 import type { Platform } from "../../cli/runner/helpers/platforms.ts";
 import type { CommandContext } from "../../cli/runner/types.ts";
 import { cookieCommandOf, cookieSaveBy, liveWiring, signInActorsOf } from "../../cli/sessions/helpers/index.ts";
 import { logDbSignInStore, runSignIn } from "../../platformKit/signIn/index.ts";
 import type { SignInActors, SignInResult as MachineResult, SignInRoute, SignInStore } from "../../platformKit/signIn/index.ts";
 import type { ConnectionAccount } from "../connections/index.ts";
-import { localAccountsPath, readLocalAccounts, writeLocalAccounts } from "../../accounts/store/index.ts";
+import { localAccountsPath, readLocalAccounts, upsertLocalAccount, writeLocalAccounts } from "../../accounts/store/index.ts";
 import { inProcessToolCaller } from "../accountCheck/index.ts";
 import type { CheckToolCaller } from "../accountCheck/index.ts";
 import { connectionIdOf, loadConnectionsView } from "../connections/index.ts";
-import { parseCookies } from "./helpers/cookies.ts";
+import { allCookies, parseCookies } from "./helpers/cookies.ts";
 import { COOKIE_NAMES, DIRECT_PASSWORD_PLATFORMS, PASSWORD_PLATFORMS, SIGN_IN_METHODS } from "./types.ts";
 import { cookieText, holdChallenge, runXLogin, takeChallenge, type XLoginAnswer, type XLoginRunner } from "./helpers/xPassword.ts";
 import { BROWSER_PLATFORMS, browserCookies, browserIdentityOf, importBrowserSession } from "./helpers/browserImport.ts";
@@ -78,9 +78,14 @@ function defaultActors(route: SignInRoute, context: () => Promise<CommandContext
   return signInActorsOf(liveWiring(callTool, cookieSaveBy(context)), route);
 }
 
-async function machineSignIn(request: SignInRequest, deps: ConsoleSignInDeps): Promise<SignInResult> {
+function knownAccount(request: SignInRequest, env: Env) {
+  return loadConnectionsView(env).accounts.find((account) => account.platform === request.platform && account.name.toLowerCase() === request.account.toLowerCase());
+}
+
+async function machineSignIn(request: SignInRequest, deps: ConsoleSignInDeps, env: Env = process.env): Promise<SignInResult> {
   const route: SignInRoute = request.method === "cookies" ? "cookies" : "browser";
-  const known = loadConnectionsView().accounts.find((account) => account.platform === request.platform && account.name.toLowerCase() === request.account.toLowerCase());
+  if (route === "browser" && !knownAccount(request, env)) upsertLocalAccount({ accountName: request.account, platform: PLATFORM_SITES[request.platform].accountPlatform }, localAccountsPath(env));
+  const known = knownAccount(request, env);
   if (!known && route === "browser") throw new Error("accountNotFound");
   let answers: string[] = [];
   if (route === "cookies") {
@@ -110,10 +115,14 @@ export function saveAccountLogin(request: SignInRequest, env: Env = process.env)
   if (!PASSWORD_PLATFORMS.includes(request.platform)) throw new Error("passwordSignInUnavailable");
   const path = localAccountsPath(env);
   const rows = readLocalAccounts(path);
-  const row = rows.find((item) => String(item.platform ?? "").toLowerCase() === request.platform && String(item.accountName ?? item.name ?? "").toLowerCase() === request.account.toLowerCase());
+  const store = PLATFORM_SITES[request.platform].accountPlatform;
+  const matches = (item: Record<string, unknown>) => String(item.platform ?? "").toLowerCase() === store.toLowerCase() && String(item.accountName ?? item.name ?? "").toLowerCase() === request.account.toLowerCase();
+  if (!rows.some(matches)) upsertLocalAccount({ accountName: request.account, platform: store }, path);
+  const saved = readLocalAccounts(path);
+  const row = saved.find(matches);
   if (!row) throw new Error("accountNotFound");
   Object.assign(row, { email: request.username, password: request.password, updatedAt: new Date().toISOString() });
-  writeLocalAccounts(rows, path);
+  writeLocalAccounts(saved, path);
   return { signedIn: false, next: "browserCheck", accountId: connectionIdOf(request.platform, String(row.accountName ?? row.name)), detail: "loginSaved", state: "signInNeeded" };
 }
 
@@ -145,10 +154,16 @@ export async function signInFromBrowser(input: Record<string, unknown>, deps: Co
   return importBrowserSession(context, platform as Platform, cookies, deps.now?.() ?? new Date(), browserIdentityOf(input.browser), deps.importStateRoot);
 }
 
+async function pastedImport(request: SignInRequest, deps: ConsoleSignInDeps): Promise<SignInResult> {
+  const context = await (deps.importContext ?? (() => cookieContext([])))();
+  return importBrowserSession(context, request.platform, allCookies(request.cookies), deps.now?.() ?? new Date(), null, deps.importStateRoot);
+}
+
 export async function signInConsoleAccount(input: Record<string, unknown>, env: Env = process.env, deps: ConsoleSignInDeps = {}): Promise<SignInResult> {
   if (input.source === "browser" && input.method === "cookies") return signInFromBrowser(input, deps);
   const request = signInRequestOf(input);
   if ((request.method === "password" || request.method === "code") && DIRECT_PASSWORD_PLATFORMS.includes(request.platform)) return directPasswordSignIn(request, env, deps);
   if (request.method === "code") throw new Error("passwordSignInUnavailable");
-  return request.method === "password" ? saveAccountLogin(request, env) : machineSignIn(request, deps);
+  if (request.method === "cookies" && !COOKIE_NAMES[request.platform] && BROWSER_PLATFORMS[request.platform]) return pastedImport(request, deps);
+  return request.method === "password" ? saveAccountLogin(request, env) : machineSignIn(request, deps, env);
 }

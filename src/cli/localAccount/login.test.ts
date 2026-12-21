@@ -65,10 +65,9 @@ describe("localAccount login is the console's password sign-in", () => {
     expect(JSON.stringify(twin)).not.toContain("seller@example.com");
   });
 
-  test("a platform with no password sign-in, an account not in the file and a bad value are refused with the console's codes, and nothing is written", async () => {
+  test("a platform with no password sign-in and a bad value are refused with the console's codes, and nothing is written", async () => {
     const cases: [string, string, string[]][] = [
       ["linkedin", "fakeBird", ["bird@example.com", SECRET]],
-      ["facebook", "fakeNobody", ["nobody@example.com", SECRET]],
       ["facebook", "fakeSeller", ["seller@example.com", "x".repeat(1025)]],
     ];
     for (const [platform, account, [username, secret]] of cases) {
@@ -80,7 +79,18 @@ describe("localAccount login is the console's password sign-in", () => {
       expect(rows()).toEqual(ROWS.socialAccounts);
     }
     expect(await consoleCode(password("linkedin", "fakeBird"))).toBe("passwordSignInUnavailable");
-    expect(await consoleCode(password("facebook", "fakeNobody"))).toBe("accountNotFound");
+  });
+
+  test("an account not in the file is added with its login, the same way from the console and the terminal", async () => {
+    const unstamped = (list: Record<string, unknown>[]) => withoutTime(list).map(({ createdAt: _createdAt, ...row }) => row);
+    await password("facebook", "fakeNobody", "nobody@example.com");
+    const fromConsole = unstamped(rows());
+    writeFileSync(process.env.LOG_LOCAL_ACCOUNTS!, JSON.stringify(ROWS));
+    answers = ["nobody@example.com", SECRET];
+    const twin = await run(["login", "--platform", "facebook", "--account", "fakeNobody"]);
+    expect(twin.code).toBe(0);
+    expect(unstamped(rows())).toEqual(fromConsole);
+    expect(rows().find((row) => row.accountName === "fakeNobody")).toMatchObject({ platform: "FACEBOOK", email: "nobody@example.com", password: SECRET });
   });
 
   test("with no terminal it is refused as terminal-only and asks nothing; MCP lists no localAccountLogin tool", async () => {

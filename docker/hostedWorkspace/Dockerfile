@@ -15,7 +15,7 @@ WORKDIR /app
 COPY . /app/
 RUN bun install --ignore-scripts
 RUN uv venv --python 3.12 /app/.venv \
- && uv pip install --python /app/.venv -r vendor/twikit/requirements.txt ./vendor/fbk ./vendor/endcord ./vendor/openLinkedinApi
+ && uv pip install --python /app/.venv -r vendor/twikit/requirements.txt ./vendor/fbk ./vendor/endcord ./vendor/openLinkedinApi ./vendor/instagrapi
 COPY --from=chatxdk /wheels /wheels
 RUN uv pip install --python /app/.venv /wheels/*.whl && /app/.venv/bin/python -c "import chat_xdk"
 RUN chmod 755 /app/docker/hostedWorkspace/boot.sh

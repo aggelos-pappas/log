@@ -41,3 +41,20 @@ export function parseCookies(text: unknown, names: readonly string[]): Record<st
   }
   return found;
 }
+
+export function allCookies(text: unknown): Record<string, string> {
+  if (typeof text !== "string" || !text.trim() || text.length > 65536) throw new Error("cookiesIncomplete");
+  let pairs: [string, string][];
+  try {
+    pairs = pairsOfJson(JSON.parse(text));
+  } catch {
+    pairs = pairsOfText(text);
+  }
+  const found: Record<string, string> = {};
+  for (const [name, value] of pairs) {
+    const clean = value.trim();
+    if (name && clean && !/[\r\n\0]/.test(clean) && clean.length <= 8192) found[name] = clean;
+  }
+  if (!Object.keys(found).length) throw new Error("cookiesIncomplete");
+  return found;
+}

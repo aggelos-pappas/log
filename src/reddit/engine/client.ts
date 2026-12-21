@@ -93,7 +93,7 @@ function spacing(request: RedditBridgeRequest): number {
 }
 
 async function ping(client: RedditClient): Promise<RedditBridgeAnswer> {
-  return { ok: true, loginState: "loggedIn", httpStatus: 200, screenName: client.username };
+  return { ok: true, loginState: "loggedIn", httpStatus: 200, screenName: (await client.signedInName()) ?? client.username };
 }
 
 async function subreddits(client: RedditClient, request: RedditBridgeRequest): Promise<RedditBridgeAnswer> {
