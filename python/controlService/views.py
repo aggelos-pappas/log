@@ -50,6 +50,7 @@ class InviteView(Strict):
     role: Role
     expiresAt: datetime
     status: str
+    link: str | None = None
 
 
 class EmailStart(Strict):
@@ -108,8 +109,8 @@ def invite_status(invite: Invite) -> str:
     return "pending"
 
 
-def invite_view(invite: Invite) -> InviteView:
-    return InviteView(id=str(invite.id), email=invite.emailCanonical, role=invite.role, expiresAt=aware(invite.expiresAt), status=invite_status(invite))
+def invite_view(invite: Invite, link: str | None = None) -> InviteView:
+    return InviteView(id=str(invite.id), email=invite.emailCanonical, role=invite.role, expiresAt=aware(invite.expiresAt), status=invite_status(invite), link=link)
 
 
 class WorkspaceView(Strict):
@@ -212,6 +213,7 @@ class BillingView(Strict):
     plan: str | None
     status: str
     currentPeriodEnd: datetime | None
+    cancelsAt: datetime | None
     plans: list[PlanView]
 
 

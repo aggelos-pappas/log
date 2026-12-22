@@ -12,7 +12,7 @@ from controlService.app import create_app
 from controlService.bridge import Link
 from controlService.db import make_engine
 from controlService.dispatchAuthority import request_hash
-from controlService.models import Membership, OperationMetadata, Role, Team, TeamWorkspaceSelection, User, WebsiteSession, Workspace, WorkspaceProvider, WorkspaceStatus
+from controlService.models import Membership, OperationMetadata, Role, SubscriptionStatus, Team, TeamSubscription, TeamWorkspaceSelection, User, WebsiteSession, Workspace, WorkspaceProvider, WorkspaceStatus
 from controlService.security import csrf_token, token_hash
 from controlService.settings import CSRF_HEADER, SESSION_COOKIE
 from controlService.test_hosted_origins import AcceptingMailer, settings
@@ -192,3 +192,42 @@ def test_a_browser_sign_in_carries_the_browser_identity_and_nothing_else(world: 
     assert link.sent == []
     assert call(world, "owner", "POST", "signIn", body).status_code == 200
     assert link.sent[0]["payload"]["args"]["browser"] == browser
+
+
+def on_solo(world: World, signedIn: list[tuple[str, str]], provider: WorkspaceProvider = WorkspaceProvider.hosted) -> FakeLink:
+    with Session(world.engine) as db:
+        workspace = db.exec(select(Workspace)).one()
+        workspace.provider = provider
+        db.add(workspace)
+        db.add(TeamSubscription(teamId=workspace.teamId, plan="solo", status=SubscriptionStatus.active))
+        db.commit()
+    accounts = [{"platform": platform, "name": name, "state": "loggedIn"} for platform, name in signedIn] + [{"platform": "reddit", "name": "old", "state": "loggedOut"}]
+    return attach(world, lambda envelope: result("", {"accounts": accounts} if envelope["payload"]["tool"] == "connectionsList" else {"signedIn": True}))
+
+
+THREE = [("twitter", "one"), ("linkedin", "two"), ("slack", "three")]
+
+
+def sign_in(world: World, **fields):
+    return call(world, "owner", "POST", "signIn", {"method": "cookies", "cookies": "[]", **fields})
+
+
+def test_a_full_cloud_plan_refuses_a_new_account_and_keeps_the_ones_it_has(world: World) -> None:
+    link = on_solo(world, THREE)
+    refused = sign_in(world, platform="instagram", account="four")
+    assert refused.status_code == 409 and refused.json()["code"] == "planLimitReached"
+    assert [entry["payload"]["tool"] for entry in link.sent] == ["connectionsList"]
+    assert sign_in(world, platform="instagram", account="browser", source="browser").status_code == 409
+    assert sign_in(world, platform="twitter", account="ONE").status_code == 200
+    assert sign_in(world, platform="twitter", account="browser", source="browser").status_code == 200
+
+
+def test_signed_out_accounts_do_not_fill_a_plan(world: World) -> None:
+    on_solo(world, THREE[:2])
+    assert sign_in(world, platform="instagram", account="three").status_code == 200
+
+
+def test_a_teams_own_computer_has_no_account_limit(world: World) -> None:
+    link = on_solo(world, THREE, WorkspaceProvider.ownCloud)
+    assert sign_in(world, platform="instagram", account="four").status_code == 200
+    assert [entry["payload"]["tool"] for entry in link.sent] == ["accountSignIn"]

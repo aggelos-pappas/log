@@ -11,7 +11,7 @@ from sqlmodel import Session, select
 from controlService.bridge import Bridges, Link, new_holder
 from controlService.models import OperationMetadata, OperationState, RuntimeCredential, Workspace, WorkspaceLease, WorkspaceStatus
 from controlService.security import aware, token_hash
-from controlService.settings import LEASE_HEARTBEAT_SECONDS, LEASE_SECONDS, MAX_ENVELOPE_BYTES, PROTOCOL_VERSION
+from controlService.settings import LEASE_HEARTBEAT_SECONDS, LEASE_SECONDS, MAX_ENVELOPE_BYTES, PROTOCOL_VERSION, RUNTIME_CREDENTIAL_DAYS
 
 CAPABILITY_FIELDS = {"persistentStorage", "browserAvailable", "driver", "protocolVersion", "checkedAt", "status"}
 FINAL_STATES = {"succeeded": OperationState.succeeded, "failed": OperationState.failed, "cancelled": OperationState.cancelled, "unknown": OperationState.unknown}
@@ -34,6 +34,14 @@ def credential_workspace(engine: Engine, secret: str) -> Workspace | None:
             return None
         db.expunge(workspace)
         return workspace
+
+
+def extend_credential(db: Session, workspaceId, now: datetime) -> None:
+    db.execute(
+        update(RuntimeCredential)
+        .where(RuntimeCredential.workspaceId == workspaceId, RuntimeCredential.revokedAt.is_(None), RuntimeCredential.expiresAt > now, RuntimeCredential.expiresAt < now + timedelta(days=RUNTIME_CREDENTIAL_DAYS - 1))
+        .values(expiresAt=now + timedelta(days=RUNTIME_CREDENTIAL_DAYS), updatedAt=now)
+    )
 
 
 def acquire_lease(engine: Engine, workspaceId, hello: dict, holderId: str) -> int:
@@ -61,6 +69,7 @@ def acquire_lease(engine: Engine, workspaceId, hello: dict, holderId: str) -> in
         workspace.updatedAt = now
         db.add(lease)
         db.add(workspace)
+        extend_credential(db, workspaceId, now)
         db.commit()
         return generation
 
@@ -80,6 +89,8 @@ def renew_lease(engine: Engine, workspaceId, holderId: str, generation: int) -> 
         now = datetime.now(timezone.utc)
         renewed = db.execute(update(WorkspaceLease).where(WorkspaceLease.workspaceId == workspaceId, WorkspaceLease.holderId == holderId, WorkspaceLease.generation == generation).values(heartbeatAt=now, expiresAt=now + timedelta(seconds=LEASE_SECONDS)))
         db.execute(update(Workspace).where(Workspace.id == workspaceId, Workspace.connectionGeneration == generation).values(lastContactAt=now))
+        if renewed.rowcount == 1:
+            extend_credential(db, workspaceId, now)
         db.commit()
         return renewed.rowcount == 1
 

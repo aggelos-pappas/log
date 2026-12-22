@@ -373,6 +373,7 @@ class TeamSubscription(SQLModel, table=True):
     stripeCustomerId: str | None = Field(default=None, index=True)
     stripeSubscriptionId: str | None = Field(default=None, index=True)
     currentPeriodEnd: datetime | None = Field(default=None, sa_column=optionalStamp())
+    cancelsAt: datetime | None = Field(default=None, sa_column=optionalStamp())
 
 
 class StripeEvent(SQLModel, table=True):

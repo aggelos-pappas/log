@@ -33,7 +33,9 @@ export function SubscriptionPage() {
   const data = billing.data
   const plan = data?.plans.find((entry) => entry.id === data.plan) ?? null
   const machine = (workspaces.data ?? []).find((workspace) => workspace.provider === 'hosted' && workspace.status !== 'revoked') ?? null
-  const renews = data?.currentPeriodEnd ? new Date(data.currentPeriodEnd).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : null
+  const day = (stamp: string | null | undefined) => stamp ? new Date(stamp).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' }) : null
+  const ends = day(data?.cancelsAt)
+  const renews = ends ? null : day(data?.currentPeriodEnd)
 
   async function portal() {
     if (!teamId) return
@@ -70,7 +72,7 @@ export function SubscriptionPage() {
     <ConsoleLayout
       eyebrow="Billing"
       title={<>{plan?.name ?? data.plan}, <Scribble>${plan?.monthlyUsd ?? ''}</Scribble> a month.</>}
-      subtitle={data.status === 'active' ? (renews ? `Renews ${renews}. Cancel any time.` : 'Cancel any time.') : STATUS_TEXT[data.status]}
+      subtitle={data.status === 'active' ? (ends ? `Canceled. Your cloud machine runs until ${ends}.` : renews ? `Renews ${renews}. Cancel any time.` : 'Cancel any time.') : STATUS_TEXT[data.status]}
     >
       <div className={brand.frame}><div className={brand.inner}>
         <dl>
@@ -78,9 +80,10 @@ export function SubscriptionPage() {
           {plan ? <Row label="Accounts" value={`Up to ${plan.accounts}`} /> : null}
           <Row label="Cloud machine" value={machine ? MACHINE_TEXT[machine.status] ?? machine.status : 'Not started'} on={machine?.status === 'ready'} />
           {renews && data.status === 'active' && plan ? <Row label="Next payment" value={`$${plan.monthlyUsd} on ${renews}`} /> : null}
+          {ends && data.status === 'active' ? <Row label="Ends" value={ends} /> : null}
         </dl>
       </div></div>
-      {owner ? <div className="mt-7"><button type="button" disabled={busy} onClick={portal} className={brand.ink}>{busy ? 'Opening Stripe…' : 'Change plan or card'}</button></div> : null}
+      {owner && data.status === 'canceled' ? <div className="mt-7"><Link to="/console/start" className={brand.blue}>Pick a plan again</Link></div> : owner ? <div className="mt-7"><button type="button" disabled={busy} onClick={portal} className={brand.ink}>{busy ? 'Opening Stripe…' : data.status === 'pastDue' ? 'Update your card' : 'Change plan, card or cancel'}</button></div> : null}
     </ConsoleLayout>
   )
 }

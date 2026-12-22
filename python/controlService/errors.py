@@ -60,6 +60,7 @@ STATUS = {
     "browserOperationRefused": 409,
     "signInLinkInvalid": 410,
     "signInLinkNotYours": 403,
+    "planLimitReached": 409,
 }
 
 
