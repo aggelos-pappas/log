@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { processAlive, readCurrentInspect } from '../inspect/client'
 import type { CurrentInspect } from '../inspect/types'
-import { VIEWER_ERRORS, VIEWER_KEYS, ViewerError } from './types'
+import { VIEWER_ERRORS, VIEWER_KEYS, VIEWER_SIGN_INS, ViewerError } from './types'
 import type { ViewerDescriptor, ViewerErrorCode, ViewerEvent, ViewerFrame, ViewerLiveState, ViewerStream, ViewerTicket, ViewerView } from './types'
 
 export const VIEWER_FILE = 'browserViewer.json'
@@ -119,19 +119,21 @@ export function emptyView(account: string, phase: 'browserMissing' | 'viewerUnav
 }
 
 export function viewOf(account: string, state: ViewerLiveState): ViewerView {
-  const phase = state.blocked ? 'needsAttention' : state.busy ? 'busy' : state.inputAllowed ? 'signInRequired' : 'ready'
+  const signIn = VIEWER_SIGN_INS.find((stage) => stage === state.signIn) ?? null
+  const phase = signIn === 'signedIn' ? 'ready' : signIn === 'open' ? (state.busy ? 'busy' : 'signInRequired') : state.blocked ? 'needsAttention' : state.busy ? 'busy' : state.inputAllowed ? 'signInRequired' : 'ready'
   return {
     account,
     phase,
-    needsHuman: state.blocked || state.inputAllowed,
+    needsHuman: signIn ? signIn === 'open' : state.blocked || state.inputAllowed,
     generation: state.generation,
     revision: state.revision,
     pageState: state.state,
     address: addressOf(state.url),
     width: Number.isSafeInteger(state.width) ? (state.width as number) : null,
     height: Number.isSafeInteger(state.height) ? (state.height as number) : null,
-    canInteract: phase === 'signInRequired' || (state.ownerDriven === true && phase !== 'busy'),
+    canInteract: phase === 'signInRequired' || (state.ownerDriven === true && phase !== 'busy' && signIn !== 'signedIn'),
     ownerDriven: state.ownerDriven === true,
+    ...(signIn ? { signIn } : {}),
     stream: streamOf(state.stream),
   }
 }

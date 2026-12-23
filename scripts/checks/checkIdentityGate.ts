@@ -32,6 +32,7 @@ export const NO_ACCOUNT_BROWSERS: Readonly<Record<string, string>> = {
   "scripts/browserView/inputBench.py": "benchmarks input on a local page, no account",
   "scripts/cards/cardShots.py": "screenshots cards on 127.0.0.1, no account",
   "scripts/browserView/openBench.py": "times a bare headless launch on a local page, no account",
+  "scripts/browserView/signInBench.py": "walks a made-up sign-in whose every request is answered in the script, no account",
   "scripts/browserView/stateBench.py": "times the viewer state on a local busy page, no account",
 };
 

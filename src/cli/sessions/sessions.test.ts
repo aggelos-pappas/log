@@ -164,9 +164,9 @@ describe("one check state on every surface", () => {
     }
   });
 
-  test("X has no browser, so sign-in by browser is refused with the routes it has", async () => {
-    writeFileSync(process.env.LOG_LOCAL_ACCOUNTS!, JSON.stringify({ socialAccounts: [{ id: "local:twitter:fakeBird", platform: "TWITTER", accountName: "fakeBird" }] }));
-    const result = await sessionsCommand.run(createContext({ out: () => {}, err: () => {} }), ["signIn", "--account", "fakeBird", "--route", "browser"]);
+  test("Discord has no cookie prompt, so sign-in by cookies is refused with the routes it has", async () => {
+    writeFileSync(process.env.LOG_LOCAL_ACCOUNTS!, JSON.stringify({ socialAccounts: [{ id: "local:discord:fakeBird", platform: "DISCORD", accountName: "fakeBird" }] }));
+    const result = await sessionsCommand.run(createContext({ out: () => {}, err: () => {} }), ["signIn", "--account", "fakeBird", "--route", "cookies"]);
     expect(result.code).toBe(1);
     expect(result.stderr).toContain("signInRouteUnavailable");
   });

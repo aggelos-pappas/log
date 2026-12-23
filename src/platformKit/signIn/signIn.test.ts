@@ -114,12 +114,13 @@ describe("the sign-in machine", () => {
     expect(result).toMatchObject({ state: "failed", code: "accountDeactivated" });
   });
 
-  test("X takes the cookie route: no browser, the save is the masked prompt, then a check", async () => {
+  test("X signs in by browser first; its cookie route saves from the masked prompt, then checks", async () => {
     const calls: string[] = [];
-    const result = await runSignIn({ account: twitter }, { store: memoryStore(), now, actors: actors({}, calls) });
+    const result = await runSignIn({ account: twitter, route: "cookies" }, { store: memoryStore(), now, actors: actors({}, calls) });
     expect(result).toMatchObject({ state: "signedIn", route: "cookies" });
     expect(calls).toEqual(["check", "save", "recheck"]);
-    expect(() => signInRouteFor(twitter, "browser")).toThrow("signInRouteUnavailable");
+    expect(signInRouteFor(twitter)).toBe("browser");
+    expect(() => signInRouteFor(discord, "cookies")).toThrow("signInRouteUnavailable");
     expect(signInRouteFor({ platform: "linkedin" })).toBe("browser");
     expect(signInRouteFor({ platform: "linkedin" }, "cookies")).toBe("cookies");
   });

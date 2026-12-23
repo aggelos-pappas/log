@@ -19,10 +19,11 @@ import { watchCheckpoint } from "./helpers/index.ts";
 import { logHome } from "../../config/logHome/index.ts";
 import { PARENT_PID_ENV } from "../../mcp/jobs/index.ts";
 import { BROWSER_WINDOWS, windowOf } from "../../browser/viewer/window.ts";
+import { signInMarksOf } from "../../platformKit/signIn/index.ts";
 import { ownerDrivenOf } from "../../browser/viewer/inputMode.ts";
 
 export const INSPECT_USAGE = [
-  "Usage: log inspect start --account <accountName> [--goal <text>] [--url <the platform's own page>] [--now] [--noIdleMouse] [--detach] [--window <w>] [--ownerDriven]   (one session per account; --detach runs it as its own process, returning once it is open)",
+  "Usage: log inspect start --account <accountName> [--goal <text>] [--url <the platform's own page>] [--now] [--noIdleMouse] [--detach] [--window <w>] [--ownerDriven] [--ownerSignsIn]   (one session per account; --detach runs it as its own process, returning once it is open)",
   "       log inspect map [<runDir>] [--all]  (the recorded steps as states and transitions: flow.md, machine.json; default the latest run; --all collates every run)",
   "       log inspect read <stepFolder> --account <accountName> [--goal <text>] [--json]   (read a recorded step again: its internal API calls, the page and the earlier steps, by SubQ when no known state names it)",
   "       log inspect goal [--set <text>] [--account <accountName>] [--json]   (the session's goal, whether a step's reading says it is reached, and its P.E.E. findings: what went wrong, the evidence, why, and how it was fixed; rule 73)",
@@ -99,6 +100,7 @@ export const INSPECT_INPUT: CommandInput = {
         { name: "goal", kind: "string", description: "What this session is for, in plain words: every step is read against it (rule 74)" },
         { name: "window", kind: "enum", values: BROWSER_WINDOWS, description: "hidden: no window, streamed only" },
         { name: "ownerDriven", kind: "boolean", description: "Owner drives it: input on any page" },
+        { name: "ownerSignsIn", kind: "boolean", description: "Owner signs in here: input on every page until signed in, then it saves and closes itself" },
         PROXY_MS_FLAG,
       ],
     },
@@ -273,6 +275,8 @@ export const inspectCommand: Command = {
             browser: browserFor(account),
             window: windowOf(parsed.flags["window"]),
             ownerDriven: ownerDrivenOf(parsed.flags["ownerDriven"]),
+            ownerSignsIn: parsed.flags["ownerSignsIn"] === true,
+            signInMarks: parsed.flags["ownerSignsIn"] === true ? signInMarksOf(platformOfAccount(account)) : null,
           });
         } finally {
           await checkpointWatch.stop();

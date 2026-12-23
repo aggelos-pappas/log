@@ -22,6 +22,7 @@ from login import autoLogin
 from human import myuriInput, scrollMotion
 from browser import proxyGate
 from browser import controlMatch
+from session.signInWatch import LOOK_SECONDS, SignInWatch, left_open, opening_state
 from browser.browserViewer import BrowserViewer
 from location.placeName import pick_suggestion, place_problem
 from human.humanMouse import HumanMouse
@@ -306,6 +307,8 @@ class Inspector:
         self.context: Any = None
         self.controlLock = asyncio.Lock()
         self.ownerInputAt = 0.0
+        marks = config.get("signInMarks") if config.get("ownerSignsIn") is True else None
+        self.signInWatch = SignInWatch(marks, list((config.get("site") or {}).get("hosts") or []), opening_state(config.get("storageStatePath"))) if marks else None
 
     async def step(self, action: str, label: str, act: Any, expect: str | None = None, expect_ms: int = 30_000) -> dict[str, Any]:
         self.index += 1
@@ -917,6 +920,39 @@ class Inspector:
         fresh.replace(path)
         self.heldLogin = held
 
+    async def signed_in(self, viewer: BrowserViewer) -> bool:
+        watch = self.signInWatch
+        if watch is None:
+            return False
+        try:
+            seen = await viewer.recent()
+            asks = seen["blocked"] or seen["inputAllowed"]
+            if not watch.could_be_in(seen["url"], asks):
+                return watch.look(seen["url"], asks, {}, time.monotonic())
+            read = self.context.storage_state() if watch.marks.get("storage") else self.context.cookies()
+            held = await asyncio.wait_for(read, CLOSE_SECONDS)
+        except Exception:
+            return False
+        return watch.look(seen["url"], asks, held if isinstance(held, dict) else {"cookies": held}, time.monotonic())
+
+    async def follow_window(self, opened: Any) -> None:
+        main = self.page
+        try:
+            if await opened.opener() is None:
+                return
+        except Exception:
+            return
+        self.page = opened
+        log("A sign-in window opened: the live view shows it until it closes.")
+
+        def back(_page: Any) -> None:
+            if self.page is opened:
+                self.page = main
+
+        opened.on("close", back)
+        if opened.is_closed():
+            back(opened)
+
     async def serve(self) -> int:
         commands = Path(self.config["commandsPath"])
         replies = Path(self.config["repliesPath"])
@@ -933,6 +969,8 @@ class Inspector:
             self.page.on("close", lambda _page: setattr(self, "closed", True))
             self.watch_navigations(self.page)
             self.context.on("page", self.watch_navigations)
+            if self.signInWatch is not None:
+                self.context.on("page", self.follow_window)
             if self.config.get("idleMouse", True):
                 self.mouse.start_idle()
             else:
@@ -952,14 +990,25 @@ class Inspector:
                         out.write(json.dumps({"id": "start", "result": reply}) + "\n")
                 last = time.monotonic()
                 kept = last
+                looked = last
                 while time.monotonic() - max(last, self.ownerInputAt) < IDLE_SECONDS:
                     await asyncio.sleep(0.3)
                     if self.closed:
                         log("The browser window was closed: stopping.")
                         return 0
+                    if self.config.get("ownerSignsIn") is True and self.config.get("window") == "hidden":
+                        why = left_open(time.monotonic(), viewer.seenAt(), max(last, self.ownerInputAt))
+                        if why:
+                            log(why)
+                            return 0
                     if time.monotonic() - kept >= KEEP_LOGIN_SECONDS:
                         await self.keep_login()
                         kept = time.monotonic()
+                    if self.signInWatch is not None and time.monotonic() - looked >= LOOK_SECONDS:
+                        looked = time.monotonic()
+                        if await self.signed_in(viewer):
+                            log("The owner is signed in: saving the session and closing.")
+                            return 0
                     size = commands.stat().st_size
                     if size <= offset:
                         continue
@@ -995,7 +1044,7 @@ class Inspector:
                 await self.mouse.stop_idle()
                 if self.rea_tasks:
                     log(f"waiting for rea on {len(self.rea_tasks)} step(s) before closing")
-                    await asyncio.wait(set(self.rea_tasks), timeout=180)
+                    await asyncio.wait(set(self.rea_tasks), timeout=5 if self.signInWatch is not None and self.signInWatch.signedIn else 180)
                 try:
                     await asyncio.wait_for(self.context.storage_state(path=str(self.config["storageStatePath"])), CLOSE_SECONDS)
                 except Exception as exc:

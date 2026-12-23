@@ -197,7 +197,7 @@ export async function syncProfiles(
   options: { apply: boolean; account?: string; homes?: string[] | null; log?: (line: string) => void }
 ): Promise<ProfileSyncResult> {
   const log = options.log ?? (() => {})
-  const browserPlatforms = PLATFORMS.filter((p) => PLATFORM_SITES[p].browser).map((p) => PLATFORM_SITES[p].accountPlatform)
+  const browserPlatforms = PLATFORMS.filter((p) => PLATFORM_SITES[p].browser && p !== 'twitter').map((p) => PLATFORM_SITES[p].accountPlatform)
   const all = await listBrowserAccounts(store, browserPlatforms)
   const accounts = options.account ? all.filter((a) => a.accountName === options.account || a.id === options.account) : all
   const homes = options.homes === undefined ? adsPowerHomes() : options.homes

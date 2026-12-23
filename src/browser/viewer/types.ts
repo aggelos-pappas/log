@@ -12,6 +12,9 @@ export interface ViewerStream {
   window: { left: number; top: number; width: number; height: number }
 }
 
+export const VIEWER_SIGN_INS = ['open', 'signedIn'] as const
+export type ViewerSignIn = (typeof VIEWER_SIGN_INS)[number]
+
 export interface ViewerLiveState {
   generation: string
   revision: string
@@ -21,6 +24,7 @@ export interface ViewerLiveState {
   blocked: boolean
   inputAllowed: boolean
   ownerDriven?: boolean
+  signIn?: ViewerSignIn | null
   busy: boolean
   width?: number
   height?: number
@@ -42,6 +46,7 @@ export interface ViewerView {
   height: number | null
   canInteract: boolean
   ownerDriven?: boolean
+  signIn?: ViewerSignIn | null
   stream: ViewerStream | null
 }
 

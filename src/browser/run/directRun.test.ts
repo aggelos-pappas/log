@@ -16,8 +16,8 @@ describe('runs by platform', () => {
     expect(checkRunnable(account({}), 'connect')).toMatchObject({ ok: false, code: 'noProxy' })
   })
 
-  test('an X account has no browser path; an unknown platform is refused', () => {
-    expect(checkRunnable(account({ platform: 'TWITTER' }), 'connect')).toMatchObject({ ok: false, code: 'accountNotFacebook' })
+  test('an X account opens its browser directly, with no proxy needed; an unknown platform is refused', () => {
+    expect(checkRunnable(account({ platform: 'TWITTER' }), 'connect')).toMatchObject({ ok: true, proxy: { direct: true, platform: 'twitter' } })
     expect(checkRunnable(account({ platform: 'MYSPACE' }), 'connect')).toMatchObject({ ok: false, code: 'accountNotFacebook' })
   })
 

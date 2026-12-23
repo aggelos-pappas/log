@@ -4,7 +4,7 @@ import type { McpUiHostContext } from "@modelcontextprotocol/ext-apps";
 import { drawBlob, jpegBlob, readCast } from "./cast.ts";
 import { broadcastLink, liveClaim } from "./liveClaim.ts";
 import type { LiveClaim } from "./liveClaim.ts";
-import { cardActions, ERROR_TITLES, RELAY_GIVE_UP, stillOpening, TRY_AGAIN, frameModel, ICONS, MOVED_NOTE, MOVED_TITLE, mountBrowserFrame, pullFailure, SHOW_HERE, viewStatus } from "./view.ts";
+import { cardActions, ERROR_TITLES, RELAY_GIVE_UP, stillOpening, TRY_AGAIN, frameModel, ICONS, MOVED_NOTE, MOVED_TITLE, mountBrowserFrame, pullFailure, SHOW_HERE, signInStatus, viewStatus } from "./view.ts";
 import type { FramePhase } from "./view.ts";
 import { callsUnavailable, relayInput, relayOf, relayState, relayStreamUrl } from "./relayLink.ts";
 import type { RelayControl } from "./relayLink.ts";
@@ -27,6 +27,7 @@ interface View {
   height: number | null;
   canInteract: boolean;
   ownerDriven?: boolean;
+  signIn?: "open" | "signedIn" | null;
   location: "local" | "remote";
   streamKind: "voxl" | "cast" | "frames" | "none";
 }
@@ -78,8 +79,8 @@ const tool = (name: string) => frame.tools.querySelector(`[data-ref="${name}"]`)
 const canvas = frame.canvas;
 
 type Source = "cast" | "pull" | "voxl" | null;
-const state: { account: string | null; view: View | null; revision: string | null; live: boolean; hasControl: boolean; pending: boolean; queue: Input[]; stream: VoxlStream | null; voxl: VoxlConnection | null; finished: boolean; closed: boolean; autoMode: boolean; mode: string; streamAsked: boolean; seq: number; cast: AbortController | null; castTried: boolean; looping: boolean; torn: boolean; frames: number; source: Source; stateAt: number; error: string | null; castAt: number; moved: boolean; visible: boolean; claim: LiveClaim | null; relay: RelayControl | null; noCalls: boolean; reconnects: number; failure: string | null; stage: string } = {
-  account: null, view: null, revision: null, live: false, hasControl: false, pending: false, queue: [], stream: null, voxl: null, finished: false, closed: false, autoMode: false, mode: "inline", streamAsked: false, seq: 0, cast: null, castTried: false, looping: false, torn: false, frames: 0, source: null, stateAt: 0, error: null, castAt: 0, moved: false, visible: true, claim: null, relay: null, noCalls: false, reconnects: 0, failure: null, stage: "Waiting for Claude to hand this card log's answer",
+const state: { account: string | null; view: View | null; revision: string | null; live: boolean; hasControl: boolean; pending: boolean; queue: Input[]; stream: VoxlStream | null; voxl: VoxlConnection | null; finished: boolean; closed: boolean; autoMode: boolean; mode: string; streamAsked: boolean; seq: number; cast: AbortController | null; castTried: boolean; looping: boolean; torn: boolean; frames: number; source: Source; stateAt: number; error: string | null; castAt: number; moved: boolean; visible: boolean; claim: LiveClaim | null; relay: RelayControl | null; noCalls: boolean; reconnects: number; failure: string | null; stage: string; signedIn: boolean } = {
+  account: null, view: null, revision: null, live: false, hasControl: false, pending: false, queue: [], stream: null, voxl: null, finished: false, closed: false, autoMode: false, mode: "inline", streamAsked: false, seq: 0, cast: null, castTried: false, looping: false, torn: false, frames: 0, source: null, stateAt: 0, error: null, castAt: 0, moved: false, visible: true, claim: null, relay: null, noCalls: false, reconnects: 0, failure: null, signedIn: false, stage: "Waiting for Claude to hand this card log's answer",
 };
 const MOUNTED = `${Date.now()}${Math.random().toString(36).slice(2, 10)}`;
 const STATE_EVERY_MS = 1000;
@@ -102,6 +103,7 @@ function render(): void {
   const phase = moved ? null : (view?.phase ?? null);
   const retry = state.relay && state.reconnects > 0 ? { attempt: state.reconnects, reason: state.failure ?? "no picture came back", origin: state.relay.origin } : null;
   const status = viewStatus(view, state.live, state.error, retry);
+  const signing = signInStatus(view, state.signedIn);
   const stuck = Boolean(retry) && status.failed && !state.error;
   const browser = view?.browser ? { ...view.browser, logo: LOGOS[view.browser.name] ?? null } : null;
   frame.paint(frameModel({
@@ -111,10 +113,10 @@ function render(): void {
     browser,
     phase: phase as FramePhase | null,
     live: moved ? false : state.live,
-    connecting: moved ? false : status.connecting,
+    connecting: moved || state.signedIn ? false : status.connecting,
     failed: moved ? false : status.failed,
-    label: moved ? MOVED_TITLE : status.label,
-    note: moved ? MOVED_NOTE : (status.note ?? (status.connecting ? state.stage : null)),
+    label: moved ? MOVED_TITLE : (signing?.label ?? status.label),
+    note: moved ? MOVED_NOTE : (signing?.note ?? status.note ?? (status.connecting ? state.stage : null)),
     coverActions: moved ? [{ id: "here", label: SHOW_HERE, icon: "screen", primary: true }] : stuck ? [{ id: "retry", label: TRY_AGAIN, icon: "screen", primary: true }] : [],
     address: view?.address ?? null,
     generation: view?.generation ?? null,
@@ -173,7 +175,7 @@ function relayFor(view: View | null): RelayControl | null {
 function adoptRelayView(given: Partial<View> | null): void {
   if (!given || typeof given.phase !== "string") return;
   const base = state.view;
-  adopt({ ...(base ?? {}), ...given, location: base?.location ?? "local", streamKind: given.generation ? "cast" : "none", platform: base?.platform ?? null, browser: base?.browser ?? null } as View);
+  adopt({ ...(base ?? {}), ...given, location: base?.location ?? "local", streamKind: given.generation ? "cast" : "none", platform: base?.platform ?? null, browser: base?.browser ?? null, signIn: given.signIn ?? null } as View);
 }
 
 function relayRefused(error: string | null): void {
@@ -212,6 +214,8 @@ function adopt(view: View | null): void {
     stopCast();
   }
   if (view.revision && !state.pending) state.revision = view.revision;
+  if (view.signIn) state.signedIn = view.signIn === "signedIn";
+  if (state.signedIn && !view.generation && !state.finished) void tellSignedIn();
   if (view.phase === "signInRequired" && !state.autoMode && modes().includes("fullscreen")) {
     state.autoMode = true;
     void setMode("fullscreen");
@@ -525,10 +529,10 @@ function enqueue(input: Input): void {
 }
 
 function pagePoint(fx: number, fy: number): { x: number; y: number } {
-  const x = fx * canvas.width;
-  const y = fy * canvas.height;
-  if (state.voxl && state.stream) return { x: x - state.stream.window.left, y: y - state.stream.window.top };
-  return { x, y };
+  const seen = state.voxl && state.stream ? state.stream.window : { left: 0, top: 0, width: canvas.width, height: canvas.height };
+  const width = state.view?.width || seen.width;
+  const height = state.view?.height || seen.height;
+  return { x: ((fx * canvas.width - seen.left) / seen.width) * width, y: ((fy * canvas.height - seen.top) / seen.height) * height };
 }
 
 async function setMode(mode: "inline" | "fullscreen" | "pip"): Promise<void> {
@@ -562,6 +566,16 @@ async function closeBrowser(): Promise<void> {
   }
 }
 
+async function tellSignedIn(): Promise<void> {
+  state.finished = true;
+  const text = `I signed in to ${state.account} in its browser, and the browser saved the session and closed. Finish it with sessionsSignIn { account: "${state.account}", done: true }, which checks the account.`;
+  await app.updateModelContext({ content: [{ type: "text", text }] }).catch(() => undefined);
+  const sent = await app.sendMessage({ role: "user", content: [{ type: "text", text }] }).catch(() => ({ isError: true }));
+  if (sent.isError) toast("You are signed in, but the chat did not take the message. Tell the agent you are done.");
+  if (state.mode !== "inline") await setMode("inline");
+  render();
+}
+
 async function done(): Promise<void> {
   if (!state.account) return;
   state.pending = true;
@@ -570,7 +584,7 @@ async function done(): Promise<void> {
     let finished: boolean;
     if (relayFor(state.view)) {
       await refreshState();
-      finished = state.view?.phase !== "signInRequired" && state.view?.phase !== "needsAttention";
+      finished = state.view?.needsHuman === false && state.view.phase !== "busy";
     } else {
       const answer = await call("browserViewDone", { account: state.account });
       adopt((answer.structuredContent?.view as View | undefined) ?? null);

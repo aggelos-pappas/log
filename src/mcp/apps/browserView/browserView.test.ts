@@ -51,7 +51,7 @@ describe("the browser view as an MCP App", () => {
     expect(view?._meta?.ui).toEqual({ resourceUri: BROWSER_VIEW_URI });
     expect(view?._meta?.["openai/outputTemplate"]).toBe(BROWSER_VIEW_URI);
     expect(view?._meta?.["openai/widgetAccessible"]).toBe(true);
-    expect(tools.filter((tool) => (tool._meta?.ui as { visibility?: string[] } | undefined)?.visibility?.includes("app") && !(tool._meta?.ui as { visibility: string[] }).visibility.includes("model")).map((tool) => tool.name)).toEqual(["browserViewStream", "browserViewFrame", "browserViewInput", "browserViewDone"]);
+    expect(tools.filter((tool) => (tool._meta?.ui as { visibility?: string[] } | undefined)?.visibility?.includes("app") && !(tool._meta?.ui as { visibility: string[] }).visibility.includes("model")).map((tool) => tool.name)).toEqual(["browserViewStream", "browserViewFrame", "browserViewInput", "browserViewDone", "showAroundRead"]);
     const { resources } = await client.listResources();
     expect(resources.some((resource) => resource.uri === BROWSER_VIEW_URI && resource.mimeType === MCP_APP_MIME_TYPE)).toBe(true);
   }, LOADS_EVERY_TOOL_MS);

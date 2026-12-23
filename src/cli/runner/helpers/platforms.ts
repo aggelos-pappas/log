@@ -41,7 +41,7 @@ export interface PlatformSite {
 
 export const PLATFORM_SITES: Readonly<Record<Platform, PlatformSite>> = {
   facebook: { accountPlatform: "FACEBOOK", domain: ".facebook.com", hosts: ["facebook.com"], home: "https://www.facebook.com/marketplace/", proxy: "required", browser: true },
-  twitter: { accountPlatform: "TWITTER", domain: ".x.com", hosts: ["x.com", "twitter.com"], home: "https://x.com/home", proxy: "none", browser: false },
+  twitter: { accountPlatform: "TWITTER", domain: ".x.com", hosts: ["x.com", "twitter.com"], home: "https://x.com/home", proxy: "none", browser: true },
   reddit: { accountPlatform: "REDDIT", domain: ".reddit.com", hosts: ["reddit.com", "redd.it", "redditmedia.com"], home: "https://www.reddit.com/", proxy: "none", browser: true },
   discord: { accountPlatform: "DISCORD", domain: ".discord.com", hosts: ["discord.com", "discord.gg"], home: "https://discord.com/login", proxy: "none", browser: true },
   linkedin: { accountPlatform: "LINKEDIN", domain: ".linkedin.com", hosts: ["linkedin.com", "www.linkedin.com"], home: "https://www.linkedin.com/feed/", proxy: "none", browser: true },
