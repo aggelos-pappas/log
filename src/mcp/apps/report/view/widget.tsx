@@ -4,6 +4,9 @@ import type { McpUiHostContext } from "@modelcontextprotocol/ext-apps";
 import { Component, StrictMode } from "react";
 import type { ErrorInfo, ReactNode } from "react";
 import { createRoot } from "react-dom/client";
+import { afterDrawing, excerptOf } from "../../widgetKit/condensed/excerpt.ts";
+import { biggerView } from "../../widgetKit/condensed/bigger.ts";
+import { mountCondensed } from "../../widgetKit/condensed/index.ts";
 import { ErrorNote, KitProvider, Page, setHost } from "./kit.tsx";
 import type { KitHost } from "./kit.tsx";
 import { viewFromModule } from "./run.ts";
@@ -64,8 +67,18 @@ function answerData(answer: ToolAnswer): unknown {
   }
 }
 
-const app = new HostApp({ name: "logView", version: "1.0.0" }, {}, { autoResize: true });
-const root = createRoot(document.getElementById("root") as HTMLElement);
+const app = new HostApp({ name: "logView", version: "1.0.0" }, { availableDisplayModes: ["inline", "fullscreen"] }, { autoResize: true });
+const holder = document.getElementById("root") as HTMLElement;
+const root = createRoot(holder);
+const card = mountCondensed({
+  layout: "flow",
+  opened: () => {
+    window.dispatchEvent(new Event("resize"));
+    bigger.askIfTall();
+  },
+  folded: () => bigger.leave(),
+});
+const bigger = biggerView(app, card);
 
 const host: KitHost = {
   call: async (name, args) => answerData((await app.callServerTool({ name, arguments: args })) as ToolAnswer),
@@ -131,6 +144,13 @@ function draw(payload: ViewPayload) {
   );
 }
 
+async function drawSmall(payload: ViewPayload): Promise<void> {
+  draw(payload);
+  await afterDrawing();
+  card.say({ title: payload.title ?? "log", where: payload.subtitle, lines: [{ text: excerptOf(holder, [payload.title, payload.subtitle]) || "Press to open it." }] });
+  bigger.settle();
+}
+
 function themed(context: McpUiHostContext | undefined) {
   if (!context?.theme) return;
   applyDocumentTheme(context.theme);
@@ -140,21 +160,21 @@ function themed(context: McpUiHostContext | undefined) {
 app.ontoolresult = (result) => {
   const answer = result as ToolAnswer;
   if (answer.isError) {
-    root.render(
-      <Page>
-        <ErrorNote error={textOf(answer) || "The view was refused."} />
-      </Page>,
-    );
+    card.fail(textOf(answer) || "The view was refused.");
     return;
   }
   const view = answer._meta?.["log/view"];
-  draw((view && typeof view === "object" ? view : (answer.structuredContent ?? {})) as ViewPayload);
+  void drawSmall((view && typeof view === "object" ? view : (answer.structuredContent ?? {})) as ViewPayload);
 };
-app.onhostcontextchanged = (context) => themed(context as McpUiHostContext);
+app.onhostcontextchanged = (context) => {
+  themed(context as McpUiHostContext);
+  bigger.settle();
+};
 app.onteardown = async () => ({});
 
 const baked = document.getElementById("log:view-data")?.textContent;
 if (baked) {
+  card.leave();
   const seen = ((window as unknown as { __logViewSent?: string[] }).__logViewSent = [] as string[]);
   host.ask = async (text) => void seen.push(`ask: ${text}`);
   host.tell = async (text) => void seen.push(`tell: ${text}`);

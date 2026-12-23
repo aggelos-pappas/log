@@ -42,6 +42,7 @@ import { readConsoleEvents } from "../../observability/console/index.ts";
 import { relayControl, viewerState } from "../../browser/viewer/index.ts";
 import { accountOfArgs, appTools, BROWSER_VIEW_TOOL, httpLocation, isAppTool, MCP_APP_MIME_TYPE, runAppTool, settleLocation, UI_EXTENSION_ID, uiCapable, withBrowserView } from "../apps/browserView/index.ts";
 import { browserViewLocation } from "../../cli/browser/index.ts";
+import { logIcons } from "../apps/icon.ts";
 import { CARDS, cardResources, readCard, withCard } from "../apps/cards.ts";
 import { blocksTools, isBlocksTool, runBlocksTool } from "../apps/blocks/client.ts";
 import { logMapTool, runLogMap } from "../apps/logMap/client.ts";
@@ -465,7 +466,7 @@ export interface LogMcpOptions {
 
 export function createLogMcpServer(context: Partial<CommandContext> = {}, options: LogMcpOptions = {}): Server {
   const server = new Server(
-    { name: "log", version: "0.1.0" },
+    { name: "log", version: "0.1.0", icons: logIcons() },
     { capabilities: { tools: { listChanged: true }, logging: {}, resources: {} }, instructions: SERVER_INSTRUCTIONS },
   );
   const logDir = options.logDir === undefined ? liveLogDir() : options.logDir;

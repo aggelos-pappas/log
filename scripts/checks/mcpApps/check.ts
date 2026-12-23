@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -12,7 +12,9 @@ import { MACHINE_NOW, seedMachineWorld } from "../../../src/relate/machine/fixtu
 import { openDatabase } from "../../../src/storage/schema/index.ts";
 import { Chrome, freePort, type Tab } from "./render.ts";
 import { HOST_STATE, INSPECT, mcpAppsPage, type Drawn } from "./hostPage.ts";
+import { biggerThenBack, foldBack, pressOpen, smallCard, smallTrouble } from "./smallCard.ts";
 import { startHosted, type Hosted } from "./hosted.ts";
+import { CONDENSED_MOST_HEIGHT } from "../../../src/mcp/apps/widgetKit/condensed/types.ts";
 import { HERMES_STATE, PLUGIN_HOST, hermesPage } from "./hermesPage.ts";
 
 const root = join(import.meta.dir, "..", "..", "..");
@@ -30,7 +32,14 @@ interface Case {
   uri: string;
   view: boolean;
   refusal?: true;
+  brief?: true;
+  result?: Record<string, unknown>;
+  stubs?: Record<string, Record<string, unknown>>;
 }
+
+const madeUpPage = readFileSync(join(import.meta.dir, "madeUpSignIn.jpg")).toString("base64");
+const signingIn = { account: ACCOUNT, platform: "linkedin", browser: null, phase: "signInRequired", needsHuman: true, generation: "madeUp", revision: "1", pageState: "loginForm", address: "https://example.com/login", width: 800, height: 500, canInteract: true, signIn: "open", location: "local", streamKind: "frames" };
+const answered = (structuredContent: Record<string, unknown>): Record<string, unknown> => ({ content: [{ type: "text", text: "Made up for the check" }], structuredContent });
 
 const EVERY_CASE: Case[] = [
   { name: "report", view: true, tool: "report", args: { title: "Who messaged me", subtitle: "Last 30 days", blocks: [{ type: "stat", items: [{ label: "Messages in", value: 120 }, { label: "People", value: 3 }] }, { type: "barChart", title: "Messages by person", unit: "msgs", data: [{ label: "linus_k", value: 64 }, { label: "grace_ships", value: 41 }] }] }, uri: "ui://log/around" },
@@ -39,18 +48,26 @@ const EVERY_CASE: Case[] = [
   { name: "mapCypher", view: true, tool: "logMap", args: { from: "relationships", cypher: "MATCH p = (i:Identity)-[:SAID]->(r:Room) RETURN p LIMIT 5" }, uri: "ui://log/around" },
   { name: "mapCypherWrite", view: true, refusal: true, tool: "logMap", args: { from: "relationships", cypher: "CREATE (n:Identity {key: 'x'}) RETURN n" }, uri: "ui://log/around" },
   { name: "browserMissing", view: true, tool: "browserView", args: { account: ACCOUNT }, uri: "ui://log/browserView" },
+  { name: "signInPage", view: true, tool: "browserView", args: { account: ACCOUNT }, uri: "ui://log/browserView", result: answered({ view: signingIn }), stubs: { browserViewDone: answered({ done: false, view: signingIn }), browserViewFrame: answered({ data: madeUpPage, revision: "1", seq: 1, view: signingIn }) } },
   { name: "signIn", view: false, tool: "sessionsSignIn", args: { account: ACCOUNT }, uri: "ui://log/browserView" },
   { name: "reportRefused", view: true, refusal: true, tool: "report", args: { title: "Nothing", blocks: [{ type: "nothing" }] }, uri: "ui://log/around" },
   { name: "blocks", view: true, tool: "showBlocks", args: { title: "Launch week", subtitle: "GenUI blocks in an MCP Apps host", blocks: [{ type: "kpis", items: [{ label: "Replies", value: 12 }, { label: "Calls booked", value: 3 }] }, { type: "checklist", title: "Before Friday", items: [{ text: "Record the demo" }, { text: "Post the thread" }] }, { type: "timeline", events: [{ time: "Mon", title: "Draft" }, { time: "Wed", title: "Record" }, { time: "Fri", title: "Ship" }] }, { type: "table", columns: ["Who", "Status"], rows: [["linus_k", "replied"], ["grace_ships", "waiting"]] }, { type: "callout", tone: "tip", text: "Reply to the two waiting before the demo." }] }, uri: "ui://log/blocks" },
   { name: "overview", view: true, tool: "logOverview", args: {}, uri: "ui://log/blocks" },
   { name: "blocksRefused", view: true, refusal: true, tool: "showBlocks", args: { blocks: [{ type: "nothing" }] }, uri: "ui://log/blocks" },
   { name: "logMap", view: true, tool: "logMap", args: { grouping: "people" }, uri: "ui://log/around" },
+  { name: "ownView", view: true, tool: "showView", args: { title: "Who to answer", subtitle: "A view written in code", code: `import { Card, Page, Stat, Table } from "log";\nexport default function App({ title, subtitle }) { return <Page title={title} subtitle={subtitle}><Card><Stat label="Waiting" value="2" /></Card><Card title="People" pad={false}><Table rows={[{ who: "linus_k", said: "Can you look at the demo?" }, { who: "grace_ships", said: "Is Friday still on?" }]} columns={[{ key: "who", title: "Who" }, { key: "said", title: "Said" }]} /></Card></Page>; }` }, uri: "ui://log/report" },
+  { name: "chat", view: true, tool: "showAround", args: { chat: "" }, uri: "ui://log/around" },
+  { name: "notification", view: true, tool: "showAround", args: { platform: "twitter", notification: "mention" }, uri: "ui://log/around" },
+  { name: "theMap", view: true, brief: true, tool: "showAround", args: { map: true }, uri: "ui://log/around" },
+  { name: "apps", view: true, brief: true, tool: "showAround", args: {}, uri: "ui://log/around" },
   { name: "around", view: true, tool: "showAround", args: { person: "ivy_ops" }, uri: "ui://log/around" },
   { name: "connect", view: true, tool: "showAround", args: { platform: "linkedin", connect: true }, uri: "ui://log/around" },
+  { name: "manyCards", view: true, tool: "showCards", args: { title: "Two things to settle", cards: [{ family: "ask", head: { title: "When do we ship?" }, parts: [{ kind: "text", markdown: "The demo is **ready**. Pick a day." }], buttons: [{ label: "Friday" }, { label: "Monday" }] }, { family: "ask", head: { title: "Who posts it?" }, parts: [{ kind: "text", markdown: "Ada wrote the thread." }], buttons: [{ label: "Ada" }, { label: "Me" }] }] }, uri: "ui://log/around" },
   { name: "cards", view: true, tool: "showCards", args: { cards: [{ family: "ask", head: { title: "Which one?", lead: { kind: "glyph", glyph: "ai" } }, parts: [{ kind: "text", markdown: "Pick one." }], buttons: [{ label: "The first" }, { label: "The second" }] }] }, uri: "ui://log/around" },
 ];
 
 const only = process.argv.find((arg) => arg.startsWith("--only="))?.slice("--only=".length).split(",");
+const WIDTH = Number(process.argv.find((arg) => arg.startsWith("--width="))?.slice("--width=".length)) || 900;
 const CASES = only ? EVERY_CASE.filter((spec) => only.includes(spec.name)) : EVERY_CASE;
 
 const throughHosted = process.argv.includes("--hosted");
@@ -132,16 +149,19 @@ async function main(): Promise<void> {
   const db = join(scratch, "log.db");
   const handle = openDatabase(db);
   seedMachineWorld(handle);
+  const chat = handle.query<{ chatId: string }, []>("SELECT chatId FROM messages GROUP BY chatId ORDER BY COUNT(*) DESC, chatId LIMIT 1").get()?.chatId;
+  for (const spec of CASES) if (spec.args.chat === "") spec.args.chat = chat;
   buildGraph(db, new Date(MACHINE_NOW));
 
   if (throughHosted) hosted = await startHosted(scratch, env(db));
   const client = await connect("mcpAppsCheck", UI, db);
   const listed = new Map((await client.listTools()).tools.map((tool) => [tool.name, tool]));
   const appToolNames = [...listed.values()].filter((tool) => (tool._meta as { ui?: unknown } | undefined)?.ui).map((tool) => tool.name);
-  for (const name of ["report", "showBlocks", "logOverview", "logMap", "showCards", "showAround", "showAroundRead", "browserView", "sessionsSignIn", "browserViewStream", "browserViewFrame", "browserViewInput", "browserViewDone"]) if (!appToolNames.includes(name)) note(`${name} is not offered as an MCP App tool`);
+  for (const name of ["report", "showView", "showBlocks", "logOverview", "logMap", "showCards", "showAround", "showAroundRead", "browserView", "sessionsSignIn", "browserViewStream", "browserViewFrame", "browserViewInput", "browserViewDone"]) if (!appToolNames.includes(name)) note(`${name} is not offered as an MCP App tool`);
   for (const tool of listed.values()) {
     const ui = (tool._meta as { ui?: { resourceUri?: string; visibility?: string[] } } | undefined)?.ui;
     if (!ui?.resourceUri) continue;
+    if (!ui.visibility && !(tool as { icons?: { src?: string }[] }).icons?.some((icon) => icon.src?.startsWith("data:image/svg+xml;base64,"))) note(`${tool.name}: lists no icon, so the chat app shows a letter for log`);
     if (!ui.resourceUri.startsWith("ui://log/")) note(`${tool.name}: its resource uri is ${ui.resourceUri}`);
   }
 
@@ -242,7 +262,7 @@ async function main(): Promise<void> {
         const resource = spec ? rendered.get(spec.uri) : undefined;
         if (!spec || !resource) return new Response("missing case", { status: 404 });
         const answer = answers.get(name);
-        return new Response(mcpAppsPage({ name, theme, html: resource.html, csp: resource.csp, tool: spec.tool, toolInput: spec.args, result: (answer?.result ?? {}) as Record<string, unknown> }, appCsp(resource.csp)), { headers: { "content-type": "text/html; charset=utf-8" } });
+        return new Response(mcpAppsPage({ name, theme, html: resource.html, csp: resource.csp, tool: spec.tool, toolInput: spec.args, result: spec.result ?? ((answer?.result ?? {}) as Record<string, unknown>), width: WIDTH, stubs: spec.stubs }, appCsp(resource.csp)), { headers: { "content-type": "text/html; charset=utf-8" } });
       }
       if (url.pathname === "/hermes/plugin.js") return new Response(pluginScript, { headers: { "content-type": "text/javascript" } });
       if (url.pathname === "/hermes/host.js") return new Response(PLUGIN_HOST, { headers: { "content-type": "text/javascript" } });
@@ -267,23 +287,32 @@ async function main(): Promise<void> {
   const chrome = await Chrome.launch(join(scratch, "chrome"));
   const renders: { name: string; theme: string; file: string; drawn: Drawn; trouble: number }[] = [];
   try {
-    const tab: Tab = await chrome.tab();
-    for (const spec of CASES.filter((each) => each.view)) {
-      for (const theme of ["light", "dark"] as const) {
+    const drawAll = async (theme: "light" | "dark", tab: Tab): Promise<void> => {
+      await tab.media(theme);
+      for (const spec of CASES.filter((each) => each.view)) {
+        const told = (said: readonly string[]): void => said.forEach((one) => note(`${spec.name} (${theme}): ${one}`));
         await tab.open(`http://127.0.0.1:${port}/page?case=${encodeURIComponent(spec.name)}&theme=${theme}`);
-        await tab.media(theme);
         await tab.waitWithin("document.body !== null").catch(() => {});
-        await tab.waitFor(`window.__mcpHost && window.__mcpHost.initialized`, 20_000).catch(() => {});
-        await tab.waitWithin("((document.body.innerText || '') + [...document.querySelectorAll('iframe')].map((f) => { try { return f.contentDocument?.body?.innerText || ''; } catch { return ''; } }).join('')).trim().length >= " + (spec.uri === "ui://log/around" ? 20 : 1)).catch(() => {});
+        await tab.waitFor("window.__mcpHost && window.__mcpHost.initialized", 20_000).catch(() => {});
+        const small = await smallCard(tab);
+        told(smallTrouble(small, spec.refusal === true));
+        const drawnAs = async (name: string): Promise<Drawn> => {
+          const inner = await tab.within<Omit<Drawn, "height" | "calls" | "unknown" | "initialized" | "ready">>(INSPECT);
+          const host = await tab.evaluate<{ initialized: boolean; height: number | null; calls: string[]; callCount: number; unknown: string[] }>(HOST_STATE);
+          const drawn: Drawn = { ...inner, ready: inner.textLength > 0, height: host.height, calls: host.calls, unknown: host.unknown, initialized: host.initialized };
+          const file = await tab.screenshot(join(shots, `${name}-${theme}.png`), (host.height ?? drawn.scrollHeight) + 48);
+          troubleOf(drawn, theme, tab.trouble, name);
+          renders.push({ name, theme, file, drawn, trouble: tab.trouble.length });
+          tab.trouble.length = 0;
+          return drawn;
+        };
+        await drawnAs(spec.name);
+        if (spec.refusal || small.shut) continue;
+        told(await pressOpen(tab));
+        await tab.waitWithin(`((document.body.innerText || '') + [...document.querySelectorAll('iframe')].map((f) => { try { return f.contentDocument?.body?.innerText || ''; } catch { return ''; } }).join('')).trim().length >= ${spec.uri === "ui://log/around" ? 20 : 1} && (!document.getElementById('opening') || document.getElementById('opening').dataset.state === 'landed')`).catch(() => {});
         await Bun.sleep(900);
-        const inner = await tab.within<Omit<Drawn, "height" | "calls" | "unknown" | "initialized" | "ready">>(INSPECT);
-        const host = await tab.evaluate<{ initialized: boolean; height: number | null; calls: string[]; callCount: number; unknown: string[] }>(HOST_STATE);
-        const drawn: Drawn = { ...inner, ready: inner.textLength > 0, height: host.height, calls: host.calls, unknown: host.unknown, initialized: host.initialized };
-        troubleOf(drawn, theme, tab.trouble, spec.name);
-        const height = Math.max(drawn.scrollHeight + 48, 320);
-        const file = await tab.screenshot(join(shots, `${spec.name}-${theme}.png`), height);
-        renders.push({ name: spec.name, theme, file, drawn, trouble: tab.trouble.length });
-        tab.trouble.length = 0;
+        await tab.waitWithin("document.documentElement.scrollHeight <= innerHeight + 1", 4000).catch(() => {});
+        await drawnAs(`${spec.name}-open`);
         if (spec.name === "report" || spec.name === "browserMissing") {
           const other = theme === "light" ? "dark" : "light";
           await tab.evaluate(`window.__setTheme(${JSON.stringify(other)})`);
@@ -295,8 +324,15 @@ async function main(): Promise<void> {
           for (const entry of tab.trouble.slice(0, 3)) note(`${spec.name} (switched to ${other}): ${entry.text.slice(0, 240)}`);
           tab.trouble.length = 0;
         }
+        const openHeight = (await tab.evaluate<number | null>("window.__mcpHost.height")) ?? 0;
+        told(await foldBack(tab, small));
+        told(await biggerThenBack(tab, small, openHeight <= CONDENSED_MOST_HEIGHT));
+        for (const entry of tab.trouble.slice(0, 3)) note(`${spec.name} (${theme}, closed again): ${entry.text.slice(0, 240)}`);
       }
-    }
+      if (tab.blanks) console.log(`${theme}: Chrome handed back ${tab.blanks} blank picture(s), each taken again`);
+    };
+    const tab: Tab = await chrome.tab();
+    await Promise.all([drawAll("light", tab), chrome.newWindow(tab).then((second) => drawAll("dark", second))]);
     for (const theme of throughHosted ? [] : (["light", "dark"] as const)) {
       await tab.open(`http://127.0.0.1:${port}/hermes?theme=${theme}`);
       await tab.media(theme);
@@ -325,7 +361,7 @@ async function main(): Promise<void> {
   for (const spec of CASES) {
     const answer = await answerOf(textClient, spec);
     if (answer.isError && !REFUSALS.test(answer.text)) note(`${spec.name}: a text-only host got an error: ${answer.text.slice(0, 200)}`);
-    if (answer.text.trim().length < 40) note(`${spec.name}: a text-only host got ${answer.text.trim().length} characters of text`);
+    if (!spec.brief && answer.text.trim().length < 40) note(`${spec.name}: a text-only host got ${answer.text.trim().length} characters of text`);
     if (!throughHosted && /is shown to the person/i.test(answer.text)) note(`${spec.name}: a text-only host was told the view "is shown", so it has no fallback text`);
   }
   await textClient.close();
@@ -343,7 +379,7 @@ async function main(): Promise<void> {
   await hermesClient.close();
   await client.close();
 
-  for (const render of renders) console.log(`${render.name} ${render.theme}: ${render.drawn.textLength} chars, ${render.drawn.frames} nodes, calls ${render.drawn.calls.join(",") || "none"} -> ${render.file}`);
+  for (const render of renders) console.log(`${render.name} ${render.theme}: ${render.drawn.height ?? "no"} px frame, ${render.drawn.textLength} chars, ${render.drawn.frames} nodes, calls ${render.drawn.calls.join(",") || "none"} -> ${render.file}`);
   if (problems.length) {
     console.error(`mcpApps: ${problems.length} problem(s):\n${problems.map((problem) => `  - ${problem}`).join("\n")}`);
     process.exitCode = 1;

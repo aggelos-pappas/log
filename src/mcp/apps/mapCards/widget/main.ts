@@ -2,14 +2,17 @@ import "../../widgetKit/jitless.ts";
 import { App, applyDocumentTheme, applyHostStyleVariables } from "@modelcontextprotocol/ext-apps";
 import { useHost, type ApiAsk } from "../../../../memory/map/app/api.ts";
 import { useRoom, type RoomSize } from "../../../../memory/map/app/hostRoom.ts";
-import { aroundPath, startWith, watchOpening } from "../../../../memory/map/app/start.ts";
+import { startWith, watchOpening } from "../../../../memory/map/app/start.ts";
 import { CONNECT_FINISH_PATH, CONNECT_FRAME_PATH, CONNECT_INPUT_PATH, CONNECT_OPEN_PATH, CONNECT_STREAM_PATH } from "../../../../memory/map/app/connect/types.ts";
+import { biggerView } from "../../widgetKit/condensed/bigger.ts";
+import { mountCondensed } from "../../widgetKit/condensed/index.ts";
 import { BROWSER_VIEW_FRAME_TOOL, BROWSER_VIEW_INPUT_TOOL, BROWSER_VIEW_STREAM_TOOL } from "../../browserView/types.ts";
+import { satoshiFaces } from "./cardFont.ts";
 import type { MapStart } from "../../../../memory/map/app/apiTypes.ts";
 import type { CardAsk, MapSeeing } from "../../../../memory/cardAsks/types.ts";
 import { endedWords, nextWait, troubleOf } from "./logTrouble.ts";
 import type { LogTrouble, ReadFault, ReadKind } from "./logTrouble.ts";
-import { failed, landed, opening } from "./opening.ts";
+import { failed, landed, opening, waitsOn } from "./opening.ts";
 import { waitNote } from "./waitNote.ts";
 import { AROUND_HEIGHT, AROUND_READ_TOOL, AROUND_SHORT_HEIGHT, AROUND_START_PATH, AROUND_TROUBLE_PATH } from "../types.ts";
 
@@ -25,6 +28,11 @@ interface ToolAnswer {
 const app = new App({ name: "logAround", version: "1.0.0" }, { availableDisplayModes: ["inline", "fullscreen"] }, { autoResize: false });
 const textOf = (answer: ToolAnswer): string => answer.content?.find((item) => item.type === "text")?.text ?? "";
 
+document.head.append(Object.assign(document.createElement("style"), { textContent: satoshiFaces }));
+const card = mountCondensed({ layout: "stage", opened: unfold, folded: foldUp });
+const bigger = biggerView(app, card);
+waitsOn(card, "log");
+
 let heard: (answer: ToolAnswer) => void = () => undefined;
 const opened = new Promise<ToolAnswer>((resolve) => {
   heard = resolve;
@@ -34,7 +42,6 @@ let roomWanted: RoomSize = "tall";
 app.ontoolinput = (params) => {
   given = params.arguments ?? {};
   if (given.connect === true) roomWanted = "short";
-  fit();
 };
 app.ontoolresult = (result) => heard(result as ToolAnswer);
 app.ontoolcancelled = () => failed("This was stopped before it opened.");
@@ -151,23 +158,28 @@ function noteScreen({ title, path, cards }: MapSeeing): void {
 
 async function askInChat(path: string, ask: ApiAsk): Promise<unknown> {
   const inChat = Boolean(app.getHostCapabilities()?.message);
-  const kept = await fromLog<{ ask: CardAsk; told: string }>(path, { ...ask, body: { ...(ask.body as Record<string, unknown>), inChat } });
-  if (!inChat) return kept;
-  lastTold = kept.told;
+  const answered = await fromLog<{ ask: CardAsk; told: string }>(path, { ...ask, body: { ...(ask.body as Record<string, unknown>), inChat } });
+  if (!inChat) return answered;
+  lastTold = answered.told;
   tellContext();
-  const sent = await app.sendMessage({ role: "user", content: [{ type: "text", text: `${kept.ask.words}\n\n(Asked on the card "${kept.ask.title}". Answer on that card with showCards { "answers": "${kept.ask.id}", "cards": [...] }.)` }] });
+  const sent = await app.sendMessage({ role: "user", content: [{ type: "text", text: `${answered.ask.words}\n\n(Asked on the card "${answered.ask.title}". Answer on that card with showCards { "answers": "${answered.ask.id}", "cards": [...] }.)` }] });
   if (sent.isError) throw new Error("the chat did not take the message");
-  return kept;
+  return answered;
 }
 
-const ahead = new Map<string, Promise<unknown>>();
+const kept = new Map<string, Promise<unknown>>();
+const keepsForMs = 60_000;
+const keepsFrom = ["/api/cards/around", "/api/map", "/api/notifications/screens"];
 
-function readAhead({ person, chatId, map }: MapStart): void {
-  if (!person && !chatId && !map) return;
-  const path = map ? "/api/map" : aroundPath(person ? { person } : { chatId });
-  const reading = fromLog(path);
-  reading.catch(() => undefined);
-  ahead.set(path, reading);
+function readOnce(path: string, ask: ApiAsk): Promise<unknown> {
+  const early = kept.get(path);
+  if (early && !card.small()) kept.delete(path);
+  if (early) return early;
+  const reading = fromLog(path, ask);
+  kept.set(path, reading);
+  window.setTimeout(() => kept.delete(path), keepsForMs);
+  reading.catch(() => kept.delete(path));
+  return reading;
 }
 
 async function fromBrowser(name: string, args: Record<string, unknown>): Promise<unknown> {
@@ -190,8 +202,7 @@ async function answer(path: string, ask: ApiAsk): Promise<unknown> {
   if (path.startsWith(CONNECT_STREAM_PATH)) return pageStreamOf(path);
   if (path.startsWith(CONNECT_FRAME_PATH)) return pageFrame(path);
   if (path === CONNECT_INPUT_PATH) return fromBrowser(BROWSER_VIEW_INPUT_TOOL, ask.body as Record<string, unknown>);
-  const early = ahead.get(path);
-  if (early && ahead.delete(path)) return early;
+  if (ask.method !== "POST" && (kept.has(path) || (card.small() && keepsFrom.includes(path.split("?", 1)[0]!)))) return readOnce(path, ask);
   if (ask.method === "POST" && path === "/api/asks") return askInChat(path, ask);
   if (ask.method === "POST" && path === "/api/seeing") noteScreen(ask.body as MapSeeing);
   return fromLog(path, ask);
@@ -210,7 +221,8 @@ const canGrow = (): boolean => app.getHostContext()?.availableDisplayModes?.incl
 function fit(): void {
   if (grown()) return;
   const { containerDimensions } = app.getHostContext() ?? {};
-  const wanted = roomWanted === "short" ? AROUND_SHORT_HEIGHT : AROUND_HEIGHT;
+  const roomy = roomWanted === "tall" ? AROUND_HEIGHT : roomWanted === "short" ? AROUND_SHORT_HEIGHT : Math.min(AROUND_HEIGHT, Math.max(AROUND_SHORT_HEIGHT, roomWanted));
+  const wanted = card.small() ? Math.ceil(card.element.getBoundingClientRect().height) : roomy;
   const most = containerDimensions && "maxHeight" in containerDimensions ? containerDimensions.maxHeight : undefined;
   void app.sendSizeChanged({ height: Math.min(wanted, most || wanted) }).catch(() => undefined);
 }
@@ -228,20 +240,71 @@ function groundOf(theme: keyof typeof grounds): string {
   return alpha === 1 ? `rgb(${red}, ${green}, ${blue})` : grounds[theme];
 }
 
+const resizeWaitMs = 250;
+const settleEveryMs = 2500;
+let startedWith: MapStart | null = null;
+let page: Promise<unknown> | null = null;
+
+const resized = (): Promise<void> => new Promise((resolve) => {
+  window.addEventListener("resize", () => resolve(), { once: true });
+  window.setTimeout(resolve, resizeWaitMs);
+});
+
+function unfold(): void {
+  fit();
+  if (!startedWith?.connect) bigger.ask();
+  if (page || !startedWith) {
+    window.dispatchEvent(new Event("resize"));
+    return;
+  }
+  opening();
+  page = resized().then(() => import("../../../../memory/map/app/main.ts"));
+  page.catch((error: unknown) => {
+    page = null;
+    failed(error instanceof Error ? error.message : String(error), unfold);
+  });
+}
+
+function foldUp(): void {
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  bigger.leave();
+  fit();
+  if (startedWith?.connect) void preview(startedWith).catch(() => undefined);
+}
+
+async function preview(start: MapStart): Promise<void> {
+  const { previewOf, settleConnect } = await import("./preview.ts");
+  const { words, settling } = await previewOf(start);
+  if (!card.small()) return;
+  card.say(words);
+  bigger.settle();
+  noteScreen({ title: words.title, path: [], cards: words.lines.map(({ who, text }) => (who ? `${who}: ${text}` : text)) });
+  if (!settling || !start.connect) return;
+  if (!page) await settleConnect(start.connect).catch(() => undefined);
+  await pause(settleEveryMs);
+  if (card.small()) await preview(start);
+}
+
 async function open(first: ToolAnswer, theme: keyof typeof grounds): Promise<void> {
   try {
     const view = first._meta?.[VIEW_KEY] as { start?: MapStart } | undefined;
     const start = view?.start ?? (await fromLog<{ start: MapStart }>(AROUND_START_PATH, { method: "POST", body: { ...given, ...(first.structuredContent?.view ? { view: first.structuredContent.view } : {}) } })).start;
-    readAhead(start);
+    startedWith = start;
     startWith({ ...start, theme, ground: groundOf(theme) });
-    await import("../../../../memory/map/app/main.ts");
+    await preview(start);
   } catch (error) {
     failed(error instanceof Error ? error.message : String(error), () => void open(first, theme));
   }
 }
 
-opening();
+window.addEventListener("keydown", (event) => {
+  if (card.small()) event.stopImmediatePropagation();
+}, true);
+new ResizeObserver(() => {
+  if (card.small()) fit();
+}).observe(card.element);
 app.onhostcontextchanged = () => {
+  bigger.settle();
   fit();
   window.dispatchEvent(new Event("resize"));
 };
@@ -254,7 +317,9 @@ useRoom({
   },
   canGrow,
   grown,
-  grow: () => void app.requestDisplayMode({ mode: "fullscreen" }).catch(() => undefined),
+  grow: bigger.ask,
+  folded: card.small,
+  fold: card.fold,
 });
 const theme = app.getHostContext()?.theme === "dark" ? "dark" : "light";
 applyDocumentTheme(theme);

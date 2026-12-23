@@ -1,4 +1,6 @@
 import { fileURLToPath } from "node:url";
+import { logMark } from "../../icon.ts";
+import { condensedCss, condensedHtml, condensedStart } from "../../widgetKit/condensed/page.ts";
 import { blocksGlassCss } from "../../report/view/glass.ts";
 import { readBlocksNoted } from "../../../../../vendor/hermesGenui/web/src/core/readBlocks.ts";
 import { blockTypes } from "../../../../../vendor/hermesGenui/web/src/registry.tsx";
@@ -39,7 +41,7 @@ export async function blocksScript(): Promise<string> {
 export function blocksPage(code: string, baked?: unknown): string {
   const safe = code.replace(/<\/script/gi, "<\\/script");
   const data = baked ? `<script type="application/json" id="log:blocks-data">${JSON.stringify(baked).replace(/</g, "\\u003c")}</script>` : "";
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>log</title><style>${hermesKitCss()}${FRAME}${blocksGlassCss()}</style>${data}</head><body><div id="root"></div><script type="module">${safe}</script></body></html>`;
+  return `<!doctype html><html lang="en" ${condensedStart("flow")}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>log</title><style>${hermesKitCss()}${FRAME}${blocksGlassCss()}${condensedCss}</style>${data}</head><body>${condensedHtml(logMark())}<div id="root"></div><script type="module">${safe}</script></body></html>`;
 }
 
 let page: Promise<string> | null = null;
