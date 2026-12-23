@@ -23,7 +23,7 @@
   ],
   "exclude": [
     "src/mcp/apps/browserView/widget",
-    "src/mcp/apps/blocks/widget", "src/mcp/apps/logMap/widget",
+    "src/mcp/apps/blocks/widget", "src/mcp/apps/logMap/widget", "src/mcp/apps/mapCards/widget",
     "src/mcp/apps/report/view",
     "src/memory/map/app"
   ]

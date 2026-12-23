@@ -155,7 +155,7 @@ describe("the view as an MCP App", () => {
     expect(tool?._meta?.ui).toBeUndefined();
     expect((await plain.listResources()).resources.some((r) => r.uri === REPORT_URI)).toBe(false);
     const ui = await connected(UI);
-    expect((await ui.listTools()).tools.find((t) => t.name === "report")?._meta?.ui).toMatchObject({ resourceUri: expect.stringMatching(/^ui:\/\/log\/map\//) });
+    expect((await ui.listTools()).tools.find((t) => t.name === "report")?._meta?.ui).toMatchObject({ resourceUri: expect.stringMatching(/^ui:\/\/log\/(map|around)\//) });
     expect((await ui.listResources()).resources.some((r) => r.uri === REPORT_URI && r.mimeType === MCP_APP_MIME_TYPE)).toBe(true);
   }, LOADS_EVERY_TOOL_MS);
 

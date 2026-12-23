@@ -53,7 +53,13 @@ async function browserOperation(tool: string, args: Record<string, unknown>, dep
   const account = connectionOf(args);
   const callTool = deps.callTool ?? (await inProcessToolCaller());
   const at = { generation: args.generation, revision: args.revision };
-  if (tool === "browserState") return { view: await browserCheckView(account) };
+  if (tool === "browserState") {
+    const view = await browserCheckView(account);
+    if (view.phase !== "browserMissing") return { view };
+    const finished = await finishConsoleSignIn(account, { callTool, store: deps.signInStore, actors: deps.signInActors });
+    if (finished?.state !== "signedIn") return { view };
+    return { view: { ...view, phase: "verified", canComplete: true, reason: null }, signIn: finished };
+  }
   if (tool === "browserOpen") return { view: await openBrowser(account, callTool) };
   if (tool === "browserFrame") return { frame: await browserCheckFrame(account, args.generation) };
   if (tool === "browserInput") return { view: await sendBrowserInput(account, { ...at, event: args.event }) };

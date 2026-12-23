@@ -7,12 +7,13 @@ interface DragState {
   velocityAngle: number;
   flex: number;
   flexVelocity: number;
+  grabX: number;
+  grabY: number;
 }
 
 const states = new WeakMap<HTMLElement, DragState>();
 const ignoreFrom = "button, input, textarea, select, .xCarouselTrack, .xCarouselDots";
 const maxTilt = 7;
-const bandReach = 140;
 const spring = { stiffness: 170, damping: 19 };
 const flexSpring = { stiffness: 220, damping: 13 };
 const flexKick = 2;
@@ -37,39 +38,24 @@ export function dragShear(element: HTMLElement): number {
   return state ? shearOf(state) : 0;
 }
 
-function band(overshoot: number): number {
-  if (overshoot <= 0) return overshoot;
-  return (overshoot * bandReach * 0.55) / (overshoot * 0.55 + bandReach);
-}
-
-function rubberBand(element: HTMLElement, x: number, y: number): { x: number; y: number } {
-  const rect = element.getBoundingClientRect();
-  const held = states.get(element);
-  const left = rect.left + rect.width / 2 - element.offsetWidth / 2 - (held?.x ?? 0);
-  const top = rect.top + rect.height / 2 - element.offsetHeight / 2 - (held?.y ?? 0);
-  const width = element.offsetWidth;
-  const height = element.offsetHeight;
-  const overRight = left + x + width - window.innerWidth;
-  const overLeft = -(left + x);
-  const overBottom = top + y + height - window.innerHeight;
-  const overTop = -(top + y);
-  let shiftedX = x;
-  let shiftedY = y;
-  if (overRight > 0) shiftedX = x - overRight + band(overRight);
-  else if (overLeft > 0) shiftedX = x + overLeft - band(overLeft);
-  if (overBottom > 0) shiftedY = y - overBottom + band(overBottom);
-  else if (overTop > 0) shiftedY = y + overTop - band(overTop);
-  return { x: shiftedX, y: shiftedY };
+function heldShift(state: DragState): { x: number; y: number } {
+  const turn = (state.angle * Math.PI) / 180;
+  const leanedX = state.grabX + state.grabY * shearOf(state);
+  return {
+    x: state.grabX - (leanedX * Math.cos(turn) - state.grabY * Math.sin(turn)),
+    y: state.grabY - (leanedX * Math.sin(turn) + state.grabY * Math.cos(turn)),
+  };
 }
 
 function paint(element: HTMLElement, state: DragState): void {
   const shear = shearOf(state);
   const moving = state.x || state.y || state.angle || state.flex;
-  element.style.transform = moving ? `translate3d(${state.x + state.flex}px,${state.y}px,0) rotate(${state.angle}deg) skewX(${Math.atan(shear)}rad)` : "";
+  const held = heldShift(state);
+  element.style.transform = moving ? `translate3d(${state.x + held.x}px,${state.y + held.y}px,0) rotate(${state.angle}deg) skewX(${Math.atan(shear)}rad)` : "";
 }
 
 export function makeDraggable(element: HTMLElement, moved: () => void, handle: HTMLElement = element): () => void {
-  const state: DragState = { x: 0, y: 0, angle: 0, velocityX: 0, velocityY: 0, velocityAngle: 0, flex: 0, flexVelocity: 0 };
+  const state: DragState = { x: 0, y: 0, angle: 0, velocityX: 0, velocityY: 0, velocityAngle: 0, flex: 0, flexVelocity: 0, grabX: 0, grabY: 0 };
   states.set(element, state);
   element.dataset.draggable = "";
   handle.dataset.draggable = "";
@@ -121,6 +107,12 @@ export function makeDraggable(element: HTMLElement, moved: () => void, handle: H
     cancelAnimationFrame(frame);
     pointer = { id: event.pointerId, startX: event.clientX, startY: event.clientY, baseX: state.x, baseY: state.y, lastX: event.clientX, lastAt: event.timeStamp };
     dragged = false;
+    const rect = element.getBoundingClientRect();
+    const settled = !state.x && !state.y && !state.angle && !state.flex;
+    if (settled) {
+      state.grabX = event.clientX - (rect.left + rect.width / 2);
+      state.grabY = event.clientY - (rect.top + rect.height / 2);
+    }
     try {
       handle.setPointerCapture(event.pointerId);
     } catch {
@@ -150,9 +142,8 @@ export function makeDraggable(element: HTMLElement, moved: () => void, handle: H
     const speedX = ((event.clientX - pointer.lastX) / elapsed) * 1000;
     pointer.lastX = event.clientX;
     pointer.lastAt = event.timeStamp;
-    const placed = rubberBand(element, pointer.baseX + shiftX, pointer.baseY + shiftY);
-    state.x = placed.x;
-    state.y = placed.y;
+    state.x = pointer.baseX + shiftX;
+    state.y = pointer.baseY + shiftY;
     const tilt = Math.max(-maxTilt, Math.min(maxTilt, speedX * 0.012));
     state.angle += (tilt - state.angle) * 0.25;
     state.velocityX = speedX;

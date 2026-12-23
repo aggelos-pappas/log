@@ -1,12 +1,13 @@
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { AjvJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/ajv";
 import type { JsonSchemaType } from "@modelcontextprotocol/sdk/validation";
 import { appCsp } from "../../../src/mcp/apps/report/view/appBridge.ts";
 import { buildGraph } from "../../../src/relate/graph/index.ts";
+import { stopGraphOwner } from "../../../src/relate/owner/client.ts";
 import { MACHINE_NOW, seedMachineWorld } from "../../../src/relate/machine/fixtures/machineWorld.ts";
 import { openDatabase } from "../../../src/storage/schema/index.ts";
 import { Chrome, freePort, type Tab } from "./render.ts";
@@ -14,7 +15,7 @@ import { HOST_STATE, INSPECT, mcpAppsPage, type Drawn } from "./hostPage.ts";
 import { HERMES_STATE, PLUGIN_HOST, hermesPage } from "./hermesPage.ts";
 
 const root = join(import.meta.dir, "..", "..", "..");
-const shots = process.argv[2] ?? join(process.env.LOCALAPPDATA ?? ".", "logMcpAppsShots");
+const shots = process.argv.slice(2).find((arg) => !arg.startsWith("--")) ?? join(process.env.LOCALAPPDATA ?? ".", "logMcpAppsShots");
 const UI_EXTENSION = "io.modelcontextprotocol/ui";
 const APP_MIME = "text/html;profile=mcp-app";
 const UI = { extensions: { [UI_EXTENSION]: { mimeTypes: [APP_MIME] } } };
@@ -30,21 +31,24 @@ interface Case {
   refusal?: true;
 }
 
-const CASES: Case[] = [
-  { name: "report", view: true, tool: "report", args: { title: "Who messaged me", subtitle: "Last 30 days", blocks: [{ type: "stat", items: [{ label: "Messages in", value: 120 }, { label: "People", value: 3 }] }, { type: "barChart", title: "Messages by person", unit: "msgs", data: [{ label: "linus_k", value: 64 }, { label: "grace_ships", value: 41 }] }] }, uri: "ui://log/report" },
-  { name: "mapRelationships", view: true, tool: "logMap", args: { from: "relationships", person: "ivy_ops" }, uri: "ui://log/map" },
-  { name: "mapRoom", view: true, tool: "logMap", args: { from: "relationships", room: "Agent Builders" }, uri: "ui://log/map" },
-  { name: "mapCypher", view: true, tool: "logMap", args: { from: "relationships", cypher: "MATCH p = (i:Identity)-[:SAID]->(r:Room) RETURN p LIMIT 5" }, uri: "ui://log/map" },
-  { name: "mapCypherWrite", view: true, refusal: true, tool: "logMap", args: { from: "relationships", cypher: "CREATE (n:Identity {key: 'x'}) RETURN n" }, uri: "ui://log/map" },
+const EVERY_CASE: Case[] = [
+  { name: "report", view: true, tool: "report", args: { title: "Who messaged me", subtitle: "Last 30 days", blocks: [{ type: "stat", items: [{ label: "Messages in", value: 120 }, { label: "People", value: 3 }] }, { type: "barChart", title: "Messages by person", unit: "msgs", data: [{ label: "linus_k", value: 64 }, { label: "grace_ships", value: 41 }] }] }, uri: "ui://log/around" },
+  { name: "mapRelationships", view: true, tool: "logMap", args: { from: "relationships", person: "ivy_ops" }, uri: "ui://log/around" },
+  { name: "mapRoom", view: true, tool: "logMap", args: { from: "relationships", room: "Agent Builders" }, uri: "ui://log/around" },
+  { name: "mapCypher", view: true, tool: "logMap", args: { from: "relationships", cypher: "MATCH p = (i:Identity)-[:SAID]->(r:Room) RETURN p LIMIT 5" }, uri: "ui://log/around" },
+  { name: "mapCypherWrite", view: true, refusal: true, tool: "logMap", args: { from: "relationships", cypher: "CREATE (n:Identity {key: 'x'}) RETURN n" }, uri: "ui://log/around" },
   { name: "browserMissing", view: true, tool: "browserView", args: { account: ACCOUNT }, uri: "ui://log/browserView" },
   { name: "signIn", view: false, tool: "sessionsSignIn", args: { account: ACCOUNT }, uri: "ui://log/browserView" },
-  { name: "reportRefused", view: true, refusal: true, tool: "report", args: { title: "Nothing", blocks: [{ type: "nothing" }] }, uri: "ui://log/report" },
+  { name: "reportRefused", view: true, refusal: true, tool: "report", args: { title: "Nothing", blocks: [{ type: "nothing" }] }, uri: "ui://log/around" },
   { name: "blocks", view: true, tool: "showBlocks", args: { title: "Launch week", subtitle: "GenUI blocks in an MCP Apps host", blocks: [{ type: "kpis", items: [{ label: "Replies", value: 12 }, { label: "Calls booked", value: 3 }] }, { type: "checklist", title: "Before Friday", items: [{ text: "Record the demo" }, { text: "Post the thread" }] }, { type: "timeline", events: [{ time: "Mon", title: "Draft" }, { time: "Wed", title: "Record" }, { time: "Fri", title: "Ship" }] }, { type: "table", columns: ["Who", "Status"], rows: [["linus_k", "replied"], ["grace_ships", "waiting"]] }, { type: "callout", tone: "tip", text: "Reply to the two waiting before the demo." }] }, uri: "ui://log/blocks" },
   { name: "overview", view: true, tool: "logOverview", args: {}, uri: "ui://log/blocks" },
   { name: "blocksRefused", view: true, refusal: true, tool: "showBlocks", args: { blocks: [{ type: "nothing" }] }, uri: "ui://log/blocks" },
-  { name: "logMap", view: true, tool: "logMap", args: { grouping: "people" }, uri: "ui://log/map" },
-  { name: "cards", view: true, tool: "showCards", args: { cards: [{ family: "ask", head: { title: "Which one?", lead: { kind: "glyph", glyph: "ai" } }, parts: [{ kind: "text", markdown: "Pick one." }], buttons: [{ label: "The first" }, { label: "The second" }] }] }, uri: "ui://log/map" },
+  { name: "logMap", view: true, tool: "logMap", args: { grouping: "people" }, uri: "ui://log/around" },
+  { name: "cards", view: true, tool: "showCards", args: { cards: [{ family: "ask", head: { title: "Which one?", lead: { kind: "glyph", glyph: "ai" } }, parts: [{ kind: "text", markdown: "Pick one." }], buttons: [{ label: "The first" }, { label: "The second" }] }] }, uri: "ui://log/around" },
 ];
+
+const only = process.argv.find((arg) => arg.startsWith("--only="))?.slice("--only=".length).split(",");
+const CASES = only ? EVERY_CASE.filter((spec) => only.includes(spec.name)) : EVERY_CASE;
 
 const REFUSALS = /^[a-z][A-Za-z]+: /;
 const problems: string[] = [];
@@ -52,8 +56,9 @@ const note = (problem: string) => problems.push(problem);
 
 const env = (db: string): Record<string, string> => {
   const clean = { ...process.env } as Record<string, string | undefined>;
-  for (const key of ["LOG_HOME", "LOG_VOXL_URL", "LOG_INSPECT_CURRENT"]) delete clean[key];
-  return { ...(clean as Record<string, string>), LOG_DB: db, LOG_CONTEXT_SERVICE: "off", LOG_BROWSER_VIEW_LOCATION: "local", LOG_MCP_RELOAD: "off", LOG_MAP_KIT: "off" };
+  for (const key of ["LOG_VOXL_URL", "LOG_INSPECT_CURRENT"]) delete clean[key];
+  const home = join(dirname(db), "home");
+  return { ...(clean as Record<string, string>), LOG_HOME: home, LOG_TWITTER_STATE: join(home, "twitter"), LOG_PLATFORM_STATE: home, LOG_INBOX_STATE: join(home, "inbox"), LOG_DB: db, LOG_CONTEXT_SERVICE: "off", LOG_INBOX_POLL: "off", LOG_BROWSER_VIEW_LOCATION: "local", LOG_MCP_RELOAD: "off", LOG_MAP_KIT: "off" };
 };
 
 async function connect(name: string, capabilities: Record<string, unknown>, db: string): Promise<Client> {
@@ -113,19 +118,19 @@ function troubleOf(drawn: Drawn & { fonts?: { family: string; status: string }[]
   for (const entry of trouble.slice(0, 4)) note(`${name} (${theme}): ${entry.text.slice(0, 300)}`);
 }
 
+const scratch = mkdtempSync(join(tmpdir(), "logMcpApps"));
+
 async function main(): Promise<void> {
   mkdirSync(shots, { recursive: true });
-  const scratch = mkdtempSync(join(tmpdir(), "logMcpApps"));
   const db = join(scratch, "log.db");
   const handle = openDatabase(db);
   seedMachineWorld(handle);
-  handle.close();
   buildGraph(db, new Date(MACHINE_NOW));
 
   const client = await connect("mcpAppsCheck", UI, db);
   const listed = new Map((await client.listTools()).tools.map((tool) => [tool.name, tool]));
   const appToolNames = [...listed.values()].filter((tool) => (tool._meta as { ui?: unknown } | undefined)?.ui).map((tool) => tool.name);
-  for (const name of ["report", "showBlocks", "logOverview", "logMap", "showCards", "browserView", "sessionsSignIn", "browserViewStream", "browserViewFrame", "browserViewInput", "browserViewDone"]) if (!appToolNames.includes(name)) note(`${name} is not offered as an MCP App tool`);
+  for (const name of ["report", "showBlocks", "logOverview", "logMap", "showCards", "showAround", "browserView", "sessionsSignIn", "browserViewStream", "browserViewFrame", "browserViewInput", "browserViewDone"]) if (!appToolNames.includes(name)) note(`${name} is not offered as an MCP App tool`);
   for (const tool of listed.values()) {
     const ui = (tool._meta as { ui?: { resourceUri?: string; visibility?: string[] } } | undefined)?.ui;
     if (!ui?.resourceUri) continue;
@@ -156,7 +161,7 @@ async function main(): Promise<void> {
     if (!content.text || content.text.length < 200) note(`${uri}: the resource html is ${content.text?.length ?? 0} characters`);
     const ui = (content._meta?.ui ?? {}) as { csp?: { connectDomains?: string[]; resourceDomains?: string[]; frameDomains?: string[] } };
     if (!ui.csp) note(`${uri}: the resource declares no _meta.ui.csp`);
-    if (!content.text?.includes("<div id=\"root\">") && !content.text?.includes("id=\"app\"")) note(`${uri}: the html has no mount point`);
+    if (!content.text?.includes("<div id=\"root\">") && !content.text?.includes("id=\"app\"") && !content.text?.includes("id=\"mapCanvas\"")) note(`${uri}: the html has no mount point`);
     rendered.set(uri, { html: content.text ?? "", csp: { connectDomains: ui.csp?.connectDomains ?? [], resourceDomains: ui.csp?.resourceDomains ?? [], frameDomains: ui.csp?.frameDomains ?? [] } });
   }
 
@@ -166,7 +171,7 @@ async function main(): Promise<void> {
     answers.set(spec.name, answer);
     if (spec.refusal && !answer.isError) note(`${spec.name}: ${spec.tool} drew a view instead of refusing`);
     checkSchema(listed, spec, answer);
-    if (spec.view && spec.uri === "ui://log/report" && !answer.isError && !viewOf(answer)) note(`${spec.name}: _meta contains no log view for the widget to draw`);
+    if (spec.view && spec.tool === "report" && !answer.isError && !viewOf(answer)) note(`${spec.name}: _meta contains no log view for the widget to draw`);
   }
 
   const virtual = (name: string, contents: string) => ({
@@ -261,7 +266,7 @@ async function main(): Promise<void> {
         await tab.media(theme);
         await tab.waitWithin("document.body !== null").catch(() => {});
         await tab.waitFor(`window.__mcpHost && window.__mcpHost.initialized`, 20_000).catch(() => {});
-        await tab.waitWithin("((document.body.innerText || '') + [...document.querySelectorAll('iframe')].map((f) => { try { return f.contentDocument?.body?.innerText || ''; } catch { return ''; } }).join('')).trim().length > 0").catch(() => {});
+        await tab.waitWithin("((document.body.innerText || '') + [...document.querySelectorAll('iframe')].map((f) => { try { return f.contentDocument?.body?.innerText || ''; } catch { return ''; } }).join('')).trim().length >= " + (spec.uri === "ui://log/around" ? 20 : 1)).catch(() => {});
         await Bun.sleep(900);
         const inner = await tab.within<Omit<Drawn, "height" | "calls" | "unknown" | "initialized" | "ready">>(INSPECT);
         const host = await tab.evaluate<{ initialized: boolean; height: number | null; calls: string[]; callCount: number; unknown: string[] }>(HOST_STATE);
@@ -318,7 +323,7 @@ async function main(): Promise<void> {
   await textClient.close();
 
   const hermesClient = await connect("hermesAgent", UI, db);
-  for (const spec of CASES.filter((each) => each.view && each.uri === "ui://log/report" && !each.refusal)) {
+  for (const spec of CASES.filter((each) => each.view && each.tool === "report" && !each.refusal)) {
     const answer = await answerOf(hermesClient, spec);
     const directive = /::logapp\{tool="report" view="([0-9a-f]{8})"\}/.exec(answer.text);
     if (!directive) note(`hermes with MCP Apps (${spec.name}): the reply carries no ::logapp line, so Hermes Desktop draws nothing`);
@@ -331,14 +336,29 @@ async function main(): Promise<void> {
   await client.close();
 
   for (const render of renders) console.log(`${render.name} ${render.theme}: ${render.drawn.textLength} chars, ${render.drawn.frames} nodes, calls ${render.drawn.calls.join(",") || "none"} -> ${render.file}`);
-  try {
-    rmSync(scratch, { recursive: true, force: true });
-  } catch {}
   if (problems.length) {
     console.error(`mcpApps: ${problems.length} problem(s):\n${problems.map((problem) => `  - ${problem}`).join("\n")}`);
-    process.exit(1);
+    process.exitCode = 1;
+    return;
   }
   console.log(`mcpApps: ${CASES.length} app tools drawn in an MCP Apps host and answered as text, light and dark, screenshots in ${shots}`);
 }
 
-await main();
+async function clearUp(): Promise<void> {
+  const db = join(scratch, "log.db");
+  if (existsSync(db)) {
+    await stopGraphOwner(db);
+    openDatabase(db).close();
+  }
+  for (let tries = 0; tries < 20 && existsSync(scratch); tries += 1) {
+    try {
+      rmSync(scratch, { recursive: true, force: true });
+    } catch {
+      await Bun.sleep(150);
+    }
+  }
+  if (existsSync(scratch)) console.error(`mcpApps: could not remove ${scratch}; something still holds it open`);
+}
+
+await main().finally(clearUp);
+process.exit(process.exitCode ?? 0);

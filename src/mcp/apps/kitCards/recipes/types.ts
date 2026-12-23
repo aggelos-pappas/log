@@ -61,7 +61,14 @@ export interface KitRoomName {
   platform: string;
 }
 
+export interface KitRecipePlace {
+  platform: string;
+  conversationId: string;
+  stored: "chat" | "person" | null;
+}
+
 export interface KitRecipeCards {
+  places: Record<string, KitRecipePlace>;
   cards: Record<string, unknown>[];
   dropped: { path: string; why: string }[];
 }

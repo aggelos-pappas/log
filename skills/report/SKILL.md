@@ -140,6 +140,12 @@ Pass `person` (and `platform` to pick one app) to open that person's chat instea
 { "query": "invoice" }
 ```
 
+## The map in the chat
+
+`showAround` opens the log Map itself in the chat, on a person, a chat, a platform's notifications or everything log remembers. Clicking a card shows what is around that person on every platform, and new messages and notifications arrive by themselves. Use it when the question is about someone, a message that just landed, or who knows whom. What the person types or picks on a card reaches you as their next message with an ask id: answer on that same card with `showCards` and `answers` set to the id.
+
+When cards of chats that wait on the owner are drawn, the answer ends with those chats. Write 1 to 4 replies for each and put them on in one call: `suggestReplies` with `replies`, each a `chat`, its `after` code from that answer and its `options`. The code says which message they were written for: if someone has written since, nothing is put on and you read the chat again. They show numbered under the card's input, for the owner to pick from. Nothing is sent: a pick reaches you as an ask, and you answer it with a draft to approve. They leave the card when a newer message lands.
+
 ## Cards the person answers
 
 `showCards` draws cards that are all built the same way: a head (who or what it is about, a title, and whether it is working, done or failed), a body of parts, and buttons. Use it whenever the person has to read something and answer it:
@@ -190,5 +196,5 @@ A `person` lead takes a name and platform; log adds their picture and the platfo
 - `query` keeps only the memories that match.
 - Each card shows the platform's logo, who it is about ("You promised" a person) and what was said; opened, it shows the conversation around it.
 - It reads log.db only, stays open, and picks up new memories by itself.
-- The map is drawn by the map kit on the person's computer (`LOG_MAP_KIT` names its folder). Without the kit, or in a host that can't draw, the regions come back as text and the result says `drawn: false`.
+- The map, `showCards` and `report` are drawn by log's own map app, the same page as `showAround`; nothing extra is installed. In a host that can't draw, they come back as text and the result says `drawn: false`: say so to the person instead of telling them to look at a card.
 - Use it first for anything about a person, a chat, a memory, a room or the network: the map carries their context. After it draws, say what stands out in a sentence or two.

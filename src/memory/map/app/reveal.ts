@@ -1,5 +1,4 @@
 import { AnimationManager, Easing, easing, spring, type SpringTransition } from "@liquid-dom/layout/animation";
-import { holdInside, type InsideReveal } from "./revealInside.ts";
 
 export interface RevealState {
   offsetX: number;
@@ -31,10 +30,8 @@ const cardClosedSize = 40;
 const closedRadius = 130;
 const closedContentScale = 0.9;
 const closedContentBlur = 10;
-const staggerMs = 140;
 
-export const positionTransition = spring({ stiffness: 144, damping: 14, velocity: 2400 });
-export const partPositionTransition = spring({ stiffness: 144, damping: 14, velocity: 600 });
+const partPositionTransition = spring({ stiffness: 144, damping: 14, velocity: 600 });
 const sizeTransition = spring({ stiffness: 520, damping: 26 });
 const contentScaleTransition = spring({ stiffness: 480, damping: 22 });
 const radiusTransition = spring({ stiffness: 300, damping: 26 });
@@ -44,8 +41,6 @@ const contentBlurTransition = easing({ duration: 0.22, ease: Easing.easeOut });
 const manager = new AnimationManager();
 const states = new WeakMap<HTMLElement, RevealState>();
 const shapes = new WeakMap<HTMLElement, RevealShape>();
-const timers = new WeakMap<HTMLElement, number>();
-const insides = new WeakMap<HTMLElement, InsideReveal>();
 const painting = new Set<HTMLElement>();
 const opened = new WeakMap<RevealState, () => void>();
 const unmasked = new WeakSet<RevealState>();
@@ -56,14 +51,7 @@ function uniformScale(state: RevealState): number {
   return uniformStart + (1 - uniformStart) * state.grow;
 }
 
-export function revealLook(element: HTMLElement): { scale: number; blur: number; opacity: number } {
-  const state = states.get(element);
-  if (!state) return { scale: 1, blur: 0, opacity: 1 };
-  const scale = shapes.get(element)?.masked === false ? uniformScale(state) : state.contentScale;
-  return { scale, blur: state.contentBlur, opacity: Math.max(0, Math.min(1, state.contentOpacity)) };
-}
-
-export function revealGlass(element: HTMLElement, width: number, height: number, cornerRadius: number): { width: number; height: number; radius: number } {
+function revealGlass(element: HTMLElement, width: number, height: number, cornerRadius: number): { width: number; height: number; radius: number } {
   const state = states.get(element);
   if (!state) return { width, height, radius: cornerRadius };
   if (shapes.get(element)?.masked === false) {
@@ -110,7 +98,6 @@ function paint(element: HTMLElement, state: RevealState): void {
 function stop(element: HTMLElement): void {
   const state = states.get(element);
   if (state) manager.stop(state);
-  window.clearTimeout(timers.get(element));
 }
 
 export function centerOf(element: HTMLElement): RevealOrigin {
@@ -171,32 +158,6 @@ export function releasePart(element: HTMLElement): void {
   states.delete(element);
   painting.delete(element);
   clearPaint(element);
-}
-
-export function revealIn(elements: readonly HTMLElement[], cornerRadius: number, inside: (element: HTMLElement) => HTMLElement | null = (element) => element, played: (element: HTMLElement) => void = () => undefined): void {
-  for (const element of elements) forgetReveal(element);
-  elements.forEach((element, index) => {
-    const card = holdPart(element, centerOf(element), { cornerRadius, closedSize: cardClosedSize, masked: false });
-    const holder = inside(element);
-    const insideReveal = holder ? holdInside(holder) : null;
-    if (insideReveal) insides.set(element, insideReveal);
-    timers.set(element, window.setTimeout(() => {
-      const { grown } = card.play(positionTransition);
-      played(element);
-      void grown.then(() => {
-        if (insideReveal && insides.get(element) !== insideReveal) return;
-        insideReveal?.start();
-      });
-    }, index * staggerMs));
-  });
-}
-
-export function forgetReveal(element: HTMLElement): void {
-  insides.get(element)?.stop();
-  insides.delete(element);
-  releasePart(element);
-  const badge = element.querySelector<HTMLElement>(".appBadge");
-  if (badge) releasePart(badge);
 }
 
 export function tickReveal(deltaMilliseconds: number): boolean {

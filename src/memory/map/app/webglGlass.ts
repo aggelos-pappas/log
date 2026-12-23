@@ -16,7 +16,7 @@ float sigma=max(radius/2.5,0.0001);vec4 sum=vec4(0.0);float total=0.0;
 for(int i=-12;i<=12;i++){float offset=float(i)*radius/12.0;float weight=exp(-(offset*offset)/(2.0*sigma*sigma));sum+=texture(source,vUv+direction*texel*offset)*weight;total+=weight;}
 gl_FragColor=sum/total;}`;
 
-const copyFragment = `${fragmentHead}in vec2 vUv;uniform sampler2D source;void main(){gl_FragColor=texture(source,vUv);}`;
+const copyFragment = `${fragmentHead}in vec2 vUv;uniform sampler2D source;uniform vec3 ground;uniform float clear;void main(){vec4 seen=texture(source,vUv);gl_FragColor=mix(seen,vec4(seen.rgb-ground*(1.0-seen.a),seen.a),clear);}`;
 
 const glassFragment = `${fragmentHead}in vec2 vUv;
 uniform sampler2D sharpTexture;uniform sampler2D blurredTexture;uniform vec2 canvasSize;uniform int shapeCount;
@@ -46,10 +46,10 @@ vec2 toUv(vec2 px){return vec2(px.x,-px.y)/canvasSize;}
 vec3 sampleBlurred(vec2 uv){return texture(blurredTexture,uv).rgb;}
 vec2 displacementFor(vec3 normal,float iorValue,float height,float fillMask){vec3 ray=refract(vec3(0.0,0.0,-1.0),normal,1.0/max(iorValue,1.0001));
 return fillMask<=0.0?vec2(0.0):ray.xy/max(-ray.z,0.0001)*height*glassParams.y;}
-void main(){vec2 fragCoord=vec2(vUv.x,1.0-vUv.y)*canvasSize;vec3 background=texture(sharpTexture,vUv).rgb;float containerOpacity=clamp(opacity,0.0,1.0);
+void main(){vec2 fragCoord=vec2(vUv.x,1.0-vUv.y)*canvasSize;vec4 behind=texture(sharpTexture,vUv);vec3 background=behind.rgb;float containerOpacity=clamp(opacity,0.0,1.0);
 float distance=sceneDistance(fragCoord);float fillMask=1.0-smoothstep(0.0,1.4,distance);vec2 gradient=sceneGradient(fragCoord);float pixelWidth=max(fwidth(distance),0.75);
 float shadowDistance=sceneDistance(fragCoord-shadow.xy)-shadow.z;float shadowSoftness=max(shadow.w*0.5,pixelWidth);
-float shadowMask=1.0-smoothstep(-shadowSoftness,shadowSoftness,shadowDistance);vec3 shadowed=mix(background,shadowColor.rgb,clamp(shadowMask*shadowColor.a*containerOpacity,0.0,1.0));
+float shadowMask=1.0-smoothstep(-shadowSoftness,shadowSoftness,shadowDistance);float shadowOpacity=clamp(shadowMask*shadowColor.a*containerOpacity,0.0,1.0);vec3 shadowed=mix(background,shadowColor.rgb,shadowOpacity);
 float unitsPerPx=max(length(vec2(dFdx(distance),dFdy(distance))),SPECULAR_DISTANCE_SCALE_FLOOR);float specularDistancePx=distance/unitsPerPx;
 float specularInwardPx=max(-specularDistancePx,0.0);float rimWidthPx=max(specular.y,0.0001);
 float rimBandMask=(1.0-smoothstep(0.0,SPECULAR_EDGE_FEATHER_PX,specularDistancePx))*(1.0-smoothstep(rimWidthPx,rimWidthPx+SPECULAR_EDGE_FEATHER_PX,specularInwardPx));
@@ -71,7 +71,7 @@ float primaryOpacity=clamp(pow(max(dot(gradient,lightDir),0.0),specular.z)*prima
 float oppositeOpacity=clamp(pow(max(dot(gradient,-lightDir),0.0),specular.z)*oppositeStrength,0.0,1.0);
 float rimOpacity=clamp((primaryOpacity+oppositeOpacity)*rimBandMask,0.0,1.0);
 vec3 color=shadowed;if(fillMask>0.0){color=mix(color,glass,fillMask);color=mix(color,edgeSpecularColor,rimOpacity);color+=vec3(1.0)*rimOpacity*specular.w;}
-gl_FragColor=vec4(mix(shadowed,color,containerOpacity),1.0);}`;
+gl_FragColor=vec4(mix(shadowed,color,containerOpacity),mix(mix(behind.a,1.0,shadowOpacity),1.0,fillMask*containerOpacity));}`;
 
 interface PackedShapes {
   count: number;
@@ -118,7 +118,7 @@ export class WebglGlassRenderer {
   private readonly blurB = target();
   private readonly shapes: PackedShapes = { count: 0, inverse0: emptyVectors(), inverse1: emptyVectors(), geometry: emptyVectors() };
   private readonly blurMaterial = pass(blurFragment, { source: { value: null }, texel: { value: new THREE.Vector2() }, direction: { value: new THREE.Vector2() }, radius: { value: 0 } });
-  private readonly copyMaterial = pass(copyFragment, { source: { value: null } });
+  private readonly copyMaterial = pass(copyFragment, { source: { value: null }, ground: { value: new THREE.Vector3() }, clear: { value: 0 } });
   private readonly glassMaterial = pass(glassFragment, {
     sharpTexture: { value: null },
     blurredTexture: { value: null },
@@ -141,6 +141,11 @@ export class WebglGlassRenderer {
   constructor(private readonly renderer: THREE.WebGLRenderer, private readonly scene: Scene) {
     this.quad.frustumCulled = false;
     this.quadScene.add(this.quad);
+  }
+
+  clearOver([red, green, blue]: readonly [number, number, number]): void {
+    this.copyMaterial.uniforms.ground.value.set(red, green, blue);
+    this.copyMaterial.uniforms.clear.value = 1;
   }
 
   render(backdrop: THREE.WebGLRenderTarget, width: number, height: number, dpr: number): void {

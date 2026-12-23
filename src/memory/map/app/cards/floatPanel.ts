@@ -1,6 +1,7 @@
 import { Container, Glass, Group, Html, type Scene } from "@liquid-dom/core";
 import { AnimationManager, Easing, easing, spring } from "@liquid-dom/layout/animation";
 import { cardRadius } from "../appCard.ts";
+import { panelGlass } from "../look/index.ts";
 import { swapPictures } from "../glassContent.ts";
 
 export const floatPanelCss = `.floatMeasure{position:fixed;left:-10000px;top:0;visibility:hidden;pointer-events:none;width:max-content}`;
@@ -45,7 +46,7 @@ function swapContent(content: HTMLElement): void {
 }
 
 export function initFloatPanel(scene: Scene): void {
-  host = scene.add(new Container({ blur: 18, spacing: 28, tint: { r: 0.09, g: 0.09, b: 0.11, a: 0.5 }, zIndex: 1000 }));
+  host = scene.add(new Container({ blur: 18, spacing: 28, tint: panelGlass, zIndex: 1000 }));
   manager = new AnimationManager();
   measure = document.createElement("div");
   measure.className = "floatMeasure";
@@ -99,17 +100,30 @@ export function openFloatPanel(content: HTMLElement, x: number, y: number): void
   }
 }
 
+function emptyPanel(): void {
+  html?.setElement(null);
+  if (glass) {
+    glass.width = 0;
+    glass.height = 0;
+  }
+}
+
+export function dropFloatPanel(): void {
+  if (!manager || (!visible && face.opacity <= 0)) return;
+  visible = false;
+  manager.stop(shape);
+  manager.stop(face);
+  face.opacity = 0;
+  if (html) html.opacity = 0;
+  emptyPanel();
+}
+
 export function closeFloatPanel(): void {
   if (!visible || !manager) return;
   visible = false;
   manager.stop(face);
   void manager.animate(face, { opacity: 0, blur: leavingBlur, scale: leavingScale }, leaveTransition).finished.then(() => {
-    if (visible) return;
-    html?.setElement(null);
-    if (glass) {
-      glass.width = 0;
-      glass.height = 0;
-    }
+    if (!visible) emptyPanel();
   });
 }
 

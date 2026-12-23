@@ -18,8 +18,17 @@ function swapAll(root: HTMLElement): void {
 }
 
 export function swapPictures(root: HTMLElement): () => void {
-  swapAll(root);
-  const observer = new MutationObserver(() => swapAll(root));
+  let waiting = 0;
+  const swap = (): void => {
+    cancelAnimationFrame(waiting);
+    if (root.isConnected) swapAll(root);
+    else waiting = requestAnimationFrame(swap);
+  };
+  swap();
+  const observer = new MutationObserver(swap);
   observer.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["style", "hidden", "class"] });
-  return () => observer.disconnect();
+  return () => {
+    cancelAnimationFrame(waiting);
+    observer.disconnect();
+  };
 }

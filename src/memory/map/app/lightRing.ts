@@ -1,9 +1,13 @@
+import { cornerExponentOf } from "./cornerShape.ts";
+
 export interface RingShape {
   left: number;
   top: number;
   width: number;
   height: number;
   radius: number;
+  turn: number;
+  lean: number;
 }
 
 interface Ring {
@@ -17,31 +21,22 @@ const ringSeconds = 0.82;
 const frontEase = 1.65;
 const ellipseStretch = 1.22;
 const frontOvershoot = 42;
-const bandWidth = 26;
+const bandWidth = 64;
 const fadeFrom = 0.7;
 const sparkleCount = 18;
 const rimGlowWidth = 2.5;
 
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const canvas = document.createElement("canvas");
-canvas.className = "lightRing";
 const context = canvas.getContext("2d")!;
 const rings = new Set<Ring>();
-const hovers = new Map<object, { shape: () => RingShape | null; point: { x: number; y: number }; strength: number; target: number }>();
-const presses = new Map<object, { shape: () => RingShape | null; point: { x: number; y: number }; hold: number; target: number }>();
 
-const hoverAlpha = 0.15;
-const hoverEase = 10;
-const holdRate = 23;
-const dimpleRadius = 24;
-const dimpleShade = 0.32;
-const dimpleEdge = 0.28;
 
-export const lightRingCss = ".lightRing{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:3}";
+const lightDensity = 0.5;
+let version = 0;
 
-export function mountLightRing(): () => void {
-  document.body.append(canvas);
-  return () => canvas.remove();
+export function lightNow(): { canvas: HTMLCanvasElement; version: number; lit: boolean } {
+  return { canvas, version, lit: "dirty" in canvas.dataset };
 }
 
 function smoothstep(edge0: number, edge1: number, value: number): number {
@@ -49,8 +44,17 @@ function smoothstep(edge0: number, edge1: number, value: number): number {
   return t * t * (3 - 2 * t);
 }
 
-const cornerExponent = 4;
 const cornerSteps = 16;
+
+function tilted(shape: RingShape): void {
+  if (!shape.turn && !shape.lean) return;
+  const centerX = shape.left + shape.width / 2;
+  const centerY = shape.top + shape.height / 2;
+  context.translate(centerX, centerY);
+  context.rotate(shape.turn);
+  context.transform(1, 0, shape.lean, 1, 0, 0);
+  context.translate(-centerX, -centerY);
+}
 
 function roundedRect(shape: RingShape): void {
   const r = Math.min(shape.radius, shape.width / 2, shape.height / 2);
@@ -58,7 +62,7 @@ function roundedRect(shape: RingShape): void {
   const top = shape.top;
   const right = shape.left + shape.width;
   const bottom = shape.top + shape.height;
-  const power = 2 / cornerExponent;
+  const power = 2 / cornerExponentOf(shape.width, shape.height, shape.radius);
   const unit = (t: number): [number, number] => [Math.pow(Math.cos(t), power), Math.pow(Math.sin(t), power)];
   context.beginPath();
   context.moveTo(left + r, top);
@@ -105,6 +109,7 @@ function drawRing(ring: Ring, now: number): boolean {
   const strength = 1 - smoothstep(fadeFrom, 1, t);
 
   context.save();
+  tilted(shape);
   roundedRect(shape);
   context.clip();
 
@@ -115,9 +120,9 @@ function drawRing(ring: Ring, now: number): boolean {
   const outer = front + bandWidth * 0.6;
   const band = context.createRadialGradient(0, 0, inner, 0, 0, outer);
   band.addColorStop(0, "rgba(0,0,0,0)");
-  band.addColorStop(0.18, `rgba(110,240,255,${0.55 * strength})`);
-  band.addColorStop(0.5, `rgba(255,120,200,${0.7 * strength})`);
-  band.addColorStop(0.78, `rgba(255,190,110,${0.55 * strength})`);
+  band.addColorStop(0.18, `rgba(60,225,255,${strength})`);
+  band.addColorStop(0.5, `rgba(255,70,180,${strength})`);
+  band.addColorStop(0.78, `rgba(255,160,40,${strength})`);
   band.addColorStop(1, "rgba(0,0,0,0)");
   context.fillStyle = band;
   context.beginPath();
@@ -148,74 +153,10 @@ function drawRing(ring: Ring, now: number): boolean {
   return true;
 }
 
-export function hoverLight(key: object, shape: () => RingShape | null, point: { x: number; y: number } | null): void {
-  const current = hovers.get(key);
-  if (point) hovers.set(key, { shape, point, strength: current?.strength ?? 0, target: 1 });
-  else if (current) current.target = 0;
-}
-
-export function pressLight(key: object, shape: () => RingShape | null, point: { x: number; y: number } | null): void {
-  const current = presses.get(key);
-  if (point) presses.set(key, { shape, point, hold: current?.hold ?? 0, target: 1 });
-  else if (current) current.target = 0;
-}
-
-function drawHover(entry: { shape: () => RingShape | null; point: { x: number; y: number }; strength: number }): void {
-  const shape = entry.shape();
-  if (!shape || entry.strength < 0.01) return;
-  const reach = Math.hypot(shape.width, shape.height);
-  context.save();
-  roundedRect(shape);
-  context.clip();
-  context.globalCompositeOperation = "lighter";
-  const glow = context.createRadialGradient(entry.point.x, entry.point.y, 0, entry.point.x, entry.point.y, reach);
-  glow.addColorStop(0, `rgba(255,255,255,${hoverAlpha * entry.strength})`);
-  glow.addColorStop(0.6, `rgba(255,255,255,${hoverAlpha * 0.25 * entry.strength})`);
-  glow.addColorStop(1, "rgba(255,255,255,0)");
-  context.fillStyle = glow;
-  context.fillRect(shape.left, shape.top, shape.width, shape.height);
-  context.restore();
-}
-
-function drawPress(entry: { shape: () => RingShape | null; point: { x: number; y: number }; hold: number }): void {
-  const shape = entry.shape();
-  if (!shape || entry.hold < 0.01) return;
-  const { x, y } = entry.point;
-  context.save();
-  roundedRect(shape);
-  context.clip();
-  context.globalCompositeOperation = "source-over";
-  context.fillStyle = `rgba(0,0,0,${0.12 * entry.hold})`;
-  context.fill();
-  const shade = context.createRadialGradient(x, y, 0, x, y, dimpleRadius);
-  shade.addColorStop(0, `rgba(0,0,0,${dimpleShade * entry.hold})`);
-  shade.addColorStop(0.7, `rgba(0,0,0,${dimpleShade * 0.5 * entry.hold})`);
-  shade.addColorStop(1, "rgba(0,0,0,0)");
-  context.fillStyle = shade;
-  context.beginPath();
-  context.arc(x, y, dimpleRadius, 0, Math.PI * 2);
-  context.fill();
-  context.globalCompositeOperation = "lighter";
-  context.lineWidth = 1.2;
-  context.strokeStyle = `rgba(255,255,255,${dimpleEdge * entry.hold})`;
-  context.beginPath();
-  context.arc(x, y + 1, dimpleRadius * 0.82, Math.PI * 0.15, Math.PI * 0.85);
-  context.stroke();
-  context.restore();
-}
-
-export function tickLightRing(deltaMilliseconds = 16): void {
-  const seconds = deltaMilliseconds / 1000;
-  for (const [key, entry] of hovers) {
-    entry.strength += (entry.target - entry.strength) * (1 - Math.exp(-seconds * hoverEase));
-    if (entry.target === 0 && entry.strength < 0.01) hovers.delete(key);
-  }
-  for (const [key, entry] of presses) {
-    entry.hold += (entry.target - entry.hold) * (1 - Math.exp(-seconds * holdRate));
-    if (entry.target === 0 && entry.hold < 0.01) presses.delete(key);
-  }
-  if (!rings.size && !hovers.size && !presses.size && !canvas.dataset.dirty) return;
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+export function tickLightRing(): void {
+  if (!rings.size && !canvas.dataset.dirty) return;
+  version += 1;
+  const dpr = lightDensity;
   const width = Math.round(window.innerWidth * dpr);
   const height = Math.round(window.innerHeight * dpr);
   if (canvas.width !== width || canvas.height !== height) {
@@ -224,11 +165,9 @@ export function tickLightRing(deltaMilliseconds = 16): void {
   }
   context.setTransform(dpr, 0, 0, dpr, 0, 0);
   context.clearRect(0, 0, window.innerWidth, window.innerHeight);
-  for (const entry of hovers.values()) drawHover(entry);
-  for (const entry of presses.values()) drawPress(entry);
   context.globalCompositeOperation = "lighter";
   const now = performance.now();
   for (const ring of rings) if (!drawRing(ring, now)) rings.delete(ring);
-  if (rings.size || hovers.size || presses.size) canvas.dataset.dirty = "";
+  if (rings.size) canvas.dataset.dirty = "";
   else delete canvas.dataset.dirty;
 }

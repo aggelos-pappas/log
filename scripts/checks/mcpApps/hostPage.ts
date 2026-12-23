@@ -120,7 +120,8 @@ export interface Drawn {
 
 export const INSPECT = `(() => {
   const nested = [...document.querySelectorAll('iframe')].map((frame) => { try { return frame.contentDocument?.body?.innerText || ''; } catch { return ''; } }).join(' ');
-  const text = ((document.body.innerText || '') + ' ' + nested).trim();
+  const onGlass = [...document.querySelectorAll('[data-html-in-canvas-host] *, canvas *')].filter((el) => !el.children.length && !/^(STYLE|SCRIPT)$/.test(el.tagName)).map((el) => el.textContent.trim()).filter(Boolean).join(' ');
+  const text = ((document.body.innerText || '') + ' ' + nested + ' ' + onGlass).trim();
   const scrollers = [...document.querySelectorAll('*')].filter((el) => { const style = getComputedStyle(el); if (el.clientHeight < 8 || el.clientWidth < 8 || style.visibility === 'hidden' || Number(style.opacity) === 0) return false; return /(auto|scroll)/.test(style.overflowY) && el.scrollHeight > el.clientHeight + 1; }).map((el) => el.className || el.tagName);
   const lightness = (() => {
     for (let el = document.elementFromPoint(60, 24); el; el = el.parentElement) {

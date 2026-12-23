@@ -1,137 +1,65 @@
 import { defineConfig, type Plugin } from "vite";
+import type { IncomingMessage } from "node:http";
+import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repoRoot = fileURLToPath(new URL("../../../../", import.meta.url));
 const liquidDom = (path: string) => fileURLToPath(new URL(`../../../../vendor/liquidDom/packages/${path}`, import.meta.url));
-const cardsServerPath = fileURLToPath(new URL("./cards/server.ts", import.meta.url));
-const chatServerPath = fileURLToPath(new URL("./cards/chatServer.ts", import.meta.url));
-const personServerPath = fileURLToPath(new URL("./cards/personServer.ts", import.meta.url));
-const xPostServerPath = fileURLToPath(new URL("./cards/xPostServer.ts", import.meta.url));
-const linkServerPath = fileURLToPath(new URL("./cards/linkServer.ts", import.meta.url));
+const apiServerPath = fileURLToPath(new URL("./apiServer.ts", import.meta.url));
+const mostBody = 512 * 1024;
+const ownNames = new Set(["localhost", "127.0.0.1", "[::1]"]);
 
-const proxiedImageHosts = new Set(["pbs.twimg.com", "abs.twimg.com", "video.twimg.com"]);
-
-function pictureType(bytes: Uint8Array): string | null {
-  if (bytes[0] === 0xff && bytes[1] === 0xd8) return "image/jpeg";
-  if (bytes[0] === 0x89 && bytes[1] === 0x50) return "image/png";
-  if (bytes[0] === 0x47 && bytes[1] === 0x49) return "image/gif";
-  if (bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) return "image/webp";
-  return null;
+async function bodyOf(request: IncomingMessage): Promise<unknown> {
+  const parts: Buffer[] = [];
+  let size = 0;
+  for await (const part of request) {
+    size += (part as Buffer).length;
+    if (size > mostBody) throw new Error("the request is too large");
+    parts.push(part as Buffer);
+  }
+  return JSON.parse(Buffer.concat(parts).toString("utf8"));
 }
 
-function cardsApi(): Plugin {
+function fromThisPage(request: IncomingMessage): boolean {
+  const { host = "", origin } = request.headers;
+  if (!ownNames.has(host.replace(/:\d+$/, ""))) return false;
+  if (request.method !== "POST") return request.headers["sec-fetch-site"] !== "cross-site";
+  return origin === `http://${host}` && (request.headers["content-type"] ?? "").startsWith("application/json");
+}
+
+function bunFolders(): Plugin {
   return {
-    name: "mapCardsApi",
+    name: "bunFolders",
+    enforce: "pre",
+    transform(code, id, options) {
+      if (!options?.ssr || !code.includes("import.meta.dir")) return null;
+      return { code: code.replace(/\bimport\.meta\.dir\b/g, JSON.stringify(dirname(id.split("?")[0]))), map: null };
+    },
+  };
+}
+
+function mapApi(): Plugin {
+  return {
+    name: "mapApi",
     configureServer(server) {
-      server.middlewares.use("/api/cards/chats", async (request, response) => {
-        const query = new URL(request.url ?? "", "http://map").searchParams;
-        response.setHeader("content-type", "application/json");
+      server.middlewares.use(async (request, response, next) => {
+        if (!request.url?.startsWith("/api/")) return next();
+        const refuse = (status: number, error: string) => {
+          response.statusCode = status;
+          response.setHeader("content-type", "application/json");
+          response.end(JSON.stringify({ error }));
+        };
+        if (!fromThisPage(request)) return refuse(403, "only log's own map may ask");
         try {
-          const { groupChatCards } = await server.ssrLoadModule(chatServerPath);
-          const { attachThumbnails } = await server.ssrLoadModule(xPostServerPath);
-          const cards = groupChatCards(query.get("platform") ?? "", Math.max(1, Math.min(50, Number(query.get("limit")) || 24)));
-          await attachThumbnails(cards);
-          response.end(JSON.stringify({ cards, source: "log.db chats, messages, memberships" }));
+          const { answerApi } = (await server.ssrLoadModule(apiServerPath)) as typeof import("./apiServer.ts");
+          const url = new URL(request.url, "http://map");
+          const reply = await answerApi({ method: request.method ?? "GET", path: url.pathname, query: url.searchParams, body: request.method === "POST" ? await bodyOf(request) : null });
+          if (reply.kind === "refused") return refuse(reply.status, reply.error);
+          response.setHeader("content-type", reply.kind === "json" ? "application/json" : reply.type);
+          if (reply.kind === "bytes") response.setHeader("cache-control", "private, max-age=86400");
+          response.end(reply.kind === "json" ? JSON.stringify(reply.body) : Buffer.from(reply.bytes));
         } catch (error) {
-          response.statusCode = 500;
-          response.end(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }));
-        }
-      });
-      server.middlewares.use("/api/cards/people", async (request, response) => {
-        const query = new URL(request.url ?? "", "http://map").searchParams;
-        response.setHeader("content-type", "application/json");
-        try {
-          const { personContextCards } = await server.ssrLoadModule(personServerPath);
-          response.end(JSON.stringify({ cards: personContextCards(query.get("platform") ?? "", Math.max(1, Math.min(24, Number(query.get("limit")) || 12))), source: "log.db people, facts, chats" }));
-        } catch (error) {
-          response.statusCode = 500;
-          response.end(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }));
-        }
-      });
-      server.middlewares.use("/api/avatar/", async (request, response) => {
-        const { avatarBytes } = await server.ssrLoadModule(chatServerPath);
-        const bytes: Uint8Array | null = avatarBytes((request.url ?? "").replace(/^\//, "").split("?")[0]);
-        const type = bytes ? pictureType(bytes) : null;
-        if (!bytes || !type) {
-          response.statusCode = 404;
-          response.end();
-          return;
-        }
-        response.setHeader("content-type", type);
-        response.setHeader("cache-control", "private, max-age=86400");
-        response.end(Buffer.from(bytes));
-      });
-      server.middlewares.use("/api/image", async (request, response) => {
-        const wanted = new URL(request.url ?? "", "http://map").searchParams.get("url") ?? "";
-        let target: URL;
-        try {
-          target = new URL(wanted);
-        } catch {
-          response.statusCode = 400;
-          response.end();
-          return;
-        }
-        if (target.protocol !== "https:" || !proxiedImageHosts.has(target.hostname)) {
-          response.statusCode = 403;
-          response.end();
-          return;
-        }
-        try {
-          const answer = await fetch(target);
-          const bytes = new Uint8Array(await answer.arrayBuffer());
-          const type = answer.headers.get("content-type") ?? pictureType(bytes) ?? "application/octet-stream";
-          response.statusCode = answer.status;
-          response.setHeader("content-type", type);
-          response.setHeader("cache-control", "private, max-age=86400");
-          response.end(Buffer.from(bytes));
-        } catch {
-          response.statusCode = 502;
-          response.end();
-        }
-      });
-      server.middlewares.use("/api/x/post", async (request, response) => {
-        response.setHeader("content-type", "application/json");
-        try {
-          const { xPost } = await server.ssrLoadModule(xPostServerPath);
-          response.end(JSON.stringify({ post: await xPost(new URL(request.url ?? "", "http://map").searchParams.get("id") ?? "") }));
-        } catch (error) {
-          response.statusCode = 502;
-          response.end(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }));
-        }
-      });
-      server.middlewares.use("/api/cards/person", async (request, response) => {
-        const query = new URL(request.url ?? "", "http://map").searchParams;
-        response.setHeader("content-type", "application/json");
-        try {
-          const { personContextFor } = await server.ssrLoadModule(personServerPath);
-          response.end(JSON.stringify({ card: personContextFor((query.get("platform") ?? "twitter") as unknown, query.get("handle") ?? "") }));
-        } catch (error) {
-          response.statusCode = 500;
-          response.end(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }));
-        }
-      });
-      server.middlewares.use("/api/x/link", async (request, response) => {
-        response.setHeader("content-type", "application/json");
-        try {
-          const { linkPreview } = await server.ssrLoadModule(linkServerPath);
-          response.end(JSON.stringify({ preview: await linkPreview(new URL(request.url ?? "", "http://map").searchParams.get("href") ?? "") }));
-        } catch (error) {
-          response.statusCode = 502;
-          response.end(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }));
-        }
-      });
-      server.middlewares.use("/api/cards/twitter", async (request, response) => {
-        const limit = Math.max(1, Math.min(50, Number(new URL(request.url ?? "", "http://map").searchParams.get("limit")) || 1));
-        response.setHeader("content-type", "application/json");
-        try {
-          const { twitterLikeCards } = await server.ssrLoadModule(cardsServerPath);
-          const answer = twitterLikeCards(limit) as { cards: { post?: { id?: string | null; isReply?: boolean } }[] };
-          const { attachEmbeds } = await server.ssrLoadModule(xPostServerPath);
-          await attachEmbeds(answer.cards);
-          response.end(JSON.stringify(answer));
-        } catch (error) {
-          response.statusCode = 500;
-          response.end(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }));
+          refuse(500, error instanceof Error ? error.message : String(error));
         }
       });
     },
@@ -139,13 +67,14 @@ function cardsApi(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [cardsApi()],
+  plugins: [bunFolders(), mapApi()],
   resolve: {
     dedupe: ["three"],
     alias: [
       { find: /^@liquid-dom\/layout\/(.+)$/, replacement: liquidDom("layout/src/$1.ts") },
       { find: /^@liquid-dom\/layout$/, replacement: liquidDom("layout/src/index.ts") },
       { find: /^@liquid-dom\/core\/layout$/, replacement: liquidDom("core/src/layout.ts") },
+      { find: /^@liquid-dom\/core\/corners$/, replacement: liquidDom("core/src/corner-smoothing.ts") },
       { find: /^@liquid-dom\/core$/, replacement: liquidDom("core/src/index.ts") },
       { find: /^@liquid-dom\/three$/, replacement: liquidDom("three/src/index.ts") },
     ],

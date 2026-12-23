@@ -1,4 +1,15 @@
 import type { Scene } from "@liquid-dom/core";
+import { currentTheme, paintBackdrop } from "./look/backdrop.ts";
+import { clearPlane, clearedOutput, groundParts } from "./look/clearGround.ts";
+import { lightPlane } from "./look/lightPlane.ts";
+import { PlacedCards } from "./placedCards.ts";
+import { askedStart } from "./start.ts";
+
+const ground = askedStart().ground ?? null;
+const film = new URLSearchParams(location.search).has("film");
+const filmGrab = (canvas: HTMLCanvasElement) => (globalThis as { __filmGrab?: (canvas: HTMLCanvasElement) => void }).__filmGrab?.(canvas);
+
+const stageRests = (): boolean => document.body.dataset.mapOpen !== undefined;
 
 async function webGpuAvailable(): Promise<boolean> {
   if (new URLSearchParams(location.search).get("renderer") === "webgl") return false;
@@ -14,11 +25,14 @@ async function webGpuAvailable(): Promise<boolean> {
 async function startWebGpu(canvas: HTMLCanvasElement, glassScene: Scene, frame: () => void, resized: () => void): Promise<() => void> {
   const THREE = await import("three/webgpu");
   const { ThreeGlassRenderer } = await import("@liquid-dom/three");
-  const renderer = new THREE.WebGPURenderer({ canvas, antialias: true });
+  const renderer = new THREE.WebGPURenderer({ canvas, antialias: true, alpha: true });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   await renderer.init();
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
+  const picture = document.createElement("canvas");
+  const light = lightPlane(THREE as never, scene as never, THREE.NoColorSpace);
+  if (ground) clearPlane(THREE as never, scene as never);
   const backdrop = new THREE.RenderTarget(1, 1, { colorSpace: THREE.SRGBColorSpace });
   const glassRenderer = new ThreeGlassRenderer({ renderer, scene: glassScene });
   const { installHtmlInCanvasPolyfill } = await import("three-html-render/polyfill");
@@ -27,6 +41,7 @@ async function startWebGpu(canvas: HTMLCanvasElement, glassScene: Scene, frame: 
   installHtmlInCanvasPolyfill({ force: true });
   routeCanvasAppend();
   const stopSkipping = copyOnlyChanged(canvas);
+  const cleared = ground ? clearedOutput(glassRenderer.device, glassRenderer.format, ground) : null;
   const { WebGpuDomContentSource } = await import("@liquid-dom/core");
   const contentSource = new WebGpuDomContentSource({ targetCanvas: canvas, getCurrentDpr: () => renderer.getPixelRatio(), scene: glassScene });
   contentSource.setDevice(glassRenderer.device, glassRenderer.format);
@@ -39,8 +54,14 @@ async function startWebGpu(canvas: HTMLCanvasElement, glassScene: Scene, frame: 
   canvas.addEventListener("paint", markDirty);
   const resize = () => {
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+    picture.width = Math.max(1, Math.round(canvas.clientWidth * renderer.getPixelRatio()));
+    picture.height = Math.max(1, Math.round(canvas.clientHeight * renderer.getPixelRatio()));
+    paintBackdrop(picture, currentTheme(), ground);
+    (scene.background as { dispose?: () => void } | null)?.dispose?.();
+    scene.background = Object.assign(new THREE.CanvasTexture(picture), { colorSpace: THREE.NoColorSpace });
     camera.aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
     camera.updateProjectionMatrix();
+    light.fit(camera as never);
     markDirty();
     resized();
   };
@@ -49,22 +70,27 @@ async function startWebGpu(canvas: HTMLCanvasElement, glassScene: Scene, frame: 
   resize();
   renderer.setAnimationLoop(() => {
     frame();
+    if (light.refresh()) markDirty();
     sinceChange += 1;
     ticks += 1;
-    if (sinceChange > 45 && ticks % 15 !== 0) return;
+    if (!film && sinceChange > 45 && ticks % 15 !== 0) return;
     renderer.getDrawingBufferSize(size);
+    if (stageRests()) return;
     backdrop.setSize(size.x, size.y);
     renderer.setRenderTarget(backdrop);
     renderer.render(scene, camera);
     renderer.setRenderTarget(null);
     contentSource.sync(glassScene);
-    glassRenderer.render({ backdrop, width: size.x, height: size.y, contentSource });
+    glassRenderer.render({ backdrop, width: size.x, height: size.y, contentSource, outputTexture: cleared?.target(size.x, size.y) });
+    cleared?.show((renderer.getContext() as unknown as GPUCanvasContext).getCurrentTexture());
+    if (film) filmGrab(canvas);
   });
   return () => {
     renderer.setAnimationLoop(null);
     observer.disconnect();
     unsubscribe();
     canvas.removeEventListener("paint", markDirty);
+    cleared?.destroy();
     glassRenderer.destroy();
     contentSource.destroy();
     stopSkipping();
@@ -76,12 +102,17 @@ async function startWebGpu(canvas: HTMLCanvasElement, glassScene: Scene, frame: 
 async function startWebGl(canvas: HTMLCanvasElement, glassScene: Scene, frame: () => void, resized: () => void): Promise<() => void> {
   const THREE = await import("three");
   const { WebglGlassRenderer } = await import("./webglGlass.ts");
-  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
+  const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: Boolean(ground) });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100);
+  const picture = document.createElement("canvas");
+  const light = lightPlane(THREE, scene, THREE.SRGBColorSpace);
+  if (ground) clearPlane(THREE, scene);
   const backdrop = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, colorSpace: THREE.SRGBColorSpace });
   const glassRenderer = new WebglGlassRenderer(renderer, glassScene);
+  if (ground) glassRenderer.clearOver(groundParts(ground));
+  const cards = new PlacedCards((host) => snapshotAt.set(host, Infinity));
   const size = new THREE.Vector2();
   let sinceChange = 0;
   let ticks = 0;
@@ -90,8 +121,14 @@ async function startWebGl(canvas: HTMLCanvasElement, glassScene: Scene, frame: (
   canvas.addEventListener("paint", markDirty);
   const resize = () => {
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
+    picture.width = Math.max(1, Math.round(canvas.clientWidth * renderer.getPixelRatio()));
+    picture.height = Math.max(1, Math.round(canvas.clientHeight * renderer.getPixelRatio()));
+    paintBackdrop(picture, currentTheme(), ground);
+    (scene.background as { dispose?: () => void } | null)?.dispose?.();
+    scene.background = Object.assign(new THREE.CanvasTexture(picture), { colorSpace: THREE.SRGBColorSpace });
     camera.aspect = canvas.clientWidth / Math.max(1, canvas.clientHeight);
     camera.updateProjectionMatrix();
+    light.fit(camera);
     markDirty();
     resized();
   };
@@ -100,20 +137,26 @@ async function startWebGl(canvas: HTMLCanvasElement, glassScene: Scene, frame: (
   resize();
   renderer.setAnimationLoop(() => {
     frame();
+    cards.rest(stageRests());
+    cards.place(glassScene);
+    if (light.refresh()) markDirty();
     sinceChange += 1;
     ticks += 1;
-    if (sinceChange > 45 && ticks % 15 !== 0) return;
+    if (!film && sinceChange > 45 && ticks % 15 !== 0) return;
     renderer.getDrawingBufferSize(size);
+    if (stageRests()) return;
     backdrop.setSize(size.x, size.y);
     renderer.setRenderTarget(backdrop);
     renderer.render(scene, camera);
     glassRenderer.render(backdrop, size.x, size.y, renderer.getPixelRatio());
+    if (film) filmGrab(canvas);
   });
   return () => {
     renderer.setAnimationLoop(null);
     observer.disconnect();
     unsubscribe();
     canvas.removeEventListener("paint", markDirty);
+    cards.dispose();
     glassRenderer.dispose();
     backdrop.dispose();
     renderer.dispose();
@@ -146,7 +189,7 @@ function placedHostOf(node: Element): HTMLElement | null {
 }
 
 function scopePictureLoads(): void {
-  window.addEventListener("load", (event) => {
+  document.addEventListener("load", (event) => {
     const target = event.target;
     if (!(target instanceof HTMLImageElement)) return;
     const host = placedHostOf(target);
@@ -164,6 +207,12 @@ export function snapshotReady(host: Element): boolean {
 }
 
 const placementProperties = new Set(["transform", "z-index"]);
+const hostMarks = { away: `data-${"away"}`, still: `data-${"still"}` } as const;
+const hostMarkNames: ReadonlySet<string> = new Set(Object.values(hostMarks));
+
+export function markHost(host: HTMLElement, mark: keyof typeof hostMarks, on: boolean): void {
+  if (host.hasAttribute(hostMarks[mark]) !== on) host.toggleAttribute(hostMarks[mark], on);
+}
 
 function styleWithout(style: string | null): string {
   return (style ?? "")
@@ -186,7 +235,7 @@ function ignoreHostMoves(): void {
   class PlacementAwareObserver extends Native {
     constructor(callback: MutationCallback) {
       super((records, observer) => {
-        const kept = records.filter((record) => !(record.type === "attributes" && record.attributeName === "style" && isPlacedHost(record.target) && styleWithout(record.oldValue) === styleWithout((record.target as HTMLElement).getAttribute("style"))));
+        const kept = records.filter((record) => !(record.type === "attributes" && hostMarkNames.has(record.attributeName ?? "")) && !(record.type === "attributes" && record.attributeName === "style" && isPlacedHost(record.target) && styleWithout(record.oldValue) === styleWithout((record.target as HTMLElement).getAttribute("style"))));
         if (kept.length) callback(kept, observer);
       });
     }
@@ -231,7 +280,8 @@ function copyOnlyChanged(canvas: HTMLCanvasElement): () => void {
     if (!fresh && !touched) return;
     try {
       captureCanvas.captureElementImage?.(element)?.close?.();
-    } catch {
+    } catch (reason) {
+      if (reason instanceof DOMException && reason.name === "InvalidStateError") return;
       return copy.apply(this, args);
     }
     copiedInto.set(element, texture);
