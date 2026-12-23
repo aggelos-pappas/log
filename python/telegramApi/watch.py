@@ -17,6 +17,9 @@ DIFFERENCE_PAGES = 20
 CHANNEL_DIALOGS = 100
 CHANNEL_READ = 100
 MESSAGE_KINDS = ("message", "messageService")
+SIZE_LOOKUPS = 20
+VOICE = "voiceDocument"
+NO_SIZE = ("CHANNEL_PRIVATE", "CHANNEL_INVALID", "CHAT_ID_INVALID", "PEER_ID_INVALID", "CHAT_ADMIN_REQUIRED")
 
 
 class Names:
@@ -24,6 +27,7 @@ class Names:
         self.titles: dict[str, str] = {}
         self.kinds: dict[str, str] = {}
         self.members: dict[str, int] = {}
+        self.asked: set[str] = set()
 
     def absorb(self, users: list[dict[str, Any]] | None, chats: list[dict[str, Any]] | None) -> None:
         for user in users or []:
@@ -45,6 +49,30 @@ class Names:
         if key in self.kinds:
             return self.kinds[key]
         return "user" if key.startswith("user:") else "group" if key.startswith("chat:") else "supergroup"
+
+
+def learn_size(client: Any, key: str, names: Names) -> int | None:
+    if key in names.members:
+        return names.members[key]
+    if key.startswith("user:") or names.kind(key) == "channel" or key in names.asked or len(names.asked) >= SIZE_LOOKUPS:
+        return None
+    names.asked.add(key)
+    if key.startswith("channel:") and key not in (client.store.data.get("peers") or {}):
+        return None
+    try:
+        size = tg.chat_info(client, key).get("members")
+    except Exception as error:
+        if getattr(error, "message", None) in NO_SIZE:
+            return None
+        raise
+    if isinstance(size, int) and size > 0:
+        names.members[key] = size
+    return names.members.get(key)
+
+
+def learn_sizes(client: Any, wanted: list[str], names: Names) -> dict[str, int]:
+    found = {key: learn_size(client, key, names) for key in wanted}
+    return {key: size for key, size in found.items() if size}
 
 
 def merged_save(store: Any, path: Path, writer: Callable[[Path, str], None]) -> Callable[[], None]:
@@ -69,7 +97,9 @@ def message_event(message: dict[str, Any], names: Names, pts: int | None = None)
     chat = tg.peer_key(message["peer_id"])
     sender = tg.peer_key(message["from_id"]) if message.get("from_id") else chat
     out = bool(message.get("out"))
+    voice = tg.voice_of(message)
     return {
+        **({VOICE: voice, "attachments": [tg.voice_attachment(message["id"], voice)]} if voice else {}),
         "type": "message",
         "chat": chat,
         "kind": names.kind(chat),
@@ -86,6 +116,13 @@ def message_event(message: dict[str, Any], names: Names, pts: int | None = None)
         "pts": pts,
         "date": message.get("date"),
     }
+
+
+def with_voice(event: dict[str, Any], keeper: tg.VoiceKeeper | None) -> dict[str, Any]:
+    document = event.pop(VOICE, None)
+    if document and keeper:
+        event["attachments"] = [keeper.keep(event["chat"], event["id"], document)]
+    return event
 
 
 def short_event(update: dict[str, Any], names: Names, own: str) -> dict[str, Any]:
@@ -133,13 +170,16 @@ def primed(client: Any) -> Names:
     return names
 
 
-def watch(client: Any, emit: Callable[[dict[str, Any]], None], seconds: float, transport_error: type[Exception]) -> dict[str, Any]:
+def watch(client: Any, emit: Callable[[dict[str, Any]], None], seconds: float, transport_error: type[Exception], wanted: list[str] | None = None, keeper: tg.VoiceKeeper | None = None) -> dict[str, Any]:
     names = primed(client)
+    sizes = learn_sizes(client, wanted or [], names)
     person = own_person(client)
     own = person["own"]
     state = client.call({"_": "updates.getState"})
     session = client.session
     emit({"type": "open", "pts": state.get("pts"), "date": state.get("date"), **person})
+    if sizes:
+        emit({"type": "sizes", "sizes": sizes})
     sock = session.conn.sock
     sock.settimeout(CALL_TIMEOUT_S)
     started = time.time()
@@ -162,7 +202,9 @@ def watch(client: Any, emit: Callable[[dict[str, Any]], None], seconds: float, t
             while session.updates:
                 for event in events_of(session.updates.pop(0), names, own):
                     heard += event.get("type") == "message"
-                    emit(event)
+                    if event.get("fromMe") and event.get("members") is None:
+                        event["members"] = learn_size(client, event["chat"], names)
+                    emit(with_voice(event, keeper))
     except (OSError, transport_error) as error:
         emit({"type": "closed", "reason": str(error)[:200]})
         return {"ok": False, "code": "platformError", "detail": f"Telegram's connection dropped: {error}", "heard": heard, "watchedSeconds": round(time.time() - started)}
@@ -199,9 +241,7 @@ def difference(client: Any, saved: dict[str, Any], names: Names) -> tuple[list[d
     return found, False
 
 
-def channel_reads(client: Any, saved: dict[str, str], names: Names) -> tuple[list[dict[str, Any]], dict[str, str]]:
-    rows, users, chats, messages = tg.dialogs(client, CHANNEL_DIALOGS)
-    names.absorb(list(users.values()), list(chats.values()))
+def channel_reads(client: Any, rows: list[dict[str, Any]], saved: dict[str, str], names: Names) -> tuple[list[dict[str, Any]], dict[str, str]]:
     found: list[dict[str, Any]] = []
     positions: dict[str, str] = {}
     for dialog in rows:
@@ -220,8 +260,11 @@ def channel_reads(client: Any, saved: dict[str, str], names: Names) -> tuple[lis
     return found, positions
 
 
-def catch_up(client: Any, saved_state: str | None, saved_channels: dict[str, str]) -> dict[str, Any]:
+def catch_up(client: Any, saved_state: str | None, saved_channels: dict[str, str], wanted: list[str] | None = None, keeper: tg.VoiceKeeper | None = None) -> dict[str, Any]:
     names = Names()
+    rows, users, chats, _ = tg.dialogs(client, CHANNEL_DIALOGS)
+    names.absorb(list(users.values()), list(chats.values()))
+    sizes = learn_sizes(client, wanted or [], names)
     try:
         saved = json.loads(saved_state) if saved_state else None
     except json.JSONDecodeError:
@@ -230,9 +273,9 @@ def catch_up(client: Any, saved_state: str | None, saved_channels: dict[str, str
     too_long = False
     if isinstance(saved, dict) and saved.get("pts"):
         found, too_long = difference(client, saved, names)
-    channel_found, channels = channel_reads(client, saved_channels, names)
+    channel_found, channels = channel_reads(client, rows, saved_channels, names)
     state = client.call({"_": "updates.getState"})
-    return {"ok": True, "method": "updates.getDifference", "messages": found + channel_found, "state": {"pts": state.get("pts"), "date": state.get("date")}, "channels": channels, "tooLong": too_long, "hadPosition": bool(saved)}
+    return {"ok": True, "method": "updates.getDifference", "messages": [with_voice(e, keeper) for e in found + channel_found], "state": {"pts": state.get("pts"), "date": state.get("date")}, "channels": channels, "sizes": sizes, "tooLong": too_long, "hadPosition": bool(saved)}
 
 
 def send_text(client: Any, key: str, text: str, reply_to: int | None = None) -> dict[str, Any]:

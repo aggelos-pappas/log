@@ -85,3 +85,10 @@ When the query names no one, or there is no graph, the relationship retriever ab
 
 Checked by: code and SubQ
 
+## Freshness
+
+### REQ-SEARCH-11: Search says when its data is behind
+
+Before it searches, every `log search` checks the accounts it covers (`searchBehind`, `src/cli/search/helpers/behind.ts`), every account with saved chats included, and says which are behind: `noLiveOwner` (no live watcher), `catchingUp` or `catchUpRefused` (an open gap), `notIndexed` (saved messages the index doesn't hold, those kept for a signed-out account included, with their count), `signedOut`, `notWatched` (a platform with no watcher, or nothing saved for the named platform or account) and `unknown` when the check itself fails. The text prints a `>>> BEHIND` line for each, one `>>> NOT KEPT CURRENT` line for all that are signed out or not watched, and `--json` carries them as `behind`, empty when all is current. It doesn't say when a real match was cut by the search's own depth before `--after` or another filter ran.
+
+Checked by: code and SubQ

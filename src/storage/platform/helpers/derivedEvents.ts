@@ -31,6 +31,10 @@ export function profileSeenEvent(platform: string, account: string, userId: stri
   return { eventId: derivedEventId('profileSeen', [platform, userId, JSON.stringify(fields)]), platform, account, conversationId: '', type: 'profileSeen', with: '', text: '', box: '', payload: { userId, ...fields }, sourceAt: '', receivedAt: at, source, known: true }
 }
 
+export function notificationSeenEvent(platform: string, account: string, who: string, payload: Record<string, unknown> & { key: string }, at: string): EventInsert {
+  return { eventId: derivedEventId('notificationSeen', [platform, account, payload.key]), platform, account, conversationId: '', type: 'notificationSeen', with: who.replace(/^@/, ''), text: '', box: '', payload, sourceAt: at, receivedAt: at, source: 'read', known: true }
+}
+
 export interface IdentityRef {
   platform: string
   userId: string

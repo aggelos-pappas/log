@@ -1,3 +1,4 @@
+import { firstClassLine } from '../../platformKit/firstClass/index'
 import { join } from 'node:path'
 import { pushNoteOf } from '../../inbox/sessions/index'
 import { getState, putState } from '../../storage/state/index'
@@ -13,19 +14,20 @@ import { diskFree, servedRunsBytes, storageVerdict } from '../../browser/runStor
 import { extraWorktreeCount, worktreeNotice } from '../../release/worktrees/index'
 import { agentNotice, refreshInBackground } from '../../release/check/index'
 import { engineContext } from '../../directApi/engine/index'
-import { codeStampWatcher, localChangesLine, staleServerLine, uncommittedFiles, uncommittedFilesAsync } from '../../mcp/freshness/index'
-import type { StampWatcher } from '../../mcp/freshness/index'
+import { codeStampWatcher, localChangesLine, oldServerNotice, SAY_AGAIN_MS, staleServerLine, uncommittedFiles, uncommittedFilesAsync } from '../../mcp/freshness/index'
+import type { OldServerNotice, StampWatcher } from '../../mcp/freshness/index'
 import { memoryContext } from '../../memory/index'
+import { seeingText, takeAsks } from '../../memory/cardAsks/index'
 import { newQueueEvents, queueContext } from '../../twitter/queue/events/index'
 import { newLiveEvents, xLiveContext } from '../../twitter/live/feed/index'
-import { clearDeadQueueLocks, ensureLiveWatchers, hookReaderOf, startDescriber } from '../../inbox/watch/index'
+import { clearDeadQueueLocks, ensureDescriber, hookReaderOf } from '../../inbox/watch/index'
 import { readPending } from '../../inbox/pending/index'
 import { quietUntil } from '../../inbox/push/index'
 import { superviseLocalWatchers } from '../../platformKit/watcher/index'
 import { hookAnswer } from '../../contextLayer/hook/index'
 import type { HookInput } from '../../contextLayer/hook/index'
 import { relateContext } from '../../relate/graph/index'
-import { ensureGraphOwner, startGraphOwner } from '../../relate/owner/index'
+import { ensureGraphOwner, moveGraphOwner, startGraphOwner } from '../../relate/owner/index'
 import { connectedSearch } from '../../relate/search/index'
 import { cardsNamedIn } from '../../people/index'
 import { defaultDbPath, openDatabase } from '../../storage/schema/index'
@@ -130,12 +132,21 @@ export function cachedFreshness(repo: string, deps: FreshnessDeps = {}): Freshne
   }
 }
 
-export function enginesAnswer(event: HookEvent, repo: string, raw = '', accounts: () => string = () => engineContext(), options: BlockOptions = {}): HookAnswer {
+export function oldServersAnswer(event: HookEvent, raw = '', notice: () => OldServerNotice | null = oldServerNotice, options: BlockOptions = {}, now: number = Date.now()): HookAnswer {
+  const found = notice()
+  if (!found) return {}
+  const spoken = freshBlock('oldServers', sessionIdOf(raw), found.forAgent, `${found.fingerprint}|${Math.floor(now / SAY_AGAIN_MS)}`, options.store, event === 'SessionStart', now)
+  return spoken ? { context: spoken, output: { systemMessage: found.forOwner } } : {}
+}
+
+export function enginesAnswer(event: HookEvent, repo: string, raw = '', accounts: () => string = () => engineContext(), options: BlockOptions = {}, notice: () => OldServerNotice | null = oldServerNotice): HookAnswer {
   const lines = [staleServerLine(repo, undefined, freshness?.stamp()), localChangesLine(repo, freshness ? freshness.changes() : undefined)].filter(Boolean)
-  const said = accounts()
+  const said = [accounts(), event === 'SessionStart' ? firstClassLine() : ''].filter(Boolean).join('\n')
   const text = [...lines, said].filter(Boolean).join('\n')
   const fresh = freshBlock('engines', sessionIdOf(raw), text, [...lines, accountsFingerprint(said)].join('\n'), options.store, resumedSession(event, raw))
-  return fresh ? { context: fresh } : {}
+  const old = oldServersAnswer(event, raw, notice, options)
+  const context = [old.context, fresh].filter(Boolean).join('\n')
+  return context ? { context, ...(old.output ? { output: old.output } : {}) } : {}
 }
 
 export async function knowledgeAnswer(): Promise<HookAnswer> {
@@ -158,15 +169,35 @@ export function pageStateAnswer(event: HookEvent, raw: string): HookAnswer {
   return output ? { output } : {}
 }
 
+function openOnMap(reader: string): string | null {
+  try {
+    return seeingText(reader)
+  } catch {
+    return null
+  }
+}
+
+function askedOnCards(reader: string): string | null {
+  try {
+    return takeAsks(reader).text
+  } catch {
+    return null
+  }
+}
+
 export function inboxAnswer(event: HookEvent, raw: string, repo: string, host: string = 'claudeCode'): HookAnswer {
   const pushNote = pushNoteOf(event, raw, host, repo)
   if (event === 'Stop') return pushNote ? { output: { decision: 'block', reason: pushNote } } : {}
   superviseLocalWatchers(repo)
   clearDeadQueueLocks()
-  ensureLiveWatchers('model', ['describer'], () => startDescriber(repo))
-  if (quietUntil(Date.now())) return pushNote ? { context: pushNote } : {}
+  ensureDescriber(repo)
+  const seeing = event === 'UserPromptSubmit' ? openOnMap(hookReaderOf(raw)) : null
+  if (quietUntil(Date.now())) {
+    const said = [pushNote, askedOnCards(hookReaderOf(raw)), seeing].filter(Boolean).join('\n\n')
+    return said ? { context: said } : {}
+  }
   const { text } = readPending(hookReaderOf(raw), { stored: event === 'SessionStart' })
-  const said = [pushNote, text].filter(Boolean).join('\n\n')
+  const said = [pushNote, text, seeing].filter(Boolean).join('\n\n')
   return said ? { context: said } : {}
 }
 
@@ -191,6 +222,7 @@ export function promptOf(raw: string): string {
 export async function relateAnswer(raw: string, repo: string, searched: (prompt: string) => Promise<ConnectedSearch | null> = connectedSearch, dbPath?: string, start: (repo: string, dbPath: string) => number | null = startGraphOwner): Promise<HookAnswer> {
   try {
     ensureGraphOwner(repo, dbPath ?? defaultDbPath(), start)
+    void moveGraphOwner(repo, dbPath ?? defaultDbPath(), { start }).catch(() => {})
   } catch {}
   const prompt = promptOf(raw)
   if (!prompt.trim() || prompt.trimStart().startsWith('<')) return {}
@@ -228,7 +260,7 @@ export function hooksForEvent(event: HookEvent, raw: string, hooks: readonly Age
 export function answerOne(hook: AgentHook, event: HookEvent, raw: string, repo: string, route: RouteAsk, host: string = 'claudeCode'): HookAnswer | Promise<HookAnswer> {
   const name = hook.script.replace(/^.*\//, '').replace(/\.ts$/, '')
   if (name === 'storage') return storageAnswer(raw, undefined, { event })
-  if (name === 'engines') return enginesAnswer(event, repo)
+  if (name === 'engines') return enginesAnswer(event, repo, raw)
   if (name === 'knowledge') return knowledgeAnswer()
   if (name === 'queue') return queueAnswer(raw)
   if (name === 'xLive') return xLiveAnswer(event, raw)

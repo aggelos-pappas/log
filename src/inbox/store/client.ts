@@ -11,6 +11,7 @@ import { INTERNAL_TYPES, KNOWN_TYPES } from './types'
 import type { GapRow, GapStatus, Stage, StoredEvent } from './types'
 import { logHome } from '../../config/logHome/index'
 import { readEngineStore } from '../../storage/engineStore/index'
+import { getState, putState } from '../../storage/state/index'
 
 let opened: { path: string; db: Database } | null = null
 
@@ -340,6 +341,23 @@ export function openGapOf(platform: string, account: string, handle: Database = 
   return (handle.prepare("SELECT * FROM gaps WHERE platform = ? AND account = ? AND status IN ('open', 'catchingUp', 'refused') ORDER BY id LIMIT 1").get(platform, account) as GapRow | null) ?? null
 }
 
+export const GAP_ANNOUNCE_MS = 2 * 60_000
+
+export function gapText(gap: GapRow): string {
+  const who = `${gap.platform} ${gap.account}`
+  const what = gap.reason === 'socketDropped'
+    ? `${who}: the connection closed at ${gap.openedAt} and what came in since isn't all read yet. The last event before it closed was at ${gap.fromAt}`
+    : `${who}: nothing was watching from ${gap.fromAt} to ${gap.openedAt}, and what came in between isn't all read yet`
+  return `${what}. Its owner catches up through its own session, and a send that needs its context waits for that`
+}
+
+export function announceGap(gap: GapRow, now: Date, handle: Database): boolean {
+  if (getState('gapAnnounced', String(gap.id), {}, handle)) return false
+  putState('gapAnnounced', String(gap.id), { reason: gap.reason }, now.getTime(), handle)
+  addAlertRow({ platform: gap.platform, account: gap.account, kind: 'gapOpened', detail: gapText(gap) }, now, handle)
+  return true
+}
+
 export function openGap(platform: string, account: string, fromAt: string, reason: string, now: Date = new Date(), handle: Database = db()): GapRow {
   return inWrite(handle, (h) => {
     checkFence(h, platform, account)
@@ -350,8 +368,10 @@ export function openGap(platform: string, account: string, fromAt: string, reaso
       return h.prepare('SELECT * FROM gaps WHERE id = ?').get(held.id) as GapRow
     }
     const result = h.prepare("INSERT INTO gaps (platform, account, fromAt, reason, status, openedAt) VALUES (?, ?, ?, ?, 'open', ?)").run(platform, account, fromAt, reason, now.toISOString())
-    addAlertRow({ platform, account, kind: 'gapOpened', detail: `${platform} ${account} is behind from ${fromAt} (${reason}): its owner catches up through its own session, and a send that needs its context waits for that` }, now, h)
-    return h.prepare('SELECT * FROM gaps WHERE id = ?').get(Number(result.lastInsertRowid)) as GapRow
+    const gap = h.prepare('SELECT * FROM gaps WHERE id = ?').get(Number(result.lastInsertRowid)) as GapRow
+    const away = now.getTime() - (msOf(fromAt) ?? 0)
+    if (reason !== 'socketDropped' && away > GAP_ANNOUNCE_MS) announceGap(gap, now, h)
+    return gap
   })
 }
 

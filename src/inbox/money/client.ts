@@ -118,7 +118,7 @@ export function readMoneyUnanswered(options: MoneyOptions = {}, on: Database = d
   return flags.sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
 }
 
-const APP: Readonly<Record<string, string>> = { twitter: 'X', discord: 'Discord', telegram: 'Telegram', instagram: 'Instagram', slack: 'Slack' }
+const APP: Readonly<Record<string, string>> = { twitter: 'X', discord: 'Discord', telegram: 'Telegram', instagram: 'Instagram', slack: 'Slack', gmail: 'Gmail' }
 
 export function moneyFollowUpAsk(flag: MoneyFlag): string {
   const what = flag.amount ? `the ${flag.amount}` : 'the money'

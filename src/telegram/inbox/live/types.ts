@@ -4,6 +4,7 @@ export interface TelegramEvent {
   kind?: string
   title?: string | null
   members?: number | null
+  sizes?: Record<string, number>
   id?: string
   at?: string | null
   from?: string
@@ -24,6 +25,8 @@ export type TelegramStored = 'pushed' | 'kept' | 'own' | 'notActive' | 'skipped'
 export const STATE_SCOPE = ''
 
 export const CHANNEL_SCOPE = 'channel:'
+
+export const SIZE_SCOPE = 'members:'
 
 export const ACTIVE_DAYS = 14
 

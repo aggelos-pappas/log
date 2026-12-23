@@ -180,4 +180,5 @@ export const COMMAND_INDEX: CommandIndexEntry[] = [
   { name: "send", platform: "gmail", module: "src/cli/gmail/index.ts", exportName: "gmailSendCommand" },
   { name: "reply", platform: "gmail", module: "src/cli/gmail/index.ts", exportName: "gmailReplyCommand" },
   { name: "change", platform: "gmail", module: "src/cli/gmail/index.ts", exportName: "gmailChangeCommand" },
+  { name: "watch", platform: "gmail", module: "src/cli/gmail/index.ts", exportName: "gmailWatchCommand", longRunning: true },
 ]

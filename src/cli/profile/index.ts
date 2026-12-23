@@ -6,7 +6,7 @@ import { profileMachine } from "../../facebook/marketplace/profile/index.ts";
 import type { ProfileActOutput, ProfileActorInputs, ProfileNameOutput, ProfileOutput, ProfilePhotosOutput, ProfileReadOutput } from "../../facebook/marketplace/profile/index.ts";
 import { fetchProxyUrl, markProfileSet } from "../../platformKit/socialAccount/index.ts";
 import { createInspector, formatTraceLine } from "../../observability/trace/index.ts";
-import { openAccount, withNote, withRun } from "../live/index.ts";
+import { openFacebookAccount, withNote, withRun } from "../live/index.ts";
 import { FACEBOOK_ACCOUNT_FLAG } from "../live/index.ts";
 import { JSON_FLAG, parseArgs, parserSpecOf, refuseError, refuseInput } from "../runner/helpers/index.ts";
 import type { Command, CommandInput } from "../runner/types.ts";
@@ -41,7 +41,7 @@ export const profileCommand: Command = {
     if (!parsed.ok) return refuseInput("facebook profile", parsed.error, PROFILE_USAGE);
     if (parsed.positionals[0] !== "setup" || parsed.positionals.length > 1) return { code: 1, error: "inputInvalid", stderr: `log facebook profile: expected "setup"\n${PROFILE_USAGE}` };
     const live = Boolean(parsed.flags["live"]);
-    const opened = await openAccount(context, "profile", PROFILE_USAGE, parsed.flags["account"], "run");
+    const opened = await openFacebookAccount(context, "profile", PROFILE_USAGE, parsed.flags["account"], "run");
     if (!("run" in opened)) return opened;
     const { account, run } = opened;
     const runDir = run.captureDir ? dirname(run.captureDir) : null;

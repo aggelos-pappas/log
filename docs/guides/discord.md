@@ -48,8 +48,8 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 | `discordRoomLeaveLive` | Leave the voice channel the account is in, live on Discord | `log discord room leave --account <accountName> [--approvedBy <who>] [--live] [--json]` |
 | `discordRoomStatus` | Show the voice channel the account is in, who is there and what was… | `log discord room status --account <accountName> [--json]` |
 | `discordPosts` | A forum's posts | `log discord posts --account <accountName> --channel "<server> #<forum>" [--limit <n>] [--archived <true\|false>] [--json]` |
-| `discordSearch` | Search a whole server for words | `log discord search --account <accountName> --server <name> --query "<words>" [--channel "<server> #<channel>"] [--from <name>] [--limit <n>] [--json]` |
-| `discordRead` | One chat's messages by its name | `log discord read --account <accountName> --channel <id\|name> [--limit <n>] [--after <id>] [--noMedia] [--json]` |
+| `discordSearch` | Search a whole server, or one DM or group DM | `log discord search --account <accountName> (--server <name> \| --with <name\|id>) --query "<words>" [--channel "<server> #<channel>"] [--from <name>] [--limit <n>] [--json]` |
+| `discordRead` | One chat's messages by its name | `log discord read --account <accountName> --channel <id\|name> [--limit <n>] [--after <id> \| --before <id>] [--noMedia] [--json]` |
 | `discordWatch` | Every Discord message as it lands, over the gateway | `log discord watch --account <accountName> [--channel <id\|name>] [--seconds <s>] [--inbox] [--json]` |
 | `discordSend` | Send one message on Discord | `log discord send --account <accountName> (--channel <id\|name> \| --userId <id>) --text "<message>" [--asOne] [--overGate] [--followUp] [--approvedBy <who>] [--live] [--json]` |
 | `discordSendLive` | Send one message on Discord, live on Discord | `log discord send --account <accountName> (--channel <id\|name> \| --userId <id>) --text "<message>" [--asOne] [--overGate] [--followUp] [--approvedBy <who>] [--live] [--json]` |

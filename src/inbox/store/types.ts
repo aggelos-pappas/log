@@ -53,8 +53,9 @@ export const KNOWN_TYPES: Record<string, readonly string[]> = {
   twitter: ['message', 'ownMessage', 'watching', 'socket', 'badge', 'notification', 'pollRefused', 'pollRestarted', 'notificationsRefused', 'unopened', 'ownActivity', 'ownActivityRefused'],
   discord: ['message', 'ownMessage', 'watching', 'open', 'closed'],
   slack: ['message', 'ownMessage', 'watching', 'hello', 'reconnect_url'],
-  instagram: ['message', 'ownMessage', 'watching'],
+  instagram: ['message', 'ownMessage', 'watching', 'socket'],
   telegram: ['message', 'ownMessage', 'watching', 'open', 'closed'],
+  gmail: ['message', 'ownMessage', 'watching', 'open', 'closed'],
 }
 
 export const INTERNAL_TYPES: readonly string[] = ['relayJoined', 'voiceRoom', 'voiceHeard', 'voiceSaid', 'voiceCall']

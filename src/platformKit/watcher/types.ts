@@ -11,6 +11,11 @@ export const LEGACY_WATCHER_STATES: Readonly<Record<string, WatcherState>> = { c
 export const SIGN_IN_CODES: readonly string[] = ["sessionDead", "noPlatformSession", "noSession", "sessionMismatch"];
 export const COOLING_CODES: readonly string[] = ["rateLimited", "governorBlocked"];
 
+export const NO_ANSWER_CODES: readonly string[] = ["engineNoAnswer", "xSessionHostError", "instagramSessionHostError"];
+
+export const FAILED_RESTART_MS = 15 * 60_000;
+export const KEEP_EVERY_MS = 60_000;
+
 export type WatcherClaim = { ok: true; generation: number } | { ok: false; holder: number };
 
 export type WatcherEvent = { type: "opened" } | { type: "dropped" } | { type: "heard" } | { type: "recheck" };
@@ -43,7 +48,7 @@ export interface WatcherHandle<Result> {
   done: Promise<WatcherRun<Result>>;
 }
 
-export const WATCHER_PLATFORMS = ["twitter", "discord", "slack", "instagram", "telegram"] as const;
+export const WATCHER_PLATFORMS = ["twitter", "discord", "slack", "instagram", "telegram", "gmail"] as const;
 export type WatcherPlatform = (typeof WATCHER_PLATFORMS)[number];
 
 export const WATCH_COMMANDS: Readonly<Record<WatcherPlatform, readonly string[]>> = {
@@ -52,6 +57,7 @@ export const WATCH_COMMANDS: Readonly<Record<WatcherPlatform, readonly string[]>
   slack: ["slack", "watch"],
   instagram: ["instagram", "watch"],
   telegram: ["telegram", "watch"],
+  gmail: ["gmail", "watch"],
 };
 
 export interface WatcherRow {
@@ -81,4 +87,5 @@ export interface SuperviseDeps {
   stopStale: (platform: WatcherPlatform, accounts: readonly string[]) => string[];
   ensure: (platform: WatcherPlatform, accounts: readonly string[], start: (account: string) => number | null) => string[];
   held: (platform: WatcherPlatform, account: string) => boolean;
+  takeTurn: (platform: WatcherPlatform) => (() => void) | null;
 }

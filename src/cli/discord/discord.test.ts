@@ -110,6 +110,26 @@ describe("log discord session check", () => {
     forgetServerLists();
   });
 
+  test("search finds words in a DM or group DM by name or id, and takes a server or a chat, never both", async () => {
+    const specs: Record<string, unknown>[] = [];
+    const out: string[] = [];
+    const engine = (_account: unknown, spec: Record<string, unknown>) => {
+      specs.push(spec);
+      if (spec.action === "chats") return { answer: { ok: true, chats: [{ id: "1000000000000000021", kind: "group", name: "launch crew", members: ["linus_k"] }, { id: "1000000000000000022", kind: "channel", name: "demo server #general", members: [] }] }, refreshed: null };
+      return { answer: { ok: true, chatId: "1000000000000000021", total: 1, messages: [{ id: "1000000000000000031", at: "2026-10-26T01:00:00Z", channelId: "1000000000000000021", from: "linus_k", fromId: "7", fromMe: false, replyTo: null, text: "invoice is paid", attachments: [] }], places: {} }, refreshed: null };
+    };
+    const search = (...flags: string[]) => runCli(["discord", "search", "--account", "discordOne", "--query", "invoice", ...flags], { accounts: fixture(), out: (l) => out.push(l), err: () => {}, directDiscord: engine as never });
+    expect(await search("--with", "1000000000000000021")).toBe(0);
+    expect(await search("--with", "launch crew")).toBe(0);
+    expect(specs.filter((s) => s.action === "search").map((s) => [s.chat, s.server])).toEqual([["1000000000000000021", undefined], ["1000000000000000021", undefined]]);
+    expect(out.join("\n")).toContain("invoice is paid");
+    specs.length = 0;
+    expect(await search()).toBe(1);
+    expect(await search("--with", "launch crew", "--server", "demo server")).toBe(1);
+    expect(await search("--with", "launch crew", "--channel", "demo server #general")).toBe(1);
+    expect(specs).toEqual([]);
+  });
+
   test("send without --live is a dry run and calls nothing", async () => {
     const r = await run(["discord", "send", "--account", "discordOne", "--channel", "1000000000000000001", "--text", "yo"]);
     expect(r.code).toBe(0);
@@ -522,6 +542,10 @@ out = {
     "export429": run([(DMS, 200), (json.dumps([msg(1)]).encode(), 200), (b'{"message": "You are being rate limited.", "retry_after": 3}', 429)], lambda: engine.export_of("t", 200, 0)),
     "exportDrop": run([(DMS, 200), (None, None), (json.dumps([msg(2)]).encode(), 200), (json.dumps([msg(3)]).encode(), 200)], lambda: engine.export_of("t", 200, 0)),
     "export403": run([(DMS, 200), (b'{"message": "Missing Access"}', 403)], lambda: engine.export_of("t", 200, 0)),
+    "exportClosed": run([(DMS, 200), (b'{"message": "Missing Access", "code": 50001}', 403), (json.dumps([msg(2)]).encode(), 200), (json.dumps([msg(3)]).encode(), 200)], lambda: engine.export_of("t", 200, 0)),
+    "readClosed": run([(b'{"message": "Missing Access", "code": 50001}', 403)], lambda: engine.read_of("t", "10", 20, None)),
+    "readAfter": run([(json.dumps([msg(i) for i in range(200, 100, -1)]).encode(), 200), (json.dumps([msg(i) for i in range(250, 200, -1)]).encode(), 200)], lambda: engine.read_of("t", "10", 150, "100")),
+    "readBefore": run([(json.dumps([msg(i) for i in range(99, 89, -1)]).encode(), 200)], lambda: engine.read_of("t", "10", 10, None, None, "100")),
     "chats429": run([(b"{}", 429)], lambda: engine.chats_of("t")),
     "send429": run([(b"{}", 429)], lambda: engine.send_of("t", "jinny", "yo")),
     "read429": run([(json.dumps([msg(i) for i in range(100)]).encode(), 200), (b"{}", 429)], lambda: engine.read_of("t", "10", 300, None)),
@@ -553,6 +577,22 @@ describe("the Discord engine stops the whole read on a refusal (rule 94)", () =>
     if (!got) return;
     expect(got.export403.calls).toHaveLength(2);
     expect(got.export403.answer).toMatchObject({ ok: false, code: "platformError", httpStatus: 403, stopped: { conversationId: "10" } });
+  });
+
+  test("one chat the account can't read any more is skipped, and the rest are read", () => {
+    if (!got) return;
+    expect(got.exportClosed.answer).toMatchObject({ ok: true, problems: [{ id: "10" }] });
+    expect(got.exportClosed.answer.conversations.map((c: { messages: unknown[] }) => c.messages.length)).toEqual([0, 1, 1]);
+    expect(got.readClosed.answer).toMatchObject({ ok: false, code: "chatClosed", loginState: "loggedIn" });
+  });
+
+  test("after reads forward from a message, before reads back from it, both oldest first", () => {
+    if (!got) return;
+    const ids = (answer: { messages: { id: string }[] }) => answer.messages.map((m) => Number(m.id));
+    expect(got.readAfter.calls.map((c: string) => c.split("?")[1])).toEqual(["limit=100&after=100", "limit=50&after=200"]);
+    expect(ids(got.readAfter.answer)).toEqual(Array.from({ length: 150 }, (_, i) => 101 + i));
+    expect(got.readBefore.calls[0]).toContain("limit=10&before=100");
+    expect(ids(got.readBefore.answer)).toEqual(Array.from({ length: 10 }, (_, i) => 90 + i));
   });
 
   test("a network drop is not a refusal: that conversation is noted and the next is read", () => {

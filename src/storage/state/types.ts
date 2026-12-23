@@ -1,5 +1,9 @@
 export type StateScope =
   | 'kitCards'
+  | 'cardAsk'
+  | 'cardReplies'
+  | 'aroundStart'
+  | 'mapSeeing'
   | 'memoryTopics'
   | 'activePlays'
   | 'postInstallVendors'
@@ -26,8 +30,12 @@ export type StateScope =
   | 'signInLink'
   | 'watcherEnd'
   | 'watcherHold'
+  | 'watcherKeeper'
+  | 'watcherTurn'
   | 'relateGraph'
   | 'relateOwnerStart'
+  | 'relateOwnerCode'
+  | 'relateOwnerMove'
   | 'pushQuiet'
   | 'harnessOff'
   | 'inboxIgnore'
@@ -40,7 +48,8 @@ export type StateScope =
   | 'browserMove'
   | 'inboxSeen'
   | 'inboxPoll'
-  | 'watcherCodeStamp'
+  | 'watcherCode'
+  | 'gapAnnounced'
   | 'hermesPush'
   | 'hookBlocks'
   | 'factOffsets'
@@ -54,6 +63,10 @@ export type StateScope =
   | 'antigravityPush'
   | 'liveSession'
   | 'mentionRoute'
+  | 'voiceNotes'
+  | 'voiceNoteQueue'
+  | 'voiceNoteClaims'
+  | 'describerEnd'
 
 export interface StateRow<T> {
   body: T

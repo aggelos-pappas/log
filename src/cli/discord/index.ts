@@ -191,8 +191,8 @@ export const discordChatsCommand: Command = {
 };
 
 export const DISCORD_READ_USAGE = [
-  "Usage: log discord read --account <accountName> --channel <id|name> [--limit <n>] [--after <id>] [--noMedia] [--json]",
-  "Reads a DM, group DM, server channel or forum post's latest messages, oldest first, on the direct-API engine (no browser): who sent each, when, whether a bot, what it replies to, its text and embeds. A server channel is \"<server> #<channel>\" and a forum post \"<server> #<forum> > <post title>\" (from log discord posts), both read live from Discord. --after keeps only what came after that message (a bot's answer to ours). --noMedia reads text only, without saving images or transcribing voice notes, for a fast pass over a busy channel. Sends nothing.",
+  "Usage: log discord read --account <accountName> --channel <id|name> [--limit <n>] [--after <id> | --before <id>] [--noMedia] [--json]",
+  "Reads a DM, group DM, server channel or forum post's latest messages, oldest first, on the direct-API engine (no browser): who sent each, when, whether a bot, what it replies to, its text and embeds. A server channel is \"<server> #<channel>\" and a forum post \"<server> #<forum> > <post title>\" (from log discord posts), both read live from Discord. --after reads forward from that message (a bot's answer to ours, or an old part of the chat) and --before reads back from it, up to --limit messages. --noMedia reads text only, without saving images or transcribing voice notes, for a fast pass over a busy channel. Sends nothing.",
 ].join("\n");
 
 export const DISCORD_READ_INPUT: CommandInput = {
@@ -205,7 +205,8 @@ export const DISCORD_READ_INPUT: CommandInput = {
         DISCORD_ACCOUNT,
         { name: "channel", kind: "string", required: true, description: "The chat as the owner says it, matched to one DM or group; or a channel id (a server channel by its id)" },
         { name: "limit", kind: "integer", min: 1, max: 1000, description: "How many of the latest messages, default 20, at most 1000, read 100 a page as Discord's app scrolls back" },
-        { name: "after", kind: "string", description: "Only messages after this message id" },
+        { name: "after", kind: "string", description: "The messages right after this message id, oldest first, up to --limit" },
+        { name: "before", kind: "string", description: "The messages right before this message id, up to --limit; not with --after" },
         { name: "noMedia", kind: "boolean", description: "Text only: skip saving images and files and transcribing voice notes, for a fast read of a busy channel" },
         JSON_FLAG,
       ],
@@ -286,7 +287,7 @@ export const discordReadCommand: Command = {
   effect: "read",
   input: DISCORD_READ_INPUT,
   summary: "Read a Discord chat or channel's latest messages, on the direct-API engine, sending nothing",
-  args: "--account <a> --channel <id|name> [--limit <n>] [--after <id>] [--json]",
+  args: "--account <a> --channel <id|name> [--limit <n>] [--after <id> | --before <id>] [--json]",
   async run(context, argv) {
     const parsed = parseArgs(argv, parserSpecOf(DISCORD_READ_INPUT));
     if (!parsed.ok) return refuseInput("discord read", parsed.error, DISCORD_READ_USAGE);
@@ -294,6 +295,10 @@ export const discordReadCommand: Command = {
     const channel = String(parsed.flags["channel"]).trim();
     const limit = numberOf(parsed, "limit") ?? 20;
     const after = typeof parsed.flags["after"] === "string" ? parsed.flags["after"].trim() : undefined;
+    const before = typeof parsed.flags["before"] === "string" ? parsed.flags["before"].trim() : undefined;
+    if (after && before) return refuseInput("discord read", "give --after or --before, not both", DISCORD_READ_USAGE);
+    if ([after, before].some((id) => id !== undefined && !/^\d+$/.test(id))) return refuseInput("discord read", "--after and --before take a message id", DISCORD_READ_USAGE);
+    const where = after ? ` after ${after}` : before ? ` before ${before}` : "";
     try {
       const account = await findDiscordAccount(context.accounts, String(parsed.flags["account"]));
       const gate = discordGate(account);
@@ -317,18 +322,20 @@ export const discordReadCommand: Command = {
       }
       let source: ReadSource = kind === "channel" ? { from: "platform", reason: "serverChannel" } : await readSourceFor("discord", account.accountName, target, chatMessageCount("discord", account.accountName, target), limit);
       if (source.from === "refused") return refuse("discord read", "accountBehind", source.refused);
-      const afterId = after ? BigInt(after) : null;
-      const stored = source.from === "db" ? chatMessages("discord", account.accountName, target, after ? 1000 : limit).filter((m) => afterId === null || (/^\d+$/.test(m.id) && BigInt(m.id) > afterId)).slice(-limit) : [];
+      const kept = source.from === "db" && !before ? chatMessages("discord", account.accountName, target, after ? 1000 : limit) : [];
+      const start = after ? kept.findIndex((m) => m.id === after) : -1;
+      if (source.from === "db" && (before || (after && start < 0))) source = { from: "platform", reason: "olderWindow" };
+      const stored = after ? kept.slice(start + 1, start + 1 + limit) : kept;
       if (source.from === "db" && mediaNotSaved(stored)) source = { from: "platform", reason: "mediaNotSaved" };
       if (source.from === "db") {
         const messages: DiscordRead[] = stored.map((m) => ({ id: m.id, at: m.at, from: m.from, bot: false, fromMe: m.fromMe, replyTo: null, text: m.text, embeds: [], ...(m.attachments?.length ? { attachments: m.attachments, images: m.attachments.filter((a) => isVisualAttachment(a)), files: filesOfStored(m.attachments) } : {}) }));
         context.err(sourceLine(source, "Discord", account.accountName, performance.now() - started));
         if (parsed.flags["json"]) return { code: 0, stdout: JSON.stringify({ engine: "db", platform: "discord", account: account.accountName, ok: true, source, messages }, null, 2) };
-        return { code: 0, stdout: [`log discord read: ${messages.length} message(s) in ${readHeadOf("discord", account.accountName, target)}${after ? ` after ${after}` : ""}, from the .db`, ...messages.map((m) => [`  ${m.at} ${m.from}${m.fromMe ? " (me)" : ""} · ${m.id}`, ...(m.text ? namedMentions("discord", account.accountName, m.text).split("\n").map((l) => `    ${l}`) : []), ...attachmentLines(m, { account: account.accountName, conversationId: target })].join("\n"))].join("\n") };
+        return { code: 0, stdout: [`log discord read: ${messages.length} message(s) in ${readHeadOf("discord", account.accountName, target)}${where}, from the .db`, ...messages.map((m) => [`  ${m.at} ${m.from}${m.fromMe ? " (me)" : ""} · ${m.id}`, ...(m.text ? namedMentions("discord", account.accountName, m.text).split("\n").map((l) => `    ${l}`) : []), ...attachmentLines(m, { account: account.accountName, conversationId: target })].join("\n"))].join("\n") };
       }
       context.err(sourceLine(source, "Discord", account.accountName, 0));
-      const run = direct(account, { action: "read", channel: target, limit, ...(after ? { after } : {}), ...(parsed.flags["noMedia"] ? { saveAudio: false, saveImages: false } : {}) });
-      if (run.answer.ok && kind !== "channel") markBackfilled("discord", account.accountName, target, context.now?.() ?? new Date());
+      const run = direct(account, { action: "read", channel: target, limit, ...(after ? { after } : {}), ...(before ? { before } : {}), ...(parsed.flags["noMedia"] ? { saveAudio: false, saveImages: false } : {}) });
+      if (run.answer.ok && kind !== "channel" && !after && !before) markBackfilled("discord", account.accountName, target, context.now?.() ?? new Date());
       const code = run.answer.ok ? 0 : 1;
       const messages = await withVoiceNotes({ platform: "discord", account: account.accountName, conversationId: target }, (run.answer.messages as DiscordRead[] | undefined) ?? [], (m) => m.audio ?? [], context.err);
       if (run.answer.ok) for (const m of messages) storeRead("discord", account.accountName, target, "dm", { id: m.id, at: m.at, from: m.from, fromMe: m.fromMe, bot: m.bot, text: m.text, attachments: storedAttachmentsOf(m) }, context.now?.() ?? new Date(), "backfill");
@@ -337,7 +344,7 @@ export const discordReadCommand: Command = {
       return {
         code,
         stdout: [
-          `log discord read: ${messages.length} message(s) in ${readHeadOf("discord", account.accountName, target)}${after ? ` after ${after}` : ""}`,
+          `log discord read: ${messages.length} message(s) in ${readHeadOf("discord", account.accountName, target)}${where}`,
           ...messages.map((m) => [`  ${m.at} ${m.from}${m.bot ? " [bot]" : ""}${m.fromMe ? " (me)" : ""}${m.replyTo ? ` replying to ${replyNameOf("discord", account.accountName, target, m.replyTo, m.replyFrom ? [...messages, { id: m.replyTo, from: m.replyFrom, fromMe: m.replyFrom === "you", text: m.replyText ?? "" }] : messages)}` : ""} · ${m.id}`, ...(m.text ? namedMentions("discord", account.accountName, m.text, undefined, m.mentioned).split("\n").map((l) => `    ${l}`) : []), ...m.embeds.map((e) => `    [embed] ${[e.title, e.description, e.url].filter(Boolean).join(" · ")}`), ...attachmentLines(m, { account: account.accountName, conversationId: target })].join("\n")),
         ].join("\n"),
       };
@@ -1135,26 +1142,51 @@ export const discordPostsCommand: Command = {
 interface SearchHit { id: string; at: string; channelId: string; from: string; fromId: string; fromMe: boolean; replyTo: string | null; text: string; attachments: string[] }
 
 export const DISCORD_SEARCH_USAGE = [
-  "Usage: log discord search --account <accountName> --server <name> --query \"<words>\" [--channel \"<server> #<channel>\"] [--from <name>] [--limit <n>] [--json]",
+  "Usage: log discord search --account <accountName> (--server <name> | --with <name|id>) --query \"<words>\" [--channel \"<server> #<channel>\"] [--from <name>] [--limit <n>] [--json]",
+  "--with searches one private chat or group DM, by the person's or group's name or its id from log discord chats.",
   "Searches a whole server with Discord's own search, every channel, forum post and thread at once, on the direct-API engine (no browser): each hit's time, channel or post, who wrote it and its text, newest first. 25 a request, at most 200. --channel keeps one channel, --from one person (by name, matched to who wrote in the hits). Sends nothing. The fast way to find an old conversation in a server: no channel has to be read back.",
 ].join("\n");
 
 export const DISCORD_SEARCH_INPUT: CommandInput = {
   forms: [{
     words: [],
-    summary: "Search a whole server for words: each hit's time, channel, author and text. To find what was said in a server, not discordRead; --from and --channel narrow it",
+    summary: "Search a whole server, or one DM or group DM (--with), for words: each hit's time, channel, author and text. To find what was said, not discordRead; --from and --channel narrow it",
     positionals: [],
     flags: [
       DISCORD_ACCOUNT,
-      { name: "server", kind: "string", required: true, description: "The server by its name, as the owner says it" },
+      { name: "server", kind: "string", description: "The server by its name, as the owner says it; this or with" },
+      { name: "with", kind: "string", description: "A DM or group DM instead of a server: the person's or group's name, or its id from chats" },
       { name: "query", kind: "string", required: true, description: "The words to look for" },
       { name: "channel", kind: "string", description: "Only this channel, as \"<server> #<channel>\"" },
       { name: "from", kind: "string", description: "Only messages from this person, by their name" },
       { name: "limit", kind: "integer", min: 1, max: 200, description: "How many hits, default 25, at most 200" },
       JSON_FLAG,
     ],
+    groups: [{ rule: "atLeastOne", names: ["server", "with"] }, { rule: "atMostOne", names: ["server", "with"] }],
   }],
 };
+
+type SearchPlace = { name: string; target: { server: string } | { chat: string } } | { result: CommandResult };
+
+function serverToSearch(direct: DirectDiscord, account: DiscordAccount, said: string): SearchPlace {
+  const looked = serverByName(direct, account, said);
+  if ("failed" in looked) return { result: { code: 1, stdout: `log discord search: ${account.accountName}: reading its servers: ${looked.failed}` } };
+  if (!looked.found.ok) return { result: refuse("discord search", looked.found.code, looked.found.detail) };
+  return { name: looked.found.server.name ?? said, target: { server: looked.found.server.id } };
+}
+
+function chatToSearch(direct: DirectDiscord, account: DiscordAccount, said: string): SearchPlace {
+  if (/^\d{15,22}$/.test(said)) {
+    const kept = cachedChatList<DiscordChat>("discord", account.accountName)?.find((c) => c.id === said);
+    return { name: kept ? labelOf(kept) : `chat ${said}`, target: { chat: said } };
+  }
+  const looked = channelByName(direct, account, said);
+  if ("failed" in looked) return { result: { code: 1, stdout: `log discord search: ${account.accountName}: reading its chats to find "${said}": ${looked.failed}` } };
+  const found = looked.found;
+  if (!found.ok) return { result: refuse("discord search", found.code, [found.detail, ...found.candidates.map((c) => `  ${c.id}  ${c.label}`)].join("\n")) };
+  if (found.chat.kind === "channel") return { result: refuseInput("discord search", `"${said}" is a server channel: search it with --server and --channel`, DISCORD_SEARCH_USAGE) };
+  return { name: labelOf(found.chat), target: { chat: found.chat.id } };
+}
 
 export const discordSearchCommand: Command = {
   usage: DISCORD_SEARCH_USAGE,
@@ -1162,19 +1194,21 @@ export const discordSearchCommand: Command = {
   name: "search",
   effect: "read",
   input: DISCORD_SEARCH_INPUT,
-  summary: "Search a whole Discord server (channels, forum posts and threads) with Discord's own search, on the direct-API engine, sending nothing",
-  args: "--account <a> --server <name> --query \"<words>\" [--channel \"<server> #<channel>\"] [--from <name>] [--limit <n>] [--json]",
+  summary: "Search a whole Discord server (channels, forum posts and threads), or one DM or group DM, with Discord's own search, on the direct-API engine, sending nothing",
+  args: "--account <a> (--server <name> | --with <name|id>) --query \"<words>\" [--channel \"<server> #<channel>\"] [--from <name>] [--limit <n>] [--json]",
   async run(context, argv) {
     const parsed = parseArgs(argv, parserSpecOf(DISCORD_SEARCH_INPUT));
     if (!parsed.ok) return refuseInput("discord search", parsed.error, DISCORD_SEARCH_USAGE);
     const limit = numberOf(parsed, "limit") ?? 25;
+    const saidServer = typeof parsed.flags["server"] === "string" ? parsed.flags["server"].trim() : "";
+    const saidChat = typeof parsed.flags["with"] === "string" ? parsed.flags["with"].trim() : "";
+    if (Boolean(saidServer) === Boolean(saidChat)) return refuseInput("discord search", "give --server for a server or --with for a DM or group DM, one of them", DISCORD_SEARCH_USAGE);
+    if (saidChat && parsed.flags["channel"] !== undefined) return refuseInput("discord search", "--channel goes with --server", DISCORD_SEARCH_USAGE);
     try {
       const start = await serverCommandStart(context, String(parsed.flags["account"]), "discord search");
       if ("refused" in start) return start.refused;
-      const looked = serverByName(start.direct, start.account, String(parsed.flags["server"]));
-      if ("failed" in looked) return { code: 1, stdout: `log discord search: ${start.account.accountName}: reading its servers: ${looked.failed}` };
-      if (!looked.found.ok) return refuse("discord search", looked.found.code, looked.found.detail);
-      const server = looked.found.server;
+      const place = saidChat ? chatToSearch(start.direct, start.account, saidChat) : serverToSearch(start.direct, start.account, saidServer);
+      if ("result" in place) return place.result;
       let channelId: string | undefined;
       if (typeof parsed.flags["channel"] === "string") {
         const said = parsed.flags["channel"].trim();
@@ -1184,18 +1218,18 @@ export const discordSearchCommand: Command = {
         channelId = found.found.chat.id;
       }
       const from = typeof parsed.flags["from"] === "string" ? normalizedName(parsed.flags["from"]) : "";
-      const run = start.direct(start.account, { action: "search", server: server.id, query: String(parsed.flags["query"]), limit: from ? 200 : limit, ...(channelId ? { channel: channelId } : {}) });
+      const run = start.direct(start.account, { action: "search", ...place.target, query: String(parsed.flags["query"]), limit: from ? 200 : limit, ...(channelId ? { channel: channelId } : {}) });
       const hits = ((run.answer.messages as SearchHit[] | undefined) ?? []).filter((m) => !from || normalizedName(m.from ?? "").includes(from)).slice(0, limit);
       const kept = cachedChatList<KeptChannel>("discord", start.account.accountName) ?? [];
       const places = (run.answer.places as Record<string, string> | undefined) ?? {};
-      const placeOf = (id: string) => kept.find((c) => c.id === id)?.name ?? (places[id] ? `${server.name} > ${places[id]}` : `${server.name} channel ${id}`);
+      const placeOf = (id: string) => kept.find((c) => c.id === id)?.name ?? (saidChat ? place.name : places[id] ? `${place.name} > ${places[id]}` : `${place.name} channel ${id}`);
       const code = run.answer.ok ? 0 : 1;
-      if (parsed.flags["json"]) return { code, stdout: JSON.stringify({ engine: "directApi", platform: "discord", account: start.account.accountName, server: server.name, ...run.answer, messages: hits.map((h) => ({ ...h, place: placeOf(h.channelId) })) }, null, 2) };
+      if (parsed.flags["json"]) return { code, stdout: JSON.stringify({ engine: "directApi", platform: "discord", account: start.account.accountName, ...(saidChat ? { with: place.name } : { server: place.name }), ...run.answer, messages: hits.map((h) => ({ ...h, place: placeOf(h.channelId) })) }, null, 2) };
       if (!run.answer.ok) return { code, stdout: `log discord search: ${start.account.accountName}: ${run.answer.code}: ${run.answer.detail ?? ""}` };
       return {
         code,
         stdout: [
-          `log discord search: ${hits.length} hit(s) for "${parsed.flags["query"]}" in ${server.name}${run.answer.total !== undefined ? ` (${run.answer.total} in all)` : ""}${run.answer.stopped ? `, stopped: ${run.answer.stopped}` : ""}`,
+          `log discord search: ${hits.length} hit(s) for "${parsed.flags["query"]}" in ${place.name}${run.answer.total !== undefined ? ` (${run.answer.total} in all)` : ""}${run.answer.stopped ? `, stopped: ${run.answer.stopped}` : ""}`,
           ...hits.map((m) => [`  ${m.at?.slice(0, 16)} ${m.from}${m.fromMe ? " (me)" : ""} in "${placeOf(m.channelId)}" · ${m.id}`, ...(m.text ? m.text.split("\n").map((l) => `    ${l}`) : []), ...m.attachments.map((a) => `    [attachment] ${a}`)].join("\n")),
         ].join("\n"),
       };

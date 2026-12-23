@@ -2,7 +2,7 @@
 import { join } from 'node:path'
 import { readPending } from '../../src/inbox/pending/index'
 import { superviseLocalWatchers } from '../../src/platformKit/watcher/index'
-import { clearDeadQueueLocks, ensureLiveWatchers, hookReaderOf, inboxReaders, pollReaders, releasePoll, startDescriber } from '../../src/inbox/watch/index'
+import { clearDeadQueueLocks, ensureDescriber, hookReaderOf, inboxReaders, pollReaders, releasePoll } from '../../src/inbox/watch/index'
 import { contextOutput, hookHostOf } from '../../src/agentHooks/harness/index'
 import { noteHookSession, pushNoteOf } from '../../src/inbox/sessions/index'
 
@@ -33,7 +33,7 @@ if (event === 'Stop') {
 }
 superviseLocalWatchers(repo)
 clearDeadQueueLocks()
-ensureLiveWatchers('model', ['describer'], () => startDescriber(repo))
+ensureDescriber(repo)
 
 const { text } = readPending(reader, { stored: event === 'SessionStart' })
 const said = [pushNote, text].filter(Boolean).join('\n\n')

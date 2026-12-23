@@ -9,6 +9,8 @@ import { threadLines, turnText } from '../thread/client'
 import { THREAD_TURNS } from '../thread/types'
 import type { ReplyChain, ThreadRead } from '../thread/types'
 import { chatIdOf } from '../../storage/platform/index'
+import { takeAsks } from '../../memory/cardAsks/index'
+import type { CardAsksRead } from '../../memory/cardAsks/index'
 import { withoutIgnored } from '../ignore/index'
 import { heldText, judgeText, judgedMessages } from '../judge/index'
 import type { DbMessage } from '../dbRead/types'
@@ -20,6 +22,8 @@ import type { WaitingReport } from '../waiting/index'
 import type { ChatRead, LogSent, PendingRead, WhoLine } from './types'
 
 export const ONE_PROCESS_LINE = '>>> ONE PROCESS PER ACCOUNT, NEVER TWO (rule 105): a second watcher tried to start and was refused. Every session shares the one watcher per account through the inbox; another is never started. The owner is told now.'
+
+const SECOND_WATCHER = '!!! DUPLICATEWATCHER '
 
 export const READER_PATTERN = /^[A-Za-z0-9_-]{1,80}$/
 
@@ -70,6 +74,14 @@ function safeMention(reader: string): MentionRead {
     return readMentions(reader, { ...mentionDeps, mayTake: (who, row) => mayTakeMention(who, row) })
   } catch {
     return { rows: [], text: null }
+  }
+}
+
+function safeAsks(reader: string): CardAsksRead {
+  try {
+    return takeAsks(reader)
+  } catch {
+    return { asks: [], text: null }
   }
 }
 
@@ -158,16 +170,17 @@ export function behindLine(behind: readonly InboxMessage[]): string | null {
   return `>>> ALREADY BEHIND THE OWNER'S LAST MESSAGE (${behind.length}): ${who}. They landed late and the owner wrote in that chat after them, so there is nothing to answer and nothing to report one by one.`
 }
 
-export function readPending(reader: string, options: { stored?: boolean; conversations?: boolean; read?: ChatRead; byHand?: (reader: string) => string | null; mention?: (reader: string) => MentionRead | string | null } = {}): PendingRead {
+export function readPending(reader: string, options: { stored?: boolean; conversations?: boolean; read?: ChatRead; byHand?: (reader: string) => string | null; mention?: (reader: string) => MentionRead | string | null; asks?: (reader: string) => CardAsksRead } = {}): PendingRead {
   const alerts = takeAlerts(reader)
   const judged = judgedMessages(withoutIgnored(takePending(reader)).map((m) => ({ ...m, text: inboxTextWithVoiceNotes(m) })))
   const messages = judged.messages
   const { fresh, behind, conversations } = againstTheDb(messages, options.read)
-  const loud = alerts.length ? [ONE_PROCESS_LINE, ...alerts].join('\n') : ''
+  const loud = [...(alerts.some((a) => a.startsWith(SECOND_WATCHER)) ? [ONE_PROCESS_LINE] : []), ...alerts].join('\n')
   const rawMention = options.mention ? options.mention(reader) : safeMention(reader)
   const mention: MentionRead = typeof rawMention === 'string' ? { rows: [], text: rawMention } : rawMention ?? { rows: [], text: null }
   const skipKeys = mention.rows.length ? new Set(mention.rows.map((r) => r.messageKey)) : undefined
   const hand = options.byHand ? options.byHand(reader) : safeByHand(reader, skipKeys)
-  const text = [loud, judged.alerts.join('\n'), inboxContext(fresh), mention.text, hand, ...(options.conversations ? conversations : []), behindLine(behind), ...(options.stored ? [storedInboxContext(twitterAccounts()), otherWaitingContext()] : [])].filter(Boolean).join('\n\n')
-  return { reader, messages, alerts, mentions: mention.rows, text: text || null }
+  const asked = options.asks ? options.asks(reader) : safeAsks(reader)
+  const text = [asked.text, loud, judged.alerts.join('\n'), inboxContext(fresh), mention.text, hand, ...(options.conversations ? conversations : []), behindLine(behind), ...(options.stored ? [storedInboxContext(twitterAccounts()), otherWaitingContext()] : [])].filter(Boolean).join('\n\n')
+  return { reader, messages, alerts, mentions: mention.rows, asks: asked.asks, text: text || null }
 }

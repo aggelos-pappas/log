@@ -21,8 +21,10 @@ function twitterOwner(event: EventInput, context: ExtenderContext): string | nul
   return context.ownerIdOf(event.platform, event.account)
 }
 
+const isActivity = (event: EventInput): boolean => event.type === 'notification' || event.type === 'notificationSeen'
+
 function twitterInteraction(event: EventInput): InteractionRow | null {
-  if (event.type !== 'notification') return null
+  if (!isActivity(event)) return null
   const p = event.payload
   const actor = textOf(p.userId)
   const kind = textOf(p.kind)
@@ -38,7 +40,7 @@ function slackInteraction(event: EventInput): InteractionRow | null {
 }
 
 function twitterNotificationProfile(event: EventInput): IdentityProfileRow | null {
-  if (event.type !== 'notification') return null
+  if (!isActivity(event)) return null
   const userId = textOf(event.payload.userId)
   const followers = event.payload.followers
   if (!userId || typeof followers !== 'number' || !Number.isFinite(followers)) return null
@@ -52,7 +54,7 @@ export const twitterExtender = makeExtender({
   ownerIdOf: twitterOwner,
   toInteraction: twitterInteraction,
   toIdentities: (e) => {
-    if (e.type !== 'notification') return []
+    if (!isActivity(e)) return []
     const userId = textOf(e.payload.userId)
     return userId ? [{ platform: 'twitter', userId, handle: textOf(e.payload.handle), displayName: textOf(e.payload.name) }] : []
   },

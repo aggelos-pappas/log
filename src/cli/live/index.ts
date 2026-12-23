@@ -15,7 +15,7 @@ import { recordAccountIssue } from "../../facebook/marketplace/replacement/index
 import { browserSessionGate, recordSessionSave } from "../../platformKit/signIn/index.ts";
 import type { SaveOutcome } from "../../platformKit/signIn/index.ts";
 import { knownPlatformOfAccount } from "../runner/helpers/platforms.ts";
-import { checkRunnable, findAccount, listFacebookAccounts, saveCookies, saveDeviceProfile, savePlatformSession, saveSession, setAccountStatus, toFacebookCookies } from "../../platformKit/socialAccount/index.ts";
+import { checkFacebookRunnable, checkRunnable, findAccount, listFacebookAccounts, saveCookies, saveDeviceProfile, savePlatformSession, saveSession, setAccountStatus, toFacebookCookies } from "../../platformKit/socialAccount/index.ts";
 import type { FacebookAccount, RunPurpose } from "../../platformKit/socialAccount/index.ts";
 import { JSON_FLAG, numberOf, parseArgs, parserSpecOf, refuse, refuseError, refuseInput } from "../runner/helpers/index.ts";
 import { settleInBackground } from "../../rea/capture/index.ts";
@@ -93,6 +93,19 @@ export async function openAccount(
   const prepared = prepareRun(account, purpose, { now: (context.now ?? (() => new Date()))(), login, action: name, skipLaunchGap });
   if (!prepared.ok) return refuse(name, prepared.code, prepared.detail);
   return { account, run: prepared.run, login };
+}
+
+export async function openFacebookAccount(...args: Parameters<typeof openAccount>): ReturnType<typeof openAccount> {
+  const [context, name, , value, purpose] = args;
+  if (typeof value === "string") {
+    try {
+      const check = checkFacebookRunnable(await findAccount(context.accounts, value), purpose);
+      if (!check.ok && check.code === "accountNotFacebook") return refuse(name, check.code, check.detail);
+    } catch (error) {
+      return refuseError(name, error);
+    }
+  }
+  return openAccount(...args);
 }
 
 export async function keepNewDevice(context: CommandContext, account: FacebookAccount, run: PreparedRun): Promise<string | null> {
@@ -226,7 +239,7 @@ export const connectCommand: Command = {
     if (!parsed.ok) return refuseInput("facebook connect", parsed.error, CONNECT_USAGE);
     const noPrompt = Boolean(parsed.flags["noPrompt"]);
     const waitSeconds = numberOf(parsed, "wait") ?? CONNECT_WAIT_SECONDS;
-    const opened = await openAccount(context, "connect", CONNECT_USAGE, parsed.flags["account"], "connect", noPrompt, Boolean(parsed.flags["now"]));
+    const opened = await openFacebookAccount(context, "connect", CONNECT_USAGE, parsed.flags["account"], "connect", noPrompt, Boolean(parsed.flags["now"]));
     if (!("run" in opened)) return opened;
     const { account, run, login } = opened;
     return withRun(context, "connect", account, run, async () => {
@@ -321,7 +334,7 @@ export const scanCommand: Command = {
   async run(context, argv) {
     const parsed = parseArgs(argv, parserSpecOf(SCAN_INPUT));
     if (!parsed.ok) return refuseInput("facebook scan", parsed.error, SCAN_USAGE);
-    const opened = await openAccount(context, "scan", SCAN_USAGE, parsed.flags["account"], "run");
+    const opened = await openFacebookAccount(context, "scan", SCAN_USAGE, parsed.flags["account"], "run");
     if (!("run" in opened)) return opened;
     const { account, run } = opened;
     return withRun(context, "scan", account, run, async () => {
@@ -359,7 +372,7 @@ export const statusCommand: Command = {
     const [listingId, extra] = parsed.positionals;
     if (listingId === undefined) return { code: 1, error: "inputInvalid", stderr: `log facebook status: a listing id is required\n${STATUS_USAGE}` };
     if (extra !== undefined) return { code: 1, error: "inputInvalid", stderr: `log facebook status: unexpected argument "${extra}"\n${STATUS_USAGE}` };
-    const opened = await openAccount(context, "status", STATUS_USAGE, parsed.flags["account"], "run");
+    const opened = await openFacebookAccount(context, "status", STATUS_USAGE, parsed.flags["account"], "run");
     if (!("run" in opened)) return opened;
     const { account, run } = opened;
     return withRun(context, "status", account, run, async () => {

@@ -10,6 +10,7 @@ const migrations = 'src/storage/schema/helpers/migrations.ts'
 const embed = 'src/search/conversations/helpers/embed.ts'
 const worker = 'src/search/conversations/helpers/embedWorker.ts'
 const cli = 'src/cli/search/index.ts'
+const behind = 'src/cli/search/helpers/behind.ts'
 const inboxCli = 'src/cli/inbox/index.ts'
 const graph = 'src/relate/graph/client.ts'
 
@@ -84,6 +85,13 @@ const anchors: RequirementAnchors = {
     { kind: 'value', file: types, name: 'RELATION_TRUST', equals: 0.5 },
     { kind: 'uses', file: cli, name: 'graphPriorFor' },
   ],
+  'REQ-SEARCH-11': [
+    { kind: 'symbol', file: behind, name: 'searchBehind' },
+    { kind: 'uses', file: cli, name: 'behindNow' },
+    { kind: 'uses', file: cli, name: 'behindLines' },
+    { kind: 'string', file: behind, includes: 'BEHIND' },
+    { kind: 'string', file: behind, includes: 'NOT KEPT CURRENT' },
+  ],
 }
 
 export const search = {
@@ -96,6 +104,7 @@ export const search = {
     chunkStore,
     embed,
     worker,
+    behind,
     cli,
   ],
   anchors,
@@ -109,6 +118,7 @@ export const search = {
     'REQ-SEARCH-08': noul('Does log search bench time the queries once cold and then over the warm rounds, print p50, p95 and p99 for each, and print the average time a query of the linear scan beside them?'),
     'REQ-SEARCH-09': noul('By default (--fusion bayes), does log search combine the keyword and meaning lists with bayesFusion (min-max normalized scores, mass 0.7 × score relevant and 0.6 × (1 − score) irrelevant, a missed chunk as weak evidence against, Dempster combination that scores 0 at conflict 0.999, pignistic score) and report likelihood, prior and conflict per hit, with --fusion rrf keeping reciprocal rank fusion?'),
     'REQ-SEARCH-10': noul('With bayes fusion and a query naming people the Relate graph knows, does a third retriever score every chat by 1 − e^(−0.5 × links) (3 per room they spoke or are a member in, 1 per shared group of a DM), unnormalized, trusted at 0.5, with no opinion on unlinked chats, and abstain when no one is named or there is no graph?'),
+    'REQ-SEARCH-11': noul('Does log search, before it searches, check every searched account and name each one signed out, on a platform with no watcher, with no live watcher, with an open gap or with saved messages the index does not hold, and say unknown when that check fails?'),
     unspecifiedBehavior: noul('Does the search code rank or filter hits, or embed text, by a route the specification does not describe, such as using only one of the two lists or sending text to a hosted service?'),
   },
   assertions: {
@@ -121,6 +131,7 @@ export const search = {
     'REQ-SEARCH-08': MET,
     'REQ-SEARCH-09': MET,
     'REQ-SEARCH-10': MET,
+    'REQ-SEARCH-11': MET,
     unspecifiedBehavior: NOT_VIOLATED,
   },
 }

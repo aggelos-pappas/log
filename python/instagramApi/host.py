@@ -18,6 +18,7 @@ if str(ROOT) not in sys.path:
 from instagramApi import engine as e
 from platformKit import engine as kit
 from platformKit import timing
+from platformKit.codeWatch import CodeWatch
 
 IDLE_SECONDS = 1800
 START_WAIT_SECONDS = 30.0
@@ -25,10 +26,6 @@ CALL_SECONDS = 180.0
 POST_SECONDS = 1800.0
 REQUEST_LIMIT = 16 * 1024 * 1024
 CODE_ROOTS = (ROOT / "instagramApi", ROOT / "platformKit", ROOT.parent / "vendor" / "instagrapi" / "instagrapi")
-
-
-def code_stamp() -> float:
-    return max((p.stat().st_mtime for root in CODE_ROOTS if root.exists() for p in root.rglob("*.py")), default=0.0)
 
 
 def state_dir(state_root: str, account: str) -> Path:
@@ -109,7 +106,7 @@ class Host:
         self.calls = 0
         self.started = time.time()
         self.last = time.time()
-        self.stamp = code_stamp()
+        self.code = CodeWatch(CODE_ROOTS)
         self.active = 0
         self.watching = 0
         self.writers: set[asyncio.StreamWriter] = set()
@@ -146,6 +143,7 @@ class Host:
         try:
             if spec.get("action") == "watch":
                 self.watching += 1
+                self.code.watch_starts()
                 try:
                     return timing.attach(await kit.run(spec, e.ACTIONS, e.WRITES))
                 finally:
@@ -201,7 +199,7 @@ class Host:
                 if self.active == 0 and idle > IDLE_SECONDS:
                     print(f"idle {int(idle)} s: closing the Instagram session", flush=True)
                     break
-                if self.active == self.watching and code_stamp() != self.stamp:
+                if self.active == self.watching and self.code.must_close(self.watching > 0):
                     print("log's Instagram engine code changed: closing so the next call starts the new code", flush=True)
                     break
                 if self.active == self.watching and self.poisoned:

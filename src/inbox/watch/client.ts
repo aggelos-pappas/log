@@ -1,17 +1,23 @@
 import { clearDeadQueueLockRows } from '../../twitter/queue/store/index'
 import { spawn, spawnSync } from 'node:child_process'
 import { appendFileSync, closeSync, existsSync, mkdirSync, openSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { hostname } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, join, relative } from 'node:path'
+import type { Database } from 'bun:sqlite'
 import { twitterStateRoot } from '../../directApi/engine/index'
 import { governorDailyCap, governorDay } from '../../directApi/governor/helpers/index'
 import { GOVERNOR_FILE } from '../../directApi/governor/types'
 import { personKeyOf, sameChatId } from '../../twitter/dm/person/index'
 import { SHARED_SESSION } from '../../agentHooks/sessionOffsets/index'
 import { mediaLine, mediaOf } from '../../media/describer/index'
-import { addAlertRow, appendEvent, db, dropFence, holdFence, eventIdOf, eventsAfter, immediate, importPendingFile, retirePendingFile, lastEventAt, latestSeq, markStage, namedLabel, openGap, readCursor, UNNAMED, writeCursor } from '../store/index'
-import type { StoredEvent } from '../store/index'
+import { checkVoiceQueue, tellDescriberCrash } from '../../media/voiceQueue/helpers/health'
+import { addAlertRow, announceGap, appendEvent, db, dropFence, GAP_ANNOUNCE_MS, markGap, openGapOf, holdFence, eventIdOf, eventsAfter, immediate, importPendingFile, retirePendingFile, lastEventAt, latestSeq, markStage, namedLabel, openGap, readCursor, UNNAMED, writeCursor } from '../store/index'
+import type { GapRow, StoredEvent } from '../store/index'
 import { lastWordOf, waitingOf } from '../lastWord/index'
+import { STALE_MS } from '../relay/types'
+import { WATCHER_PLATFORMS } from '../../platformKit/watcher/types'
+import type { WatcherPlatform } from '../../platformKit/watcher/types'
 import { POLL_LOCK_SECONDS, POLL_MAX_SECONDS, POLL_MIN_SECONDS } from './types'
 import type { InboxMessage, InboxReader, InboxThread, PollPlan, SeenThreads } from './types'
 import { logHome } from '../../config/logHome/index'
@@ -66,7 +72,7 @@ function messageOf(row: StoredEvent): InboxMessage {
       return {}
     }
   })()
-  return { platform: row.platform, account: row.account, conversationId: row.conversationId, with: namedLabel(row.platform, row.account, row.withWho, String(payload.senderId ?? payload.userId ?? payload.authorId ?? '')), text: [row.text, ...media].filter(Boolean).join(" "), at: row.sourceAt || row.receivedAt, box: row.box, seenAt: row.receivedAt, ...(typeof payload.workspace === 'string' && payload.workspace ? { workspace: payload.workspace } : {}) }
+  return { platform: row.platform, account: row.account, conversationId: row.conversationId, with: namedLabel(row.platform, row.account, row.withWho, String(payload.senderId ?? payload.userId ?? payload.authorId ?? '')), text: [row.text, ...media].filter(Boolean).join(" "), ...(typeof payload.chatName === 'string' && payload.chatName ? { chatName: payload.chatName } : {}), at: row.sourceAt || row.receivedAt, box: row.box, seenAt: row.receivedAt, ...(typeof payload.workspace === 'string' && payload.workspace ? { workspace: payload.workspace } : {}) }
 }
 
 function migrated(): void {
@@ -164,6 +170,8 @@ export function releasePoll(): void {
 const WATCHER_FATAL = /: (accountNotFound|sessionDead): |didn't send READY/
 const WATCHER_UNANSWERED = /didn't send READY/
 
+export const START_GRACE_MS = 2 * 60_000
+
 export const UNANSWERED_RETRY_MS = 5 * 60_000
 
 export function sessionCheckedSince(platform: string, account: string, since: number): boolean {
@@ -200,7 +208,19 @@ export function ownStartedAt(): string {
   return new Date(Date.now() - process.uptime() * 1000).toISOString()
 }
 
+export const NOT_OURS_STARTED_AT = new Date(0).toISOString()
+
+function notOurs(pid: number): boolean {
+  try {
+    process.kill(pid, 0)
+    return false
+  } catch (error) {
+    return (error as { code?: string }).code === 'EPERM'
+  }
+}
+
 export function processStartedAt(pid: number): string | null {
+  if (notOurs(pid)) return NOT_OURS_STARTED_AT
   try {
     const run = process.platform === 'win32'
       ? spawnSync('powershell', ['-NoProfile', '-NonInteractive', '-Command', `(Get-Process -Id ${pid} -ErrorAction Stop).StartTime.ToUniversalTime().ToString('o')`], { encoding: 'utf8', timeout: 10_000, windowsHide: true })
@@ -235,17 +255,40 @@ export function addAlert(alert: { platform: string; account: string; kind: strin
   addAlertRow(alert, now)
 }
 
-export function claimWatcher(platform: string, account: string, pid: number = process.pid, alive: (pid: number) => boolean = processAlive, now: Date = new Date()): { ok: true; generation: number } | { ok: false; holder: number } {
+export function heartbeatStale(heartbeat: string, now: number = Date.now()): boolean {
+  return !(Math.abs(now - Date.parse(heartbeat)) < STALE_MS)
+}
+
+export function ownerPidReused(row: { pid: number; heartbeat: string; pidStartedAt: string | null }, startedOf: (pid: number) => string | null = processStartedAt, now: number = Date.now()): boolean {
+  if (!heartbeatStale(row.heartbeat, now)) return false
+  return !sameProcess(row.pidStartedAt, startedOf(row.pid))
+}
+
+interface OwnerProcess {
+  pid: number
+  heartbeat: string
+  pidStartedAt: string | null
+}
+
+function ownerProcessOf(platform: string, account: string): OwnerProcess | null {
+  return db().prepare("SELECT pid, heartbeat, pidStartedAt FROM owners WHERE platform = ? AND account = ? AND status != 'stopped'").get(platform, account) as OwnerProcess | null
+}
+
+export function claimWatcher(platform: string, account: string, pid: number = process.pid, alive: (pid: number) => boolean = processAlive, now: Date = new Date(), startedOf: (pid: number) => string | null = processStartedAt): { ok: true; generation: number } | { ok: false; holder: number } {
+  const before = ownerProcessOf(platform, account)
+  const reusedPid = before && before.pid !== pid && alive(before.pid) && ownerPidReused(before, startedOf, now.getTime()) ? before.pid : null
   const claimed = immediate((handle) => {
-    const row = handle.prepare('SELECT pid, generation, heartbeat, status FROM owners WHERE platform = ? AND account = ?').get(platform, account) as { pid: number; generation: number; heartbeat: string; status: string } | null
-    if (row && row.pid === pid) return { ok: true as const, generation: row.generation }
-    if (row && row.status !== 'stopped' && alive(row.pid)) {
+    const row = handle.prepare('SELECT pid, generation, heartbeat, status, pidStartedAt FROM owners WHERE platform = ? AND account = ?').get(platform, account) as { pid: number; generation: number; heartbeat: string; status: string; pidStartedAt: string | null } | null
+    if (row && row.pid === pid && row.status !== 'stopped' && sameProcess(row.pidStartedAt, pid === process.pid ? ownStartedAt() : null)) return { ok: true as const, generation: row.generation }
+    if (row && row.pid !== pid && row.status !== 'stopped' && !(row.pid === reusedPid && row.heartbeat === before?.heartbeat) && alive(row.pid)) {
       addAlertRow({ platform, account, kind: 'duplicateWatcher', detail: `a second ${platform} watcher (pid ${pid}) tried to start for ${account} while pid ${row.pid} owns it; it was refused and exited, so there is still one process` }, now, handle)
       return { ok: false as const, holder: row.pid }
     }
     const stamp = now.toISOString()
     const fromAt = row?.heartbeat ?? lastEventAt(platform, account, handle)
-    if (fromAt) openGap(platform, account, fromAt, row ? 'ownerRestarted' : 'noOwner', now, handle)
+    const held = isWatched(platform) ? null : openGapOf(platform, account, handle)
+    if (isWatched(platform) && fromAt) openGap(platform, account, fromAt, row ? 'ownerRestarted' : 'noOwner', now, handle)
+    if (held) markGap(held.id, 'closed', 'this process reads no inbox, so it never has a gap to fill', 0, now)
     const generation = (row?.generation ?? 0) + 1
     handle.prepare(`INSERT INTO owners (platform, account, pid, hostname, startedAt, heartbeat, status, generation, pidStartedAt, staleSeenAt) VALUES (?, ?, ?, ?, ?, ?, 'starting', ?, ?, NULL) ON CONFLICT(platform, account) DO UPDATE SET pid = excluded.pid, hostname = excluded.hostname, startedAt = excluded.startedAt, heartbeat = excluded.heartbeat, status = 'starting', port = 0, token = '', subscribers = 0, generation = excluded.generation, pidStartedAt = excluded.pidStartedAt, staleSeenAt = NULL`).run(platform, account, pid, hostname(), stamp, stamp, generation, pid === process.pid ? ownStartedAt() : null)
     return { ok: true as const, generation }
@@ -261,11 +304,19 @@ export function claimWatcher(platform: string, account: string, pid: number = pr
 export function releaseWatcher(platform: string, account: string, pid: number = process.pid): void {
   if (pid === process.pid) dropFence(platform, account)
   db().prepare("UPDATE owners SET status = 'stopped', port = 0, token = '', subscribers = 0, heartbeat = ? WHERE platform = ? AND account = ? AND pid = ?").run(new Date().toISOString(), platform, account, pid)
+  const path = watchPidPath(platform, account)
+  if (existsSync(path) && Number(readFileSync(path, 'utf8').trim()) === pid) rmSync(path, { force: true })
+}
+
+export function announceLateGaps(now: Date = new Date(), handle: Database = db()): number {
+  const late = handle.prepare("SELECT * FROM gaps WHERE status IN ('open', 'catchingUp') AND openedAt <= ?").all(new Date(now.getTime() - GAP_ANNOUNCE_MS).toISOString()) as GapRow[]
+  return late.filter((gap) => isWatched(gap.platform) && announceGap(gap, now, handle)).length
 }
 
 export function takeAlerts(reader: string): string[] {
   const key = ALERTS_READER(reader)
   return immediate(() => {
+    announceLateGaps()
     const cursor = readCursor(key)
     const latest = (db().prepare('SELECT COALESCE(MAX(id), 0) AS id FROM alerts').get() as { id: number }).id
     const from = cursor === null ? Math.max(0, latest - 5) : cursor
@@ -275,17 +326,35 @@ export function takeAlerts(reader: string): string[] {
   })
 }
 
-export function ensureLiveWatchers(platform: string, accounts: readonly string[], start: (account: string) => number | null, alive: (pid: number) => boolean = processAlive): string[] {
+function unclaimedStart(platform: string, account: string, pid: number, writtenAtMs: number, startedOf: (pid: number) => string | null, now: number): 'waits' | 'hung' | 'gone' {
+  const started = startedOf(pid)
+  if (!started) return 'waits'
+  if (started === NOT_OURS_STARTED_AT || pidReused(pid, writtenAtMs, () => started)) return 'gone'
+  const row = db().prepare('SELECT pidStartedAt FROM owners WHERE platform = ? AND account = ? AND pid = ?').get(platform, account, pid) as { pidStartedAt: string | null } | null
+  if (row && sameProcess(row.pidStartedAt, started)) return 'gone'
+  return Math.abs(now - writtenAtMs) < START_GRACE_MS ? 'waits' : 'hung'
+}
+
+const provenOwner = (owner: OwnerProcess, startedAt: string | null): boolean => !!startedAt && sameProcess(owner.pidStartedAt, startedAt)
+
+export function ensureLiveWatchers(platform: string, accounts: readonly string[], start: (account: string) => number | null, alive: (pid: number) => boolean = processAlive, startedOf: (pid: number) => string | null = processStartedAt, kill: (pid: number) => void = killTree, now: number = Date.now()): string[] {
   if (process.env.LOG_INBOX_POLL === 'off') return []
   const started: string[] = []
   for (const account of accounts) {
     const path = watchPidPath(platform, account)
     const pid = Number(existsSync(path) ? readFileSync(path, 'utf8').trim() : '') || 0
-    if (pid && alive(pid)) continue
-    const holder = watchHolder(platform, account, alive)
-    if (holder) {
-      writeJson(path, holder)
+    const owner = ownerProcessOf(platform, account)
+    if (owner && alive(owner.pid) && !ownerPidReused(owner, startedOf, now)) {
+      if (owner.pid !== pid && provenOwner(owner, startedOf(owner.pid))) writeJson(path, owner.pid)
       continue
+    }
+    if (pid && pid !== owner?.pid && alive(pid)) {
+      const unclaimed = unclaimedStart(platform, account, pid, statSync(path).mtimeMs, startedOf, now)
+      if (unclaimed === 'waits') continue
+      if (unclaimed === 'hung') {
+        kill(pid)
+        addAlert({ platform, account, kind: 'watcherNeverClaimed', detail: `the ${platform} watcher (pid ${pid}) was started and never took the account, so it was stopped and started again` })
+      }
     }
     if (watcherGone(platform, account)) continue
     const child = start(account)
@@ -298,15 +367,19 @@ export function ensureLiveWatchers(platform: string, accounts: readonly string[]
 
 const OWNER_CODE: readonly string[] = [join('src', 'inbox'), join('src', 'platformKit'), join('src', 'directApi')]
 
-export const WATCHER_CODE: Record<string, readonly string[]> = {
+export const WATCHER_CODE: Readonly<Record<WatcherPlatform, readonly string[]>> = {
   twitter: [...OWNER_CODE, join('python', 'twitterApi'), join('python', 'platformKit'), join('vendor', 'twikit', 'twikit')],
   discord: [...OWNER_CODE, join('python', 'discordApi'), join('python', 'platformKit'), join('vendor', 'endcord', 'endcord')],
   slack: [...OWNER_CODE, join('python', 'slackApi'), join('python', 'platformKit'), join('vendor', 'gabrielSlack', 'gabriel')],
   instagram: [...OWNER_CODE, join('python', 'instagramApi'), join('python', 'platformKit'), join('vendor', 'instagrapi', 'instagrapi')],
   telegram: [...OWNER_CODE, join('python', 'telegramApi'), join('python', 'platformKit'), join('vendor', 'telegramClient')],
+  gmail: [...OWNER_CODE, join('python', 'gmailApi'), join('python', 'platformKit'), join('vendor', 'workingGmail', 'working_gmail')],
 }
 const CODE_FILE = /\.(ts|py)$/
-const stampPath = (platform: string) => join(inboxRoot(), platform, 'codeStamp.json')
+
+const TEST_FILE = /(\.test\.ts|^test_.*\.py|_test\.py)$/
+export const CODE_SETTLE_MS = 10 * 60_000
+const UNDONE_KEPT_MS = 24 * 60 * 60_000
 
 function newestIn(dir: string): number {
   let newest = 0
@@ -319,17 +392,90 @@ function newestIn(dir: string): number {
   return newest
 }
 
-export function codeStamp(repo: string, platform: string, now: Date = new Date(), everyMs = 60_000): number {
-  const kept = getState<{ stamp: number; checkedAt: number }>('watcherCodeStamp', platform, { legacyFile: stampPath(platform) }, db())?.body
-  if (kept && now.getTime() - kept.checkedAt < everyMs) return kept.stamp
-  const stamp = Math.max(0, ...(WATCHER_CODE[platform] ?? []).map((d) => join(repo, d)).filter((d) => existsSync(d)).map(newestIn))
-  putState('watcherCodeStamp', platform, { stamp, checkedAt: now.getTime() }, now.getTime(), db())
-  return stamp
+function codeFilesIn(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    if (entry.name === 'node_modules' || entry.name === '__pycache__' || entry.name.startsWith('.')) return []
+    const path = join(dir, entry.name)
+    if (entry.isDirectory()) return codeFilesIn(path)
+    return CODE_FILE.test(entry.name) && !TEST_FILE.test(entry.name) ? [path] : []
+  })
+}
+
+interface UndoneEdit {
+  from: number
+  to: number
+}
+
+interface CodeKept {
+  hash: string
+  stamp: number
+  seen: { hash: string; since: number; from: number } | null
+  undone: UndoneEdit[]
+}
+
+interface WatcherCode extends CodeKept {
+  checkedAt: number
+  signature: string
+}
+
+export function runsOldCode(repo: string, platform: string, now: Date = new Date(), everyMs = 60_000, settleMs = CODE_SETTLE_MS): (startedAt: number) => boolean {
+  const kept = lookAtCode(repo, platform, now, everyMs, settleMs)
+  return (startedAt) => startedOnOldCode(kept, startedAt, now.getTime(), settleMs)
+}
+
+export function lookAtCode(repo: string, platform: string, now: Date, everyMs: number, settleMs: number): CodeKept {
+  const at = now.getTime()
+  const row = getState<WatcherCode>('watcherCode', platform, {}, db())?.body ?? null
+  const kept = row && { ...row, undone: Array.isArray(row.undone) ? row.undone : [] }
+  if (kept && Math.abs(at - kept.checkedAt) < everyMs) return kept
+  const files = (isWatched(platform) ? WATCHER_CODE[platform] : []).map((d) => join(repo, d)).filter((d) => existsSync(d)).flatMap(codeFilesIn).sort()
+  const facts = files.map((path) => ({ path, of: statSync(path) }))
+  const signature = createHash('sha256').update(facts.map((f) => `${f.path}|${f.of.size}|${f.of.mtimeMs}`).join('\n')).digest('hex')
+  const saved = kept?.signature !== signature
+  const hash = kept && !saved ? (kept.seen?.hash ?? kept.hash) : files.reduce((sum, path) => sum.update(`${relative(repo, path)}\0`).update(readFileSync(path)), createHash('sha256')).digest('hex')
+  const next = kept ? codeAfterCheck(kept, hash, at, settleMs, saved, kept.checkedAt) : { hash, stamp: Math.max(0, ...facts.map((f) => f.of.mtimeMs)), seen: null, undone: [] }
+  putState('watcherCode', platform, { ...next, checkedAt: at, signature }, at, db())
+  return next
+}
+
+export function codeAfterCheck(kept: CodeKept, hash: string, at: number, settleMs: number, saved: boolean, lastLook: number): CodeKept {
+  const from = Math.min(kept.seen?.from ?? at, saved ? lastLook : at)
+  const undone = kept.undone.filter((edit) => at - edit.to < UNDONE_KEPT_MS)
+  if (hash === kept.hash) return { hash, stamp: kept.stamp, seen: null, undone: saved || kept.seen ? withEdit(undone, { from, to: at }) : undone }
+  const since = kept.seen?.hash === hash && !saved ? Math.min(kept.seen.since, at) : at
+  if (at - since >= settleMs) return { hash, stamp: since, seen: null, undone: [] }
+  return { hash: kept.hash, stamp: kept.stamp, seen: { hash, since, from }, undone }
+}
+
+function withEdit(undone: readonly UndoneEdit[], edit: UndoneEdit): UndoneEdit[] {
+  const last = undone.at(-1)
+  return last && edit.from <= last.to ? [...undone.slice(0, -1), { from: Math.min(last.from, edit.from), to: edit.to }] : [...undone, edit]
+}
+
+export function startedOnOldCode(kept: CodeKept, startedAt: number, at: number, settleMs: number): boolean {
+  if (startedAt < kept.stamp) return true
+  const last = kept.undone.at(-1)
+  if (kept.seen || !last || at - last.to < settleMs) return false
+  return kept.undone.some((edit) => startedAt >= edit.from && startedAt < edit.to)
+}
+
+const DESCRIBER_CODE: readonly string[] = [join('src', 'media'), join('src', 'inbox', 'store'), join('src', 'storage'), join('scripts', 'media')]
+
+export function describerCodeStamp(repo: string): number {
+  return Math.max(0, ...DESCRIBER_CODE.map((d) => join(repo, d)).filter((d) => existsSync(d)).map(newestIn))
+}
+
+const KILL_WAIT_MS = 3_000
+
+function waitGone(pid: number): void {
+  const until = Date.now() + KILL_WAIT_MS
+  while (processAlive(pid) && Date.now() < until) Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50)
 }
 
 export function killTree(pid: number): void {
   if (process.platform === 'win32') {
     spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' })
+    waitGone(pid)
     return
   }
   try {
@@ -339,29 +485,41 @@ export function killTree(pid: number): void {
       process.kill(pid, 'SIGTERM')
     } catch {}
   }
+  waitGone(pid)
 }
 
 export function pidReused(pid: number, writtenAtMs: number, startedOf: (pid: number) => string | null = processStartedAt, toleranceMs = 5_000): boolean {
   if (pid === process.pid || pid === process.ppid) return true
   const started = startedOf(pid)
-  return !!started && Date.parse(started) > writtenAtMs + toleranceMs
+  return started === NOT_OURS_STARTED_AT || (!!started && Date.parse(started) > writtenAtMs + toleranceMs)
 }
 
-export function stopStaleWatchers(platform: string, accounts: readonly string[], stamp: number, alive: (pid: number) => boolean = processAlive, kill: (pid: number) => void = killTree, startedOf: (pid: number) => string | null = processStartedAt): string[] {
+function endedIn(platform: string, account: string, pid: number, startedAt: string): boolean {
+  const row = db().prepare("SELECT pidStartedAt FROM owners WHERE platform = ? AND account = ? AND pid = ? AND status = 'stopped'").get(platform, account, pid) as { pidStartedAt: string | null } | null
+  return !!row?.pidStartedAt && sameProcess(row.pidStartedAt, startedAt)
+}
+
+export function stopStaleWatchers(platform: string, accounts: readonly string[], stamp: number | ((startedAt: number) => boolean), alive: (pid: number) => boolean = processAlive, kill: (pid: number) => void = killTree, startedOf: (pid: number) => string | null = processStartedAt): string[] {
   const stopped: string[] = []
   for (const account of accounts) {
     const path = watchPidPath(platform, account)
     if (!existsSync(path)) continue
     const pid = Number(readFileSync(path, 'utf8').trim()) || 0
     const writtenAt = statSync(path).mtimeMs
-    if (!pid || !alive(pid) || writtenAt >= stamp) continue
-    if (pidReused(pid, writtenAt, startedOf)) {
+    if (!pid || !alive(pid) || !(typeof stamp === 'number' ? writtenAt < stamp : stamp(writtenAt))) continue
+    const startedAt = startedOf(pid)
+    if (!startedAt) continue
+    const owner = ownerProcessOf(platform, account)
+    if (pidReused(pid, writtenAt, () => startedAt) || (owner?.pid === pid && !provenOwner(owner, startedAt))) {
+      rmSync(path, { force: true })
+      continue
+    }
+    if (endedIn(platform, account, pid, startedAt)) {
       rmSync(path, { force: true })
       continue
     }
     kill(pid)
-    const holder = watchHolder(platform, account, alive)
-    if (holder && holder !== pid) kill(holder)
+    if (owner && owner.pid !== pid && alive(owner.pid) && provenOwner(owner, startedOf(owner.pid))) kill(owner.pid)
     rmSync(path, { force: true })
     stopped.push(account)
   }
@@ -379,9 +537,22 @@ export function describerEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.Proce
   return { ...env, [key]: kept.join(separator) }
 }
 
+export function ensureDescriber(repo: string): string[] {
+  const started = ensureLiveWatchers('model', ['describer'], () => startDescriber(repo))
+  try {
+    checkVoiceQueue()
+  } catch (error) {
+    console.error(`log: the voice note queue wasn't checked (${error instanceof Error ? error.message : String(error)})`)
+  }
+  return started
+}
+
 export function startDescriber(repo: string): number | null {
   const dir = join(inboxRoot(), 'model', 'describer')
   mkdirSync(dir, { recursive: true })
+  try {
+    tellDescriberCrash(dir)
+  } catch {}
   const log = openSync(join(dir, 'watch.log'), 'a')
   try {
     const child = spawn('bun', [join(repo, 'scripts', 'media', 'describer.ts')], { cwd: repo, detached: true, stdio: ['ignore', log, log], windowsHide: true, env: describerEnv() })
@@ -457,7 +628,7 @@ export function placeLabel(m: Pick<InboxMessage, 'platform' | 'account' | 'conve
 interface WaitingChat {
   first: InboxMessage
   last: InboxMessage
-  count: number
+  said: InboxMessage[]
 }
 
 function waitingChats(messages: readonly InboxMessage[]): WaitingChat[] {
@@ -465,7 +636,7 @@ function waitingChats(messages: readonly InboxMessage[]): WaitingChat[] {
   for (const m of messages) {
     const key = `${m.platform}|${m.account}|${m.conversationId}`
     const known = chats.get(key)
-    chats.set(key, known ? { first: known.first, last: Date.parse(m.at) >= Date.parse(known.last.at) ? m : known.last, count: known.count + 1 } : { first: m, last: m, count: 1 })
+    chats.set(key, known ? { first: known.first, last: Date.parse(m.at) >= Date.parse(known.last.at) ? m : known.last, said: [...known.said, m] } : { first: m, last: m, said: [m] })
   }
   return [...chats.values()]
 }
@@ -477,26 +648,48 @@ export function cardsCall(messages: readonly InboxMessage[]): string {
 
 function compactContext(head: string, messages: readonly InboxMessage[], where: (m: InboxMessage) => string): string {
   return [
-    `>>> ${head}${messages.length === 1 ? '' : 'S'} (${messages.length}). Show them to the owner as cards, not retold as text: ${cardsCall(messages)}`,
-    ...waitingChats(messages).map(({ last, count }) => `  ${where(last)} at ${localTime(last.at)} (chat ${last.conversationId}), ${count} ${count === 1 ? 'message' : 'messages'}${saidLine(last)}`),
+    `>>> ${head}${messages.length === 1 ? '' : 'S'} (${messages.length})`,
+    ...waitingChats(messages).flatMap(({ last, said }) => [`  ${where(last)} at ${localTime(last.at)} (chat ${last.conversationId}), ${said.length} ${said.length === 1 ? 'message' : 'messages'}:`, ...saidLines(said, messages.length > PUSH_SAID_MANY ? PUSH_SAID_SHORT : PUSH_SAID_CHARS)]),
+    `  Show them to the owner as cards, not retold as text: ${cardsCall(messages)}`,
   ].join('\n')
 }
 
-function saidLine(m: InboxMessage): string {
-  const said = (m.text ?? '').replace(/\s+/g, ' ').trim()
-  return said ? `, the last: "${said.length > PUSH_SAID_CHARS ? `${said.slice(0, PUSH_SAID_CHARS)}…` : said}"` : ''
+function saidLines(messages: readonly InboxMessage[], most: number): string[] {
+  const inOrder = [...messages].sort((left, right) => Date.parse(left.at) - Date.parse(right.at))
+  const shown = inOrder.slice(-PUSH_SAID_LAST)
+  const named = new Set(inOrder.map((m) => m.with)).size > 1
+  const earlier = inOrder.length - shown.length
+  return [
+    ...(earlier ? [`    (${earlier} earlier, not shown here: read the chat)`] : []),
+    ...shown.map((m) => {
+      const said = (m.text ?? '').replace(/\s+/g, ' ').trim()
+      const words = !said ? '(no text)' : said.length > most ? `"${said.slice(0, most).replace(/[\ud800-\udbff]$/, '')}…" (${said.length - most} more letters: read the chat)` : `"${said}"`
+      return `    ${named ? `${m.with}: ` : ''}${words}`
+    }),
+  ]
 }
 
-const PUSH_SAID_CHARS = 140
+const PUSH_SAID_CHARS = 1200
+const PUSH_SAID_SHORT = 240
+const PUSH_SAID_MANY = 12
+const PUSH_SAID_LAST = 8
 
 const GATE = 'draft from `voice` { to, with, context } (no text) in his words and length, using only facts the owner has said, and gate the draft with `voice` { to, with, context, text } until it passes'
 
+type Steps = (account: string) => string
+
+const REPLY_STEPS: Readonly<Record<WatcherPlatform, Steps>> = {
+  discord: (account) => `read the chat first (\`discordRead\` { account: "${account}", channel: "<channel>", limit: 20 }), ${GATE}. ${sendRule('discord')} (\`discordSendLive\` { account: "${account}", channel: "<channel>", text: "<draft>", approvedBy: "the owner", confirmLive: true }).`,
+  slack: (account) => `read the chat first (\`slackRead\` { account: "${account}", workspace: "<workspace>", chat: "<chat>", limit: 20 }), ${GATE}. ${sendRule('slack')} (\`slackSendLive\` { account: "${account}", workspace: "<workspace>", chat: "<chat>", text: "<draft>", approvedBy: "the owner", confirmLive: true }).`,
+  telegram: (account) => `read the chat first (\`telegramRead\` { account: "${account}", chat: "<chat>", limit: 20 }), ${GATE}. ${sendRule('telegram')} (\`telegramSendLive\` { account: "${account}", chat: "<chat>", text: "<draft>", approvedBy: "the owner", confirmLive: true }).`,
+  instagram: (account) => `read the thread first, never through the browser (\`instagramDms\` { account: "${account}", with: "<handle or thread>", limit: 20 }), ${GATE}. ${sendRule('instagram')} (\`instagramSendLive\` { account: "${account}", with: "<handle or thread>", text: "<draft>", approvedBy: "the owner", confirmLive: true }).`,
+  twitter: (account) => `read their whole context first, old DMs and X Chat merged with what they did on the account's posts (\`twitterDms\` { account: "${account}", with: "<handle>" }, rule 109), ${GATE}. ${sendRule('twitter')} One reply goes out with \`twitterDmLive\` { account: "${account}", userId: "<id>", text: "<draft>", approvedBy: "the owner", confirmLive: true }; more than one goes through the account's one running queue (\`twitterQueueAdd\`, rule 107).`,
+  gmail: (account) => `read the whole conversation first (\`gmailRead\` { account: "${account}", thread: "<chat>" }), ${GATE}. ${sendRule('gmail')} (\`gmailReplyLive\` { account: "${account}", thread: "<chat>", text: "<draft>", approvedBy: "the owner", confirmLive: true }).`,
+}
+
 export function replySteps(platform: string, account: string): string {
-  if (platform === 'discord') return `read the chat first (\`discordRead\` { account: "${account}", channel: "<channel>", limit: 20 }), ${GATE}. ${sendRule('discord')} (\`discordSendLive\` { account: "${account}", channel: "<channel>", text: "<draft>", approvedBy: "the owner", confirmLive: true }).`
-  if (platform === 'slack') return `read the chat first (\`slackRead\` { account: "${account}", workspace: "<workspace>", chat: "<chat>", limit: 20 }), ${GATE}. ${sendRule('slack')} (\`slackSendLive\` { account: "${account}", workspace: "<workspace>", chat: "<chat>", text: "<draft>", approvedBy: "the owner", confirmLive: true }).`
-  if (platform === 'telegram') return `read the chat first (\`telegramRead\` { account: "${account}", chat: "<chat>", limit: 20 }), ${GATE}. ${sendRule('telegram')} (\`telegramSendLive\` { account: "${account}", chat: "<chat>", text: "<draft>", approvedBy: "the owner", confirmLive: true }).`
-  if (platform === 'instagram') return `read the thread first, never through the browser (\`instagramDms\` { account: "${account}", with: "<handle or thread>", limit: 20 }), ${GATE}. ${sendRule('instagram')} (\`instagramSendLive\` { account: "${account}", with: "<handle or thread>", text: "<draft>", approvedBy: "the owner", confirmLive: true }).`
-  return `read their whole context first, old DMs and X Chat merged with what they did on the account's posts (\`twitterDms\` { account: "${account}", with: "<handle>" }, rule 109), ${GATE}. ${sendRule('twitter')} One reply goes out with \`twitterDmLive\` { account: "${account}", userId: "<id>", text: "<draft>", approvedBy: "the owner", confirmLive: true }; more than one goes through the account's one running queue (\`twitterQueueAdd\`, rule 107).`
+  const steps = isWatched(platform) ? REPLY_STEPS[platform] : null
+  return steps ? steps(account) : `read the chat first (\`messagesRead\` { account: "${account}", chat: "<chat>" }), ${GATE}. ${sendRule(platform)} (\`messagesSendLive\` { account: "${account}", chat: "<chat>", text: "<draft>", approvedBy: "the owner", confirmLive: true }).`
 }
 
 function discordContext(messages: readonly InboxMessage[]): string {
@@ -518,15 +711,32 @@ function telegramContext(messages: readonly InboxMessage[]): string {
   return compactContext('NEW TELEGRAM MESSAGE', messages, (m) => `${m.with}${placeLabel(m)} on telegram ${m.account} (${m.box === 'dm' ? 'DM' : m.box === 'group' ? 'in a small group you write in' : 'mentioned or replied to you in a group'})`)
 }
 
+function gmailContext(messages: readonly InboxMessage[]): string {
+  return compactContext('NEW EMAIL', messages, (m) => `${m.with} on gmail ${m.account}${m.chatName ? `, "${m.chatName}"` : ''}`)
+}
+
+const CONTEXTS: Readonly<Record<WatcherPlatform, (messages: readonly InboxMessage[]) => string>> = {
+  twitter: twitterContext,
+  discord: discordContext,
+  slack: slackContext,
+  instagram: instagramContext,
+  telegram: telegramContext,
+  gmail: gmailContext,
+}
+
+function otherContext(messages: readonly InboxMessage[]): string {
+  return compactContext('NEW MESSAGE', messages, (m) => `${m.with} on ${m.platform} ${m.account}`)
+}
+
+function isWatched(platform: string): platform is WatcherPlatform {
+  return (WATCHER_PLATFORMS as readonly string[]).includes(platform)
+}
+
 export function inboxContext(messages: readonly InboxMessage[]): string | null {
   if (!messages.length) return null
-  const discord = messages.filter((m) => m.platform === 'discord')
-  const slack = messages.filter((m) => m.platform === 'slack')
-  const instagram = messages.filter((m) => m.platform === 'instagram')
-  const telegram = messages.filter((m) => m.platform === 'telegram')
-  const rest = messages.filter((m) => m.platform !== 'discord' && m.platform !== 'slack' && m.platform !== 'instagram' && m.platform !== 'telegram')
-  const parts = [...(rest.length ? [twitterContext(rest)] : []), ...(discord.length ? [discordContext(discord)] : []), ...(slack.length ? [slackContext(slack)] : []), ...(instagram.length ? [instagramContext(instagram)] : []), ...(telegram.length ? [telegramContext(telegram)] : [])]
-  return parts.join('\n\n')
+  const parts = WATCHER_PLATFORMS.map((platform) => ({ of: CONTEXTS[platform], said: messages.filter((m) => m.platform === platform) }))
+  parts.push({ of: otherContext, said: messages.filter((m) => !isWatched(m.platform)) })
+  return parts.filter((p) => p.said.length).map((p) => p.of(p.said)).join('\n\n')
 }
 
 function twitterContext(messages: readonly InboxMessage[]): string {

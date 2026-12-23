@@ -325,7 +325,7 @@ describe('the meaning router', () => {
     expect(JSON.parse(late.attrs)).toMatchObject({ meaning: 'overBudget', outcome: 'lexical:overBudget' })
   })
 
-  test("the owner's sign-in asks from a chat reach inbox/signIn through the prompt hook, with sessionsSignIn and browserView among its first tools", async () => {
+  test("the owner's sign-in asks from a chat reach inbox/signIn through the prompt hook, led by the tools of its own steps", async () => {
     const asks = ['sign into discord', 'log me into discord here', 'show me the browser so i can sign in', 'open the browser in the chat so i can log in', 'sign me in in hermes']
     const wrong: string[] = []
     for (const prompt of asks) {
@@ -333,17 +333,19 @@ describe('the meaning router', () => {
       const hooked = await hookAnswer({ hook_event_name: 'UserPromptSubmit', prompt }, served, undefined, noNames)
       if (hooked.outcome !== 'inbox/signIn') wrong.push(`${prompt}: ${hooked.outcome}`)
       if (!hooked.text.includes('getGuide({ useCase: "inbox/signIn" })')) wrong.push(`${prompt}: no getGuide`)
-      for (const tool of ['sessionsSignIn', 'browserView']) if (!(hooked.tools ?? []).slice(0, 3).includes(tool)) wrong.push(`${prompt}: ${tool} not in ${hooked.tools}`)
+      const led = (hooked.tools ?? []).slice(0, 3)
+      if (led.length < 3 || led.some((tool) => !playToolsOf(useCases, 'inbox/signIn').includes(tool))) wrong.push(`${prompt}: not led by the play's tools: ${hooked.tools}`)
+      if (!led.includes('showAround') && !led.includes('sessionsSignIn')) wrong.push(`${prompt}: nothing that signs in, in ${hooked.tools}`)
     }
     expect(wrong).toEqual([])
   })
 
   test('a clear play puts the tools its steps name first, and adds nothing without one', () => {
     const prompt = 'log me into discord here'
-    expect(playToolsOf(useCases, 'inbox/signIn')).toEqual(['sessionsCheck', 'sessionsSignIn', 'browserView'])
+    expect(playToolsOf(useCases, 'inbox/signIn')).toEqual(['sessionsCheck', 'showAround', 'sessionsSignIn', 'browserView'])
     expect(playToolsOf(useCases, null)).toEqual([])
     const led = routerSection(prompt, useCases, recorded(prompt), { play: 'inbox/signIn' }).tools
-    expect(led.slice(0, 3).sort()).toEqual(['browserView', 'sessionsCheck', 'sessionsSignIn'])
+    expect(led.slice(0, 3).sort()).toEqual(['sessionsCheck', 'sessionsSignIn', 'showAround'])
     expect(routerSection(prompt, useCases, recorded(prompt)).tools).not.toContain('sessionsSignIn')
   })
 

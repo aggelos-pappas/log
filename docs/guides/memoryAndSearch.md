@@ -58,7 +58,7 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 | `networkStatus` | Your network's rings per person, live | `log network status [--platform <p>] [--json]` |
 | `mediaDescriber` | Run the one media describer on this machine | `log media describer [--json]` |
 | `mediaDescribe` | Queue one local image or video for the describer and wait for its… | `log media describe <path> [--wait <seconds>] [--json]` |
-| `mediaStatus` | The media queue | `log media status [--json]` |
+| `mediaStatus` | The media and voice note queues | `log media status [--json]` |
 | `mediaView` | One media item | `log media view <id> [--json]` |
 | `search` | Find where someone talked about something | `log search "<query>" [--limit <n>] [--fusion <rrf\|bayes>] [--platform <p>] [--account <a>] [--with <handle>] [--after <YYYY-MM-DD>] [--kind <k>] [--server <s>] [--channel <c>] [--full] [--json]` |
 | `searchIndex` | Read every conversation through the platform's engine | `log search index [--platform <twitter\|discord>] [--account <a>] [--saved] [--rebuild]   (embeds only new or changed chunks, --rebuild all; --saved indexes what log.db holds, else reads every DM and group through the platform's engine first)` |
@@ -69,6 +69,7 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 | `memoryShow` | Show one memory article in full | `log memory show <key> [--json]   (one article in full, e.g. rule:73, skill:inspect, pageState:messengerPinCreate)` |
 | `transcribe` | Transcribe every voice note in the saved X and Discord conversations… | `log transcribe [--platform twitter\|discord] [--account <a>] [--list] [--noIndex] [--json]` |
 | `transcribeFile` | Transcribe one audio file with AssemblyAI, kept by its hash | `log transcribe file <path> [--json]   (one audio file, transcribed and kept by its hash)` |
+| `transcribeCatchUp` | Older voice notes still without words | `log transcribe catchUp [--approve] [--retryFailed] [--json]` |
 | `saidBy` | Someone's messages on every platform, found by name, newest first | `log saidBy [--name <name>] [--limit <n>] [--json]` |
 
 ## The work, step by step: memory

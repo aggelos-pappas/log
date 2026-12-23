@@ -1,17 +1,42 @@
 import { existsSync, watch } from 'node:fs'
+import { takeAsks } from '../../memory/cardAsks/index'
 import { readPending } from '../pending/index'
 import { deleteState, getState, putState } from '../../storage/state/index'
 import { harnessOff } from '../../agentHooks/harness/off/client'
 import { db } from '../store/index'
 import { inboxRoot } from '../watch/index'
-import { PUSH_BUSY_RETRY_MS, PUSH_FALLBACK_MS, PUSH_LABEL_WAIT_MS, PUSH_MARK_MS, PUSH_SETTLE_MS, type InboxMark, type InboxWait, type PendingReader, type PushBatch, type PushLabel, type PushQuiet, type QuietUntil } from './types'
+import { PUSH_ALERT_CHARS, PUSH_BUSY_RETRY_MS, PUSH_FALLBACK_MS, PUSH_LABEL_WAIT_MS, PUSH_LINE_CHARS, PUSH_MARK_MS, PUSH_SETTLE_MS, type InboxMark, type InboxWait, type PendingReader, type PushBatch, type PushLabel, type PushQuiet, type QuietUntil } from './types'
 
 export function batchOf(reader: string, host: string, read: PendingReader = readPending): PushBatch | null {
   const pending = read(reader)
-  const mentions = pending.mentions?.length ?? 0
+  const mentions = (pending.mentions?.length ?? 0) + (pending.asks?.length ?? 0)
   if (!pending.messages.length && !pending.alerts.length && !mentions) return null
   if (!pending.text) return null
   return { reader, host, count: pending.messages.length + mentions, context: pending.text }
+}
+
+function fittedLine(line: string): string[] {
+  const indent = `${/^ */.exec(line)![0]}  `
+  const rows: string[] = []
+  let rest = line
+  while (rest.length > PUSH_LINE_CHARS) {
+    const at = Math.max(rest.lastIndexOf(' ', PUSH_LINE_CHARS), rest.lastIndexOf(',', PUSH_LINE_CHARS - 1) + 1)
+    const cut = at > PUSH_LINE_CHARS / 2 ? at : /[\ud800-\udbff]/.test(rest[PUSH_LINE_CHARS - 1]!) ? PUSH_LINE_CHARS - 1 : PUSH_LINE_CHARS
+    rows.push(rest.slice(0, cut).trimEnd())
+    rest = `${indent}${rest.slice(cut).trimStart()}`
+  }
+  return [...rows, rest]
+}
+
+export function pushAlerts(batch: PushBatch): string[] {
+  if (batch.host !== 'claudeCode') return [JSON.stringify(batch)]
+  const alerts: string[] = []
+  for (const row of batch.context.split('\n').filter((line) => line.trim()).flatMap(fittedLine)) {
+    const last = alerts[alerts.length - 1]
+    if (last !== undefined && last.length + row.length + 1 <= PUSH_ALERT_CHARS) alerts[alerts.length - 1] = `${last}\n${row}`
+    else alerts.push(row)
+  }
+  return alerts
 }
 
 export const quietUntil: QuietUntil = (now) => {
@@ -34,7 +59,8 @@ export const inboxMark: InboxMark = () => {
   try {
     const events = db().prepare('SELECT COALESCE(MAX(seq), 0) AS n FROM events').get() as { n: number }
     const alerts = db().prepare('SELECT COALESCE(MAX(id), 0) AS n FROM alerts').get() as { n: number }
-    return `${events.n}:${alerts.n}`
+    const asks = db().prepare("SELECT COALESCE(MAX(updatedAt), 0) AS n FROM state WHERE scope = 'cardAsk'").get() as { n: number }
+    return `${events.n}:${alerts.n}:${asks.n}`
   } catch {
     return ''
   }
@@ -77,7 +103,7 @@ export const waitForInbox: InboxWait = inboxWaitOf()
 export async function pushLoop(
   reader: string,
   host: string,
-  emit: (batch: PushBatch) => void,
+  emit: (batch: PushBatch) => unknown,
   options: { root?: string; fallbackMs?: number; read?: PendingReader; wait?: InboxWait; mark?: InboxMark | null; rounds?: number; quiet?: QuietUntil; now?: () => number; label?: PushLabel; beat?: () => Promise<unknown> } = {},
 ): Promise<number> {
   const root = options.root ?? inboxRoot()
@@ -94,7 +120,12 @@ export async function pushLoop(
     }
     const until = quiet(now())
     if (until) {
-      await wait(root, Math.max(1000, Math.min(until - now(), options.fallbackMs ?? PUSH_FALLBACK_MS)))
+      const asked = options.read ? { asks: [], text: null } : takeAsks(reader)
+      if (asked.text) {
+        await emit({ reader, host, count: asked.asks.length, context: asked.text })
+        sent++
+      }
+      await wait(root, Math.max(1000, Math.min(until - now(), options.fallbackMs ?? PUSH_FALLBACK_MS)), mark ? mark() : undefined)
       continue
     }
     const since = mark ? mark() : undefined
@@ -108,7 +139,7 @@ export async function pushLoop(
       continue
     }
     if (batch) {
-      emit(batch)
+      await emit(batch)
       sent++
     }
     await wait(root, options.fallbackMs ?? PUSH_FALLBACK_MS, since)

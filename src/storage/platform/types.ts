@@ -151,7 +151,7 @@ export const MESSAGE_TYPES: readonly string[] = ['message', 'ownMessage']
 
 export const RING_MOVING_EVENTS: readonly string[] = ['identityLinked', 'identityUnlinked']
 
-export const DERIVED_EVENT_TYPES: readonly string[] = ['attachmentsSeen', 'messageEdited', 'conversationSeen', 'identityLearned', 'accountIdentified', 'profileSeen', 'personNamed', 'identityLinked', 'identityUnlinked', 'identityNotLinked', 'personFactRecorded', 'personDescribed', 'personHated', 'personUnhated']
+export const DERIVED_EVENT_TYPES: readonly string[] = ['attachmentsSeen', 'messageEdited', 'conversationSeen', 'identityLearned', 'accountIdentified', 'profileSeen', 'notificationSeen', 'personNamed', 'identityLinked', 'identityUnlinked', 'identityNotLinked', 'personFactRecorded', 'personDescribed', 'personHated', 'personUnhated']
 
 export const FACT_SLOTS = ['job', 'workplace', 'building', 'location', 'relationship', 'promisedByOwner', 'promisedByThem', 'owes', 'owedToOwner', 'deal', 'interest'] as const
 

@@ -86,7 +86,7 @@ export function userIdOfHandle(platform: string, account: string, handle: string
 
 export function sourceLine(source: ReadSource, platform: string, account: string, ms: number): string {
   if (source.from === 'db') return `${account}: answered from the .db in ${Math.round(ms)} ms (${source.reason === 'backfilled' ? 'this chat was backfilled once and its owner keeps it current' : 'the .db already holds enough of it'}), nothing read from ${platform}`
-  if (source.from === 'platform') return `${account}: read from ${platform} (${{ noLiveOwner: `no live ${platform} owner is keeping the .db current`, notBackfilled: 'this chat is read once to backfill the .db; after this it answers from the .db', serverChannel: 'a server channel, which the watcher only keeps mentions and replies from', askedFull: 'a full read was asked for', catchingUp: 'its owner is still catching up, so this one chat is read straight from the platform instead of waiting', mediaNotSaved: 'it holds an image or file the .db has no saved copy of' }[source.reason]})`
+  if (source.from === 'platform') return `${account}: read from ${platform} (${{ noLiveOwner: `no live ${platform} owner is keeping the .db current`, notBackfilled: 'this chat is read once to backfill the .db; after this it answers from the .db', serverChannel: 'a server channel, which the watcher only keeps mentions and replies from', askedFull: 'a full read was asked for', olderWindow: 'the .db can\'t show it holds every message around that point', catchingUp: 'its owner is still catching up, so this one chat is read straight from the platform instead of waiting', mediaNotSaved: 'it holds an image or file the .db has no saved copy of' }[source.reason]})`
   return source.refused
 }
 

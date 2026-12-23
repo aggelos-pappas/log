@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { LOG_MAP_URI, REPORT_URI } from "../../mcp/apps/index.ts";
+import { REPORT_URI } from "../../mcp/apps/index.ts";
+import { cardOfTool } from "../../mcp/apps/cards.ts";
 import { guideOperation, reportOperation, toolManifest, toolRunner, uiResources } from "./index.ts";
 import { LOADS_EVERY_TOOL_MS } from "../../../scripts/tests/timeouts.ts";
 
@@ -13,14 +14,14 @@ describe("the hosted relay serves the report widget", () => {
     expect(plainTools.find((tool) => tool.name === "report")?._meta).toBeUndefined();
     const ui = await toolManifest({ names: ["report"], ui: true });
     const report = (ui.result as { tools: { name: string; _meta?: { ui?: { resourceUri?: string } } }[] }).tools.find((tool) => tool.name === "report");
-    expect(report?._meta?.ui?.resourceUri?.startsWith(`${LOG_MAP_URI}/`)).toBe(true);
+    expect(report?._meta?.ui?.resourceUri).toBe(cardOfTool("report")!.uri);
   });
 
   test("the hosted manifest is the stateless registry's reads, every card on, and the app tools", async () => {
     const manifest = await toolManifest({ all: true, names: ["sessionsSignIn"] });
     const { tools, reads } = manifest.result as { tools: { name: string; annotations?: { readOnlyHint?: boolean }; _meta?: { ui?: { resourceUri?: string } } }[]; reads: string[] };
     const byName = new Map(tools.map((tool) => [tool.name, tool]));
-    expect(byName.get("report")?._meta?.ui?.resourceUri?.startsWith(`${LOG_MAP_URI}/`)).toBe(true);
+    expect(byName.get("report")?._meta?.ui?.resourceUri).toBe(cardOfTool("report")!.uri);
     expect(byName.get("browserView")?._meta?.ui?.resourceUri).toBe("ui://log/browserView");
     expect(byName.get("sessionsSignIn")?._meta?.ui?.resourceUri).toBe("ui://log/browserView");
     expect(byName.has("browserViewStream")).toBe(true);

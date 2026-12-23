@@ -1,0 +1,12 @@
+{
+  "replay": ["bun", "replay.ts"],
+  "files": [
+    "src/inbox/watch/client.ts",
+    "src/inbox/relay/client.ts",
+    "src/platformKit/watcher/client.ts",
+    "src/inbox/watch/watcherOwnerModel/WatcherOwner.tla",
+    "src/inbox/watch/watcherOwnerModel/crosscheck/replay.ts",
+    "src/inbox/watch/watcherOwnerModel/crosscheck/Replay.tla",
+    "src/inbox/watch/watcherOwnerModel/crosscheck/Replay.cfg"
+  ]
+}

@@ -33,6 +33,10 @@ SESSION_COOKIES = ("sessionid",)
 TRANSPORT = "curl"
 INBOX_SEARCH = 100
 PING_EVERY = 60
+DROPS_ALLOWED = 3
+STEADY_SECONDS = 60
+RECONNECT_SECONDS = (2, 10)
+CONNECT_REFUSED = "Realtime MQTT connect failed"
 SESSION: dict[str, Any] = {}
 HTTP = threading.Lock()
 LIVE_TARGET: contextvars.ContextVar[Any] = contextvars.ContextVar("LIVE_TARGET", default=None)
@@ -377,6 +381,9 @@ def media_ref_of(item: dict[str, Any]) -> dict[str, str] | None:
     if str(item.get("item_type") or "") == "animated_media":
         url = (((item.get("animated_media") or {}).get("images") or {}).get("fixed_height") or {}).get("url")
         return {"url": str(url), "name": f"{item_id}.gif", "type": "image/gif"} if url else None
+    if str(item.get("item_type") or "") == "voice_media":
+        url = (((item.get("voice_media") or {}).get("media") or {}).get("audio") or {}).get("audio_src")
+        return {"url": str(url), "name": f"voice_{item_id}.m4a", "type": "audio/mp4"} if url else None
     found = item.get("media") or (item.get("visual_media") or {}).get("media") or {}
     if not isinstance(found, dict):
         return None
@@ -423,7 +430,11 @@ def saved_media(client: Any, thread_id: str, ref: dict[str, str]) -> dict[str, A
     root = REALTIME.get("stateRoot")
     if not root:
         return {**plain, "error": "no state folder to keep the file in"}
-    path = media.media_dir({"stateRoot": root, "account": REALTIME.get("account") or "instagram"}, thread_id) / ref["name"]
+    spec = {"stateRoot": root, "account": REALTIME.get("account") or "instagram"}
+    if media.is_audio(plain):
+        with HTTP:
+            return saved_voice(client, spec, thread_id, ref)
+    path = media.media_dir(spec, thread_id) / ref["name"]
     if path.is_file() and path.stat().st_size:
         return {**plain, "path": str(path)}
     with HTTP:
@@ -446,6 +457,7 @@ def message_event(wrapper: dict[str, Any], me: str, names: dict[str, str], title
     kind = str(item.get("item_type") or "")
     attachments = [{"name": f"voice_{item_id}.m4a", "type": "audio/mp4"}] if kind == "voice_media" else []
     text = media.text_with_audio(item.get("text"), attachments) or ("" if kind == "text" else f"({kind})")
+    ref = media_ref_of(item)
     stamp = int(item.get("timestamp") or 0)
     thread_id = str(wrapper.get("thread_id") or "")
     return {
@@ -459,7 +471,8 @@ def message_event(wrapper: dict[str, Any], me: str, names: dict[str, str], title
         "kind": kind,
         "text": text,
         "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(stamp / 1_000_000)) if stamp else None,
-        **({"media": media_ref_of(item)} if media_ref_of(item) and user != me else {}),
+        **({"attachments": attachments} if attachments else {}),
+        **({"media": ref} if ref and (user != me or kind == "voice_media") else {}),
     }
 
 
@@ -473,6 +486,7 @@ class Realtime:
         self.seen: set[str] = set()
         self.alive = False
         self.error = ""
+        self.refusal: dict[str, Any] | None = None
         self.started = time.time()
         self.thread: threading.Thread | None = None
 
@@ -499,33 +513,65 @@ class Realtime:
             event["attachments"] = [{"name": ref["name"], "type": ref["type"], "error": str(e)[:200]}]
         self.emit(event)
 
-    def start(self) -> None:
+    def connect(self) -> None:
         self.client.realtime_on("message", self.dispatch)
         realtime = self.client.realtime_connect()
         realtime.direct_subscribe(amount=1)
+
+    def disconnect(self) -> None:
+        try:
+            self.client.realtime_disconnect()
+        except Exception:
+            pass
+
+    def start(self) -> None:
+        self.connect()
         self.alive = True
         self.thread = threading.Thread(target=self.run, name="instagramRealtime", daemon=True)
         self.thread.start()
 
-    def run(self) -> None:
+    def listen(self) -> None:
         pinged = time.monotonic()
+        while self.alive and not STOPPING.is_set():
+            try:
+                self.client.realtime_read_once()
+            except (socket.timeout, TimeoutError):
+                pass
+            if time.monotonic() - pinged >= PING_EVERY:
+                self.client.realtime_ping()
+                pinged = time.monotonic()
+
+    def reopen(self) -> None:
+        if REALTIME.get("stateRoot"):
+            kit.governor_for(REALTIME["stateRoot"], REALTIME.get("account") or "instagram", read=True).before_request(is_mutation=False, quiet=True)
+        with HTTP:
+            self.disconnect()
+            self.connect()
+
+    def run(self) -> None:
+        drops, opened, connected = 0, time.monotonic(), True
         try:
             while self.alive and not STOPPING.is_set():
                 try:
-                    self.client.realtime_read_once()
-                except (socket.timeout, TimeoutError):
-                    pass
-                if time.monotonic() - pinged >= PING_EVERY:
-                    self.client.realtime_ping()
-                    pinged = time.monotonic()
-        except (ConnectionError, OSError) as error:
-            self.error = str(error)[:200]
+                    if not connected:
+                        self.reopen()
+                        opened, connected = time.monotonic(), True
+                        self.emit({"type": "socket", "state": "open"})
+                    self.listen()
+                except Exception as error:
+                    self.error = str(error)[:200]
+                    self.refusal = refused(error)
+                    if self.refusal or not isinstance(error, OSError) or CONNECT_REFUSED in self.error:
+                        return
+                    drops = 1 if connected and time.monotonic() - opened >= STEADY_SECONDS else drops + 1
+                    if connected:
+                        self.emit({"type": "socket", "state": "reconnecting", "reason": self.error})
+                    connected = False
+                    if drops >= DROPS_ALLOWED or STOPPING.wait(RECONNECT_SECONDS[drops - 1]):
+                        return
         finally:
             self.alive = False
-            try:
-                self.client.realtime_disconnect()
-            except Exception:
-                pass
+            self.disconnect()
 
 
 def realtime_for(client: Any, me: str) -> tuple[Any, bool]:
@@ -569,8 +615,13 @@ def watch_sync(cookies: dict[str, str], seconds: int, target: Any = None) -> dic
             time.sleep(0.5)
     finally:
         realtime.listeners.pop(key, None)
-    if not realtime.alive:
-        return {"ok": False, "code": "realtimeDropped", "detail": f"Instagram closed the realtime connection: {realtime.error or 'no reason given'}", "loginState": "unknown", "counts": counts, "event": "dropped"}
+    if not realtime.alive and not STOPPING.is_set():
+        if realtime.refusal:
+            SESSION.pop("held", None)
+            return {**realtime.refusal, "counts": counts}
+        if CONNECT_REFUSED in realtime.error:
+            return {"ok": False, "code": "realtimeRefused", "detail": f"Instagram's realtime (edge-mqtt.facebook.com) didn't take this session: {realtime.error}", "loginState": "unknown", "counts": counts, "event": "dropped"}
+        return {"ok": False, "code": "realtimeDropped", "detail": f"Instagram closed the realtime connection: {realtime.error or 'no reason given'}", "loginState": "unknown", "counts": counts}
     return {**answer, "watchedSeconds": seconds, "counts": counts, "sharedConnection": shared}
 
 

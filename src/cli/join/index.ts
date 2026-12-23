@@ -8,7 +8,7 @@ import type { Group, GroupJoinOutput, GroupRef, GroupStepInput, GroupStepReply, 
 import { describePlan, groupAnswerMachine, patchApplication } from "../../facebook/group/answer/index.ts";
 import type { AnswerStepInput, GroupAnswerOutput } from "../../facebook/group/answer/index.ts";
 import { homeOf } from "../../platformKit/home/index.ts";
-import { checkRunnable, findAccount, listFacebookAccounts } from "../../platformKit/socialAccount/index.ts";
+import { checkFacebookRunnable, findAccount, listFacebookAccounts } from "../../platformKit/socialAccount/index.ts";
 import { createInspector, formatTraceLine } from "../../observability/trace/index.ts";
 import { shouldPrompt } from "../launch/helpers/index.ts";
 import type { LaunchTTY } from "../launch/helpers/index.ts";
@@ -255,7 +255,7 @@ export async function runJoin(context: CommandContext, argv: string[]): Promise<
       joinDeps.prompts.intro("log facebook join group — Facebook");
     }
     if (!accountRef) {
-      const accounts = (await listFacebookAccounts(context.accounts)).filter((account) => checkRunnable(account, "run").ok);
+      const accounts = (await listFacebookAccounts(context.accounts)).filter((account) => checkFacebookRunnable(account, "run").ok);
       if (accounts.length === 0) return { code: 1, stderr: "log facebook join: no FACEBOOK account may run: each needs a usable status, a proxy and a home country in the account store. See `log facebook accounts`." };
       accountRef = answered(
         await joinDeps.prompts.select({
@@ -273,7 +273,7 @@ export async function runJoin(context: CommandContext, argv: string[]): Promise<
     const ref = parseGroupRef(groupRef);
     if (!ref.ok) return refuse("join", "groupRefInvalid", ref.error);
     const account = await findAccount(context.accounts, accountRef);
-    const check = checkRunnable(account, "run");
+    const check = checkFacebookRunnable(account, "run");
     if (!check.ok) return refuse("join", check.code, check.detail);
 
     if (parsed.answer) return await answerGroup(context, account.id, account.accountName, ref.group.key, parsed.json, sets.pairs, parsed.agree);
