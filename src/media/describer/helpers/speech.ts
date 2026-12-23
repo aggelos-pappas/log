@@ -1,5 +1,4 @@
-import { hashOf } from '../../voiceNotes/client'
-import { readTranscript, writeTranscript } from '../../voiceNotes/helpers/store'
+import { readTranscript, transcribeBytes } from '../../voiceNotes/helpers/store'
 import type { AssemblyAiClient, Transcript } from '../../voiceNotes/types'
 import type { Speech, Transcriber } from '../types'
 
@@ -10,12 +9,8 @@ export function assemblyAiTranscriber(client: AssemblyAiClient): Transcriber {
   return {
     model,
     async transcribe(bytes, name) {
-      const hash = hashOf(bytes)
-      const kept = readTranscript(hash)
-      if (kept) return speechOf(kept, model)
-      const answer = await client.transcribe(bytes, name, hash)
+      const answer = await transcribeBytes(bytes, name, client)
       if (!answer.ok) throw new Error(`${answer.code}: ${answer.error}`)
-      writeTranscript(answer.transcript)
       return speechOf(answer.transcript, model)
     },
   }

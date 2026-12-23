@@ -87,3 +87,4 @@ export const QUEUE_FULL_DETAIL = 'the describer queue was full'
 export const QUEUE_LIMIT = 20
 export const MEMORY_CEILING_MB = 4096
 export const DESCRIBER_HEARTBEAT_MS = 5_000
+export const MODEL_RETRY_MS = 10 * 60_000

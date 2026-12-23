@@ -4,19 +4,23 @@ import { platformStateRoot, twitterStateRoot } from "../../directApi/engine/inde
 import { discordGate, findDiscordAccount } from "../../discord/account/session/index.ts";
 import { applyTranscripts, assemblyAiKey, AUDIO_LEFTOVER, createAssemblyAiClient, discordNoteOf, NO_KEY_NOTE, discordStoredNotes, transcribeFile, transcribeNotes, twitterVoiceNotes, voiceNoteText, whoSaid, withDiscordNotes } from "../../media/voiceNotes/index.ts";
 import type { AssemblyAiClient, DiscordFoundNote, NoteResult, VoiceNote } from "../../media/voiceNotes/index.ts";
+import { probeOf } from "../../media/describer/helpers/ffmpeg.ts";
+import { approveCatchUp, catchUpEstimate, dollarsFor, retryFailed } from "../../media/voiceQueue/index.ts";
 import { isAudio } from "../../platformKit/media/index.ts";
 import type { MessageAttachment } from "../../platformKit/media/index.ts";
 import { loadConversations, saveConversations, updateIndex } from "../../search/conversations/index.ts";
 import type { Conversation } from "../../search/conversations/index.ts";
 import { JSON_FLAG, parseArgs, parserSpecOf, refuse, refuseError, refuseInput } from "../runner/helpers/index.ts";
-import type { Command, CommandContext, CommandInput } from "../runner/types.ts";
+import type { Command, CommandContext, CommandInput, CommandResult } from "../runner/types.ts";
 import { searchDeps } from "../search/index.ts";
 import { openTwitterAccount } from "../twitter/helpers/account.ts";
 
 export const TRANSCRIBE_USAGE = [
   "Usage: log transcribe [--platform twitter|discord] [--account <a>] [--list] [--noIndex] [--json]",
+  "       log transcribe catchUp [--approve] [--retryFailed] [--json]",
   "       log transcribe file <path> [--json]   (one audio file, transcribed and kept by its hash)",
   "Transcribes every voice note in the saved conversations with AssemblyAI (upload, transcript, polled until done) and writes each into the conversation store as (voice note: \"<what was said>\") in place of its (audio: <name>) marker, so log search, voice and SubQ matrices see what was said. X voice notes come from the X Chat files the account's one session saved, and a missing one is fetched through that session (the conversation read again, its audio events reopened). Discord voice notes are found with Discord's own sound search, one chat at a time through log's Discord engine, and each file is fetched from its fresh attachment url there; any refusal stops it (rule 94). Each transcript is kept once by its file's hash in ~/.logCli/transcripts, so nothing is sent to AssemblyAI twice. The search index is then updated with what changed (--noIndex skips it).",
+  "New voice notes need nothing: media describer transcribes them as they arrive. catchUp shows how many older ones wait and what they would cost; only --approve starts them.",
   "--list only lists the voice notes the store holds and which have their file, calling nothing. The key is ASSEMBLYAI_API_KEY or ASSEMBLY_AI_KEY (the environment, .env.local, ~/.logCli/.env or a file in LOG_ENV_FILES), never printed; without it the command refuses with assemblyAiKeyMissing.",
 ].join("\n");
 
@@ -42,8 +46,41 @@ export const TRANSCRIBE_INPUT: CommandInput = {
       positionals: [{ name: "path", kind: "string", required: true, description: "The audio file" }],
       flags: [JSON_FLAG],
     },
+    {
+      words: ["catchUp"],
+      summary: "Older voice notes still without words: how many, what they would cost, and approve to transcribe them",
+      positionals: [],
+      flags: [
+        { name: "approve", kind: "boolean", description: "The owner approved the cost: transcribe the older ones too" },
+        { name: "retryFailed", kind: "boolean", description: "Try the failed ones again" },
+        JSON_FLAG,
+      ],
+    },
   ],
 };
+
+function catchUp(flags: Record<string, unknown>): CommandResult {
+  const rows = catchUpEstimate((path) => {
+    const ms = probeOf(path).durationMs;
+    return ms === null ? null : ms / 1000;
+  });
+  const total = rows.reduce((sum, row) => ({ notes: sum.notes + row.notes, seconds: sum.seconds + row.seconds, unknown: sum.unknown + row.unknownLength }), { notes: 0, seconds: 0, unknown: 0 });
+  const retried = flags["retryFailed"] === true ? retryFailed() : 0;
+  const approved = flags["approve"] === true;
+  if (approved) approveCatchUp();
+  const answer = { rows, notes: total.notes, minutes: Math.round(total.seconds / 60), dollars: Number(dollarsFor(total.seconds).toFixed(2)), unknownLength: total.unknown, approved, retried };
+  if (flags["json"] === true) return { code: 0, stdout: JSON.stringify(answer, null, 2) };
+  const cost = `${answer.notes} older voice note(s) have their file and no words: about ${answer.minutes} min, about $${answer.dollars.toFixed(2)} at AssemblyAI's list price${answer.unknownLength ? ` (${answer.unknownLength} of unknown length not counted)` : ""}`;
+  return {
+    code: 0,
+    stdout: [
+      `log transcribe catchUp: ${cost}`,
+      ...rows.map((row) => `  ${row.platform}: ${row.notes}, about ${Math.round(row.seconds / 60)} min`),
+      ...(flags["retryFailed"] === true ? [`${retried} failed voice note(s) back in the queue`] : []),
+      approved ? "approved: the background queue transcribes them now; media status shows how far it is" : "nothing was started: --approve lets the background queue transcribe them",
+    ].join("\n"),
+  };
+}
 
 export const transcribeDeps: { client: () => AssemblyAiClient } = {
   client: () => createAssemblyAiClient({ key: assemblyAiKey() }),
@@ -149,14 +186,15 @@ export const transcribeCommand: Command = {
   effect: "read",
   input: TRANSCRIBE_INPUT,
   summary: "Transcribe every voice note in the saved X and Discord conversations with AssemblyAI, written into the conversation store for search, voice and SubQ",
-  args: "[file <path>] [--platform twitter|discord] [--account <a>] [--list] [--noIndex] [--json]",
+  args: "[file <path> | catchUp [--approve] [--retryFailed]] [--platform twitter|discord] [--account <a>] [--list] [--noIndex] [--json]",
   async run(context, argv) {
-    const sub = argv[0] === "file" ? "file" : "all";
-    const form = TRANSCRIBE_INPUT.forms[sub === "file" ? 1 : 0];
-    const parsed = parseArgs(sub === "file" ? argv.slice(1) : argv, parserSpecOf({ forms: [{ ...form, words: [] }] }));
+    const sub = argv[0] === "file" || argv[0] === "catchUp" ? argv[0] : "all";
+    const form = TRANSCRIBE_INPUT.forms[sub === "file" ? 1 : sub === "catchUp" ? 2 : 0];
+    const parsed = parseArgs(sub === "all" ? argv : argv.slice(1), parserSpecOf({ forms: [{ ...form, words: [] }] }));
     if (!parsed.ok) return refuseInput("transcribe", parsed.error, TRANSCRIBE_USAGE);
     const json = parsed.flags["json"] === true;
     try {
+      if (sub === "catchUp") return parsed.positionals.length ? { code: 1, error: "inputInvalid", stderr: `log transcribe catchUp: takes no words, only flags\n${TRANSCRIBE_USAGE}` } : catchUp(parsed.flags);
       if (sub === "file") {
         const path = parsed.positionals.join(" ").trim();
         if (!path || !existsSync(path)) return { code: 1, stderr: `log transcribe file: there is no file at ${path || "(none given)"}` };

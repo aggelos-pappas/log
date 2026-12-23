@@ -1,10 +1,10 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { BM25, tokenize } from 'bm25s'
 import { VectorDB } from 'verso-db'
 import type { Collection } from 'verso-db'
 import { buildPhraseIndex, writePhraseIndex } from '../../voice/phrases/index'
-import { profilesOf, readProfiles, voiceDir } from '../../voice/pairs/index'
+import { profilesOf, readProfiles, voiceDir, writeJsonAtomic } from '../../voice/pairs/index'
 import type { VoicePair, VoiceProfile } from '../../voice/pairs/types'
 import type { Conversation, Embedder } from '../../search/conversations/types'
 import { pairsOf } from '../../voice/pairs/index'
@@ -120,11 +120,11 @@ export class VoiceStage {
     await this.close()
     const profiles: Record<string, VoiceProfile> = profilesOf(pairs)
     mkdirSync(this.dir, { recursive: true })
-    writeFileSync(join(this.dir, 'pairs.json'), JSON.stringify(pairs))
-    writeFileSync(join(this.dir, 'profiles.json'), JSON.stringify(profiles))
+    writeJsonAtomic(join(this.dir, 'pairs.json'), pairs)
+    writeJsonAtomic(join(this.dir, 'profiles.json'), profiles)
     writePhraseIndex(buildPhraseIndex(pairs.filter((p) => p.reply.trim()).map((p) => p.reply)), this.dir)
     const newest = pairs.reduce((latest, p) => (String(p.at ?? '') > latest ? String(p.at ?? '') : latest), '')
-    writeFileSync(join(this.dir, 'model.json'), JSON.stringify({ model: this.embedder.model, dimensions: this.embedder.dimensions, builtAt: newest || new Date().toISOString() }))
+    writeJsonAtomic(join(this.dir, 'model.json'), { model: this.embedder.model, dimensions: this.embedder.dimensions, builtAt: newest || new Date().toISOString() })
     const keyword = new BM25()
     keyword.index(tokenize(pairs.map(situationOf)))
     await keyword.save(join(this.dir, 'bm25'))

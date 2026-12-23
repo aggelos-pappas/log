@@ -1,16 +1,18 @@
 import { describe, expect, test, beforeAll, afterAll } from 'bun:test'
 import type { Database } from 'bun:sqlite'
-import { mkdtempSync, rmSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { openDatabase } from '../storage/schema/index'
 import { hashEmbedder } from '../search/conversations/helpers/embed'
 import type { Screener } from '../people/facts/types'
 import { indexStream } from './helpers/stream'
-import { cursorOf, headOf, saveCursor, sliceOf } from './helpers/queue'
+import { chatsToRefresh, refreshInIndex } from './helpers/refresh'
+import { cursorOf, deferredOf, headOf, saveCursor, sliceOf } from './helpers/queue'
 import { runIndexPass } from './client'
 import { chatOffsetOf } from './helpers/facts'
 import { tickLine } from './helpers/tick'
+import { voiceMissedOf } from './helpers/voiceGuard'
 import { keepCorrection, examplesOf, correctionsOf } from './helpers/corrections'
 import { datasetOf, latestRevision, revisionsOf, recordRevision } from './helpers/train'
 import { EMPTY_TICK, PASS_SETTING } from './types'
@@ -140,6 +142,29 @@ describe('one pass per conversation', () => {
     void dirs
   })
 
+  test('words saved into an old message reach search without the facts stage', async () => {
+    const { on } = world('refresh')
+    const dm = chat(on, 'discord', 'builder', '111', 'dm')
+    const key = say(on, dm, 'discord', '9000000002', false, '(audio: n.ogg)', 5)
+    const embedder = hashEmbedder()
+    let screened = 0
+    const counting = { ...screener, screen: (async (...input: Parameters<Screener['screen']>) => (screened++, screener.screen(...input))) as Screener['screen'] }
+    const stream = indexStream(on, { env: {}, embedder: () => embedder, screener: () => counting, decider: () => ({ ok: false, code: 'factDeciderUnavailable', problem: 'no key' }), signedIn: session })!
+    await stream.tick()
+    const before = screened
+    on.prepare('UPDATE messages SET text = ? WHERE messageKey = ?').run('the gearbox arrives thursday', key)
+    refreshInIndex(on, dm, NOW)
+    expect(chatsToRefresh(on, new Set())).toEqual([])
+    const tick = await stream.tick()
+    expect(tick!.embedded).toBeGreaterThan(0)
+    expect(screened).toBe(before)
+    expect(chatsToRefresh(on, session())).toEqual([])
+    const held = on.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND sql LIKE '%chunk%'").all() as { name: string }[]
+    expect(held.some((table) => JSON.stringify(on.prepare(`SELECT * FROM "${table.name}"`).all()).includes('gearbox'))).toBe(true)
+    stream.stop()
+    on.close()
+  })
+
   test('an account with no signed-in session is left alone, and the cursor still passes it while the chat waits', async () => {
     const { on } = world('session')
     const dm = chat(on, 'discord', 'builder', '111', 'dm')
@@ -199,6 +224,69 @@ describe('the stream in the owner', () => {
     expect(stream!.last()!.chats).toBe(1)
     stream!.stop()
     on.close()
+  })
+})
+
+describe('a signed-out account', () => {
+  test('its messages are kept for later and indexed once it signs in again', async () => {
+    const { on } = world('signedOut')
+    const dm = chat(on, 'discord', 'builder', '222', 'dm')
+    say(on, dm, 'discord', '9000000002', false, 'are you around later', 6)
+    saveCursor(on, 0, NOW)
+    let signed = new Set<string>()
+    const stream = indexStream(on, { env: { LOG_FACTS_SCREEN: 'off' }, signedIn: () => signed, embedder: () => hashEmbedder(), clock: () => NOW, sliceMs: 60_000 })!
+    expect((await stream.tick())!.embedded).toBe(0)
+    expect(cursorOf(on)).toBe(headOf(on))
+    expect(Object.keys(deferredOf(on))).toEqual([dm])
+    expect((await stream.tick())!.embedded).toBe(0)
+    signed = session()
+    expect((await stream.tick())!.embedded).toBeGreaterThan(0)
+    expect(deferredOf(on)).toEqual({})
+    stream.stop()
+    on.close()
+  })
+})
+
+describe('a torn voice index', () => {
+  test('search and the cursor go on without it, and the chats it missed are read once it opens again', async () => {
+    const { on } = world('torn')
+    const before = process.env.LOG_SEARCH_DIR
+    const searchDir = mkdtempSync(join(root, 'tornSearch-'))
+    process.env.LOG_SEARCH_DIR = searchDir
+    const voice = join(searchDir, 'voice')
+    mkdirSync(join(voice, 'vectors'), { recursive: true })
+    writeFileSync(join(voice, 'pairs.json'), '[]')
+    writeFileSync(join(voice, 'profiles.json'), '{}')
+    writeFileSync(join(voice, 'vectors', 'manifest.json'), Buffer.alloc(261))
+    try {
+      const dm = chat(on, 'discord', 'builder', '111', 'dm')
+      say(on, dm, 'discord', '9000000002', false, 'what are you building', 6)
+      say(on, dm, 'discord', '9000000001', true, 'a search tool for messages', 5)
+      saveCursor(on, 0, NOW)
+      let clock = NOW
+      const said: string[] = []
+      const stream = indexStream(on, { env: { LOG_FACTS_SCREEN: 'off' }, log: (line) => said.push(line), signedIn: session, embedder: () => hashEmbedder(), clock: () => clock, sliceMs: 60_000 })!
+      const tick = await stream.tick()
+      expect(said.filter((line) => line.includes('the pass stopped'))).toEqual([])
+      expect(tick!.embedded).toBeGreaterThan(0)
+      expect(tick!.voiceProblem).toContain('malformed')
+      expect(tickLine(tick)).toContain('voice index stopped')
+      expect(cursorOf(on)).toBe(headOf(on))
+      expect(voiceMissedOf(on)).toEqual([dm])
+      rmSync(voice, { recursive: true, force: true })
+      expect((await stream.tick())!.voiced).toBe(0)
+      expect(voiceMissedOf(on)).toEqual([dm])
+      clock += 11 * 60_000
+      const healed = await stream.tick()
+      expect(healed!.voiced).toBeGreaterThan(0)
+      expect(healed!.voiceProblem).toBeUndefined()
+      expect(voiceMissedOf(on)).toEqual([])
+      stream.stop()
+    } finally {
+      if (before === undefined) delete process.env.LOG_SEARCH_DIR
+      else process.env.LOG_SEARCH_DIR = before
+      on.close()
+    }
   })
 })
 

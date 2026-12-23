@@ -13,12 +13,14 @@ import { gliner2Screener } from '../../people/facts/helpers/screen'
 import type { FactDecider, Screener } from '../../people/facts/types'
 import { SCREEN_MODEL_KEY, SCREEN_SETTING } from '../../people/facts/types'
 import { PASS_IDLE_MS, PASS_RETRY_MS, PASS_SETTING, PASS_SLICE_MS } from '../types'
-import type { PassOptions, PassStage, PassTick } from '../types'
-import { backlogOf, cursorOf, headOf, saveCursor, sliceOf } from './queue'
+import type { PassChat, PassOptions, PassStage, PassTick } from '../types'
+import { backlogOf, cursorOf, deferChat, deferredChats, deferredOf, headOf, saveCursor, saveDeferred, settleDeferred, sliceOf } from './queue'
 import { screenChat, markChatOffset } from './facts'
+import { chatsToRefresh, refreshDone } from './refresh'
 import { correctionBook } from './corrections'
 import { SearchStage, searchPathOf } from './search'
 import { VoiceStage } from './voice'
+import { VoiceGuard } from './voiceGuard'
 import { signedInAccounts } from './accounts'
 import { percentile } from '../../people/facts/helpers/extract'
 
@@ -53,7 +55,7 @@ export function indexStream(handle: Database, options: IndexStreamOptions = {}):
   let embedder: Embedder | null = null
   let screener: Screener | null = null
   let search: SearchStage | null = null
-  let voice: VoiceStage | null = null
+  const voice = new VoiceGuard(handle, { make: () => new VoiceStage(embedder ??= makeEmbedder()), read: (chatId) => chatConversations(handle, chatId), log, clock, strict: options.only === 'voice' })
   let busy = false
   let retryAt = 0
   let lastWork = clock()
@@ -64,7 +66,7 @@ export function indexStream(handle: Database, options: IndexStreamOptions = {}):
     embedder?.stop?.()
     embedder = null
     search = null
-    voice = null
+    void voice.close().catch(() => undefined)
   }
   const stageOn = (stage: PassStage): boolean => !options.only || options.only === stage
   return {
@@ -79,28 +81,53 @@ export function indexStream(handle: Database, options: IndexStreamOptions = {}):
         const head = headOf(handle)
         const { chats, throughSeq } = sliceOf(handle, cursor, { chatIds: options.chatIds, platform: options.platform, account: options.account, since: options.since })
         const tick: PassTick = { chats: 0, queued: 0, embedded: 0, voiced: 0, screened: 0, decided: 0, p50: 0, p95: 0, throughSeq: cursor, head, backlog: backlogOf(handle, cursor), at: new Date(started).toISOString(), ms: 0, overran: 0 }
-        if (!chats.length) {
+        const session = signedIn()
+        const deferred = deferredOf(handle)
+        const narrowed = Boolean(options.chatIds?.length || options.platform || options.account || options.since)
+        const back = narrowed ? [] : deferredChats(handle, deferred, session)
+        const refresh = narrowed ? [] : chatsToRefresh(handle, session)
+        if (!chats.length && !back.length && !refresh.length) {
+          if (stageOn('voice')) tick.voiced = await voice.retryMissed()
+          if (tick.voiced) lastWork = clock()
+          if (voice.problem()) tick.voiceProblem = voice.problem()
           if (clock() - lastWork > PASS_IDLE_MS) stop()
           tick.ms = clock() - started
           tick.throughSeq = head > cursor ? cursor : throughSeq
           last = tick
           return tick
         }
-        const session = signedIn()
         const book = correctionBook(handle)
         const ms: number[] = []
+        for (const chat of refresh) {
+          const conversations = conversationsOf(handle, chat)
+          if (!conversations.length) continue
+          if (stageOn('search')) {
+            search ??= new SearchStage(embedder ??= makeEmbedder(), searchPathOf(handle))
+            tick.embedded += (await search.add(conversations)).embedded
+          }
+          if (stageOn('voice')) tick.voiced += await voice.add(chat.chatId, conversations)
+        }
         const offsets: { chatId: string; throughSeq: number }[] = []
         let advanced = cursor
         let waiting = ''
-        for (const chat of chats) {
+        let deferredChanged = false
+        const passed = (chat: PassChat, late: boolean): void => {
+          if (late) {
+            settleDeferred(deferred, chat)
+            deferredChanged = true
+          } else advanced = chat.throughSeq
+        }
+        for (const { chat, late } of [...back.map((chat) => ({ chat, late: true })), ...chats.map((chat) => ({ chat, late: false }))]) {
           if (!session.has(`${chat.platform}:${chat.account}`.toLowerCase())) {
             waiting = `${chat.platform} ${chat.account} has no signed-in session`
+            deferChat(deferred, chat)
+            deferredChanged = true
             advanced = chat.throughSeq
             continue
           }
           const conversations = conversationsOf(handle, chat)
           if (!conversations.length) {
-            advanced = chat.throughSeq
+            passed(chat, late)
             continue
           }
           const chatStart = clock()
@@ -110,8 +137,7 @@ export function indexStream(handle: Database, options: IndexStreamOptions = {}):
             stages.embedded = (await search.add(conversations)).embedded
           }
           if (stageOn('voice')) {
-            voice ??= new VoiceStage(embedder ??= makeEmbedder())
-            stages.voiced = (await voice.add(conversations)).embedded
+            stages.voiced = await voice.add(chat.chatId, conversations)
           }
           if (stageOn('facts') && screenable) {
             screener ??= makeScreener()
@@ -129,7 +155,7 @@ export function indexStream(handle: Database, options: IndexStreamOptions = {}):
           tick.screened += stages.screened
           tick.decided += stages.decided
           offsets.push({ chatId: chat.chatId, throughSeq: chat.throughSeq })
-          advanced = chat.throughSeq
+          passed(chat, late)
           if (clock() - started >= sliceMs) {
             tick.overran = 1
             break
@@ -137,11 +163,14 @@ export function indexStream(handle: Database, options: IndexStreamOptions = {}):
         }
         book.flush(new Date(clock()))
         if (search) await search.flush()
-        if (voice) await voice.flush()
-        if (advanced > cursor || offsets.length) {
+        await voice.flush()
+        if (stageOn('search')) refreshDone(handle, refresh)
+        if (voice.problem()) tick.voiceProblem = voice.problem()
+        if (advanced > cursor || offsets.length || deferredChanged) {
           handle.exec('BEGIN IMMEDIATE')
           try {
             saveCursor(handle, advanced, clock())
+            if (deferredChanged) saveDeferred(handle, deferred, clock())
             for (const offset of offsets) markChatOffset(handle, offset.chatId, offset.throughSeq, clock())
             handle.exec('COMMIT')
           } catch (error) {
@@ -168,6 +197,11 @@ export function indexStream(handle: Database, options: IndexStreamOptions = {}):
       }
     },
   }
+}
+
+export function chatConversations(handle: Database, chatId: string): StoredConversation[] {
+  const chat = handle.prepare('SELECT chatId, platform, account, conversationId FROM chats WHERE chatId = ?').get(chatId) as { chatId: string; platform: string; account: string; conversationId: string } | null
+  return chat ? conversationsOf(handle, chat) : []
 }
 
 export function conversationsOf(handle: Database, chat: { chatId: string; platform: string; account: string; conversationId: string }): StoredConversation[] {

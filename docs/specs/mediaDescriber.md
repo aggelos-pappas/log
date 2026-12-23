@@ -10,7 +10,7 @@ Every image, meme, gif and video sent or received becomes text any model can rea
 
 ### REQ-MEDIA-01: One describer per machine, the model loaded once
 
-`log media describer` takes the describer's lock as an owner does (a second is refused), loads `onnx-community/LFM2.5-VL-450M-ONNX` at q4 once on transformers.js, and keeps it loaded while it takes the queue one item at a time. The inbox hook starts it on every event when none is running, with a PATH that leaves out msys and mingw folders so their DLLs never shadow the image library's.
+`log media describer` takes the describer's lock as an owner does (a second is refused), loads `onnx-community/LFM2.5-VL-450M-ONNX` at q4 once on transformers.js, and keeps it loaded while it takes the queue one item at a time. The same process also runs the voice note queue ([voiceNotes.md](voiceNotes.md), REQ-TRANSCRIBE-14). It stops when log's own media code changes, and the keeper starts it again on the new code. The voice queue starts first, and goes on when the vision model doesn't load; the model is then tried again every 10 minutes and `describerModel` is alerted. The inbox hook starts it on every event when none is running, with a PATH that leaves out msys and mingw folders so their DLLs never shadow the image library's.
 
 Checked by: code and SubQ
 
@@ -65,7 +65,7 @@ Checked by: code and SubQ
 
 ### REQ-MEDIA-04: Every attachment a watch receives is queued, bounded
 
-The Discord, Slack and Instagram watches queue every attachment of a message they hand to the inbox, by its event id. Audio and plain files are never sent to the vision model (audio goes to AssemblyAI). An item without a local file, or past the 20 already waiting, is marked not described yet with why, and a full queue alerts `mediaQueueFull`. The overflow is described once there is room (REQ-MEDIA-11).
+The Discord, Slack and Instagram watches queue every attachment of a message they hand to the inbox, by its event id. Audio and plain files are never sent to the vision model (audio is the voice note queue's). An item without a local file, or past the 20 already waiting, is marked not described yet with why, and a full queue alerts `mediaQueueFull`. The overflow is described once there is room (REQ-MEDIA-11).
 
 Checked by: code and SubQ
 

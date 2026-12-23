@@ -5,7 +5,7 @@ A conversation can land in log.db and sit there for days before anything reads i
 One job does all three, once, per conversation, in order:
 
 1. **Index it for search.** Only the new or changed chunks of that conversation are embedded (MiniLM, 24 MB, local) and put in the verso HNSW collection; the chunk list and the BM25 file are written once per tick.
-2. **Rebuild the owner's voice for that chat and that person.** His replies are paired with what came before them from the *same read of the conversation* the search stage embedded, so there is no second read. Pairs for that chat are replaced, the rest kept, and only new or changed replies are embedded.
+2. **Rebuild the owner's voice for that chat and that person.** His replies are paired with what came before them from the *same read of the conversation* the search stage embedded, so there is no second read. Pairs for that chat are replaced, the rest kept, and only new or changed replies are embedded. A voice index that can't be read stops only this stage: search, facts and the cursor go on, the tick line names the problem, and the chats it missed are kept and read again once the index opens (tried every 10 minutes; a broken file needs `log voice index`). An index that hangs instead of failing is given up on after 10 minutes, and the pass waits that long.
 3. **Pull durable facts from it.** GLiNER 2.5 screens the lines on CPU, and the SubQ decider turns marks into facts with their source message. It is the only step that calls out, and it stays off when `SUBQ_API_KEY` is missing, exactly as before.
 
 Every platform and every room kind is read: DMs, group chats, server channels and forum posts, not DMs only.
@@ -15,7 +15,8 @@ Every platform and every room kind is read: DMs, group chats, server channels an
 `indexStream` sits in the graph owner's tick ([relateGraph.md](relateGraph.md)), beside the fact stream, reading the conversations after its own saved cursor in the same `throughSeq` shape. It aims at a 200 ms slice: conversations are finished and the rest waits for the next tick, so a slow model never holds the stream, and the slice cuts on a conversation boundary so nothing is half-read. Cursors and the per-chat fact offsets are written in one transaction after the indexes are flushed, so a crash re-runs a slice instead of losing it. Re-running is idempotent: chunks are upserted by id, marks are inserted once per message, and a repeated fact is caught by the overlap check.
 
 - On by default. `LOG_INDEX_STREAM=off` stops it.
-- Only accounts with a signed-in session, as the platform itself answered. An account signed out is left alone and its lines are picked up once it signs in.
+- Only accounts with a signed-in session, as the platform itself answered. An account signed out is left alone: the pass goes on with the others, remembers which of its messages it skipped and indexes them once it signs in.
+- A chat whose old message changed (a voice note that got its words) is read again for search and voice only (`refreshInIndex`), never for facts.
 - `log relate owner status` prints a cost line per tick: conversations queued, embedded, voiced, screened, decided, and p50/p95 of a conversation.
 
 ## By hand
