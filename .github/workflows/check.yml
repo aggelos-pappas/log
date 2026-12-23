@@ -44,3 +44,10 @@ jobs:
 
       - name: Check the MCP Apps end to end (stdio client, outputSchema, headless Chrome, Hermes Desktop's plugin, light and dark)
         run: bun run check:mcpApps
+
+      - name: Check the MCP Apps through the hosted service (the real service, bridge and a linked machine)
+        run: |
+          uv venv --python 3.12 .venv/service
+          uv pip install --python .venv/service -r python/controlService/requirements.txt
+          export LOG_SERVICE_PYTHON="$(cygpath -w "$PWD/.venv/service/Scripts/python.exe")"
+          bun run check:mcpAppsHosted

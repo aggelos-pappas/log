@@ -92,6 +92,8 @@ ChatGPT and claude.ai reach a server from their own cloud, so they can't start `
 
 **Cards draw in both, whether or not the host says it can.** claude.ai draws views without declaring the MCP Apps extension, so the hosted server lists every card and `ui://` resource to every client. A `report` always carries its view in `_meta["log/view"]`; a host that declared MCP Apps gets a one-line summary as text, any other gets the markdown table too.
 
+**A card is the same card through the hosted server.** The runtime sends a card tool's whole answer (its text, `structuredContent` and `_meta`) in `mcpAnswer`, and the server passes it on. An older server that doesn't know the field shows the card's text. That covers `showCards`, `showAround`, `logMap`, `logOverview`, `showBlocks`, `showView` and `suggestReplies`. The page then reads and signs in with `showAroundRead`, `browserViewFrame`, `browserViewInput` and `browserViewDone`. Those run on the team's machine. They aren't written to its journal, saved as result files or kept by the server. When one fails, the page gets the reason, not just the code, so it can tell a slow machine from one that is away. `bun run check:mcpAppsHosted` starts the real service, links a machine to it and draws every card through `/mcp`. It needs `LOG_SERVICE_PYTHON`, a Python with `python/controlService/requirements.txt` installed.
+
 ### Add it to claude.ai
 
 1. Go to **Customize > Connectors** (on Team or Enterprise, an Owner does this in **Organization settings > Connectors**, then each member clicks **Connect**).

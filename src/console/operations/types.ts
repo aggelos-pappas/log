@@ -49,7 +49,7 @@ export const REDACTED = "<redacted>";
 
 export const PRIVATE_RESULT_TOOLS: readonly string[] = ["report", "reportData"];
 
-export const UNJOURNALED_TOOLS: readonly string[] = ["browserViewStream", "browserViewFrame", "browserViewInput", "browserViewDone", "browserFrame", "browserState"];
+export const UNJOURNALED_TOOLS: readonly string[] = ["browserViewStream", "browserViewFrame", "browserViewInput", "browserViewDone", "browserFrame", "browserState", "showAroundRead"];
 
 export const CONSOLE_SAFE_ERRORS = [
   "consoleInputInvalid",

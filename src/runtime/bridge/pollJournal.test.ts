@@ -56,6 +56,9 @@ describe("the live view's polling does not write a journal row per frame", () =>
     expect(ran).toHaveLength(20);
     expect(socket.sent.filter((envelope) => envelope.kind === "result")).toHaveLength(20);
     expect(rows()).toBe(0);
+    socket.deliver(dispatch("showAroundRead", "cardRead1", { path: "/start" }));
+    await settle();
+    expect(rows()).toBe(0);
     socket.deliver(dispatch("sessionsSignIn", "signIn1", { account: "fakeGuild" }));
     await settle();
     expect(rows()).toBe(1);

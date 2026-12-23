@@ -63,7 +63,8 @@ export function hostedRead(tool: ManifestTool): boolean {
 
 export async function hostedManifest(names: Set<string>): Promise<ResultPayload> {
   const [{ statelessTools }, { appTools, REPORT_TOOL }] = await Promise.all([import("../../mcp/server/index.ts"), import("../../mcp/apps/index.ts")]);
-  const app = new Set<string>(appTools().map((tool) => tool.name));
+  const { AROUND_READ_TOOL } = await import("../../mcp/apps/mapCards/types.ts");
+  const app = new Set<string>([...appTools().map((tool) => tool.name), AROUND_READ_TOOL]);
   const tools = (statelessTools() as unknown as ManifestTool[])
     .filter((tool) => app.has(tool.name) || names.has(tool.name) || hostedRead(tool))
     .map(({ outputSchema, ...tool }) => (tool.name === REPORT_TOOL && outputSchema ? { ...tool, outputSchema } : tool));
@@ -104,17 +105,42 @@ export async function guideOperation(args: Record<string, unknown>, scope?: Play
   return { state: "succeeded", result: { text: answer.text, ...(answer.play === undefined ? {} : { play: playMeta(answer.play) }) } };
 }
 
-export async function reportOperation(args: Record<string, unknown>): Promise<ResultPayload> {
-  const { REPORT_VIEW_META_KEY, runReport } = await import("../../mcp/apps/index.ts");
-  const { ui, markdown, ...spec } = args;
-  const answer = await runReport(spec, ui === true);
-  const textOf = (result: typeof answer) => result.content.map((part) => (part.type === "text" ? part.text : "")).join("\n");
+type ToolAnswer = { isError?: boolean; content?: unknown; structuredContent?: unknown; _meta?: unknown };
+
+const textOf = ({ content }: ToolAnswer): string => (Array.isArray(content) ? content : []).map((part: { type?: string; text?: string }) => (part.type === "text" ? (part.text ?? "") : "")).filter(Boolean).join("\n");
+
+export const MCP_ANSWER_FIELD = "mcpAnswer";
+
+export function drawnPayload(answer: ToolAnswer): ResultPayload {
+  const summary = (answer.structuredContent ?? {}) as Record<string, unknown>;
   const text = textOf(answer);
-  if (answer.isError) return { state: "failed", error: { code: text.split(":")[0] || "reportFieldInvalid", message: text.slice(0, 2000) } };
+  if (answer.isError) return { state: "failed", result: summary, error: { code: typeof summary.error === "string" ? summary.error : (/^([a-zA-Z]{1,60}):/.exec(text)?.[1] ?? "toolFailed"), message: text.slice(0, 2000) } };
+  return { state: "succeeded", result: { stdout: text, [MCP_ANSWER_FIELD]: { content: answer.content ?? [], structuredContent: summary, ...(answer._meta ? { _meta: answer._meta } : {}) } } };
+}
+
+function settledPayload(answer: ToolAnswer, content: Record<string, unknown>, result: Record<string, unknown>): ResultPayload {
+  if (!answer.isError) return { state: "succeeded", result };
+  const code = [content.code, content.error].find((c): c is string => typeof c === "string" && /^[a-zA-Z]{1,60}$/.test(c)) ?? "toolFailed";
+  return { state: "failed", result, error: { code, message: String(content.stderr || content.message || textOf(answer) || "the tool failed").slice(0, 2000) } };
+}
+
+export async function reportOperation(args: Record<string, unknown>): Promise<ResultPayload> {
+  const { REPORT_VIEW_META_KEY, runReport, runReportCards } = await import("../../mcp/apps/index.ts");
+  const { ui, markdown, ...spec } = args;
+  const answer = await runReportCards(spec, ui === true);
+  if (answer.isError) return drawnPayload(answer);
+  const text = textOf(answer);
   const view = answer._meta?.[REPORT_VIEW_META_KEY];
   const plain = markdown === true && ui === true ? await runReport(spec, false) : null;
   if (view && typeof view === "object") return { state: "succeeded", result: { text, spec: view, summary: answer.structuredContent ?? null, ...(plain && !plain.isError ? { markdown: textOf(plain) } : {}) } };
   return { state: "succeeded", result: { text, spec: answer.structuredContent ?? null } };
+}
+
+async function drawsCards(tool: string): Promise<boolean> {
+  const [{ cardOfTool }, { AROUND_READ_TOOL, REPLIES_TOOL }, { BROWSER_VIEW_URI }] = await Promise.all([import("../../mcp/apps/cards.ts"), import("../../mcp/apps/mapCards/types.ts"), import("../../mcp/apps/index.ts")]);
+  if (tool === AROUND_READ_TOOL) return false;
+  const card = cardOfTool(tool);
+  return tool === REPLIES_TOOL || Boolean(card && card.uri !== BROWSER_VIEW_URI);
 }
 
 export function isolationRefusal(env: Record<string, string | undefined>): string | null {
@@ -149,12 +175,18 @@ export function toolRunner(callTool: ToolCaller): RunTool {
     const scope = await hostedPlayScope(authority);
     if (tool === "getGuide") return guideOperation(args, scope);
     if (isConsoleOperation(tool)) return consoleOperation(tool, args, (name, input) => callTool(name, input, scope, "console"), { requester: authority?.actorUserId ?? "" });
+    if (await drawsCards(tool)) return drawnPayload(await callTool(tool, args, scope));
+    if (UNJOURNALED_TOOLS.includes(tool)) {
+      const answer = await callTool(tool, args, scope);
+      const content = (answer.structuredContent ?? {}) as Record<string, unknown>;
+      return settledPayload(answer, content, content);
+    }
     const { withCallFooter } = await import("../../mcp/server/index.ts");
     const ran = tool === "sessionsSignIn" ? await hostedSignIn(args, authority, (input) => callTool(tool, input, scope)) : await callTool(tool, args, scope);
     const answer = withCallFooter(tool, args, ran as Parameters<typeof withCallFooter>[2], scope);
     const content = (answer.structuredContent ?? {}) as Record<string, unknown>;
     const { browsers: _browsers, ...result } = content;
-    return answer.isError ? { state: "failed", result, error: { code: [content.code, content.error].find((c): c is string => typeof c === "string" && /^[a-zA-Z]{1,60}$/.test(c)) ?? "toolFailed", message: String(content.stderr ?? content.message ?? "the tool failed").slice(0, 2000) } } : { state: "succeeded", result };
+    return settledPayload(answer, content, result);
   };
 }
 

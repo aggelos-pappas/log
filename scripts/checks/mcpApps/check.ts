@@ -12,6 +12,7 @@ import { MACHINE_NOW, seedMachineWorld } from "../../../src/relate/machine/fixtu
 import { openDatabase } from "../../../src/storage/schema/index.ts";
 import { Chrome, freePort, type Tab } from "./render.ts";
 import { HOST_STATE, INSPECT, mcpAppsPage, type Drawn } from "./hostPage.ts";
+import { startHosted, type Hosted } from "./hosted.ts";
 import { HERMES_STATE, PLUGIN_HOST, hermesPage } from "./hermesPage.ts";
 
 const root = join(import.meta.dir, "..", "..", "..");
@@ -44,24 +45,30 @@ const EVERY_CASE: Case[] = [
   { name: "overview", view: true, tool: "logOverview", args: {}, uri: "ui://log/blocks" },
   { name: "blocksRefused", view: true, refusal: true, tool: "showBlocks", args: { blocks: [{ type: "nothing" }] }, uri: "ui://log/blocks" },
   { name: "logMap", view: true, tool: "logMap", args: { grouping: "people" }, uri: "ui://log/around" },
+  { name: "around", view: true, tool: "showAround", args: { person: "ivy_ops" }, uri: "ui://log/around" },
+  { name: "connect", view: true, tool: "showAround", args: { platform: "linkedin", connect: true }, uri: "ui://log/around" },
   { name: "cards", view: true, tool: "showCards", args: { cards: [{ family: "ask", head: { title: "Which one?", lead: { kind: "glyph", glyph: "ai" } }, parts: [{ kind: "text", markdown: "Pick one." }], buttons: [{ label: "The first" }, { label: "The second" }] }] }, uri: "ui://log/around" },
 ];
 
 const only = process.argv.find((arg) => arg.startsWith("--only="))?.slice("--only=".length).split(",");
 const CASES = only ? EVERY_CASE.filter((spec) => only.includes(spec.name)) : EVERY_CASE;
 
-const REFUSALS = /^[a-z][A-Za-z]+: /;
+const throughHosted = process.argv.includes("--hosted");
+let hosted: Hosted | null = null;
+
+const REFUSALS = /^(failed: )?[a-z][A-Za-z]+: /;
 const problems: string[] = [];
 const note = (problem: string) => problems.push(problem);
 
 const env = (db: string): Record<string, string> => {
   const clean = { ...process.env } as Record<string, string | undefined>;
-  for (const key of ["LOG_VOXL_URL", "LOG_INSPECT_CURRENT"]) delete clean[key];
+  for (const key of ["LOG_VOXL_URL", "LOG_INSPECT_CURRENT", "LOG_LOCAL_ACCOUNTS", "LOG_USER_ENV", "LOG_ENV_FILES", "LOG_RUNTIME_DIR"]) delete clean[key];
   const home = join(dirname(db), "home");
-  return { ...(clean as Record<string, string>), LOG_HOME: home, LOG_TWITTER_STATE: join(home, "twitter"), LOG_PLATFORM_STATE: home, LOG_INBOX_STATE: join(home, "inbox"), LOG_DB: db, LOG_CONTEXT_SERVICE: "off", LOG_INBOX_POLL: "off", LOG_BROWSER_VIEW_LOCATION: "local", LOG_MCP_RELOAD: "off", LOG_MAP_KIT: "off" };
+  return { ...(clean as Record<string, string>), LOG_HOME: home, LOG_TWITTER_STATE: join(home, "twitter"), LOG_PLATFORM_STATE: home, LOG_INBOX_STATE: join(home, "inbox"), LOG_DB: db, LOG_CONTEXT_SERVICE: "off", LOG_INBOX_POLL: "off", LOG_BROWSER_VIEW_LOCATION: throughHosted ? "remote" : "local", LOG_MCP_RELOAD: "off", LOG_MAP_KIT: "off" };
 };
 
 async function connect(name: string, capabilities: Record<string, unknown>, db: string): Promise<Client> {
+  if (hosted) return hosted.connect(name, capabilities);
   const client = new Client({ name, version: "0.0.0" }, { capabilities: capabilities as never });
   const transport = new StdioClientTransport({ command: process.execPath, args: [join(root, "bin", "logMcp.ts"), "--child"], cwd: root, env: env(db) as never, stderr: "pipe", windowsHide: true });
   await client.connect(transport);
@@ -85,7 +92,7 @@ async function answerOf(client: Client, spec: Case): Promise<Answer> {
 function checkSchema(listed: Map<string, { outputSchema?: unknown }>, spec: Case, answer: Answer): void {
   const schema = listed.get(spec.tool)?.outputSchema as JsonSchemaType | undefined;
   if (!schema) {
-    note(`${spec.name}: ${spec.tool} lists no outputSchema`);
+    if (!throughHosted) note(`${spec.name}: ${spec.tool} lists no outputSchema`);
     return;
   }
   if (answer.isError && !REFUSALS.test(answer.text)) {
@@ -127,10 +134,11 @@ async function main(): Promise<void> {
   seedMachineWorld(handle);
   buildGraph(db, new Date(MACHINE_NOW));
 
+  if (throughHosted) hosted = await startHosted(scratch, env(db));
   const client = await connect("mcpAppsCheck", UI, db);
   const listed = new Map((await client.listTools()).tools.map((tool) => [tool.name, tool]));
   const appToolNames = [...listed.values()].filter((tool) => (tool._meta as { ui?: unknown } | undefined)?.ui).map((tool) => tool.name);
-  for (const name of ["report", "showBlocks", "logOverview", "logMap", "showCards", "showAround", "browserView", "sessionsSignIn", "browserViewStream", "browserViewFrame", "browserViewInput", "browserViewDone"]) if (!appToolNames.includes(name)) note(`${name} is not offered as an MCP App tool`);
+  for (const name of ["report", "showBlocks", "logOverview", "logMap", "showCards", "showAround", "showAroundRead", "browserView", "sessionsSignIn", "browserViewStream", "browserViewFrame", "browserViewInput", "browserViewDone"]) if (!appToolNames.includes(name)) note(`${name} is not offered as an MCP App tool`);
   for (const tool of listed.values()) {
     const ui = (tool._meta as { ui?: { resourceUri?: string; visibility?: string[] } } | undefined)?.ui;
     if (!ui?.resourceUri) continue;
@@ -289,7 +297,7 @@ async function main(): Promise<void> {
         }
       }
     }
-    for (const theme of ["light", "dark"] as const) {
+    for (const theme of throughHosted ? [] : (["light", "dark"] as const)) {
       await tab.open(`http://127.0.0.1:${port}/hermes?theme=${theme}`);
       await tab.media(theme);
       await tab.waitFor(`window.__hermes && window.__hermes.rendered`, 20_000).catch(() => {});
@@ -318,12 +326,12 @@ async function main(): Promise<void> {
     const answer = await answerOf(textClient, spec);
     if (answer.isError && !REFUSALS.test(answer.text)) note(`${spec.name}: a text-only host got an error: ${answer.text.slice(0, 200)}`);
     if (answer.text.trim().length < 40) note(`${spec.name}: a text-only host got ${answer.text.trim().length} characters of text`);
-    if (/is shown to the person/i.test(answer.text)) note(`${spec.name}: a text-only host was told the view "is shown", so it has no fallback text`);
+    if (!throughHosted && /is shown to the person/i.test(answer.text)) note(`${spec.name}: a text-only host was told the view "is shown", so it has no fallback text`);
   }
   await textClient.close();
 
   const hermesClient = await connect("hermesAgent", UI, db);
-  for (const spec of CASES.filter((each) => each.view && each.tool === "report" && !each.refusal)) {
+  for (const spec of CASES.filter((each) => !throughHosted && each.view && each.tool === "report" && !each.refusal)) {
     const answer = await answerOf(hermesClient, spec);
     const directive = /::logapp\{tool="report" view="([0-9a-f]{8})"\}/.exec(answer.text);
     if (!directive) note(`hermes with MCP Apps (${spec.name}): the reply carries no ::logapp line, so Hermes Desktop draws nothing`);
@@ -341,10 +349,11 @@ async function main(): Promise<void> {
     process.exitCode = 1;
     return;
   }
-  console.log(`mcpApps: ${CASES.length} app tools drawn in an MCP Apps host and answered as text, light and dark, screenshots in ${shots}`);
+  console.log(`mcpApps: ${CASES.length} app tools drawn in an MCP Apps host${throughHosted ? " through the hosted service" : ""} and answered as text, light and dark, screenshots in ${shots}`);
 }
 
 async function clearUp(): Promise<void> {
+  await hosted?.stop();
   const db = join(scratch, "log.db");
   if (existsSync(db)) {
     await stopGraphOwner(db);

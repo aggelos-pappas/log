@@ -17,6 +17,11 @@ MANIFEST_UI = [
     {"name": "search", "description": "search", "inputSchema": {"type": "object"}},
 ]
 REPORT_TOOL = {"name": "report", "description": "draw a view", "inputSchema": {"type": "object"}, "_meta": {"ui": {"resourceUri": "ui://log/report"}, "openai/outputTemplate": "ui://log/report"}}
+PRIVATE_READ = "fakePrivateCardRead0001"
+AROUND_TOOLS = [
+    {"name": "showAround", "description": "cards", "inputSchema": {"type": "object"}, "_meta": {"ui": {"resourceUri": "ui://log/around/fake"}}},
+    {"name": "showAroundRead", "description": "card data", "inputSchema": {"type": "object"}, "_meta": {"ui": {"resourceUri": "ui://log/around/fake", "visibility": ["app"]}}},
+]
 RUNTIME_READ = {"name": "inboxPending", "description": "who waits", "inputSchema": {"type": "object"}}
 RUNTIME_WRITE = {"name": "twitterDm", "description": "a dry-run dm", "inputSchema": {"type": "object"}}
 
@@ -25,8 +30,8 @@ def answer(envelope: dict) -> dict:
     tool = envelope["payload"]["tool"]
     args = envelope["payload"]["args"]
     if tool == "toolManifest" and args.get("all"):
-        tools = [*MANIFEST_UI, REPORT_TOOL, RUNTIME_READ, RUNTIME_WRITE, {**RUNTIME_WRITE, "name": "twitterDmLive"}]
-        return {"kind": "result", "payload": {"state": "succeeded", "result": {"tools": tools, "reads": ["browserView", "search", "report", "inboxPending", "twitterDmLive"]}}}
+        tools = [*MANIFEST_UI, *AROUND_TOOLS, REPORT_TOOL, RUNTIME_READ, RUNTIME_WRITE, {**RUNTIME_WRITE, "name": "twitterDmLive"}]
+        return {"kind": "result", "payload": {"state": "succeeded", "result": {"tools": tools, "reads": ["browserView", "search", "report", "showAround", "inboxPending", "twitterDmLive"]}}}
     if tool == "toolManifest":
         tools = MANIFEST_UI if args.get("ui") or args.get("views") else [{key: value for key, value in tool.items() if key != "_meta"} for tool in MANIFEST_UI if tool["name"] in ("browserView", "search")]
         return {"kind": "result", "payload": {"state": "succeeded", "result": {"tools": tools}}}
@@ -43,6 +48,15 @@ def answer(envelope: dict) -> dict:
         return {"kind": "result", "payload": {"state": "succeeded", "result": {"text": "# " + args["title"], "spec": spec, "summary": summary, **markdown}}}
     if tool == "browserViewStream":
         return {"kind": "result", "payload": {"state": "succeeded", "result": {"generation": "a" * 32, "stream": {"kind": "voxl", "url": STREAM_URL, "page": {"width": 10, "height": 10}, "window": {"left": 0, "top": 0, "width": 10, "height": 10}}}}}
+    if tool == "showAround":
+        carried = {"content": [{"type": "text", "text": "Ivy"}], "structuredContent": {"drawn": True}, "_meta": {"log/view": {"view": "around", "start": {"cards": []}}}}
+        return {"kind": "result", "payload": {"state": "succeeded", "result": {"stdout": "Ivy", "mcpAnswer": carried}}}
+    if tool == "showAroundRead" and args.get("path") == "/slow":
+        return {"kind": "accepted", "payload": {}}
+    if tool == "showAroundRead" and args.get("path") == "/gone":
+        return {"kind": "result", "payload": {"state": "failed", "error": {"code": "toolFailed", "message": "not connected: the map is away"}}}
+    if tool == "showAroundRead":
+        return {"kind": "result", "payload": {"state": "succeeded", "result": {"gz": PRIVATE_READ}}}
     return {"kind": "result", "payload": {"state": "succeeded", "result": {"stdout": "ok"}}}
 
 
@@ -185,6 +199,33 @@ def test_a_report_carries_its_view_to_every_client_and_markdown_to_those_that_de
     assert text["content"][0]["text"].startswith("# Fake report\n| who")
     sent = [envelope["payload"]["args"] for envelope in link.sent if envelope["payload"]["tool"] == "report"]
     assert sent[1]["ui"] is True and sent[1]["markdown"] is True
+
+
+def test_a_card_reaches_the_client_whole_and_its_page_can_read_its_data(world: World) -> None:
+    attach(world, answer)
+    token = bearer(world)
+    session = initialize(world, token, UI_CAPS)
+    tools = {tool["name"]: tool for tool in rpc(world, token, "tools/list", session=session).json()["result"]["tools"]}
+    assert tools["showAroundRead"]["_meta"]["ui"]["visibility"] == ["app"]
+    drawn = rpc(world, token, "tools/call", {"name": "showAround", "arguments": {"person": "ivy_ops"}}, session=session).json()["result"]
+    assert drawn["content"] == [{"type": "text", "text": "Ivy"}]
+    assert drawn["structuredContent"] == {"drawn": True}
+    assert drawn["_meta"]["log/view"]["view"] == "around"
+    read = rpc(world, token, "tools/call", {"name": "showAroundRead", "arguments": {"path": "/start", "method": "POST"}}, session=session).json()["result"]
+    assert read["structuredContent"] == {"gz": PRIVATE_READ}
+    assert PRIVATE_READ not in everything_stored(world)
+    plain = initialize(world, token, {})
+    told = rpc(world, token, "tools/call", {"name": "showAround", "arguments": {"person": "ivy_ops"}}, session=plain).json()["result"]
+    assert told["_meta"] == drawn["_meta"] and "did not say that it draws" in told["content"][1]["text"]
+
+
+def test_a_card_read_that_fails_says_why_so_the_card_can_try_again(world: World) -> None:
+    attach(world, answer)
+    token = bearer(world)
+    session = initialize(world, token, UI_CAPS)
+    gone = rpc(world, token, "tools/call", {"name": "showAroundRead", "arguments": {"path": "/gone"}}, session=session).json()["result"]
+    assert gone["isError"] and gone["content"][0]["text"] == "not connected: the map is away"
+    assert gone["structuredContent"] == {"error": "toolFailed"}
 
 
 def test_get_guide_is_relayed_as_plain_text_and_the_instructions_say_to_route(world: World) -> None:

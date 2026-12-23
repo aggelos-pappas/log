@@ -28,6 +28,7 @@ READ_TOOLS = frozenset({
     "reportData",
     "uiResourcesList",
     "uiResourceRead",
+    "suggestReplies",
 })
 
 APP_TOOLS = frozenset({
@@ -35,6 +36,7 @@ APP_TOOLS = frozenset({
     "browserViewFrame",
     "browserViewInput",
     "browserViewDone",
+    "showAroundRead",
 })
 
 UI_EXTENSION_ID = "io.modelcontextprotocol/ui"
