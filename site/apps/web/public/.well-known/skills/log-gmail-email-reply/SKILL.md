@@ -26,13 +26,14 @@ Say: **"go on docs/useCases/gmail/emailReply.md for <someone>"**. The agent read
 | # | Step | Tool | Done when |
 | --- | --- | --- | --- |
 | 1 | Check the account is signed in; if it isn't, sign it in ([signing in](../log-inbox-sign-in/SKILL.md)) | `gmailSessionCheck` { account }, then `sessionsSignIn` { account, platform: "gmail" } | `loggedIn` |
-| 2 | Find the email with what Gmail's search box takes: `from:sam`, `in:spam`, `is:unread`, or plain words | `gmailList` { account, query } | the conversation's `thread-f:` id |
-| 3 | Read the whole conversation, with its files when they matter | `gmailRead` { account, thread, saveTo? } | what they asked, and what was said before |
-| 4 | Draft the answer only from facts the owner gave, and gate it | `voice` { to, context, text } | it passes, or the owner says to send it anyway |
-| 5 | Show the owner the draft and who it goes to | `gmailReply` { account, thread, text }, or `gmailSend` for a new email | the owner says to send it |
-| 6 | Send it, or save it as a draft | `gmailReplyLive` or `gmailSendLive` { account, text, approvedBy: "<owner>", confirmLive: true, overGate?, draft? } | Gmail takes it |
-| 7 | Check it is in Sent, then tell the owner what went out | `gmailList` { account, query: "in:sent to:<address>" } | the sent email, with its time |
-| 8 | Tidy up when asked: mark it, archive it, or take it out of Spam | `gmailChangeLive` { account, thread, to, approvedBy: "<owner>", confirmLive: true } | Gmail takes the change |
+| 2 | Or start from the alert: log tells you about each new email from a person, with its conversation. If alerts stopped, the watch is the account's one owner and is started again by `watchersStart` | `gmailWatch` { account } | the conversation's `thread-f:` id, straight to step 4 |
+| 3 | Otherwise find the email with what Gmail's search box takes: `from:sam`, `in:spam`, `is:unread`, or plain words | `gmailList` { account, query } | the conversation's `thread-f:` id |
+| 4 | Read the whole conversation, with its files when they matter | `gmailRead` { account, thread, saveTo? } | what they asked, and what was said before |
+| 5 | Draft the answer only from facts the owner gave, and gate it | `voice` { to, context, text } | it passes, or the owner says to send it anyway |
+| 6 | Show the owner the draft and who it goes to | `gmailReply` { account, thread, text }, or `gmailSend` for a new email | the owner says to send it |
+| 7 | Send it, or save it as a draft | `gmailReplyLive` or `gmailSendLive` { account, text, approvedBy: "<owner>", confirmLive: true, overGate?, draft? } | Gmail takes it |
+| 8 | Check it is in Sent, then tell the owner what went out | `gmailList` { account, query: "in:sent to:<address>" } | the sent email, with its time |
+| 9 | Tidy up when asked: mark it, archive it, or take it out of Spam | `gmailChangeLive` { account, thread, to, approvedBy: "<owner>", confirmLive: true } | Gmail takes the change |
 
 ## What the runs taught
 

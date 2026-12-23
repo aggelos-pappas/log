@@ -40,6 +40,24 @@ Checked by: code and SubQ
 
 Checked by: code and SubQ
 
+### REQ-GMAIL-07: New email reaches the owner live
+
+`log gmail watch` is the account's one owner (rule 105), kept running by the inbox hook like every other platform's watch. Every 5 minutes it asks Gmail for the inbox and Sent, and reads only the conversations that changed, marking nothing read. Each request is counted by the account's governor. Email from a person goes to the inbox. Email from an automated address, or in Gmail's promotions, social, forums or updates tab where the owner has never written, is kept in log.db and wakes nobody. Drafts, spam and trash are left out. The first watch starts from now and brings in no older email.
+
+Checked by: code and SubQ
+
+### REQ-GMAIL-08: A gap is caught up from the saved position
+
+The time of the newest email taken in is the account's saved position. After a drop or a restart, `catchUp` reads at most 4 pages of 50 conversations changed since then, and says so when there were more. Each look goes back 10 minutes further than the position, so an email Gmail lists late is still found, and an email already kept is never kept or told twice.
+
+Checked by: code and SubQ
+
+### REQ-GMAIL-09: A conversation read once is answered from log.db
+
+`log gmail read` keeps what it read and marks the conversation backfilled, so the next read is answered from log.db while the watch is live and caught up (rule 160). `--quotes`, `--saveTo` and `--json` always read Gmail. A send first waits for the account to catch up, and is held when they wrote after the draft was read.
+
+Checked by: code and SubQ
+
 ## Wiring
 
 ### REQ-GMAIL-04: The platform is wired into the CLI and the direct-API routes

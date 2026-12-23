@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { checkAnchors, unpairedSpecs } from "../../specs/index.ts";
-import { addImport, addToArray, addToInterface, addToObject, addToReturnedObject, AstEditError, applyPlan, namesOf, planNewPlatform } from "./index.ts";
+import { addImport, addToArray, addToInterface, addToObject, addToReturnedObject, AstEditError, applyPlan, BORN_WITHOUT, namesOf, planNewPlatform } from "./index.ts";
 import { SCANS_REPO_MS } from "../../../scripts/tests/timeouts.ts";
 
 const REPO = join(import.meta.dir, "..", "..", "..");
@@ -33,7 +33,7 @@ describe("the syntax-tree edits", () => {
 
 function copyOfRepo(): string {
   const root = mkdtempSync(join(tmpdir(), "newPlatform"));
-  for (const path of ["src/cli/runner/helpers/platforms.ts", "src/cli/runner/index.ts", "src/cli/runner/client.ts", "src/cli/runner/helpers/commandIndex.ts", "src/cli/runner/types.ts", "src/directApi/engine/client.ts", "src/mcp/server/helpers/agentRules.ts", "src/mcp/server/helpers/guides.ts", "src/storage/platform/helpers/extenders.ts", "src/platformKit/signIn/helpers/sessionShapes.ts", "src/surface/scorecard/helpers/platformWords.ts", "site/apps/web/src/pages/console/ConnectionsPage.tsx", "site/apps/web/src/pages/console/EventLogo.tsx", "site/apps/web/src/landing/PlatformDemos.tsx", "site/apps/web/src/lib/brandIcons.ts"]) {
+  for (const path of ["src/platformKit/firstClass/helpers/gaps.ts", "src/cli/runner/helpers/platforms.ts", "src/cli/runner/index.ts", "src/cli/runner/client.ts", "src/cli/runner/helpers/commandIndex.ts", "src/cli/runner/types.ts", "src/directApi/engine/client.ts", "src/mcp/server/helpers/agentRules.ts", "src/mcp/server/helpers/guides.ts", "src/storage/platform/helpers/extenders.ts", "src/platformKit/signIn/helpers/sessionShapes.ts", "src/surface/scorecard/helpers/platformWords.ts", "site/apps/web/src/pages/console/ConnectionsPage.tsx", "site/apps/web/src/pages/console/EventLogo.tsx", "site/apps/web/src/landing/PlatformDemos.tsx", "site/apps/web/src/lib/brandIcons.ts"]) {
     mkdirSync(dirname(join(root, path)), { recursive: true });
     cpSync(join(REPO, path), join(root, path));
   }
@@ -64,6 +64,14 @@ describe("log new platform", () => {
     expect(read("src/storage/platform/helpers/extenders.ts")).toContain(`${PROBE}: makeExtender({ platform: '${PROBE}', chatKind: () => 'dm' })`);
     expect(read("site/apps/web/src/pages/console/ConnectionsPage.tsx")).toContain(`{ service: '${PROBE}', label: 'ScaffoldProbe', icon: faPlug,`);
     expect(read("site/apps/web/src/landing/PlatformDemos.tsx")).toContain(`${PROBE}: sessionCheckDemo({ label: 'ScaffoldProbe',`);
+    expect(read("src/cli/runner/client.ts")).toContain("directScaffoldProbeLive: overrides.directScaffoldProbeLive ?? runScaffoldProbeEngineLive");
+    const gaps = read("src/platformKit/firstClass/helpers/gaps.ts");
+    const readme = read(`docs/platforms/${PROBE}/README.md`);
+    const born = gaps.slice(gaps.indexOf(`${PROBE}: {`));
+    for (const id of BORN_WITHOUT) {
+      expect(born).toContain(`${id}: { status: 'missing', why: 'not built yet' }`);
+      expect(readme).toContain(`(\`${id}\`)`);
+    }
   }, SCANS_REPO_MS);
 
   test("a new platform gets its spec and anchors, and every anchor is proved by the syntax tree on what was written", async () => {

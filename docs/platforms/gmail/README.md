@@ -18,11 +18,23 @@ log reads and answers a Gmail account's email with the account's own login, thro
 | `log gmail read --thread <id>` | Reads a conversation and leaves it unread; `--saveTo` downloads its files |
 | `log gmail reply --thread <id> --text "…"` | Answers it, with Gmail's quote under it; `--all` answers everyone |
 | `log gmail send --to … --subject … --text "…"` | Sends a new email; `--file` attaches files |
+| `log gmail watch` | Takes in new email as it arrives. log keeps it running by itself |
 | `log gmail change --thread <id> --to archive` | Also `read`, `unread`, `inbox`, `trash`, `star`, `unstar` and `notSpam` |
 
 `reply`, `send` and `change` only show what they would do until they get `--live --approvedBy <who>`. `--draft` saves an email in Drafts instead of sending it. The voice check reads an email before it goes; `--overGate` sends it anyway when the owner said so.
 
-The shared tools work too: `chatsList`, `messagesRead` and `messagesSend` take a Gmail account.
+The shared tools work too: `chatsList`, `messagesRead`, `messagesWatch` and `messagesSend` take a Gmail account.
+
+## New email
+
+The watch asks Gmail for new email every 5 minutes, so an alert can be up to 5 minutes behind. Gmail's web page has no push connection log can listen to yet, and every request counts towards the account's 500 a day.
+
+- Email from a person is told to you, like a message on X.
+- Promotions, social, forums, updates and automated senders are kept in log.db without waking anyone. A conversation you have written in is always told, unless the sender is automated.
+- Drafts, spam and trash are left out.
+- The first watch starts from now. Older email comes in when you read it.
+
+The event types are in [Gmail events](events/README.md).
 
 ## How it works
 
@@ -37,7 +49,7 @@ The engine opens `mail.google.com` once with the saved login and takes the page'
 
 ## Not built yet
 
-Forwarding, signatures, the owner's own labels, sending or discarding a draft saved earlier, alerts for new mail, and keeping emails in log.db.
+Forwarding, signatures, the owner's own labels, sending or discarding a draft saved earlier, and reacting to an email.
 
 ## Related
 

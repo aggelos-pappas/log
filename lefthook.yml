@@ -72,6 +72,12 @@ pre-commit:
         - "docs/platforms/**"
         - "docs/*Platform.md"
 
+    - name: firstClass
+      run: bun run check:firstClass
+      glob:
+        - *code
+        - "docs/useCases/**"
+
     - name: platformSchemas
       run: bun run check:platformSchemas
       glob:

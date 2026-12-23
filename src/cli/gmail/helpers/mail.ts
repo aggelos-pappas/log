@@ -2,6 +2,9 @@ import { existsSync, statSync } from "node:fs";
 import { resolve } from "node:path";
 import { isErrorCode } from "../../../errors/catalog/index.ts";
 import { findGmailAccount, gmailGate, recordGmailSession } from "../../../gmail/account/session/index.ts";
+import { storeRead, waitCaughtUp } from "../../../inbox/catchUp/index.ts";
+import { chatMessageCount, chatMessages, markBackfilled, readSourceFor, sourceLine } from "../../../inbox/dbRead/index.ts";
+import { latestSeq } from "../../../inbox/store/index.ts";
 import { guardSend } from "../../../inbox/claims/index.ts";
 import type { SendGuard } from "../../../inbox/claims/index.ts";
 import { confirmAnswer, rethrowFailure, runAction } from "../../../platformKit/action/index.ts";
@@ -23,6 +26,7 @@ const OVER_GATE: FlagSpec = { name: "overGate", kind: "boolean", description: "t
 const FILES: FlagSpec = { name: "file", kind: "list", description: "Files to attach, comma-separated, at most 25 MB together" };
 const DRAFT: FlagSpec = { name: "draft", kind: "boolean", description: "Save it in Gmail's Drafts instead of sending it" };
 const TEXT: FlagSpec = { name: "text", kind: "string", required: true, description: "The email's words, as the owner gave them; a blank line starts a new paragraph" };
+const PERSON = /^(.*?)\s*<([^<>]+)>$/;
 const FILES_LIMIT = 25 * 1024 * 1024;
 export const GMAIL_CHANGES = ["read", "unread", "archive", "inbox", "trash", "star", "unstar", "notSpam"] as const;
 
@@ -42,6 +46,7 @@ interface ReadMessage {
   id: string;
   at: string | null;
   from: string | null;
+  fromMe?: boolean;
   to: string[];
   cc: string[];
   text: string | null;
@@ -139,6 +144,20 @@ export const GMAIL_READ_INPUT: CommandInput = {
   ],
 };
 
+const STORED_EMAILS = 200;
+
+export function keepRead(account: string, thread: string, answer: PlatformAnswer, now: Date, quoted: boolean): void {
+  if (quoted) return;
+  const messages = (answer.messages as ReadMessage[] | undefined) ?? [];
+  for (const m of messages) {
+    if (m.draft || !m.at) continue;
+    const who = PERSON.exec(m.from ?? "");
+    const address = (who?.[2] ?? m.from ?? "?").trim().toLowerCase();
+    storeRead("gmail", account, thread, "dm", { id: m.id, at: m.at, from: m.fromMe ? "me" : who?.[1]?.trim() || address, fromId: address, fromMe: m.fromMe === true, text: m.text ?? "", chatName: String(answer.subject ?? "") || null, attachments: m.attachments.map((a) => ({ name: a.name, ...(a.path ? { path: a.path } : {}) })) }, now, "backfill");
+  }
+  markBackfilled("gmail", account, thread, now);
+}
+
 export const gmailReadCommand: Command = {
   usage: GMAIL_READ_USAGE,
   platform: "gmail",
@@ -157,9 +176,22 @@ export const gmailReadCommand: Command = {
       const opened = await openAccount(context, "gmail read", parsed.flags["account"]);
       if (!opened.ok) return opened.result;
       const saveTo = typeof parsed.flags["saveTo"] === "string" ? resolve(parsed.flags["saveTo"]) : null;
-      context.err(`${opened.account.accountName}: reading ${parsed.flags["thread"]} on the direct-API engine`);
+      const thread = String(parsed.flags["thread"]);
+      const account = opened.account.accountName;
+      if (!saveTo && parsed.flags["quotes"] !== true && parsed.flags["json"] !== true) {
+        const started = performance.now();
+        const source = await readSourceFor("gmail", account, thread, chatMessageCount("gmail", account, thread), STORED_EMAILS);
+        if (source.from === "refused") return refuse("gmail read", "accountBehind", source.refused);
+        if (source.from === "db") {
+          context.err(sourceLine(source, "Gmail", account, performance.now() - started));
+          const stored = chatMessages("gmail", account, thread, STORED_EMAILS);
+          return { code: 0, stdout: [`log gmail read: ${stored.length} email(s) in ${thread}, from the .db (checked against Gmail every 5 minutes; --saveTo, --quotes and --json read Gmail itself)`, ...stored.map((m) => [`--- ${when(m.at)}  ${m.from}`, m.text ?? "", ...(m.attachments ?? []).map((a) => `[file] ${a.name}`)].join("\n"))].join("\n\n") };
+        }
+      }
+      context.err(`${account}: reading ${thread} on the direct-API engine`);
       const answer = await ask(context, opened.account, { action: "read", thread: String(parsed.flags["thread"]), quotes: parsed.flags["quotes"] === true, ...(saveTo ? { saveTo } : {}) });
       if (!answer.ok) return failed("gmail read", answer);
+      keepRead(account, thread, answer, context.now?.() ?? new Date(), parsed.flags["quotes"] === true);
       if (parsed.flags["json"]) return { code: 0, stdout: asJson(opened.account, answer) };
       const messages = (answer.messages as ReadMessage[] | undefined) ?? [];
       const blocks = messages.map((m) => [`--- ${when(m.at)}  ${m.from ?? "?"} to ${m.to.join(", ") || "nobody"}${m.cc.length ? `, cc ${m.cc.join(", ")}` : ""}${m.draft ? "  (draft, not sent)" : ""}`, m.text ?? "", ...m.attachments.map((a) => `[file] ${a.name} (${Math.round(a.size / 1024)} KB)${a.path ? ` saved to ${a.path}` : ""}`)].join("\n"));
@@ -206,13 +238,16 @@ async function deliver(context: CommandContext, flags: Record<string, unknown>, 
   context.err(`${account.accountName}: ${verb} to ${out.to} on the direct-API engine, approved by ${approvedBy}`);
   const acted = await runAction<HeldGuard, PlatformAnswer>({
     gate: async () => {
+      const caught = await waitCaughtUp("gmail", account.accountName);
+      if (!caught.ok) return { ok: false, code: "accountBehind", detail: caught.refused };
+      const readUpTo = latestSeq();
       if (!draft && flags["overGate"] === true) context.err(`${account.accountName}: --overGate: the owner said to send this email over the voice gate, so its read is skipped; the AI artifact check passed (rule 137)`);
       else if (!draft) {
         const voiced = await gateDeps.gate(context, { platform: "gmail", account: account.accountName, to: out.to, text: out.text, conversationId: out.chat });
         if (!voiced.ok) return { ok: false, code: "voiceGateFailed", detail: voiced.refused };
         context.err(voiced.line);
       }
-      const guard = guardSend({ platform: "gmail", account: account.accountName, conversationId: out.chat });
+      const guard = guardSend({ platform: "gmail", account: account.accountName, conversationId: out.chat }, undefined, { readUpTo });
       return guard.ok ? { ok: true, held: guard } : { ok: false, code: "chatClaimedElsewhere", detail: guard.refused };
     },
     act: async (guard) => {

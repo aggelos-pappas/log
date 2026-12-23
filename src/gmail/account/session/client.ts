@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { findPlatformAccount, platformGate, recordPlatformSession, runPlatformEngine } from '../../../platformKit/session/index'
+import { findPlatformAccount, platformGate, recordPlatformSession, runPlatformEngine, runPlatformEngineLive } from '../../../platformKit/session/index'
 import type { PlatformAccount, PlatformEngineRun, PlatformEngineSpec, PlatformGate, PlatformShape } from '../../../platformKit/session/index'
 import type { AccountStore } from '../../../accounts/store/index'
 
@@ -23,6 +23,10 @@ export function gmailGate(account: PlatformAccount): PlatformGate {
 
 export function runGmailEngine(account: PlatformAccount, spec: PlatformEngineSpec): PlatformEngineRun {
   return runPlatformEngine(GMAIL_PLATFORM, account, spec)
+}
+
+export function runGmailEngineLive(account: PlatformAccount, spec: PlatformEngineSpec, onLive: (event: Record<string, unknown>) => void): Promise<PlatformEngineRun> {
+  return runPlatformEngineLive(GMAIL_PLATFORM, account, spec, onLive)
 }
 
 export function recordGmailSession(store: AccountStore, account: PlatformAccount, run: PlatformEngineRun, now: Date): Promise<string[]> {

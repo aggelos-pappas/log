@@ -1,3 +1,4 @@
+import { enginePython } from '../../config/enginePython/index'
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -121,7 +122,8 @@ export const DIRECT_ROUTES: Readonly<Record<string, DirectRoute>> = {
   gmailRead: { platform: 'gmail', library: 'working (workingGmail, a Python port)', only: true, surface: 'messages', method: 'thread', when: 'read', seam: 'directGmail' },
   gmailSend: { platform: 'gmail', library: 'working (workingGmail, a Python port)', only: true, surface: 'messages', method: 'compose', when: 'send --live (saves the draft, then sends it)', seam: 'directGmail' },
   gmailReply: { platform: 'gmail', library: 'working (workingGmail, a Python port)', only: true, surface: 'messages', method: 'reply', when: 'reply --live (saves the draft, then sends it)', seam: 'directGmail' },
-  gmailChange: { platform: 'gmail', library: 'working (workingGmail, a Python port)', only: true, surface: 'messages', method: 'change', when: 'change --live', seam: 'directGmail' }
+  gmailChange: { platform: 'gmail', library: 'working (workingGmail, a Python port)', only: true, surface: 'messages', method: 'change', when: 'change --live', seam: 'directGmail' },
+  gmailWatch: { platform: 'gmail', library: 'working (workingGmail, a Python port)', only: true, surface: 'messages', method: 'threads', when: 'watch (asks for new mail every 5 minutes)', seam: 'directGmailLive' }
 }
 
 export function commandEngine(command: string, name: string = command): CommandEngine {
@@ -230,7 +232,7 @@ export function engineContext(states: LocalEngineState[] = allEngineStates(), no
 const ENGINE = join(import.meta.dir, '..', '..', '..', 'python', 'directApi', 'engine.py')
 
 function python(): string {
-  return process.env.LOG_PYTHON || 'python'
+  return enginePython()
 }
 
 export function directGate(account: FacebookAccount): DirectGate {

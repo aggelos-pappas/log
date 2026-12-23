@@ -1,3 +1,4 @@
+import { platformWatchCommand } from "../platformWatch/index.ts";
 import { findGmailAccount, recordGmailSession, gmailGate } from "../../gmail/account/session/index.ts";
 import type { PlatformAnswer } from "../../platformKit/session/index.ts";
 import { JSON_FLAG, parseArgs, parserSpecOf, refuse, refuseError } from "../runner/helpers/index.ts";
@@ -60,3 +61,14 @@ export const gmailSessionCommand: Command = {
 };
 
 export { gmailChangeCommand, gmailListCommand, gmailReadCommand, gmailReplyCommand, gmailSendCommand } from "./helpers/index.ts";
+
+export const gmailWatchCommand: Command = platformWatchCommand({
+  platform: "gmail",
+  label: "Gmail",
+  how: "it asks Gmail for what is new every 5 minutes, through the account's governor, marking nothing read. Email from a person goes to the inbox; promotions, social, forums, updates and automated senders are kept in log.db without waking anyone.",
+  find: findGmailAccount,
+  gate: gmailGate,
+  record: recordGmailSession,
+  read: (context) => context.directGmail,
+  live: (context) => context.directGmailLive,
+});
