@@ -13,7 +13,8 @@ import { PlatformSignInDialog } from './PlatformSignInDialog'
 import { loadConnections, type LocalConnection } from './connectionsData'
 import type { ConsoleTarget } from './consoleClient'
 import { loadLocalStart } from './startData'
-import { readFirstResult, READ_TOOLS, waitingPeople } from './firstResult'
+import { readFirstResult, READ_TOOLS } from './firstResult'
+import { homeAccounts } from './homeReads'
 import { EXTENSION_ZIP, ExtensionConnect, browserIdentity, useBrowserSessions } from './ExtensionConnect'
 import { signInAccount } from './connectionsData'
 
@@ -128,13 +129,14 @@ function WaitingPanel({ target, account }: { target: ConsoleTarget; account: Loc
     staleTime: 60_000,
   })
   const platform = platformOf(account)
-  const people = query.data ? waitingPeople(query.data.raw) : []
+  const people = query.data?.people ?? []
+  const recent = READ_TOOLS[account.platform]?.shows === 'recent'
   return (
     <section className={brand.panel}>
       <div className="flex items-center gap-2.5 border-b border-[#EEF1F4] px-4 py-3.5 sm:px-5">
         <span className={brand.tileIcon}>{platform ? <FontAwesomeIcon icon={platform.icon} className="size-4" /> : null}</span>
         <b className="min-w-0 flex-1 truncate text-base font-bold">{platform?.label ?? account.platform} · {account.name}</b>
-        {query.data ? <span className="rounded-[10px] bg-[#EFF6FF] px-2.5 py-1 text-[13px] font-bold text-[#2B7FFF]">{people.length} waiting</span> : null}
+        {query.data ? <span className="rounded-[10px] bg-[#EFF6FF] px-2.5 py-1 text-[13px] font-bold text-[#2B7FFF]">{recent ? 'Recent chats' : `${people.length} waiting`}</span> : null}
         <button type="button" onClick={() => query.refetch()} disabled={query.isFetching} aria-label="Read again" className="flex size-8 items-center justify-center rounded-[10px] text-[#8796A8] hover:bg-[#F8F9FA] hover:text-ink disabled:opacity-50">
           <FontAwesomeIcon icon={faRotateRight} className={cn('size-3.5', query.isFetching ? 'animate-spin motion-reduce:animate-none' : '')} />
         </button>
@@ -150,7 +152,29 @@ function WaitingPanel({ target, account }: { target: ConsoleTarget; account: Loc
             </div>
           </div>
         ))
-        : <p className="px-5 py-5 text-base font-medium text-[#5B6B7E]">Nobody is waiting on you here.</p>}
+        : <p className="px-5 py-5 text-base font-medium text-[#5B6B7E]">{recent ? 'No chats yet.' : 'Nobody is waiting on you here.'}</p>}
+    </section>
+  )
+}
+
+function ConnectedPanel({ accounts }: { accounts: LocalConnection[] }) {
+  return (
+    <section className={brand.panel}>
+      <div className="flex items-center gap-2.5 border-b border-[#EEF1F4] px-4 py-3.5 sm:px-5">
+        <b className="min-w-0 flex-1 truncate text-base font-bold">Your other accounts</b>
+        <Link to="/console/connections" className="text-sm font-bold text-[#2B7FFF]">Manage</Link>
+      </div>
+      {accounts.map((account) => {
+        const platform = platformOf(account)
+        const connected = account.state === 'loggedIn'
+        return (
+          <div key={account.id} className="flex items-center gap-3.5 border-b border-[#EEF1F4] px-4 py-3.5 last:border-0 sm:px-5">
+            <span className={brand.tileIcon}>{platform ? <FontAwesomeIcon icon={platform.icon} className="size-4" /> : null}</span>
+            <span className="min-w-0 flex-1 truncate font-bold">{platform?.label ?? account.platform} · {account.name}</span>
+            <span className={cn('text-sm font-bold', connected ? 'text-[#2B7FFF]' : 'text-[#8796A8]')}>{connected ? 'Connected' : account.state === 'loggedOut' ? 'Sign in again' : 'Not checked yet'}</span>
+          </div>
+        )
+      })}
     </section>
   )
 }
@@ -215,7 +239,7 @@ function HostedHome() {
   const target: ConsoleTarget | null = ready && teamId ? { kind: 'hosted', teamId } : null
   const connections = useQuery({ queryKey: ['consoleConnections', teamId], queryFn: ({ signal }) => loadConnections(target!, signal), enabled: Boolean(target), retry: false, refetchInterval: (state) => (state.state.data?.accounts.length ? false : 5000) })
   const accounts = connections.data?.accounts ?? []
-  const readable = accounts.filter((account) => READ_TOOLS[account.platform])
+  const home = homeAccounts(accounts)
 
   useEffect(() => {
     const sessionId = params.get('session')
@@ -318,7 +342,7 @@ function HostedHome() {
   if (workspaces.isLoading || billing.isLoading) return <ConsoleLayout title="" subtitle=""><Spinner className="py-24" label="Loading" /></ConsoleLayout>
 
   if (ready && accounts.length > 0 && !wanted.length && target) {
-    const names = [...new Set(readable.map((account) => platformOf(account)?.label ?? account.platform))]
+    const names = [...new Set(home.read.map((account) => platformOf(account)?.label ?? account.platform))]
     return (
       <ConsoleLayout
         eyebrow={hosted ? `Running in the cloud${billing.data?.plan ? ` · ${planName(billing.data.plan)} plan` : ''}` : 'Running on your computer'}
@@ -326,8 +350,8 @@ function HostedHome() {
         subtitle={names.length ? <>log reads your {names.map((name, index) => <span key={name}>{index ? (index === names.length - 1 ? ' and ' : ', ') : ''}<Marked>{name}</Marked></span>)}. Answer them here, or ask your AI from your phone.</> : 'Ask your AI to read and reply on your accounts.'}
       >
         <div className="space-y-5">
-          {readable.slice(0, 4).map((account) => <WaitingPanel key={account.id} target={target} account={account} />)}
-          {readable.length ? null : <div className={brand.frame}><div className={cn(brand.inner, 'font-medium text-[#5B6B7E]')}>Your AI can use these accounts. <Link to="/console/connections"><Marked>See your accounts</Marked></Link></div></div>}
+          {home.read.map((account) => <WaitingPanel key={account.id} target={target} account={account} />)}
+          {home.listed.length ? <ConnectedPanel accounts={home.listed} /> : null}
         </div>
         <UseIt />
         {dialog}
