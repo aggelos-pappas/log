@@ -27,7 +27,7 @@ import { cornerShapeOf } from "./cornerShape.ts";
 import { applyTheme, lookCss } from "./look/index.ts";
 import { fadeRoom } from "./look/edgeFade.ts";
 import { api, hosted } from "./api.ts";
-import { growRoom, roomCanGrow, roomGrown, roomSize } from "./hostRoom.ts";
+import { foldRoom, growRoom, roomCanGrow, roomFolded, roomGrown, roomSize, type RoomSize } from "./hostRoom.ts";
 import { connectCss, connectOffer, needsSignIn, readConnect, renderConnectAsk, renderConnectLive, tickOver, viewOfNeed, watchNeeds, type ConnectStart, type ConnectView } from "./connect/index.ts";
 import { askedStart, openingFailed, openingLanded, showAddress } from "./start.ts";
 import { notificationCardCss } from "./screens/notificationCard.ts";
@@ -538,6 +538,7 @@ function buildPage(open: Book, page: number): Promise<HTMLElement[]> {
       if (!open.makers[card]!.steady) joinLens(slot);
       resettle.set(slot, (size) => {
         open.sizes[card] = size;
+        if (book === open) roomSize(roomFor(open));
         layPage(open, page);
       });
       slots.push(slot);
@@ -607,10 +608,15 @@ async function showPage(open: Book, page: number, turn: RingTurn): Promise<void>
   }
 }
 
+const besideOneCard = 72;
+function roomFor({ makers, sizes, align }: Pick<Book, "makers" | "sizes" | "align">): RoomSize {
+  if (onlyConnect(makers)) return !makers[0]!.steady || roomCanGrow() || roomGrown() ? "short" : "tall";
+  return align !== "top" && sizes.length === 1 ? Math.ceil(sizes[0]!.height) + besideOneCard * 2 : "tall";
+}
+
 async function openBook(title: string, given: readonly CardMaker[], align: PageAlign, turn: RingTurn, seq: number, at = 0): Promise<void> {
   closeBook();
   const makers = [...given];
-  roomSize(onlyConnect(makers) && (!makers[0]!.steady || roomCanGrow() || roomGrown()) ? "short" : "tall");
   const open: Book = { title, makers, fresh: new Map(), sizes: [], align, pages: [], slots: new Map(), built: new Map(), at: 0, shown: null };
   for (const [index, { make }] of makers.entries()) {
     const card = make();
@@ -620,6 +626,7 @@ async function openBook(title: string, given: readonly CardMaker[], align: PageA
     await nextFrame();
     if (seq !== openSeq) return;
   }
+  roomSize(roomFor(open));
   open.pages = align === "top" ? [makers.map((_, index) => index)] : planPages(open.sizes, pageArea(align), align);
   book = open;
   await showPage(open, Math.min(at, open.pages.length - 1), turn);
@@ -644,14 +651,14 @@ function addPages(open: Book, more: readonly CardMaker[]): void {
 
 let replanning = 0;
 function refitPages(): void {
-  if (!book) return;
+  if (!book || roomFolded()) return;
   const open = book;
   for (const page of open.slots.keys()) layPage(open, page);
   placeGlass();
   window.clearTimeout(replanning);
   if (open.align === "top") return;
   replanning = window.setTimeout(() => {
-    if (book !== open || open.shown === null) return;
+    if (book !== open || open.shown === null || roomFolded()) return;
     const showing = open.pages[open.at] ?? [];
     const pages = planPages(open.sizes, pageArea(open.align), open.align);
     if (JSON.stringify(pages) === JSON.stringify(open.pages)) return;
@@ -928,10 +935,12 @@ async function openPlatform(platform: Platform): Promise<void> {
 }
 
 function leaveCards(event: MouseEvent | KeyboardEvent): void {
-  if (cardGrid.hidden) return;
-  if (event instanceof KeyboardEvent ? event.key !== "Escape" : event.target !== cardGrid) return;
+  if (roomFolded()) return;
+  const escaped = event instanceof KeyboardEvent && event.key === "Escape";
+  if (cardGrid.hidden) return void (escaped && foldRoom());
+  if (event instanceof KeyboardEvent ? !escaped : event.target !== cardGrid) return;
   if (player.isOpen()) player.close();
-  else stepBack();
+  else if (trail.length || !foldRoom()) stepBack();
 }
 cardGrid.addEventListener("click", leaveCards);
 
@@ -969,6 +978,7 @@ const mapAlone = (): boolean => mapView.isOpen() && !live.busy();
 
 function easeLight(): void {
   const now = performance.now();
+  if (roomFolded()) return void (lastFrame = now);
   if (mapAlone()) {
     mapView.tick(Math.min(64, now - lastFrame));
     lastFrame = now;

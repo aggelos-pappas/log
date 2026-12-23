@@ -1,4 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
+import { logMark } from "../../icon.ts";
+import { condensedCss, condensedHtml, condensedStart } from "../../widgetKit/condensed/page.ts";
 import { reportGlassCss } from "./glass.ts";
 import { fileURLToPath } from "node:url";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -141,7 +143,7 @@ function geistFace(): string {
 export function viewPage(script: string, baked?: unknown): string {
   const safe = script.replace(/<\/script/gi, "<\\/script");
   const data = baked ? `<script type="application/json" id="log:view-data">${JSON.stringify(baked).replace(/</g, "\\u003c")}</script>` : "";
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>log</title><style>${geistFace()}${readFileSync(KIT_CSS, "utf8")}${reportGlassCss()}</style>${data}</head><body><div id="root"></div><script type="module">${safe}</script></body></html>`;
+  return `<!doctype html><html lang="en" ${condensedStart("flow")}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>log</title><style>${geistFace()}${readFileSync(KIT_CSS, "utf8")}${reportGlassCss()}${condensedCss}</style>${data}</head><body>${condensedHtml(logMark())}<div id="root"></div><script type="module">${safe}</script></body></html>`;
 }
 
 export function viewHtml(): Promise<string> {

@@ -24,6 +24,7 @@
   "exclude": [
     "src/mcp/apps/browserView/widget",
     "src/mcp/apps/blocks/widget", "src/mcp/apps/logMap/widget", "src/mcp/apps/mapCards/widget",
+    "src/mcp/apps/widgetKit/condensed/index.ts", "src/mcp/apps/widgetKit/condensed/excerpt.ts", "src/mcp/apps/widgetKit/condensed/bigger.ts",
     "src/mcp/apps/report/view",
     "src/memory/map/app"
   ]

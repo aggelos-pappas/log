@@ -94,6 +94,8 @@ ChatGPT and claude.ai reach a server from their own cloud, so they can't start `
 
 **A card is the same card through the hosted server.** The runtime sends a card tool's whole answer (its text, `structuredContent` and `_meta`) in `mcpAnswer`, and the server passes it on. An older server that doesn't know the field shows the card's text. That covers `showCards`, `showAround`, `logMap`, `logOverview`, `showBlocks`, `showView` and `suggestReplies`. The page then reads and signs in with `showAroundRead`, `browserViewFrame`, `browserViewInput` and `browserViewDone`. Those run on the team's machine. They aren't written to its journal, saved as result files or kept by the server. When one fails, the page gets the reason, not just the code, so it can tell a slow machine from one that is away. `bun run check:mcpAppsHosted` starts the real service, links a machine to it and draws every card through `/mcp`. It needs `LOG_SERVICE_PYTHON`, a Python with `python/controlService/requirements.txt` installed.
 
+**Every card starts small.** In any host, a card, map, report, view or browser opens as one short card: who or what it is, the app's badge and the last line or two. Press it for the full thing, in the app's bigger view where it has one, and close it to go back to the small card. `bun run check:mcpApps` draws every one and fails if it starts taller than 280 px, leaves empty space around the card, or doesn't open and close. `--width=360` tries another chat width and `--only=chat,cards` draws only those.
+
 ### Add it to claude.ai
 
 1. Go to **Customize > Connectors** (on Team or Enterprise, an Owner does this in **Organization settings > Connectors**, then each member clicks **Connect**).
@@ -248,9 +250,10 @@ view reads the page again, puts a line in the model's context
 (`ui/update-model-context`) and sends it as the person's message
 (`ui/message`), so the agent calls `browserView` and carries on.
 
-The view asks the host for fullscreen when a remote page needs sign-in and the
-host offers it, and shows fullscreen and picture-in-picture buttons when the
-host lists them (`ui/request-display-mode`); otherwise it stays inline.
+The view starts as a small card with the account and what its browser needs.
+Pressed, it asks the host for fullscreen where the host offers it, and shows
+fullscreen and picture-in-picture buttons when the host lists them
+(`ui/request-display-mode`); otherwise it stays inline.
 
 **CSP.** `ui://log/browserView` is one HTML page with its script, styles and
 fonts inline. Its `_meta.ui.csp` declares no `resourceDomains` and no

@@ -1,10 +1,13 @@
 import "../../widgetKit/jitless.ts";
 import { App, applyDocumentTheme, applyHostStyleVariables } from "@modelcontextprotocol/ext-apps";
 import type { McpUiHostContext } from "@modelcontextprotocol/ext-apps";
+import { biggerView } from "../../widgetKit/condensed/bigger.ts";
+import { mountCondensed } from "../../widgetKit/condensed/index.ts";
+import type { CondensedBadge } from "../../widgetKit/condensed/types.ts";
 import { drawBlob, jpegBlob, readCast } from "./cast.ts";
 import { broadcastLink, liveClaim } from "./liveClaim.ts";
 import type { LiveClaim } from "./liveClaim.ts";
-import { cardActions, ERROR_TITLES, RELAY_GIVE_UP, stillOpening, TRY_AGAIN, frameModel, ICONS, MOVED_NOTE, MOVED_TITLE, mountBrowserFrame, pullFailure, SHOW_HERE, signInStatus, viewStatus } from "./view.ts";
+import { cardActions, ERROR_TITLES, RELAY_GIVE_UP, stillOpening, TRY_AGAIN, frameModel, ICONS, MOVED_NOTE, MOVED_TITLE, mountBrowserFrame, PHASE_NOTES, phaseLabel, pullFailure, SHOW_HERE, signInStatus, viewStatus } from "./view.ts";
 import type { FramePhase } from "./view.ts";
 import { callsUnavailable, relayInput, relayOf, relayState, relayStreamUrl } from "./relayLink.ts";
 import type { RelayControl } from "./relayLink.ts";
@@ -38,13 +41,16 @@ interface ToolAnswer {
   _meta?: Record<string, unknown>;
 }
 
-const LOGOS: Record<string, string> = (() => {
+function pageJson<T>(id: string): Record<string, T> {
   try {
-    return JSON.parse(document.getElementById("browserLogos")?.textContent ?? "{}") as Record<string, string>;
+    return JSON.parse(document.getElementById(id)?.textContent ?? "{}") as Record<string, T>;
   } catch {
     return {};
   }
-})();
+}
+
+const LOGOS = pageJson<string>("browserLogos");
+const PLATFORM_ICONS = pageJson<CondensedBadge & { label: string }>("platformIcons");
 
 const root = document.getElementById("app") as HTMLElement;
 const frame = mountBrowserFrame(root, {
@@ -89,6 +95,39 @@ const CAST_FIRST_MS = 5000;
 
 const app = new App({ name: "logBrowserView", version: "1.0.0" }, { availableDisplayModes: ["inline", "fullscreen", "pip"] }, { autoResize: true });
 
+const card = mountCondensed({ layout: "flow", opened: unfold, folded: foldUp });
+const bigger = biggerView(app, card);
+
+let wake: () => void = () => undefined;
+
+function unfold(): void {
+  wake();
+  if (!state.moved) bigger.ask();
+  render();
+  void loop();
+}
+
+function foldUp(): void {
+  if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  bigger.leave();
+  pause();
+  state.live = false;
+  render();
+}
+
+function drawSmall({ status, cover, accountLine }: ReturnType<typeof frameModel>): void {
+  if (!card.small()) return;
+  const { view, account, error, moved, signedIn } = state;
+  if (!view && !moved && !signedIn && !error) return card.wait(account ?? "Live browser", "Opening\u2026");
+  const app = view?.platform ? PLATFORM_ICONS[view.platform] : undefined;
+  const phase = view?.phase as FramePhase | undefined;
+  const settled = moved || signedIn || Boolean(error);
+  const label = settled || !phase ? status.text : phaseLabel(phase, false);
+  const note = settled || !phase ? cover.note : phase === "signInRequired" ? "Press to open the page and sign in." : PHASE_NOTES[phase];
+  card.say({ title: app ? `${app.label} browser` : "Live browser", where: accountLine || account, lines: [{ text: [label, note].filter(Boolean).join(". ").replace(/([.?!\u2026])\. /g, "$1 ") }], face: app ? { app } : null });
+  bigger.settle();
+}
+
 function toast(code: string): void {
   frame.toast(ERROR_TITLES[code] ?? "The browser operation failed.", ERROR_TITLES[code] ? "" : code);
 }
@@ -106,7 +145,7 @@ function render(): void {
   const signing = signInStatus(view, state.signedIn);
   const stuck = Boolean(retry) && status.failed && !state.error;
   const browser = view?.browser ? { ...view.browser, logo: LOGOS[view.browser.name] ?? null } : null;
-  frame.paint(frameModel({
+  const model = frameModel({
     platform: view?.platform ?? null,
     account: view?.account ?? state.account,
     pageState: view?.pageState ?? null,
@@ -126,7 +165,9 @@ function render(): void {
     hasControl: state.hasControl,
     actions: cardActions({ hasView: Boolean(view), running: Boolean(view) && view?.phase !== "browserMissing" && view?.phase !== "viewerUnavailable", ownerDriven: view?.ownerDriven === true, closed: state.closed, finished: state.finished, pending: state.pending }),
     mode: state.mode,
-  }));
+  });
+  frame.paint(model);
+  drawSmall(model);
   root.dataset.source = state.source ?? "";
   root.dataset.frames = String(state.frames);
   root.dataset.error = state.error ?? "";
@@ -216,7 +257,7 @@ function adopt(view: View | null): void {
   if (view.revision && !state.pending) state.revision = view.revision;
   if (view.signIn) state.signedIn = view.signIn === "signedIn";
   if (state.signedIn && !view.generation && !state.finished) void tellSignedIn();
-  if (view.phase === "signInRequired" && !state.autoMode && modes().includes("fullscreen")) {
+  if (view.phase === "signInRequired" && !state.autoMode && !card.small() && modes().includes("fullscreen")) {
     state.autoMode = true;
     void setMode("fullscreen");
   }
@@ -358,6 +399,11 @@ async function pull(view: View): Promise<void> {
 
 async function step(): Promise<void> {
   const view = state.view;
+  if (card.small()) {
+    await refreshState();
+    if (card.small()) await Promise.race([sleep(IDLE_MS), new Promise<void>((resolve) => (wake = resolve))]);
+    return;
+  }
   if (!view?.generation) {
     await refreshState();
     if (!state.view?.generation) await sleep(IDLE_MS);
@@ -642,7 +688,7 @@ if (typeof IntersectionObserver === "function") {
       return;
     }
     void loop();
-  }).observe(root);
+  }).observe(document.body);
 }
 
 document.addEventListener("visibilitychange", () => {
@@ -695,7 +741,10 @@ app.ontoolresult = (result) => {
   render();
   void loop();
 };
-app.onhostcontextchanged = (context) => hostChanged(context as McpUiHostContext);
+app.onhostcontextchanged = (context) => {
+  hostChanged(context as McpUiHostContext);
+  bigger.settle();
+};
 app.onteardown = async () => {
   state.torn = true;
   state.claim?.close();

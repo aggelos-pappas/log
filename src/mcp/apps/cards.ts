@@ -1,6 +1,7 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { BROWSER_VIEW_DESCRIPTION, browserViewCsp, readBrowserViewResource } from "./browserView/client.ts";
 import { BROWSER_VIEW_TOOL, BROWSER_VIEW_URI, MCP_APP_MIME_TYPE } from "./browserView/types.ts";
+import { logIcons } from "./icon.ts";
 import { appToolMeta } from "./meta.ts";
 import type { AntigravityEntrypoint, AppCsp } from "./meta.ts";
 import { readReportResource, REPORT_RESOURCE_DESCRIPTION } from "./report/client.ts";
@@ -149,7 +150,7 @@ export function withCard<T extends { name: string; _meta?: Record<string, unknow
   const card = cardOfTool(tool.name);
   if (!card || (card.uiOnly && !capable)) return tool;
   const entrypoints = card.entrypoints?.[tool.name];
-  return { ...tool, _meta: { ...(tool._meta ?? {}), ...appToolMeta(card.uri, { invoking: card.invoking, invoked: card.invoked, ...(entrypoints ? { entrypoints } : {}) }) } };
+  return { ...tool, icons: logIcons(), _meta: { ...(tool._meta ?? {}), ...appToolMeta(card.uri, { invoking: card.invoking, invoked: card.invoked, ...(entrypoints ? { entrypoints } : {}) }) } };
 }
 
 export function cardResources(capable: boolean) {

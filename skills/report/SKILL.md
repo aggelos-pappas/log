@@ -196,5 +196,5 @@ A `person` lead takes a name and platform; log adds their picture and the platfo
 - `query` keeps only the memories that match.
 - Each card shows the platform's logo, who it is about ("You promised" a person) and what was said; opened, it shows the conversation around it.
 - It reads log.db only, stays open, and picks up new memories by itself.
-- The map, `showCards` and `report` are drawn by log's own map app, the same page as `showAround`; nothing extra is installed. In a host that can't draw, they come back as text and the result says `drawn: false`: say so to the person instead of telling them to look at a card.
+- The map, `showCards` and `report` draw on the page `showAround` opens: one small card first, the rest when it is pressed. In a host that can't draw, they come back as text and the result says `drawn: false`: say so to the person instead of telling them to look at a card.
 - Use it first for anything about a person, a chat, a memory, a room or the network: the map carries their context. After it draws, say what stands out in a sentence or two.

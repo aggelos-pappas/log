@@ -9,6 +9,9 @@ import { readBlocks } from "../../../../../vendor/hermesGenui/web/src/core/readB
 import { BlockActions } from "../../../../../vendor/hermesGenui/web/src/host/actions.ts";
 import type { Actions } from "../../../../../vendor/hermesGenui/web/src/host/actions.ts";
 import genuiCss from "../../../../../vendor/hermesGenui/web/src/styles/index.ts";
+import { afterDrawing, excerptOf } from "../../widgetKit/condensed/excerpt.ts";
+import { biggerView } from "../../widgetKit/condensed/bigger.ts";
+import { mountCondensed } from "../../widgetKit/condensed/index.ts";
 import { registerLogBlocks } from "./register.ts";
 
 interface Payload {
@@ -41,8 +44,11 @@ class Boundary extends Component<{ children: ReactNode }, { error: Error | null 
   }
 }
 
-const app = new HostApp({ name: "logBlocks", version: "1.0.0" }, {}, { autoResize: true });
-const root = createRoot(document.getElementById("root") as HTMLElement);
+const app = new HostApp({ name: "logBlocks", version: "1.0.0" }, { availableDisplayModes: ["inline", "fullscreen"] }, { autoResize: true });
+const holder = document.getElementById("root") as HTMLElement;
+const root = createRoot(holder);
+const card = mountCondensed({ layout: "flow", opened: () => bigger.askIfTall(), folded: () => bigger.leave() });
+const bigger = biggerView(app, card);
 const sent: string[] = ((window as unknown as { __logBlocksSent?: string[] }).__logBlocksSent = []);
 
 let actions: Actions = { send: (text) => void sent.push(`send: ${text}`), fill: (text) => void sent.push(`fill: ${text}`) };
@@ -81,15 +87,26 @@ function themed(context: McpUiHostContext | undefined) {
   document.documentElement.classList.toggle("dark", context.theme === "dark");
 }
 
+async function drawSmall(payload: Payload): Promise<void> {
+  draw(payload);
+  await afterDrawing();
+  const count = payload.blocks?.length ?? 0;
+  card.say({ title: payload.title ?? "log", where: payload.subtitle, lines: [{ text: excerptOf(holder, [payload.title, payload.subtitle]) }], more: count > 1 ? `${count} blocks` : null });
+  bigger.settle();
+}
+
 app.ontoolresult = (result) => {
   const answer = result as ToolAnswer;
   if (answer.isError) {
-    root.render(<div className="hb-blocks"><div className="hb-card">{(answer.content ?? []).map((part) => part.text ?? "").join("\n") || "The blocks were refused."}</div></div>);
+    card.fail((answer.content ?? []).map((part) => part.text ?? "").join("\n") || "The blocks were refused.");
     return;
   }
-  draw((answer.structuredContent ?? {}) as Payload);
+  void drawSmall((answer.structuredContent ?? {}) as Payload);
 };
-app.onhostcontextchanged = (context) => themed(context as McpUiHostContext);
+app.onhostcontextchanged = (context) => {
+  themed(context as McpUiHostContext);
+  bigger.settle();
+};
 app.onteardown = async () => ({});
 
 const baked = document.getElementById("log:blocks-data")?.textContent;
@@ -99,6 +116,7 @@ if (baked) {
     document.documentElement.classList.toggle("dark", preview.theme === "dark");
     document.body.style.background = preview.theme === "dark" ? "#0f1115" : "#ffffff";
   }
+  card.leave();
   draw(preview);
 } else {
   await app.connect();

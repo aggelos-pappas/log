@@ -6,6 +6,8 @@ export interface HostCase {
   tool: string;
   toolInput: Record<string, unknown>;
   result: Record<string, unknown>;
+  width: number;
+  stubs?: Record<string, Record<string, unknown>>;
 }
 
 export const HOST_VARIABLES: Record<"light" | "dark", Record<string, string>> = {
@@ -39,19 +41,18 @@ export function mcpAppsPage(data: HostCase, csp: string): string {
   const background = data.theme === "dark" ? "#1f1e1d" : "#f5f5f4";
   const payload = JSON.stringify({ ...data, csp }).replace(/</g, "\\u003c");
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>reference MCP Apps host</title>
-<style>html,body{margin:0;background:${background}}body{padding:24px}#view{display:block;width:900px;border:0;height:240px;background:transparent}</style></head>
+<style>html{color-scheme:${data.theme}}html,body{margin:0;background:${background}}body{padding:24px}#view{display:block;width:${data.width}px;border:0;height:240px;background:transparent}</style></head>
 <body><iframe id="view" sandbox="${SANDBOX}" title="app"></iframe>
 <script type="application/json" id="mcpCase">${payload}</script>
 <script>
 const spec = JSON.parse(document.getElementById('mcpCase').textContent);
 const frame = document.getElementById('view');
-if (spec.name === 'cards') frame.style.colorScheme = spec.theme;
 const variables = ${JSON.stringify(HOST_VARIABLES[data.theme])};
-window.__mcpHost = { calls: [], initialized: false, unknown: [], height: null, errors: [] };
+window.__mcpHost = { calls: [], initialized: false, unknown: [], height: null, mode: 'inline', errors: [] };
 const send = (message) => frame.contentWindow.postMessage(message, '*');
 const reply = (id, result) => send({ jsonrpc: '2.0', id, result });
 const fail = (id, message) => send({ jsonrpc: '2.0', id, error: { code: -32601, message } });
-const hostContext = { theme: spec.theme, styles: { variables }, displayMode: 'inline', availableDisplayModes: ['inline'], platform: 'web', userAgent: 'mcpAppsCheck', locale: 'en-US', containerDimensions: { width: 900, maxHeight: 2000 } };
+const hostContext = { theme: spec.theme, styles: { variables }, displayMode: 'inline', availableDisplayModes: ['inline'], platform: 'web', userAgent: 'mcpAppsCheck', locale: 'en-US', containerDimensions: { width: spec.width, maxHeight: 2000 } };
 addEventListener('message', async (event) => {
   if (event.source !== frame.contentWindow) return;
   const message = event.data;
@@ -67,12 +68,14 @@ addEventListener('message', async (event) => {
     case 'ui/notifications/size-changed':
       if (message.params && typeof message.params.height === 'number') {
         window.__mcpHost.height = message.params.height;
-        frame.style.height = Math.ceil(message.params.height) + 'px';
+        if (window.__mcpHost.mode === 'inline') frame.style.height = Math.ceil(message.params.height) + 'px';
       }
       if (spec.name === 'cards' && Number.isFinite(message.params?.width)) frame.style.width = Math.ceil(message.params.width) + 'px';
       return;
     case 'tools/call': {
       window.__mcpHost.calls.push(message.params && message.params.name);
+      const stub = spec.stubs && spec.stubs[message.params.name];
+      if (stub) return reply(message.id, stub);
       try {
         const answer = await fetch('/call?case=' + encodeURIComponent(spec.name), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(message.params) });
         if (!answer.ok) throw new Error('host route answered ' + answer.status);
@@ -85,16 +88,26 @@ addEventListener('message', async (event) => {
     case 'ui/update-model-context':
     case 'ui/open-link':
     case 'ui/download-file':
-    case 'ui/request-display-mode':
     case 'ping':
-      return reply(message.id, message.method === 'ui/request-display-mode' ? { mode: 'inline' } : {});
+      return reply(message.id, {});
+    case 'ui/request-display-mode':
+      if (hostContext.availableDisplayModes.includes(message.params?.mode)) window.__showAs(message.params.mode);
+      return reply(message.id, { mode: hostContext.displayMode });
     default:
       window.__mcpHost.unknown.push(message.method);
       if (message.id !== undefined) fail(message.id, 'not supported: ' + message.method);
   }
 });
+const changed = (part) => { Object.assign(hostContext, part); send({ jsonrpc: '2.0', method: 'ui/notifications/host-context-changed', params: part }); };
+window.__offerBigger = () => changed({ availableDisplayModes: ['inline', 'fullscreen'] });
+window.__showAs = (displayMode) => {
+  window.__mcpHost.mode = displayMode;
+  frame.style.height = displayMode === 'fullscreen' ? '900px' : Math.ceil(window.__mcpHost.height || 240) + 'px';
+  changed({ displayMode });
+};
 const THEMES = ${JSON.stringify(HOST_VARIABLES)};
 window.__setTheme = (theme) => {
+  document.documentElement.style.colorScheme = theme;
   send({ jsonrpc: '2.0', method: 'ui/notifications/host-context-changed', params: { theme, styles: { variables: THEMES[theme] } } });
 };
 frame.srcdoc = spec.html.replace(/<head[^>]*>/i, (match) => match + '<meta http-equiv="Content-Security-Policy" content="' + spec.csp.replace(/"/g, '&quot;') + '">');

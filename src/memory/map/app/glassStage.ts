@@ -2,6 +2,7 @@ import type { Scene } from "@liquid-dom/core";
 import { currentTheme, paintBackdrop } from "./look/backdrop.ts";
 import { clearPlane, clearedOutput, groundParts } from "./look/clearGround.ts";
 import { lightPlane } from "./look/lightPlane.ts";
+import { roomFolded } from "./hostRoom.ts";
 import { PlacedCards } from "./placedCards.ts";
 import { askedStart } from "./start.ts";
 
@@ -9,7 +10,7 @@ const ground = askedStart().ground ?? null;
 const film = new URLSearchParams(location.search).has("film");
 const filmGrab = (canvas: HTMLCanvasElement) => (globalThis as { __filmGrab?: (canvas: HTMLCanvasElement) => void }).__filmGrab?.(canvas);
 
-const stageRests = (): boolean => document.body.dataset.mapOpen !== undefined;
+const stageRests = (): boolean => document.body.dataset.mapOpen !== undefined || roomFolded();
 
 async function webGpuAvailable(): Promise<boolean> {
   if (new URLSearchParams(location.search).get("renderer") === "webgl") return false;
