@@ -108,13 +108,10 @@ def team_router(settings: Settings, open_db, mailer: Mailer) -> APIRouter:
         db.add(invite)
         db.commit()
         db.refresh(invite)
-        subject, text = invite_email(access.team.name, f"{settings.consoleOrigin}/teams?invite={token}")
-        if not mailer.send(invite.emailCanonical, subject, text):
-            invite.revokedAt = datetime.now(timezone.utc)
-            db.add(invite)
-            db.commit()
-            raise ApiError("deliveryFailed", "the invite could not be sent, try again")
-        return invite_view(invite)
+        link = f"{settings.consoleOrigin}/teams?invite={token}"
+        subject, text = invite_email(access.team.name, link)
+        sent = mailer.send(invite.emailCanonical, subject, text)
+        return invite_view(invite, None if sent else link)
 
     @router.post("/teams/{teamId}/invites/{inviteId}/revoke", status_code=204)
     def revoke_invite(teamId: str, inviteId: str, request: Request, db: Session = Depends(open_db)):

@@ -10,8 +10,9 @@ from controlService.access import current_caller, parse_id, team_access
 from controlService.errors import ApiError
 from controlService.hosted import settle_hosted, subscription_of
 from controlService.models import StripeEvent, SubscriptionStatus, TeamSubscription
+from controlService.security import aware
 from controlService.settings import Settings
-from controlService.stripeBilling import PLANS, Stripe, plan_of, verify_webhook
+from controlService.stripeBilling import PLANS, Stripe, StripeError, cancels_at, paid_plan, period_end, plan_of, verify_webhook
 from controlService.views import BillingCheckout, BillingConfirm, BillingLink, BillingView, PlanView
 
 NO_STORE = {"Cache-Control": "no-store"}
@@ -23,7 +24,8 @@ def billing_view(settings: Settings, subscription: TeamSubscription | None) -> B
         available=settings.hostedReady,
         plan=subscription.plan if subscription else None,
         status=(subscription.status if subscription else SubscriptionStatus.none).value,
-        currentPeriodEnd=subscription.currentPeriodEnd if subscription else None,
+        currentPeriodEnd=aware(subscription.currentPeriodEnd) if subscription else None,
+        cancelsAt=aware(subscription.cancelsAt) if subscription else None,
         plans=[PlanView(id=plan.id, name=plan.name, monthlyUsd=plan.monthlyUsd, accounts=plan.accounts) for plan in PLANS],
     )
 
@@ -40,7 +42,10 @@ def billing_router(settings: Settings, open_db, engine: Engine, stripe: Stripe |
     def get_billing(teamId: str, request: Request, response: Response, db: Session = Depends(open_db)):
         response.headers.update(NO_STORE)
         access = team_access(db, current_caller(request, db, settings, mutating=False), teamId)
-        return billing_view(settings, subscription_of(db, access.team.id))
+        subscription = subscription_of(db, access.team.id)
+        if settings.hostedReady and period_unknown(subscription):
+            refresh_period(db, stripe_client(), subscription)
+        return billing_view(settings, subscription)
 
     @router.post("/teams/{teamId}/billing/checkout", response_model=BillingLink)
     def checkout(teamId: str, body: BillingCheckout, request: Request, response: Response, db: Session = Depends(open_db)):
@@ -52,6 +57,8 @@ def billing_router(settings: Settings, open_db, engine: Engine, stripe: Stripe |
         subscription = subscription_of(db, access.team.id)
         if subscription and subscription.status == SubscriptionStatus.active:
             raise ApiError("conflict", "this team already has a plan: change it from billing")
+        if subscription and subscription.status == SubscriptionStatus.pastDue:
+            raise ApiError("conflict", "this team has a payment due: update the card in billing, not a second plan")
         url = stripe_client().checkout_url(plan, str(access.team.id), access.caller.user.email, subscription.stripeCustomerId if subscription else None, f"{settings.consoleOrigin}/console/start")
         return BillingLink(url=url)
 
@@ -93,6 +100,38 @@ def billing_router(settings: Settings, open_db, engine: Engine, stripe: Stripe |
         return {"received": True}
 
     return router
+
+
+def moment(stamp: int | None) -> datetime | None:
+    return datetime.fromtimestamp(stamp, timezone.utc) if stamp else None
+
+
+def period_unknown(subscription: TeamSubscription | None) -> bool:
+    if not subscription or subscription.status != SubscriptionStatus.active or not subscription.stripeSubscriptionId:
+        return False
+    end = aware(subscription.currentPeriodEnd)
+    return end is None or end <= datetime.now(timezone.utc)
+
+
+def refresh_period(db: Session, stripe: Stripe, subscription: TeamSubscription) -> None:
+    try:
+        found = stripe.subscription(subscription.stripeSubscriptionId or "")
+    except StripeError:
+        return
+    if found.get("status") not in ("active", "trialing"):
+        return
+    keep_terms(subscription, found)
+    db.add(subscription)
+    db.commit()
+    db.refresh(subscription)
+
+
+def keep_terms(subscription: TeamSubscription, found: dict) -> None:
+    plan = paid_plan(found)
+    if plan:
+        subscription.plan = plan.id
+    subscription.currentPeriodEnd = moment(period_end(found)) or subscription.currentPeriodEnd
+    subscription.cancelsAt = moment(cancels_at(found))
 
 
 def apply_event(engine: Engine, settings: Settings, event: dict) -> None:
@@ -148,13 +187,11 @@ def record_event(engine: Engine, event: dict) -> UUID | None:
             subscription.stripeCustomerId = obj.get("customer") or subscription.stripeCustomerId
             subscription.stripeSubscriptionId = obj.get("subscription") or subscription.stripeSubscriptionId
             subscription.status = SubscriptionStatus.active
+            subscription.currentPeriodEnd = None
+            subscription.cancelsAt = None
         else:
             subscription.status = SubscriptionStatus.canceled if kind == "customer.subscription.deleted" else STRIPE_STATUS.get(obj.get("status", ""), was)
-            if plan_of(plan):
-                subscription.plan = plan
-            end = obj.get("current_period_end")
-            if isinstance(end, int):
-                subscription.currentPeriodEnd = datetime.fromtimestamp(end, timezone.utc)
+            keep_terms(subscription, obj)
         subscription.updatedAt = now
         changed = (subscription.status == SubscriptionStatus.active) != (was == SubscriptionStatus.active)
         db.add(subscription)

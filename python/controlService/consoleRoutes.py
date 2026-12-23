@@ -7,6 +7,7 @@ from sqlmodel import Session
 from controlService.access import current_caller, team_access
 from controlService.dispatcher import Actor, Dispatcher
 from controlService.errors import ApiError
+from controlService.hosted import hosted_limit
 from controlService.settings import Settings
 from controlService.views import Strict
 
@@ -118,6 +119,14 @@ def answer_of(view) -> dict | list:
     raise ApiError("workspaceOffline", "the workspace did not answer in time")
 
 
+def adds_account(body: AccountSignIn, accounts: list[dict]) -> bool:
+    platform = "twitter" if body.platform == "x" else body.platform
+    mine = [entry for entry in accounts if entry.get("platform") == platform]
+    if body.source == "browser":
+        return not mine
+    return not any(str(entry.get("name") or "").lower() == body.account.lower() for entry in mine)
+
+
 def console_router(settings: Settings, engine: Engine, dispatcher: Dispatcher) -> APIRouter:
     router = APIRouter()
 
@@ -130,6 +139,21 @@ def console_router(settings: Settings, engine: Engine, dispatcher: Dispatcher) -
         response.headers.update(NO_STORE)
         actor = await to_thread.run_sync(actor_of, request, teamId, mutating)
         return answer_of(await dispatcher.run_console(actor, tool, args))
+
+    def limit_of(actor: Actor) -> int | None:
+        with Session(engine) as db:
+            return hosted_limit(db, actor.teamId)
+
+    async def check_limit(request: Request, teamId: str, body: AccountSignIn) -> None:
+        actor = await to_thread.run_sync(actor_of, request, teamId, True)
+        limit = await to_thread.run_sync(limit_of, actor)
+        if limit is None:
+            return
+        view = answer_of(await dispatcher.run_console(actor, "connectionsList", {}))
+        accounts = [entry for entry in (view.get("accounts") if isinstance(view, dict) else None) or [] if isinstance(entry, dict)]
+        signedIn = sum(1 for entry in accounts if entry.get("state") == "loggedIn")
+        if signedIn >= limit and adds_account(body, accounts):
+            raise ApiError("planLimitReached", f"your plan covers {limit} accounts: change plan in Billing to add more")
 
     @router.get("/teams/{teamId}/console/connections")
     async def connections(teamId: str, request: Request, response: Response):
@@ -165,6 +189,8 @@ def console_router(settings: Settings, engine: Engine, dispatcher: Dispatcher) -
 
     @router.post("/teams/{teamId}/console/signIn")
     async def sign_in(teamId: str, body: AccountSignIn, request: Request, response: Response):
+        if body.method != "code":
+            await check_limit(request, teamId, body)
         return await relay(request, response, teamId, "accountSignIn", body.model_dump(exclude_none=True), True)
 
     @router.post("/teams/{teamId}/console/signInLink")

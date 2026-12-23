@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome'
 import { faArrowRight, faCheck, faCopy, faDesktop, faDownload, faRotateRight, faSpinner } from '@fortawesome/free-solid-svg-icons'
 import { cn, Spinner, toast } from '@listeningkit/ui'
-import { api, errorText, HOSTED_MCP_URL, useBilling, useSelectedTeam, useWorkspaces, type BillingView, type PlanView, type WorkspaceView } from '@/lib/controlApi'
+import { api, ControlError, errorText, HOSTED_MCP_URL, useBilling, useSelectedTeam, useWorkspaces, type BillingView, type PlanView, type WorkspaceView } from '@/lib/controlApi'
 import { localConsole } from '@/lib/consoleMode'
 import { useErrorToast } from '@/lib/useErrorToast'
 import { brand, ConsoleLayout, Marked, Scribble, SectionHeading } from './ConsoleLayout'
@@ -243,6 +243,19 @@ function HostedHome() {
     return () => window.clearInterval(timer)
   }, [teamId, ready, selected, where, queryClient])
 
+  async function startAgain() {
+    if (!teamId) return
+    setBusy(true)
+    try {
+      await api<WorkspaceView>(`/teams/${teamId}/workspaces`, { method: 'POST', body: { provider: 'hosted' } })
+      await queryClient.invalidateQueries({ queryKey: ['controlWorkspaces', teamId] })
+    } catch (error) {
+      toast.error(errorText(error))
+    } finally {
+      setBusy(false)
+    }
+  }
+
   function choose(next: Where | null) {
     setWhere(next)
     remember(WHERE_KEY, next)
@@ -265,7 +278,7 @@ function HostedHome() {
   const [pickedNow, setAccountsPicked] = useState<boolean | null>(null)
   const accountsPicked = pickedNow ?? (teamId !== null && remembered(PICKED_KEY) === teamId)
   const [keep, setKeep] = useState<string[]>([])
-  const [connectState, setConnectState] = useState<Record<string, 'busy' | 'done' | 'failed'>>({})
+  const [connectState, setConnectState] = useState<Record<string, 'busy' | 'done' | 'failed' | 'full'>>({})
   const connectingNow = useRef(false)
 
   useEffect(() => { if (browser.sessions) setKeep(browser.sessions.map((session) => session.platform)) }, [browser.sessions])
@@ -282,8 +295,8 @@ function HostedHome() {
         try {
           const answer = await signInAccount(target, { platform: name, method: 'cookies', account: 'browser', cookies: session.cookies, source: 'browser', browser: browserIdentity() })
           setConnectState((current) => ({ ...current, [name]: answer.signedIn ? 'done' : 'failed' }))
-        } catch {
-          setConnectState((current) => ({ ...current, [name]: 'failed' }))
+        } catch (error) {
+          setConnectState((current) => ({ ...current, [name]: error instanceof ControlError && error.code === 'planLimitReached' ? 'full' : 'failed' }))
         }
       }
       await connections.refetch()
@@ -361,7 +374,7 @@ function HostedHome() {
               <div key={name} className="flex items-center gap-3.5 border-b border-[#EEF1F4] px-4 py-3.5 last:border-0 sm:px-5">
                 <span className={brand.tileIcon}>{platform ? <FontAwesomeIcon icon={platform.icon} className="size-4" /> : null}</span>
                 <span className="flex-1 font-bold">{platform?.label ?? name}</span>
-                {state === 'done' ? <span className="font-bold text-[#2B7FFF]"><FontAwesomeIcon icon={faCheck} className="mr-1.5 size-3.5" />Connected</span> : state === 'failed' ? <span className="font-medium text-[#8796A8]">Didn’t connect</span> : <Working>{state === 'busy' ? 'Connecting' : 'Waiting'}</Working>}
+                {state === 'done' ? <span className="font-bold text-[#2B7FFF]"><FontAwesomeIcon icon={faCheck} className="mr-1.5 size-3.5" />Connected</span> : state === 'failed' || state === 'full' ? <span className="font-medium text-[#8796A8]">{state === 'full' ? 'Your plan is full' : 'Didn’t connect'}</span> : <Working>{state === 'busy' ? 'Connecting' : 'Waiting'}</Working>}
               </div>
             )
           })}
@@ -390,7 +403,17 @@ function HostedHome() {
         <Stepper step={3} total={3} />
         <h1 className={HEADLINE}>Starting your <Scribble>machine</Scribble>.</h1>
         <p className={LEDE}>{planName(billing.data?.plan)} plan, paid. This takes about a minute{wanted.length ? ', then your accounts connect by themselves' : ''}.</p>
-        <div className="mt-7">{selected?.status === 'incompatible' ? <p className="font-medium text-[#5B6B7E]">It didn’t start. We’ve been told and we’re on it.</p> : <Working>Starting it for you</Working>}</div>
+        <div className="mt-7">{hosted?.status === 'incompatible' ? <div><p className="font-medium text-[#5B6B7E]">It didn’t start. Nothing is lost and you won’t be charged again.</p>{owner ? <button type="button" disabled={busy} onClick={startAgain} className={cn(brand.blue, 'mt-5')}>{busy ? 'Starting…' : 'Start it again'}</button> : null}</div> : <Working>Starting it for you</Working>}</div>
+      </ConsoleLayout>
+    )
+  }
+
+  if (billing.data?.status === 'pastDue') {
+    return (
+      <ConsoleLayout title="" subtitle="">
+        <h1 className={HEADLINE}>Your payment didn’t <Scribble>go through</Scribble>.</h1>
+        <p className={LEDE}>Your cloud machine is paused and everything on it is kept. It starts again as soon as the payment clears.</p>
+        <div className="mt-7">{owner ? <Link to="/console/subscription" className={brand.blue}>Update your card</Link> : <p className="font-medium text-[#5B6B7E]">Ask your team owner to update the card.</p>}</div>
       </ConsoleLayout>
     )
   }

@@ -12,7 +12,11 @@ A team that picks a plan in the console's Subscription page gets log on a machin
 4. **Pair.** The machine boots `docker/hostedWorkspace/boot.sh`: it writes the pairing it was handed into `$LOG_HOME/runtime/pairing.json`, redeems it with `log runtime pair`, and keeps `log runtime connect` open. The credential lives on its volume, so a restart reconnects without pairing again.
 5. **Use.** Console pages and AI clients on the hosted MCP reach it through the bridge, signed dispatches as for any runtime.
 6. **Unpaid, paid again, canceled.** `customer.subscription.updated` to `past_due`, `unpaid` or `paused` stops the team's machine; back to `active` starts it; `customer.subscription.deleted` stops it. The volume stays, so nothing is lost while it is stopped. An event counts as settled (`stripeEvents.settledAt`) only once Fly has taken the stop or start. If Fly doesn't answer, the webhook answers 503, Stripe delivers the event again, and that delivery sets the machine to what the team's plan says by then, so an old event never stops a team that has paid since.
-7. **Remove.** Revoking a hosted workspace (`POST .../workspaces/{id}/revoke`) closes its bridge and deletes its Fly app and volume.
+7. **Change or cancel.** `POST .../billing/portal` opens Stripe's portal with log's own configuration (made once, found by its metadata `app: logHosted`): cancel at the end of the paid month, switch between the three plans, change the card, see invoices. The plan here follows the price Stripe reports, and `cancelsAt` says when a canceled plan ends. The renewal date is read from Stripe when it is missing or past. A team with a payment due can't open a second checkout.
+8. **Account limit.** On a cloud machine the console refuses a new account (`planLimitReached`) once the plan's number of accounts is signed in. Signing in again to an account it has is always allowed, and signed-out accounts don't count. An extension import doesn't name its account, so at the limit it is allowed only on a platform the machine already has.
+9. **A start that failed.** A machine that never paired (its start failed, or 15 minutes passed) shows as `incompatible`, and asking for a hosted workspace again replaces it.
+10. **The machine's credential** lasts 90 days from its last contact, so one in use never runs out.
+11. **Remove.** Revoking a hosted workspace (`POST .../workspaces/{id}/revoke`) closes its bridge and deletes its Fly app and volume.
 
 ## Settings
 

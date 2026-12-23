@@ -13,7 +13,7 @@ from controlService.access import current_caller, parse_id, team_access
 from controlService.bridge import Bridges
 from controlService.dispatchAuthority import public_key
 from controlService.errors import ApiError
-from controlService.hosted import hosted_workspaces, open_hosted, provision_hosted, remove_hosted, subscription_allows_hosted, subscription_of
+from controlService.hosted import drop_unstarted, hosted_workspaces, never_started, open_hosted, provision_hosted, remove_hosted, subscription_allows_hosted, subscription_of
 from controlService.models import (
     RuntimeCredential,
     RuntimeLink,
@@ -56,6 +56,8 @@ def issue_pairing(db: Session, teamId, workspace: Workspace, userId, challengeHa
 
 
 def live_status(workspace: Workspace, bridges: Bridges) -> WorkspaceStatus:
+    if never_started(workspace):
+        return WorkspaceStatus.incompatible
     if workspace.status in (WorkspaceStatus.revoked, WorkspaceStatus.incompatible, WorkspaceStatus.pending):
         return workspace.status
     return WorkspaceStatus.ready if bridges.get(workspace.id) else WorkspaceStatus.offline
@@ -106,6 +108,7 @@ def workspace_router(settings: Settings, open_db, bridges: Bridges, engine=None,
                 raise ApiError("providerUnavailable", "hosted workspaces are not set up on this service")
             if not subscription_allows_hosted(subscription_of(db, access.team.id)):
                 raise ApiError("forbidden", "pick a plan in Subscription before starting a hosted workspace")
+            failed = drop_unstarted(db, access.team.id)
             if hosted_workspaces(db, access.team.id):
                 raise ApiError("conflict", "this team already has a hosted workspace")
             teamKey, userKey = access.team.id, access.caller.user.id
@@ -114,6 +117,8 @@ def workspace_router(settings: Settings, open_db, bridges: Bridges, engine=None,
             except IntegrityError as error:
                 db.rollback()
                 raise ApiError("conflict", "this team already has a hosted workspace") from error
+            for app in failed:
+                background.add_task(remove, settings, app)
             background.add_task(provision, engine, settings, workspace.id, runtimeSecrets)
             selection = selection_of(db, access.team.id)
             return workspace_view(workspace, selection.workspaceId if selection else None, bridges)

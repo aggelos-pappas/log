@@ -127,6 +127,7 @@ function Members({ teamId, canInvite, manageOwners }: { teamId: string; canInvit
     try {
       const made = await api<InviteView>(`/teams/${teamId}/invites`, { method: 'POST', body: { email: email.trim(), role } })
       setSent((items) => [made, ...items])
+      if (made.link) toast.success('Invite made. Copy its link below and send it to them.')
       setEmail('')
     } catch (error) {
       toast.error(errorText(error))
@@ -184,7 +185,7 @@ function Members({ teamId, canInvite, manageOwners }: { teamId: string; canInvit
       {sent.length ? (
         <ul className="mt-3 space-y-1 text-xs text-slate-600">
           {sent.map((item) => (
-            <li key={item.id}>Invite to {item.email} ({item.role}): {item.status}{item.status === 'pending' ? <> · <button type="button" onClick={() => withdraw(item)} className="font-semibold text-red-600">withdraw</button></> : null}</li>
+            <li key={item.id}>Invite to {item.email} ({item.role}): {item.status}{item.status === 'pending' ? <> · <button type="button" onClick={() => withdraw(item)} className="font-semibold text-red-600">withdraw</button></> : null}{item.status === 'pending' && item.link ? <div className="mt-2 break-all"><Code>{item.link}</Code></div> : null}</li>
           ))}
         </ul>
       ) : null}

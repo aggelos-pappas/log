@@ -2,6 +2,7 @@ import hashlib
 from datetime import datetime, timedelta, timezone
 from uuid import UUID, uuid4
 
+from sqlalchemy import update
 from sqlalchemy.engine import Engine
 from sqlmodel import Session, select
 
@@ -15,8 +16,9 @@ from controlService.models import (
     WorkspaceProvider,
     WorkspaceStatus,
 )
-from controlService.security import new_token, token_hash
+from controlService.security import aware, new_token, token_hash
 from controlService.settings import PAIRING_SECONDS, Settings
+from controlService.stripeBilling import plan_of
 
 HOSTED_PAIRING_SECONDS = max(PAIRING_SECONDS, 900)
 
@@ -27,6 +29,38 @@ def subscription_of(db: Session, teamId: UUID) -> TeamSubscription | None:
 
 def hosted_workspaces(db: Session, teamId: UUID) -> list[Workspace]:
     return list(db.exec(select(Workspace).where(Workspace.teamId == teamId, Workspace.provider == WorkspaceProvider.hosted, Workspace.status != WorkspaceStatus.revoked)).all())
+
+
+def never_started(workspace: Workspace) -> bool:
+    if workspace.provider != WorkspaceProvider.hosted or workspace.installationId:
+        return False
+    if workspace.status == WorkspaceStatus.incompatible:
+        return True
+    created = aware(workspace.createdAt)
+    return workspace.status == WorkspaceStatus.pending and created is not None and created + timedelta(seconds=HOSTED_PAIRING_SECONDS) <= datetime.now(timezone.utc)
+
+
+def drop_unstarted(db: Session, teamId: UUID) -> list[str]:
+    now = datetime.now(timezone.utc)
+    failed = [workspace for workspace in hosted_workspaces(db, teamId) if never_started(workspace)]
+    for workspace in failed:
+        workspace.status = WorkspaceStatus.revoked
+        workspace.revokedAt = now
+        workspace.updatedAt = now
+        db.add(workspace)
+        db.execute(update(WorkspacePairing).where(WorkspacePairing.workspaceId == workspace.id, WorkspacePairing.consumedAt.is_(None), WorkspacePairing.revokedAt.is_(None)).values(revokedAt=now, updatedAt=now))
+    db.flush()
+    return [workspace.providerRuntimeId for workspace in failed if workspace.providerRuntimeId]
+
+
+def hosted_limit(db: Session, teamId: UUID) -> int | None:
+    selection = db.get(TeamWorkspaceSelection, teamId)
+    workspace = db.get(Workspace, selection.workspaceId) if selection else None
+    if not workspace or workspace.provider != WorkspaceProvider.hosted:
+        return None
+    subscription = subscription_of(db, teamId)
+    plan = plan_of(subscription.plan) if subscription else None
+    return plan.accounts if plan else None
 
 
 def open_hosted(db: Session, settings: Settings, teamId: UUID, userId: UUID) -> tuple[Workspace, dict[str, str]]:
