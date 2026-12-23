@@ -14,7 +14,8 @@ flowchart LR
   accounts --> p_twitter
   p_twitter -->|"direct API: twitter session, twitter follows, twitter dms, twitter chat, twitter cookies, twitter followers, twitter posts, twitter own, twitter notifications, twitter reply, twitter quote, twitter post, twitter like, twitter list, twitter repost, twitter delete, twitter follow, twitter dm, twitter react, twitter queue, twitter voice"| e_twikit["twikit (vendor/twikit): the saved session, a governor per account"]
   e_twikit --> api
-  p_twitter -.->|"no browser path (rule 80)"| nob_twitter["X runs on its direct API only"]
+  p_twitter -->|"browser: the any-platform commands"| b_twitter["X's browser path: no proxy: this machine's own exit, the profile's timezone follows it (rule 84)"]
+  b_twitter --> drivers
   p_reddit["Reddit (REDDIT): 5 commands of its own"]
   accounts --> p_reddit
   p_reddit -->|"direct API: reddit session, reddit read, reddit post, reddit reply, reddit vote"| e_reverseChud["reverseChud (vendor/reverseChud): the saved session, a governor per account"]
@@ -79,14 +80,15 @@ flowchart LR
   e_telegramClient__Telegram_Web_A_schema_ --> api
   p_telegram -->|"browser: the any-platform commands"| b_telegram["Telegram's browser path: no proxy: this machine's own exit, the profile's timezone follows it (rule 84)"]
   b_telegram --> drivers
-  p_gmail["Gmail (GMAIL): 6 commands of its own"]
+  p_gmail["Gmail (GMAIL): 7 commands of its own"]
   accounts --> p_gmail
-  p_gmail -->|"direct API: gmail session, gmail list, gmail read, gmail send, gmail reply, gmail change"| e_working__workingGmail__a_Python_port_["working (workingGmail, a Python port)"]
+  p_gmail -->|"direct API: gmail session, gmail list, gmail read, gmail send, gmail reply, gmail change, gmail watch"| e_working__workingGmail__a_Python_port_["working (workingGmail, a Python port)"]
   e_working__workingGmail__a_Python_port_ --> api
   p_gmail -->|"browser: the any-platform commands"| b_gmail["Gmail's browser path: no proxy: this machine's own exit, the profile's timezone follows it (rule 84)"]
   b_gmail --> drivers
   anyB["Any platform with a browser path: inspect, flow, #lt;platform#gt; warmup"]
   anyB --> b_facebook
+  anyB --> b_twitter
   anyB --> b_reddit
   anyB --> b_discord
   anyB --> b_linkedin

@@ -678,6 +678,15 @@
     ],
     "action": "Say it another way (a word of its name, or who it is with), or list them with log discord chats and give its id."
   },
+  "chatClosed": {
+    "layer": "runtime",
+    "meaning": "Discord says this account can no longer read this one chat (50001 Missing Access or 10003 Unknown Channel): it left, was removed, or the chat is gone. Every other chat still reads.",
+    "retryable": false,
+    "raisedIn": [
+      "python/discordApi/engine"
+    ],
+    "action": "Skip this chat and go on with the others; the account itself is fine."
+  },
   "chatAmbiguous": {
     "layer": "runtime",
     "meaning": "More than one of the Discord account's DMs or groups matches the chat as it was said, equally well.",
@@ -2988,7 +2997,16 @@
       "cli/transcribe",
       "media/voiceNotes"
     ],
-    "action": "Read AssemblyAI's answer in the detail. Run log transcribe again: what is done is kept by its file's hash and isn't sent again."
+    "action": "Read AssemblyAI's answer in the detail. The background queue tries it again up to 5 times; after that `log transcribe catchUp --retryFailed` does. What is done is kept by its file's hash and isn't sent again."
+  },
+  "voiceNoteNotSaved": {
+    "layer": "store",
+    "meaning": "A voice note's words are kept but could not be written into its message in log.db, usually because the database was locked or the disk was full.",
+    "retryable": true,
+    "raisedIn": [
+      "media/voiceQueue"
+    ],
+    "action": "Nothing is paid for again: the queue writes the kept words on its next try. If it stays, check the free disk space."
   },
   "reactInvalid": {
     "layer": "runtime",

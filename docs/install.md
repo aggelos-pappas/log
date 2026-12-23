@@ -51,7 +51,7 @@ This skips the Python setup and the after-install routine (`scripts/update/postI
 
 Settings live in `~/.logCli/.env`. One is set for you:
 
-- `LOG_PYTHON`: the Python the engines run on
+- `LOG_PYTHON`: the Python the engines run on. Left unset, log uses the first Python on your PATH that can open its saved sessions
 
 Your accounts live in `~/.logCli/localAccounts.json`.
 
