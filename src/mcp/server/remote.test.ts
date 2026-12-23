@@ -1,6 +1,7 @@
 import { BLOCKS_OUTPUT_SCHEMA, isBlocksTool } from "../apps/blocks/index.ts";
 import { afterEach, describe, expect, test } from "bun:test";
 import { isAppTool } from "../apps/index.ts";
+import { AROUND_READ_TOOL, AROUND_TOOL, REPLIES_TOOL } from "../apps/mapCards/types.ts";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
@@ -68,7 +69,7 @@ describe("what a client needs from the server (MCP client best practices)", () =
     const [a, b] = InMemoryTransport.createLinkedPair();
     await Promise.all([server.connect(b), client.connect(a)]);
     const { tools } = await client.listTools();
-    expect(tools.filter((t) => t.name !== "getGuide" && t.name !== "report" && t.name !== "showView" && t.name !== "logMap" && t.name !== "showCards" && !isAppTool(t.name) && !isBlocksTool(t.name)).every((t) => JSON.stringify(t.outputSchema) === JSON.stringify(TOOL_RESULT_SCHEMA))).toBe(true);
+    expect(tools.filter((t) => t.name !== "getGuide" && t.name !== "report" && t.name !== "showView" && t.name !== "logMap" && t.name !== "showCards" && ![AROUND_TOOL, AROUND_READ_TOOL, REPLIES_TOOL].includes(t.name) && !isAppTool(t.name) && !isBlocksTool(t.name)).every((t) => JSON.stringify(t.outputSchema) === JSON.stringify(TOOL_RESULT_SCHEMA))).toBe(true);
     for (const name of ["showBlocks", "logOverview"]) expect(JSON.stringify(tools.find((t) => t.name === name)?.outputSchema)).toBe(JSON.stringify(BLOCKS_OUTPUT_SCHEMA));
     expect(JSON.stringify(tools.find((t) => t.name === "report")?.outputSchema)).toBe(JSON.stringify(reportOutputSchema()));
     expect(client.getServerCapabilities()?.tools?.listChanged).toBe(true);

@@ -47,7 +47,7 @@ describe("toolsFromCommands", () => {
     const tools = toolsFromCommands(COMMANDS);
     const start = tools.find((t) => t.name === "inspectStart")!;
     expect(start.inputSchema.required).toEqual(["account"]);
-    expect(Object.keys(start.inputSchema.properties)).toEqual(["account", "url", "now", "noIdleMouse", "detach", "goal", "window", "ownerDriven", "proxyMs", "waitMs"]);
+    expect(Object.keys(start.inputSchema.properties)).toEqual(["account", "url", "now", "noIdleMouse", "detach", "goal", "window", "ownerDriven", "ownerSignsIn", "proxyMs", "waitMs"]);
     const step = tools.find((t) => t.name === "repl")!;
     expect((step.inputSchema.properties.action as { enum: string[] }).enum).toContain("setLocation");
     expect((step.inputSchema.properties.values as { type: string }).type).toBe("array");

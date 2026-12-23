@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { installHermes, hermesHome } from "../../agentHooks/hermes/index.ts";
 import { installOpenCode, opencodeConfigDir } from "../../agentHooks/opencode/index.ts";
+import { installedRoot } from "../../release/installed/index.ts";
 import { userEnvPath } from "../../config/userEnv/index.ts";
 import { SETUP_HARNESSES } from "../launch/helpers/index.ts";
 import type { ExtensionId } from "../launch/helpers/index.ts";
@@ -83,6 +84,7 @@ export function runSetupCommand(context: CommandContext, argv: string[]): Comman
   const envFile = userEnvPath();
   const agent: SetupStep[] = [];
 
+  const root = installedRoot() ?? undefined;
   const harnessIds = selection.harnesses.includes("none") ? [] : selection.harnesses.length ? selection.harnesses : SETUP_HARNESSES.map((harness) => harness.id);
   for (const id of harnessIds) {
     const configPath = harnessConfigPath(id);
@@ -91,7 +93,7 @@ export function runSetupCommand(context: CommandContext, argv: string[]): Comman
       agent.push({ id: `harness:${id}`, kind: "agent", label, detail: `Would wire it into ${configPath}`, done: false });
       continue;
     }
-    const got = id === "hermes" ? installHermes() : installOpenCode();
+    const got = id === "hermes" ? installHermes(undefined, root) : installOpenCode(undefined, root);
     agent.push(setupHarnessStep(id, label, got.configPath || configPath, got.changed));
   }
 

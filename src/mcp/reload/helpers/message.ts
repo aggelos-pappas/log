@@ -1,3 +1,4 @@
+import { DISCOVER_METHOD, META_KEYS, MODERN_PROTOCOL_VERSIONS } from "../../stateless/index.ts";
 import { RESTARTED_MID_CALL } from "../types.ts";
 import type { RpcId, RpcMessage } from "../types.ts";
 
@@ -45,6 +46,10 @@ export function toolsChanged(): string {
 
 export function replayedInitialize(initialize: RpcMessage, id: string): string {
   return JSON.stringify({ ...initialize, jsonrpc: "2.0", id });
+}
+
+export function discoverProbe(id: string): string {
+  return JSON.stringify({ jsonrpc: "2.0", id, method: DISCOVER_METHOD, params: { _meta: { [META_KEYS.protocolVersion]: MODERN_PROTOCOL_VERSIONS[0], [META_KEYS.clientCapabilities]: {} } } });
 }
 
 export function initialized(): string {

@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { cancel, intro, isCancel, log, multiselect, outro, password, select, text } from "@clack/prompts";
+import { installedRoot } from "../../release/installed/index.ts";
 import { userEnvPath } from "../../config/userEnv/index.ts";
 import { connectCommand } from "../live/index.ts";
 import { COMMAND_INDEX } from "../runner/helpers/commandIndex.ts";
@@ -69,7 +70,10 @@ export const launchDeps: {
     return { found: !run.error && run.status !== 9009 && run.status !== 127, code: run.status ?? 1 };
   },
   harnesses: () => SETUP_HARNESSES.filter((harness) => existsSync(harnessHomes[harness.id]?.() ?? "")),
-  installHarness: (harness) => (harness.id === "hermes" ? installHermes() : installOpenCode()),
+  installHarness: (harness) => {
+    const root = installedRoot() ?? undefined;
+    return harness.id === "hermes" ? installHermes(undefined, root) : installOpenCode(undefined, root);
+  },
   envFile: () => userEnvPath(),
   readEnv: (file) => (existsSync(file) ? readFileSync(file, "utf8") : ""),
   writeEnv: (file, text) => {

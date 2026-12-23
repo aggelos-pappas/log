@@ -26,6 +26,7 @@ import type { PlayScope } from "./helpers/index.ts";
 import { isPlatform } from "../../cli/runner/helpers/index.ts";
 import type { Platform } from "../../cli/runner/helpers/index.ts";
 import { choosePlatform } from "../../platformKit/capability/index.ts";
+import { keepWatchers } from "../../platformKit/watcher/index.ts";
 import { ensureGraphOwner } from "../../relate/owner/index.ts";
 import { capabilityDeps } from "../../cli/capabilities/index.ts";
 import { loadConnectionsView } from "../../console/connections/index.ts";
@@ -45,6 +46,8 @@ import { CARDS, cardResources, readCard, withCard } from "../apps/cards.ts";
 import { blocksTools, isBlocksTool, runBlocksTool } from "../apps/blocks/client.ts";
 import { logMapTool, runLogMap } from "../apps/logMap/client.ts";
 import { LOG_MAP_TOOL } from "../apps/logMap/types.ts";
+import { aroundReadTool, aroundTool, repliesTool, runAround, runAroundRead, runReplies } from "../apps/mapCards/client.ts";
+import { AROUND_READ_TOOL, AROUND_TOOL, REPLIES_TOOL } from "../apps/mapCards/types.ts";
 import { kitCardsTool, runKitCards } from "../apps/kitCards/client.ts";
 import { KIT_CARDS_TOOL } from "../apps/kitCards/types.ts";
 import { hermesAppTag, hermesClient, REPORT_TOOL, reportTool, runReport, runReportCards, saveHermesView, VIEW_TOOL, viewTool } from "../apps/report/index.ts";
@@ -335,6 +338,8 @@ export async function runToolCall(
   const again = (tool: string, next: LogToolInput | undefined, app: boolean = appCaller, by: Exclude<GateCaller, "cli"> = caller) => runToolCall(tool, handle && next ? { ...next, [PLAY_HANDLE_FIELD]: handle } : next, context, onLine, readBrowsers, signal, app, scope, shell, by, client);
   if (renamedTool(name)) return withRenamedNote(name, await again(currentToolName(name), input, appCaller, caller === "mcp" ? "alias" : caller));
   if (isAppTool(name)) return runAppTool(name, given, appCaller || caller === "mcp" || caller === "stateless");
+  if (name === AROUND_READ_TOOL) return runAroundRead(given, appCaller || caller === "mcp" || caller === "stateless");
+  if (name === REPLIES_TOOL) return runReplies(given);
   const hermes = hermesClient(client);
   if (name === REPORT_TOOL) return viewCall(name, () => runReportCards(given, appCaller, {}, { hermes }));
   if (name === VIEW_TOOL) return viewCall(name, () => runReport(given, appCaller, {}, { hermes }));
@@ -345,6 +350,10 @@ export async function runToolCall(
   if (name === LOG_MAP_TOOL) {
     const result = await viewCall(name, () => runLogMap(given, appCaller || hermes, undefined, hermes));
     return hermes ? hermesViewTagged(result, LOG_MAP_TOOL, given) : result;
+  }
+  if (name === AROUND_TOOL) {
+    const result = await viewCall(name, () => runAround(given, appCaller));
+    return hermes ? hermesViewTagged(result, name, given) : result;
   }
   if (name === KIT_CARDS_TOOL) {
     const result = await viewCall(name, () => runKitCards(given, appCaller || hermes));
@@ -416,7 +425,7 @@ export async function runToolCall(
 export function withCallFooter(name: string, input: LogToolInput | undefined, result: CallToolResult, scope: PlayScope = processPlayScope()): CallToolResult {
   const ref = resultOfTool(name, input, result);
   if (ref) rememberRouteResult(scope, ref);
-  if (name === GUIDE_TOOL || name === REPORT_TOOL || name === VIEW_TOOL || name === LOG_MAP_TOOL || name === KIT_CARDS_TOOL || isBlocksTool(name)) return result;
+  if (name === GUIDE_TOOL || name === REPORT_TOOL || name === VIEW_TOOL || name === LOG_MAP_TOOL || name === KIT_CARDS_TOOL || name === AROUND_TOOL || name === AROUND_READ_TOOL || name === REPLIES_TOOL || isBlocksTool(name)) return result;
   const target = name === CALL_TOOL ? resolveCall(catalog(COMMANDS, savedFlows()), withoutHandle(input)) : null;
   const tool = target?.ok ? target.tool : currentToolName(name);
   return withPlayFooter(tool, capResult(tool, result, narrowingFlags(commandOfTool(tool)?.form?.flags ?? [])), activePlay(scope, handleOf(input)));
@@ -487,8 +496,8 @@ export function createLogMcpServer(context: Partial<CommandContext> = {}, option
           const listed = [guideTool(), ...catalogTools(), ...withUseCases(tools, listUseCases(tools.map((t) => t.name)))];
           const sized = listed.map((tool) => ({ ...tool, _meta: { ...RESULT_SIZE_META } as Record<string, unknown> }));
           const report = { ...reportTool(), _meta: { ...RESULT_SIZE_META } as Record<string, unknown> };
-          const genui = [viewTool(), ...blocksTools(), logMapTool(), kitCardsTool()].map((tool) => withCard({ ...tool, _meta: { ...RESULT_SIZE_META } as Record<string, unknown> }, capable));
-          return { tools: [...sized.map((tool) => withCard(tool, capable)), withCard(report, capable), ...genui, ...appTools().map((tool) => ({ ...tool, _meta: { ...tool._meta, ...RESULT_SIZE_META } }))] };
+          const genui = [viewTool(), ...blocksTools(), logMapTool(), kitCardsTool(), aroundTool(), repliesTool()].map((tool) => withCard({ ...tool, _meta: { ...RESULT_SIZE_META } as Record<string, unknown> }, capable));
+          return { tools: [...sized.map((tool) => withCard(tool, capable)), withCard(report, capable), ...genui, ...[...appTools(), aroundReadTool()].map((tool) => ({ ...tool, _meta: { ...tool._meta, ...RESULT_SIZE_META } }))] };
         })();
     listedFor.set(key, answer as ListToolsResult);
     return answer;
@@ -555,7 +564,7 @@ export function cardsOnly(env: Record<string, string | undefined> = process.env)
 function cardTools(capable = true): Record<string, unknown>[] {
   const sized = (tool: object) => ({ ...tool, _meta: { ...((tool as { _meta?: Record<string, unknown> })._meta ?? {}), ...RESULT_SIZE_META } as Record<string, unknown> });
   const opens = harnessCommands(false).filter((tool) => CARD_COMMANDS.has(tool.name)).map((tool) => withCard(sized(tool) as never, capable));
-  return [...opens, withCard(sized(reportTool()) as never, capable), ...[viewTool(), ...blocksTools(), logMapTool(), kitCardsTool()].map((tool) => withCard(sized(tool) as never, capable)), ...appTools().map(sized)] as unknown as Record<string, unknown>[];
+  return [...opens, withCard(sized(reportTool()) as never, capable), ...[viewTool(), ...blocksTools(), logMapTool(), kitCardsTool(), aroundTool(), repliesTool()].map((tool) => withCard(sized(tool) as never, capable)), ...[...appTools(), aroundReadTool()].map(sized)] as unknown as Record<string, unknown>[];
 }
 
 export function statelessTools(): Record<string, unknown>[] {
@@ -564,7 +573,7 @@ export function statelessTools(): Record<string, unknown>[] {
   if (harnessOff()) return commands.map((tool) => ({ ...tool, _meta: { ...RESULT_SIZE_META } as Record<string, unknown> })) as unknown as Record<string, unknown>[];
   const listed = [guideTool(), ...catalogTools(), ...withUseCases(commands, listUseCases(commands.map((t) => t.name)))];
   const sized = listed.map((tool) => withCard({ ...tool, _meta: { ...RESULT_SIZE_META } as Record<string, unknown> }));
-  return [...sized, withCard({ ...reportTool(), _meta: { ...RESULT_SIZE_META } as Record<string, unknown> }), ...[viewTool(), ...blocksTools(), logMapTool(), kitCardsTool()].map((tool) => withCard({ ...tool, _meta: { ...RESULT_SIZE_META } as Record<string, unknown> })), ...appTools().map((tool) => ({ ...tool, _meta: { ...tool._meta, ...RESULT_SIZE_META } }))] as unknown as Record<string, unknown>[];
+  return [...sized, withCard({ ...reportTool(), _meta: { ...RESULT_SIZE_META } as Record<string, unknown> }), ...[viewTool(), ...blocksTools(), logMapTool(), kitCardsTool(), aroundTool(), repliesTool()].map((tool) => withCard({ ...tool, _meta: { ...RESULT_SIZE_META } as Record<string, unknown> })), ...[...appTools(), aroundReadTool()].map((tool) => ({ ...tool, _meta: { ...tool._meta, ...RESULT_SIZE_META } }))] as unknown as Record<string, unknown>[];
 }
 
 export function statelessLogHandlers(context: Partial<CommandContext> = {}, options: StatelessLogOptions = {}): StatelessHandlers {
@@ -619,6 +628,7 @@ export async function startLogMcpServer(root: string): Promise<void> {
     try {
       ensureGraphOwner(root);
     } catch {}
+    setTimeout(() => keepWatchers(root), 0);
   }
   await createLogMcpServer().connect(dualEraTransport(new StdioServerTransport(), statelessLogHandlers()));
 }

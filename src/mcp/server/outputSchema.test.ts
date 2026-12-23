@@ -14,6 +14,7 @@ import { MCP_APP_MIME_TYPE, UI_EXTENSION_ID } from "../apps/browserView/index.ts
 import { CARDS } from "../apps/cards.ts";
 import { REPORT_TOOL, VIEW_TOOL } from "../apps/report/index.ts";
 import { LOG_MAP_KIT_ENV, LOG_MAP_TOOL } from "../apps/logMap/types.ts";
+import { AROUND_TOOL } from "../apps/mapCards/types.ts";
 import { KIT_CARDS_TOOL } from "../apps/kitCards/types.ts";
 import { createLogMcpServer, TOOL_RESULT_SCHEMA } from "./index.ts";
 import { LOADS_EVERY_TOOL_MS } from "../../../scripts/tests/timeouts.ts";
@@ -33,6 +34,10 @@ const SAMPLES: Record<string, { args: Record<string, unknown>; ok: boolean }[]> 
     { args: { from: "relationships", room: "no room has this name" }, ok: false },
     { args: { from: "relationships", cypher: "MATCH p = (i:Identity)-[:SAID]->(r:Room) RETURN p LIMIT 5" }, ok: true },
     { args: { from: "relationships", cypher: "CREATE (n:Identity {key: 'x'}) RETURN n" }, ok: false },
+  ],
+  [AROUND_TOOL]: [
+    { args: { map: true }, ok: true },
+    { args: { person: "ivy_ops" }, ok: true },
   ],
   [KIT_CARDS_TOOL]: [
     { args: { cards: [{ family: "ask", head: { title: "Which one?" }, parts: [{ kind: "text", markdown: "Pick one." }], buttons: [{ label: "The first" }] }] }, ok: true },
