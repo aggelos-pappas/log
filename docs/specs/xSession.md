@@ -66,9 +66,9 @@ When the host does not start or does not answer, the call is refused with `xSess
 
 Checked by: code and SubQ
 
-### REQ-XSESSION-10: The host closes when idle for 30 minutes or when its code changes
+### REQ-XSESSION-10: The host closes when idle for 30 minutes or for new code
 
-The host closes after 30 minutes without a call, and closes when any of the engine's code changes (the X engine, the platform kit or vendored twikit), even while an X Chat watch is open on it, so the next call runs the new code. Rules 105 and 108.
+The host closes after 30 minutes without a call, and closes when the content of the engine's code changes (the X engine, the platform kit or vendored twikit, tests left out), so the next call runs the new code. While an X Chat watch is open on it, it waits until the code has stayed the same for 10 minutes, unless that watch itself started on old code (REQ-WATCH-09). Rules 105 and 108.
 
 Checked by: code and SubQ
 

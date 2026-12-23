@@ -10,7 +10,7 @@ import { queueLogLines } from "../../twitter/queue/store/index.ts";
 import type { Queue } from "../../twitter/queue/plan/index.ts";
 import { runCli } from "../runner/index.ts";
 import { twitterSendDeps } from "./helpers/send.ts";
-import { gateDeps } from "./helpers/voice.ts";
+import { gateDeps, roomKindOf } from "./helpers/voice.ts";
 import { ownActivityDeps } from "./helpers/queue.ts";
 import { twitterDmsDeps } from "./helpers/dms.ts";
 import { loadConversations } from "../../search/conversations/index.ts";
@@ -241,6 +241,32 @@ describe("log twitter reply, quote, like, dm", () => {
     expect(noPin.err + noPin.out).toContain("xchatPinMissing");
     expect(h.calls).toEqual([]);
     expect((await h.run(["twitter", "dm", "--account", "xTwo", "--userId", "x2116557730857284053", "--text", "idk", "--approvedBy", "the owner", "--live"])).err).toContain("userIdInvalid");
+  });
+
+  test("a dm to a group is checked against the group's own chat, never as a first message to a stranger", async () => {
+    twitterSendDeps.profiles = () => ({});
+    const group = "g4300";
+    appendEvent({ platform: "twitter", account: "xTwo", conversationId: group, type: "message", with: "demoFriend", text: "who is up", eventId: "groupSaid1", sourceAt: "2026-10-26T00:00:00Z" } as never);
+    const original = gateDeps.gate;
+    const seen: Parameters<typeof gateDeps.gate>[1][] = [];
+    gateDeps.gate = async (_context, send) => (seen.push(send), { ok: true, line: "voice gate: passed (test)" });
+    try {
+      const h = harness(() => ({ ok: true, event: "sent", mode: "xchatGroup", messageId: "m1", conversationId: group }));
+      h.accounts.loginSecrets = (async () => ({ messengerPin: "0000" })) as never;
+      const sent = await h.run(["twitter", "dm", "--account", "xTwo", "--userId", group, "--text", "idk", "--approvedBy", "the owner", "--live"]);
+      expect(sent.err + sent.out).toContain("sent");
+      expect(sent.code).toBe(0);
+      expect(h.calls.map((c) => [c.userId, c.text])).toEqual([[group, "idk"]]);
+      expect(seen[0]).toMatchObject({ conversationId: group, userId: null, handle: null });
+      expect(roomKindOf(seen[0])).toBe("group");
+      expect(chatContextOf("twitter", "xTwo", seen[0] as never).messages.map((m) => m.text)).toEqual(["who is up"]);
+      const person = await h.run(["twitter", "dm", "--account", "xTwo", "--userId", "42", "--text", "hey there", "--approvedBy", "the owner", "--live"]);
+      expect(person.code).toBe(0);
+      expect(seen[1]).toMatchObject({ conversationId: null, userId: "42" });
+      expect(roomKindOf(seen[1])).toBe("dm");
+    } finally {
+      gateDeps.gate = original;
+    }
   });
 
   test("--overGate sends a dm the voice gate refused, only when given, and still refuses AI artifacts (rule 152)", async () => {

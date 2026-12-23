@@ -61,7 +61,7 @@ export const xSession = {
       { kind: 'string', file: HOST, includes: 'twitterApi' },
       { kind: 'string', file: HOST, includes: 'platformKit' },
       { kind: 'string', file: HOST, includes: 'twikit' },
-      { kind: 'symbol', file: HOST, name: 'code_stamp' },
+      { kind: 'uses', file: HOST, name: 'CodeWatch' },
     ],
     'REQ-XSESSION-11': [
       { kind: 'symbol', file: HOST, name: 'pid_alive' },
@@ -95,7 +95,7 @@ export const xSession = {
     'REQ-XSESSION-07': noul('When HOSTING is True, does client_for store the client in SESSIONS and return the held client for a later call whose auth_token cookie is the same?'),
     'REQ-XSESSION-08': noul('Does Host.serve take an AccountLock on host.lock before it starts its server, and return without serving when AccountBusy is raised?'),
     'REQ-XSESSION-09': noul('When connect_host returns no socket, does call return the host-down refusal without calling the engine run or opening a client of its own?'),
-    'REQ-XSESSION-10': noul('In python/twitterApi/host.py, inside the while loop of Host.serve, is there a break under if self.active == 0 and idle > IDLE_SECONDS (idle being time.time() - self.last, IDLE_SECONDS = 1800), and a break under if self.active == self.watching and code_stamp() != self.stamp, where code_stamp scans the .py files under CODE_ROOTS, which holds the twitterApi, platformKit and vendored twikit folders?'),
+    'REQ-XSESSION-10': noul('In python/twitterApi/host.py, inside the while loop of Host.serve, is there a break under if self.active == 0 and idle > IDLE_SECONDS (idle being time.time() - self.last, IDLE_SECONDS = 1800), and a break under if self.active == self.watching and self.code.must_close(self.watching > 0), where CodeWatch (python/platformKit/codeWatch.py) compares the content of the .py files that are not tests under CODE_ROOTS, which holds the twitterApi, platformKit and vendored twikit folders?'),
     'REQ-XSESSION-11': noul('When socket.create_connection to the host port raises OSError on the first attempt, does connect_host wait while pid_alive is true for that host pid, up to START_WAIT_SECONDS, and then make a second attempt that calls ensure_host, which starts a new host once the old one is gone?'),
     'REQ-XSESSION-12': noul('In the finally block of Host.serve, does it remove host.json when it is its own, close the server, close every writer in self.writers and release the host.lock?'),
     'REQ-XSESSION-13': noul('Does web_client load the x.com home page with the session client, save the page and its scripts, and write the result of live_operations_of to operations_path when it found operations?'),

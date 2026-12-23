@@ -8,7 +8,7 @@ import type { SendAction } from "../../../twitter/post/send/index.ts";
 import type { TwitterSessionAnswer } from "../../../twitter/account/session/index.ts";
 import { JSON_FLAG, listOf, parseArgs, parserSpecOf, refuse, refuseGated, refuseError } from "../../runner/helpers/index.ts";
 import type { Command, CommandInput, FlagSpec } from "../../runner/types.ts";
-import { ONE_INBOX_NOTE } from "../../../twitter/dm/person/index.ts";
+import { isXGroup, ONE_INBOX_NOTE, xChatWho } from "../../../twitter/dm/person/index.ts";
 import type { TwitterEngineRun, TwitterEngineSpec } from "../../../twitter/account/session/index.ts";
 import { confirmAnswer, confirmParts, errorText, passGate, rethrowFailure, runAction } from "../../../platformKit/action/index.ts";
 import { readProfiles, splitPlan } from "../../../voice/pairs/index.ts";
@@ -222,7 +222,7 @@ function sendCommand(shape: SendShape): Command {
         if (plan.spec.media?.length) context.err(`${account.accountName}: uploading ${plan.spec.media.length} file${plan.spec.media.length === 1 ? "" : "s"} to X first (${plan.spec.media.map((m) => mediaKindOf(m)).join(", ")}), then the ${shape.action === "dm" ? "dm" : shape.action === "reply" ? "reply" : shape.action === "quote" ? "quote" : "post"}`);
         context.err(`${account.accountName}: ${shape.action === "post" ? "new post" : `${shape.action} ${plan.target}`}${split ? ` ${splitLine(split)}` : ""} on the direct-API engine, X called directly, approved by ${plan.spec.approvedBy}`);
         if (split) {
-          const group = /^g\d+$/.test(plan.target);
+          const group = isXGroup(plan.target);
           const groupPin = group || shape.action === "dm" ? String((await context.accounts.loginSecrets(account.id).catch(() => null))?.messengerPin ?? "") : "";
           if (group && !groupPin) return refuse(label, "xchatPinMissing", `${account.accountName} has no X Chat PIN saved, so the X Chat group ${plan.target} can't be opened to send: the owner saves it once with log twitter chat pin --account ${account.accountName}`);
           const spec = { ...(parsed.flags["force"] === true ? { ...plan.spec, force: true } : plan.spec), ...(groupPin ? { chatPin: groupPin } : {}) };
@@ -237,7 +237,7 @@ function sendCommand(shape: SendShape): Command {
                 context.err(`${account.accountName}: --overGate: the owner said to send this dm over the voice gate, so its read is skipped; the AI artifact check passed (rule 152)`);
               } else {
                 readUpTo = latestSeq();
-                const voiced = await gateDeps.gate(context, { platform: "twitter", account: account.accountName, to: plan.target, text: plan.spec.text ?? "", userId: plan.target, ...(parsed.flags["followUp"] === true ? { followUp: true } : {}) });
+                const voiced = await gateDeps.gate(context, { platform: "twitter", account: account.accountName, to: plan.target, text: plan.spec.text ?? "", ...xChatWho(plan.target), ...(parsed.flags["followUp"] === true ? { followUp: true } : {}) });
                 if (!voiced.ok) return { ok: false, code: "voiceGateFailed", detail: voiced.refused };
                 context.err(voiced.line);
               }

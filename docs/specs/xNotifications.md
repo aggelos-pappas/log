@@ -45,3 +45,9 @@ Checked by: code and SubQ
 `notificationsCommand` prints, for each post unrolled or asked for with `--post`, the likers and the reposters from notifications, added by unrolling, and their total, with whether each list was read to the end, stopped before the end, or not unrolled (`engagerLine`, counted from the store by `engagerSummaryOf`). When the run stopped before the end it says so on its own line with the refusal, and exits 1 for a refusal. `--json` carries the same as `unroll` and `engagerPosts`. `--stored` calls nothing.
 
 Checked by: code and SubQ
+
+### REQ-XNOTIFICATIONS-07: Every kept row reaches people's context, quietly
+
+`keepSeenNotifications` (`src/twitter/notification/seen/client.ts`) appends one `notificationSeen` event for each kept row that has no row in `interactions`, in batches of `SEEN_BATCH` (25), and leaves out the owner's own accounts. The event derives the `interactions` row, so the person's card counts what they did. It is filed as already seen, not as news: live readers never announce it. A row with no time of its own takes the time its list was read, and its `interactions` time stays empty. A handle, name, follower count or bio already stored is not replaced. It runs after each notifications read, each DM read and in the live watcher, makes no platform call, and adds nothing when run again.
+
+Checked by: code and SubQ

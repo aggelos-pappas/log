@@ -37,7 +37,7 @@ def test_a_live_message_under_a_key_not_held_fetches_the_key_changes_and_opens()
     async def signers(self, ids):
         return None
 
-    async def prime(self, pages=1):
+    async def refresh(self, conversation_id):
         return None
 
     async def fetch(self, missing):
@@ -46,7 +46,9 @@ def test_a_live_message_under_a_key_not_held_fetches_the_key_changes_and_opens()
 
     fake = types.SimpleNamespace(_xchat=Chat(), _xchat_items=None)
     fake._xchat_signers = types.MethodType(signers, fake)
-    fake._xchat_prime_keys = types.MethodType(prime, fake)
+    fake._xchat_refresh_keys = types.MethodType(refresh, fake)
+    fake._xchat_key_held = lambda encoded: False
+    fake._keep_xchat_keys = lambda result: None
     fake._xchat_fetch_key_changes = types.MethodType(fetch, fake)
     fake._xchat_missing_keys = lambda events, result: {'1:2': {'sequence': 5, 'needed': {7}, 'held': set()}}
     out = asyncio.run(Client._xchat_open(fake, ''))
@@ -78,7 +80,7 @@ def test_a_message_signed_with_a_key_not_cached_refetches_the_senders_key_and_op
         self._xchat_signing['7'] = {'key': 'new'}
         chat.fresh = len(fetched) > 1
 
-    fake = types.SimpleNamespace(_xchat=chat, _xchat_items=None, _xchat_signing={})
+    fake = types.SimpleNamespace(_xchat=chat, _xchat_items=None, _xchat_signing={}, _xchat_key_held=lambda encoded: False)
     fake._xchat_signers = types.MethodType(signers, fake)
     import twikit.xchat as xchat
     original = xchat.decode_event

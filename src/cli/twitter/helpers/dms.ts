@@ -2,7 +2,7 @@ import { saveProfileAvatars, avatarSightingOf } from "../../../inbox/profiles/in
 import { timedSync } from "../../../observability/timing/index.ts";
 import { spawn } from "node:child_process";
 import { join } from "node:path";
-import type { TwitterDmMessage, TwitterDmThread, TwitterInboxSync, TwitterSessionAnswer } from "../../../twitter/account/session/index.ts";
+import type { TwitterDmMessage, TwitterDmThread, TwitterInboxSync, TwitterSessionAnswer, XChatOpenFailure } from "../../../twitter/account/session/index.ts";
 import { storeRead } from "../../../inbox/catchUp/index.ts";
 import { chatContextOf } from "../../../inbox/context/index.ts";
 import { markBackfilled, readSourceFor, sourceLine, userIdOfHandle } from "../../../inbox/dbRead/index.ts";
@@ -13,6 +13,8 @@ import { localAccountId, twitterStateRoot } from "../../../directApi/engine/inde
 import { JSON_FLAG, numberOf, parseArgs, parserSpecOf, refuse, refuseError, refuseInput } from "../../runner/helpers/index.ts";
 import type { Command, CommandInput } from "../../runner/types.ts";
 import { activityLine, activityOf, dropMirrors, postThreadLines, followUpDue, mergeThreads, ONE_INBOX_NOTE, openedNoReply, reactedOnly, storedThreads, waitingOnYou } from "../../../twitter/dm/person/index.ts";
+import { PLACEHOLDER, surfaceStored } from "../../../twitter/dm/stored/index.ts";
+import { keepSeenNotifications } from "../../../twitter/notification/seen/index.ts";
 import { notificationsFresh, notificationStorePath, readNotificationStore } from "../../../twitter/notification/feed/index.ts";
 import { governorLine, openTwitterAccount } from "./account.ts";
 import { withVoiceNotes } from "../../transcribe/index.ts";
@@ -26,7 +28,6 @@ export function backfillThread(account: string, messages: readonly TwitterDmMess
 }
 
 const RECENT_DAYS = 30;
-const PLACEHOLDER = /^\((could not open|encrypted X Chat message)/;
 
 export function backfillInbox(account: string, answer: TwitterSessionAnswer, now: Date): number {
   const since = now.getTime() - RECENT_DAYS * 86_400_000;
@@ -106,9 +107,30 @@ export function requestsLine(account: string, sync: TwitterInboxSync): string | 
   return `${account}: ${sync.requests} message request${sync.requests === 1 ? "" : "s"} read (${sync.requestPages ?? 0} X Chat pages), ${sync.requestMessages ?? 0} new message${sync.requestMessages === 1 ? "" : "s"} in them${sync.xchatFinished === false ? "; X has more new events than this read took, so read again" : ""}`;
 }
 
+const NEVER_OPENS_WHY: Record<XChatOpenFailure, string> = {
+  keyNeverShared: "X never shared its key with this account",
+  locked: "X Chat was locked",
+  damaged: "its encrypted data is damaged",
+  signatureRefused: "its sender's signature doesn't match",
+  unreadable: "log can't read its format",
+  sourceGone: "its encrypted copy is gone from X",
+};
+
 export function unopenedLine(account: string, sync: TwitterInboxSync): string | null {
-  if (!sync.unopenedMessages) return null;
-  return `${account}: ${sync.unopenedMessages} message${sync.unopenedMessages === 1 ? "" : "s"} in ${sync.unopenedChats} chat${sync.unopenedChats === 1 ? "" : "s"} arrived in the last 14 days but could NOT be opened, so those people wrote more than this list shows`;
+  const states = sync.unopenedStates ?? {};
+  const count = (n: number) => `${n} message${n === 1 ? "" : "s"}`;
+  const parts = [
+    sync.unopenedMessages ? `${count(sync.unopenedMessages)} in ${sync.unopenedChats} chat${sync.unopenedChats === 1 ? "" : "s"} arrived in the last 14 days but could NOT be opened, so those people wrote more than this list shows` : null,
+    states.waitingForUnlock ? `${count(states.waitingForUnlock)} waiting for X Chat to unlock: the owner saves its PIN with \`log twitter chat pin\` in a terminal if none is saved` : null,
+    states.waitingForKey ? `${count(states.waitingForKey)} waiting for a key, tried once a day for 7 days and opened at once if the key arrives` : null,
+    states.waitingForRetry ? `${count(states.waitingForRetry)} that failed to open, tried once a day for 7 days` : null,
+    states.neverOpens ? `${count(states.neverOpens)} that log can't open (${Object.entries(sync.neverOpensWhy ?? {}).map(([why, n]) => `${n}: ${NEVER_OPENS_WHY[why as XChatOpenFailure] ?? why}`).join("; ")}): the owner may still read them in X's own app` : null,
+  ].filter(Boolean);
+  return parts.length ? `${account}: ${parts.join("; ")}` : null;
+}
+
+export function surfacedLine(account: string, late: { added: number; repaired: number }): string {
+  return `${account}: ${late.added} message${late.added === 1 ? "" : "s"} opened late now in the inbox, ${late.repaired} shown as unreadable until now corrected`;
 }
 
 export function syncLine(account: string, sync: TwitterInboxSync): string {
@@ -234,6 +256,7 @@ export const dmsCommand: Command = {
         const kept = readNotificationStore(notificationStorePath(opened.account.accountName));
         const notes = notificationsFresh(kept, context.now?.() ?? new Date()) ? { answer: { ok: true } as TwitterSessionAnswer } : await opened.engine({ action: "notifications", screenName: opened.account.accountName });
         const store = notes.answer.storePath ? readNotificationStore(notes.answer.storePath) : readNotificationStore(notificationStorePath(opened.account.accountName));
+        keepSeenNotifications(opened.account.accountName, store);
         const otherId = answer.messages.find((m) => !m.fromMe)?.senderId ?? null;
         const activity = activityOf(Object.values(store?.rows ?? {}), { userId: otherId, handle: needle }).slice(0, 30);
         if (!answer.messages.length && !activity.length) return refuse("twitter dms", "targetMissing", `@${needle} has no conversation with this account and nothing of theirs is in its notifications`);
@@ -256,6 +279,8 @@ export const dmsCommand: Command = {
       if (raw.answer.ok && raw.answer.conversations) {
         const added = backfillInbox(opened.account.accountName, raw.answer, context.now?.() ?? new Date());
         if (added) context.err(`${opened.account.accountName}: ${added} message${added === 1 ? "" : "s"} X had that log.db didn't, added now`);
+        const late = surfaceStored(opened.account.accountName, context.now?.() ?? new Date());
+        if (late.added || late.repaired) context.err(surfacedLine(opened.account.accountName, late));
         const kept = keepForSearch(opened.account.accountName, raw.answer);
         if (kept) context.err(`${opened.account.accountName}: ${kept} conversations kept for log search${raw.answer.sync?.mode === "full" || (raw.answer.sync?.newMessages ?? 0) > 0 ? ", the index updating in the background with what changed" : ", nothing new to index"}`);
       }

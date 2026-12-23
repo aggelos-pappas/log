@@ -8,6 +8,17 @@ const URL = /https?:\/\/\S+/g
 
 const X_PAIR = /^(\d+)[-:](\d+)$/
 
+const X_GROUP = /^g\d+$/
+
+export function isXGroup(id: string | null | undefined): boolean {
+  return X_GROUP.test(String(id ?? ''))
+}
+
+export function xChatWho(target: string | null | undefined, handle: string | null | undefined = null): { conversationId: string | null; userId: string | null; handle: string | null } {
+  if (target && isXGroup(target)) return { conversationId: target, userId: null, handle: null }
+  return { conversationId: null, userId: target || null, handle: handle ?? null }
+}
+
 export function xPartiesOf(conversationId: string): string[] {
   return conversationId.trim().match(X_PAIR)?.slice(1) ?? []
 }

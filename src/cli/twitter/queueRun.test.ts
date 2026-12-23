@@ -280,6 +280,21 @@ describe("log twitter queue run --live, recorded end to end on a stubbed engine 
     await check("dryRun", path);
   });
 
+  test("a queued dm to a group is checked against the group's chat, and without a PIN X is never asked", async () => {
+    const group = "g4300";
+    const seen: Parameters<typeof gateDeps.gate>[1][] = [];
+    gateDeps.gate = async (_context, send) => (seen.push(send), { ok: true, line: "voice gate: passed (test)" });
+    const built = buildQueue({ account: "xQueue", action: "dm", targets: [{ userId: group, text: DMS[0] }], lines: [], sources: [], seed: 1, now: new Date(START) });
+    built.randomRun = { planned: at(0), window: "1h", minGap: 20, events: [{ n: 1, kind: "dm" as EventKind, at: at(10) }] };
+    const path = join(dir, "groupQueue.json");
+    writeFileSync(path, JSON.stringify(approveQueue(built, "fakeOwner", new Date(START)), null, 1));
+    await cli(run(path));
+    expect(seen[0]).toMatchObject({ conversationId: group, userId: null, handle: null, to: group });
+    expect(world.lines.join("\n")).toContain("xchatPinMissing");
+    expect(world.lines.filter((l) => l.includes(`engine {"action":"dm"`))).toEqual([]);
+    expect(loadQueue(path).items[0].status).not.toBe("sent");
+  });
+
   test("what the owner did with them by hand holds that one, and a failed check holds rather than sends blind", async () => {
     const path = queueFile(dir, "reply", 2, [{ n: 1, kind: "reply", s: 10 }, { n: 2, kind: "reply", s: 40 }], 20);
     gateDeps.gate = async (_context, send) => ({ ok: true, line: `voice gate: passed for ${send.to} (test)` });

@@ -17,15 +17,12 @@ if str(ROOT) not in sys.path:
 
 from twitterApi import engine as e
 from platformKit import timing
+from platformKit.codeWatch import CodeWatch
 
 IDLE_SECONDS = 1800
 START_WAIT_SECONDS = 30.0
 REQUEST_LIMIT = 16 * 1024 * 1024
 CODE_ROOTS = (ROOT / "twitterApi", ROOT / "platformKit", ROOT.parent / "vendor" / "twikit" / "twikit")
-
-
-def code_files() -> list[Path]:
-    return [p for root in CODE_ROOTS if root.exists() for p in root.rglob("*.py")]
 
 
 def host_path(account: str) -> Path:
@@ -34,10 +31,6 @@ def host_path(account: str) -> Path:
 
 def host_log(account: str) -> Path:
     return e.state_dir(account) / "host.log"
-
-
-def code_stamp() -> float:
-    return max((p.stat().st_mtime for p in code_files()), default=0.0)
 
 
 def pid_alive(pid: int) -> bool:
@@ -88,7 +81,8 @@ class Host:
         self.calls = 0
         self.started = time.time()
         self.last = time.time()
-        self.stamp = code_stamp()
+        self.code = CodeWatch(CODE_ROOTS)
+        self.look = asyncio.Event()
         self.active = 0
         self.watching = 0
         self.writers: set[asyncio.StreamWriter] = set()
@@ -150,10 +144,13 @@ class Host:
         try:
             if spec.get("action") in e.UNLOCKED:
                 self.watching += 1
+                self.code.watch_starts()
+                self.look.set()
                 try:
                     return timing.attach(await self.watch(spec, reader))
                 finally:
                     self.watching -= 1
+                    self.look.set()
             with timing.span("host.queue", active=self.active - 1):
                 await self.serial.acquire()
             try:
@@ -187,6 +184,14 @@ class Host:
             self.writers.discard(writer)
             writer.close()
 
+    async def next_look(self, seconds: float = 5.0) -> None:
+        try:
+            await asyncio.wait_for(self.look.wait(), seconds)
+            await asyncio.sleep(0)
+        except asyncio.TimeoutError:
+            pass
+        self.look.clear()
+
     async def serve(self) -> int:
         e.HOSTING = True
         try:
@@ -202,12 +207,12 @@ class Host:
             self.record()
             print(f"X session for {self.account} up: pid {os.getpid()}, port {self.port}", flush=True)
             while True:
-                await asyncio.sleep(5)
+                await self.next_look()
                 idle = time.time() - self.last
                 if self.active == 0 and idle > IDLE_SECONDS:
                     print(f"idle {int(idle)} s: closing the X session", flush=True)
                     break
-                if self.active == self.watching and code_stamp() != self.stamp:
+                if self.active == self.watching and self.code.must_close(self.watching > 0):
                     print("log's X engine code changed: closing so the next call starts the new code", flush=True)
                     break
         finally:

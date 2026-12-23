@@ -137,9 +137,19 @@ def test_the_watch_polls_slow_down_so_they_never_spend_more_than_half_the_daily_
 def test_once_half_the_daily_cap_is_spent_the_watch_polls_wait_for_the_next_day():
     noon = 1797681600.0
     assert e.paced_wait(FakeGovernor(used=250), 120.0, now=noon) >= e.seconds_to_midnight(noon)
-    assert e.watch_budget_spent(FakeGovernor(used=250))
-    assert not e.watch_budget_spent(FakeGovernor(used=249))
+    assert e.watch_budget_wait(FakeGovernor(used=250), noon) == e.seconds_to_midnight(noon)
+    assert e.watch_budget_wait(FakeGovernor(used=249), noon) == 0
     assert e.paced_wait(None, 120.0) == 120.0
+
+
+def test_the_watch_leaves_half_of_each_hour_for_what_the_owner_starts():
+    class Hour(FakeGovernor):
+        def status(self):
+            return {**super().status(), "hour_count": self.used, "hourly_cap": 120}
+
+    at = 1797681600.0 + 600
+    assert e.watch_budget_wait(Hour(used=59), at) == 0
+    assert 0 < e.watch_budget_wait(Hour(used=60), at) <= 3600
 
 
 def test_a_poll_that_meets_the_daily_cap_rests_instead_of_stopping_or_retrying():
@@ -156,7 +166,7 @@ def test_a_poll_that_meets_the_daily_cap_rests_instead_of_stopping_or_retrying()
         _base_headers: dict = {}
 
     async def main():
-        original_rest, original_spent, original_line = e.rest, e.watch_budget_spent, e.live_line
+        original_rest, original_spent, original_line = e.rest, e.watch_budget_wait, e.live_line
         lines: list[dict] = []
 
         async def fake_rest(seconds, beat, name):
@@ -164,13 +174,13 @@ def test_a_poll_that_meets_the_daily_cap_rests_instead_of_stopping_or_retrying()
             if len(rested) >= 2:
                 raise asyncio.CancelledError
 
-        e.rest, e.watch_budget_spent, e.live_line = fake_rest, (lambda governor: False), lines.append
+        e.rest, e.watch_budget_wait, e.live_line = fake_rest, (lambda governor: 0), lines.append
         try:
             await e.badge_poll(Client(), {}, {"account": "a"}, FakeGovernor(used=500))
         except asyncio.CancelledError:
             pass
         finally:
-            e.rest, e.watch_budget_spent, e.live_line = original_rest, original_spent, original_line
+            e.rest, e.watch_budget_wait, e.live_line = original_rest, original_spent, original_line
         return lines
 
     lines = asyncio.run(main())

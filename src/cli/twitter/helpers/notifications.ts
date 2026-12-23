@@ -2,6 +2,7 @@ import type { TwitterSessionAnswer } from "../../../twitter/account/session/inde
 import { saveProfileAvatars, avatarSightingOf } from "../../../inbox/profiles/index.ts";
 import { NOTIFICATION_TYPES, countByKind, engagersOf, isNotificationType, notificationStorePath, postEngagerSummaryOf, postIdOf, queryNotifications, readNotificationStore } from "../../../twitter/notification/feed/index.ts";
 import type { NotificationKind, NotificationStore, NotificationType, PostEngagerSummary, TwitterNotification } from "../../../twitter/notification/feed/index.ts";
+import { keepSeenNotifications } from "../../../twitter/notification/seen/index.ts";
 import { UNROLL_RUN_PAGES, engagerLine, runNotificationUnroll, unrollReportOf } from "../../../twitter/notification/unroll/index.ts";
 import type { UnrollReport } from "../../../twitter/notification/unroll/index.ts";
 import { JSON_FLAG, numberOf, parseArgs, parserSpecOf, refuse, refuseError } from "../../runner/helpers/index.ts";
@@ -106,6 +107,7 @@ export const notificationsCommand: Command = {
         if (run.posts.length) unroll = unrollReportOf(run, readNotificationStore(path));
       }
       const store: NotificationStore | null = readNotificationStore(path);
+      if (!stored) keepSeenNotifications(account, store);
       const engagerPosts: PostEngagerSummary[] = unroll ? unroll.posts : postId ? [postEngagerSummaryOf(store, postId)] : [];
       const query = { kinds: NOTIFICATION_TYPES[type], ...(typeof since === "string" ? { since } : {}), ...(postId ? { postId } : {}) };
       const matched = queryNotifications(store, query);

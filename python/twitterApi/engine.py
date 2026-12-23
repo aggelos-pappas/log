@@ -742,8 +742,8 @@ async def xchat_read(client: Any, spec: dict[str, Any]) -> dict[str, list[dict[s
     return await client.get_xchat_messages()
 
 
-async def xchat_read_keys(client: Any, spec: dict[str, Any]) -> None:
-    await client.unlock_xchat(Path(spec["pinPath"]).read_text(encoding="utf-8").strip())
+async def xchat_read_keys(client: Any, spec: dict[str, Any], fresh: bool = False) -> None:
+    await client.unlock_xchat(Path(spec["pinPath"]).read_text(encoding="utf-8").strip(), **({"fresh": True} if fresh else {}))
 
 
 class XChatLocked(Exception):
@@ -821,9 +821,38 @@ def is_xchat_id(conversation_id: str) -> bool:
 
 
 REOPEN_PER_SYNC = 3
-REOPEN_AGAIN_MS = 24 * 3600 * 1000
-OPENER = "messageKeys1"
+OPENER = "heldKeys2"
 UNOPENED_DAYS = 14
+
+
+def rate_limited(error: Any) -> bool:
+    return bool(re.search(r"\b429\b|rate limit", str(error), re.IGNORECASE)) or type(error).__name__ == "TooManyRequests"
+
+
+def reopen_held(client: Any, state: dict[str, Any]) -> dict[str, Any]:
+    from twitterApi import inboxSync
+
+    opener = getattr(client, "open_xchat_held", None)
+    out: dict[str, Any] = {"opened": 0, "conversations": []}
+    if opener is None or getattr(client, "_xchat", None) is None:
+        return out
+    for cid, conv in state["xchat"].items():
+        said = []
+        for m in conv["messages"]:
+            if not inboxSync.unopened(m) or not m.get("original_b64"):
+                continue
+            opened = opener(m["original_b64"])
+            if opened is not None and not inboxSync.unopened(opened):
+                said.append({**opened, "event_id": str(m["event_id"]), "conversation_id": cid})
+        if not said:
+            continue
+        inboxSync.add_messages(conv, said)
+        for m in said:
+            if m.get("text") is not None:
+                inboxSync.mark_last(conv, m.get("time_ms"), m.get("sender_id"))
+        out["opened"] += sum(1 for m in said if m.get("text") is not None)
+        out["conversations"].append(cid)
+    return out
 
 
 async def reopen_kept(client: Any, spec: dict[str, Any], state: dict[str, Any]) -> dict[str, Any]:
@@ -855,7 +884,18 @@ def unopened_in(state: dict[str, Any], me: str) -> dict[str, int]:
     since = (time.time() - UNOPENED_DAYS * 86400) * 1000
     missed = {cid: sum(1 for m in conv["messages"] if m.get("text") is None and m.get("error") and inboxSync.shown(m) and str(m.get("sender_id")) != me and int(m.get("time_ms") or 0) >= since) for cid, conv in state["xchat"].items()}
     missed = {cid: n for cid, n in missed.items() if n}
-    return {"unopenedMessages": sum(missed.values()), "unopenedChats": len(missed)}
+    waiting: dict[str, int] = {}
+    why: dict[str, int] = {}
+    for conv in state["xchat"].values():
+        for m in conv["messages"]:
+            if not inboxSync.unopened(m) or not m.get("error"):
+                continue
+            name = inboxSync.open_state(m)
+            waiting[name] = waiting.get(name, 0) + 1
+            if name == inboxSync.NEVER_OPENS:
+                reason = str(m.get("why") or "unreadable")
+                why[reason] = why.get(reason, 0) + 1
+    return {"unopenedMessages": sum(missed.values()), "unopenedChats": len(missed), "unopenedStates": waiting, "neverOpensWhy": why}
 
 
 async def reopen_unopened(client: Any, spec: dict[str, Any], state: dict[str, Any], unlocked: bool) -> dict[str, Any]:
@@ -864,7 +904,7 @@ async def reopen_unopened(client: Any, spec: dict[str, Any], state: dict[str, An
     now = int(time.time() * 1000)
     due = []
     for cid, conv in state["xchat"].items():
-        ids = [str(m["event_id"]) for m in conv["messages"] if m.get("event_id") and m.get("text") is None and inboxSync.shown(m) and now - int(m.get("retriedAt") or 0) > REOPEN_AGAIN_MS]
+        ids = [str(m["event_id"]) for m in conv["messages"] if m.get("event_id") and inboxSync.due(m, now)]
         if ids:
             due.append((int(conv.get("lastMs") or 0), cid, ids[-5:]))
     due.sort(reverse=True)
@@ -877,13 +917,17 @@ async def reopen_unopened(client: Any, spec: dict[str, Any], state: dict[str, An
         conv = state["xchat"][cid]
         try:
             page = await client.get_xchat_conversation(cid, older_pages=0, reopen=ids)
-        except Exception:
+        except Exception as e:
+            if rate_limited(e):
+                raise
             continue
         before = sum(1 for m in conv["messages"] if m.get("text") is None and inboxSync.shown(m))
-        inboxSync.add_messages(conv, [{k: m.get(k) for k in ("event_id", "sender_id", "time_ms", "text", "conversation_id", "kind", "error") if m.get(k) is not None} | {"conversation_id": cid} for m in page["messages"]])
+        inboxSync.add_messages(conv, [{k: m.get(k) for k in ("event_id", "sender_id", "time_ms", "text", "conversation_id", "kind", "error", "original_b64") if m.get(k) is not None} | {"conversation_id": cid} for m in page["messages"]])
+        errors = {str(m.get("event_id")): m.get("error") for m in page["messages"] if m.get("error")}
         for m in conv["messages"]:
-            if str(m.get("event_id")) in ids and m.get("text") is None:
-                m["retriedAt"] = now
+            if str(m.get("event_id")) in ids and inboxSync.unopened(m):
+                m["error"] = errors.get(str(m["event_id"])) or m.get("error") or "X no longer returns this message"
+                inboxSync.tried(m, now)
         out["opened"] += before - sum(1 for m in conv["messages"] if m.get("text") is None and inboxSync.shown(m))
         out["conversations"].append(cid)
     return out
@@ -904,7 +948,7 @@ async def read_requests(client: Any, spec: dict[str, Any], state: dict[str, Any]
                 continue
             fresh.append(cid)
             events += request["events"]
-            heads += decoded
+            heads += [{**h, "original_b64": e} for h, e in zip(decoded, request["events"])]
         added = 0
         if fresh:
             opened, details = {}, {}
@@ -953,7 +997,7 @@ async def synced_inbox(client: Any, cookies: dict[str, str], spec: dict[str, Any
         state = held
         since = str(held["maxSequenceId"])
         updates, (pool, response, pages) = await asyncio.gather(client.get_xchat_updates(state["maxSequenceId"], max_pages=40), legacy_pool(client, limit, held=dict(state["legacy"]["conversations"])))
-        heads = [decode_event(e) for e in updates["events"]]
+        heads = [{**decode_event(e), "original_b64": e} for e in updates["events"]]
         opened, details = {}, {}
         if updates["events"] and decrypted:
             try:
@@ -971,9 +1015,10 @@ async def synced_inbox(client: Any, cookies: dict[str, str], spec: dict[str, Any
         touched |= {str(c) for c in (pool.get("conversations") or {})} | {str(m.get("conversation_id")) for m in pool_items if isinstance(m, dict) and m.get("conversation_id")}
         sync = {"mode": "delta", "newEvents": len(updates["events"]), "newMessages": added, "xchatPages": updates["pages"], "xchatFinished": updates["finished"], "legacyPages": pages, "since": since}
         if decrypted:
+            from_held = reopen_held(client, state)
             repaired = await reopen_unopened(client, spec, state, bool(updates["events"]))
-            touched |= set(repaired["conversations"])
-            sync["reopened"] = repaired["opened"]
+            touched |= set(repaired["conversations"]) | set(from_held["conversations"])
+            sync["reopened"] = repaired["opened"] + from_held["opened"]
     asked = await read_requests(client, spec, state, me, held is None)
     touched = None if touched is None else touched | set(asked.pop("touched"))
     asked.pop("touched", None)
@@ -1609,14 +1654,24 @@ def paced_wait(governor: Any, base: float, cost: int = 1, now: float | None = No
     return max(base, left * cost * WATCH_POLLS / budget)
 
 
-def watch_budget_spent(governor: Any) -> bool:
+def seconds_to_next_hour(now: float | None = None) -> float:
+    now = time.time() if now is None else now
+    t = time.localtime(now)
+    return max(1.0, 3600.0 - t.tm_min * 60 - t.tm_sec)
+
+
+def watch_budget_wait(governor: Any, now: float | None = None) -> float:
     if governor is None:
-        return False
+        return 0.0
     try:
         status = governor.status()
-        return int(status["day_count"]) >= int(int(status["daily_cap"]) * WATCH_SHARE)
+        if int(status["day_count"]) >= int(int(status["daily_cap"]) * WATCH_SHARE):
+            return seconds_to_midnight(now)
+        if int(status.get("hour_count") or 0) >= int(int(status.get("hourly_cap") or sys.maxsize) * WATCH_SHARE):
+            return seconds_to_next_hour(now)
     except Exception:
-        return False
+        return 0.0
+    return 0.0
 
 
 async def rest(seconds: float, beat: dict[str, float] | None, name: str) -> None:
@@ -1630,8 +1685,8 @@ async def rest(seconds: float, beat: dict[str, float] | None, name: str) -> None
 
 
 async def wait_for_budget(governor: Any, beat: dict[str, float] | None, name: str) -> None:
-    while watch_budget_spent(governor):
-        await rest(seconds_to_midnight() + random.uniform(60, 300), beat, name)
+    while wait := watch_budget_wait(governor):
+        await rest(wait + random.uniform(60, 300), beat, name)
 
 
 async def badge_poll(client: Any, cookies: dict[str, str], spec: dict[str, Any], governor: Any, every: float = BADGE_POLL_SECONDS, beat: dict[str, float] | None = None) -> str | None:
@@ -1811,17 +1866,30 @@ async def xchat_stream(client: Any, cookies: dict[str, str], spec: dict[str, Any
     from twitterApi import inboxSync
 
     me = own_user_id(cookies) or ""
-    unlocked = False
-    if spec.get("pinPath"):
+    has_pin = bool(spec.get("pinPath"))
+    lock: dict[str, Any] = {"open": False, "tries": 0, "due": None}
+
+    def unlocked() -> bool:
+        return lock["open"] or (has_pin and getattr(client, "_xchat", None) is not None)
+
+    async def unlock() -> None:
         try:
             await xchat_read_keys(client, spec)
-            unlocked = True
+            lock["open"] = True
+            if lock["tries"]:
+                live_line({"type": "socket", "state": "unlocked", "tries": lock["tries"] + 1})
         except Exception as e:
-            live_line({"type": "socket", "state": "locked", "error": redact(e, cookies)[:200]})
+            again = network_only(str(e)) and lock["tries"] < len(XCHAT_UNLOCK_AFTER)
+            lock["due"] = time.time() + XCHAT_UNLOCK_AFTER[lock["tries"]] if again else None
+            lock["tries"] += 1
+            live_line({"type": "socket", "state": "locked", "error": redact(e, cookies)[:200], "triesAgain": again, **({} if again or network_only(str(e)) else {"ownerNeeded": "X Chat stays locked: check its PIN with `log twitter chat pin` in a terminal"})})
+
+    if has_pin:
+        await unlock()
     seconds = spec.get("seconds")
     handles: dict[str, str | None] = {}
     messages = 0
-    unopened: dict[str, dict[str, Any]] = {}
+    unopened: dict[str, dict[str, Any]] = stored_unopened(spec) if has_pin else {}
 
     async def deliver(event: dict[str, Any], late: dict[str, Any] | None = None) -> None:
         nonlocal messages
@@ -1832,34 +1900,59 @@ async def xchat_stream(client: Any, cookies: dict[str, str], spec: dict[str, Any
         handle = await handle_of(client, sender, handles) if sender != me else None
         if handle:
             remember_handles(spec, str(event.get("conversation_id")), {sender: handle})
-        if unlocked and event.get("media"):
+        if unlocked() and event.get("media"):
             await save_xchat_media(client, spec, str(event.get("conversation_id")), [event])
-        if unlocked and event.get("text") is not None:
+        if unlocked() and event.get("text") is not None:
             inboxSync.push_message(sync_path(spec), me, event, handle)
-        live_line({"type": "message", **xchat_message(event, me, {sender: handle or ""}), "box": "xchat", "encrypted": not unlocked, **({"openedLate": late} if late else {})})
+        live_line({"type": "message", **xchat_message(event, me, {sender: handle or ""}), "box": "xchat", "encrypted": not unlocked(), **({"openedLate": late} if late else {})})
+
+    def hold(event: dict[str, Any], state: str, error: str) -> None:
+        key = str(event.get("event_id") or event["original_b64"][:40])
+        if key in unopened:
+            return
+        unopened[key] = {"event": event, "tries": 0, "since": time.time(), "error": error, "due": None if rate_limited(error) else time.time() + XCHAT_REOPEN_AFTER[0]}
+        if spec.get("account"):
+            inboxSync.push_message(sync_path(spec), me, {**event, "error": error, "original_b64": event["original_b64"]}, None)
+        live_line({"type": "unopened", "state": state, "eventId": key, "conversationId": event.get("conversation_id"), "error": error})
+
+    async def try_held(key: str, held: dict[str, Any], now: float) -> None:
+        opened = opened_locally(client, held["event"])
+        if opened is None and held["due"] is not None and held["due"] <= now:
+            opened, refused = await reopened(client, held["event"])
+            held["tries"] += 1
+            if refused:
+                for other in unopened.values():
+                    other["due"] = None
+                live_line({"type": "unopened", "state": "refused", "eventId": key, "conversationId": held["event"].get("conversation_id"), "error": redact(refused, cookies)[:200]})
+                return
+            held["due"] = now + XCHAT_REOPEN_AFTER[held["tries"]] if held["tries"] < len(XCHAT_REOPEN_AFTER) else None
+            if opened is None and held["due"] is None:
+                live_line({"type": "unopened", "state": "leftToSync", "eventId": key, "conversationId": held["event"].get("conversation_id"), "tries": held["tries"], "error": held["error"]})
+        if opened is None:
+            return
+        unopened.pop(key, None)
+        if opened.get("kind") in XCHAT_SILENT_KINDS:
+            return
+        late = {"tries": max(1, held["tries"]), "waitedSeconds": round(now - held["since"]), "firstError": held["error"]}
+        live_line({"type": "unopened", "state": "opened", "eventId": key, "conversationId": held["event"].get("conversation_id"), **late})
+        await deliver(opened, late)
 
     async def reopen_due() -> None:
         while True:
             await asyncio.sleep(XCHAT_REOPEN_TICK)
             now = time.time()
+            if not unlocked():
+                if lock["due"] is not None and lock["due"] <= now:
+                    await unlock()
+                if not unlocked():
+                    continue
             for key, held in list(unopened.items()):
-                if held["due"] > now:
-                    continue
-                opened = await reopened(client, held["event"])
-                if opened is not None:
-                    unopened.pop(key, None)
-                    late = {"tries": held["tries"] + 1, "waitedSeconds": round(now - held["since"]), "firstError": held["error"]}
-                    live_line({"type": "unopened", "state": "opened", "eventId": key, "conversationId": held["event"].get("conversation_id"), **late})
-                    await deliver(opened, late)
-                    continue
-                held["tries"] += 1
-                if held["tries"] >= len(XCHAT_REOPEN_AFTER) + XCHAT_REOPEN_LATE_TRIES:
-                    unopened.pop(key, None)
-                    live_line({"type": "unopened", "state": "gaveUp", "eventId": key, "conversationId": held["event"].get("conversation_id"), "error": str(held["event"].get("error") or "")[:160]})
-                    continue
-                held["due"] = now + (XCHAT_REOPEN_AFTER[held["tries"]] if held["tries"] < len(XCHAT_REOPEN_AFTER) else XCHAT_REOPEN_LATE)
+                try:
+                    await try_held(key, held, now)
+                except Exception as e:
+                    live_line({"type": "unopened", "state": "retryFailed", "eventId": key, "conversationId": held["event"].get("conversation_id"), "error": redact(e, cookies)[:200]})
 
-    reopener = asyncio.create_task(reopen_due()) if unlocked else None
+    reopener = asyncio.create_task(reopen_due()) if has_pin else None
     try:
         async for event in client.watch_xchat(seconds=float(seconds) if seconds else None):
             if event.get("type") == "socket":
@@ -1867,34 +1960,50 @@ async def xchat_stream(client: Any, cookies: dict[str, str], spec: dict[str, Any
                 continue
             if event.get("type") not in ("Message", None) or (event.get("text") is None and event.get("kind") in XCHAT_SILENT_KINDS) or not event.get("conversation_id"):
                 continue
-            if unlocked and event.get("text") is None and event.get("original_b64"):
-                key = str(event.get("event_id") or event["original_b64"][:40])
-                error = redact(str(event.get("error") or "no error given"), cookies)[:200]
-                unopened.setdefault(key, {"event": event, "tries": 0, "since": time.time(), "error": error, "due": time.time() + XCHAT_REOPEN_AFTER[0]})
-                live_line({"type": "unopened", "state": "waitingForKey", "eventId": key, "conversationId": event.get("conversation_id"), "error": error})
+            if has_pin and event.get("text") is None and event.get("original_b64"):
+                sealed = event.get("encrypted") is True
+                hold(event, inboxSync.WAITING_FOR_UNLOCK if sealed else inboxSync.waiting_state(event.get("error")), "X Chat is locked" if sealed else redact(str(event.get("error") or "no error given"), cookies)[:200])
                 continue
             await deliver(event)
     finally:
         if reopener:
             reopener.cancel()
-    return {"ok": True, "loginState": "loggedIn", "userId": me, "messages": messages, "unlocked": unlocked}
+    return {"ok": True, "loginState": "loggedIn", "userId": me, "messages": messages, "unlocked": unlocked()}
 
 
 XCHAT_REOPEN_AFTER = (5, 30, 120, 600, 1800)
-XCHAT_REOPEN_LATE = 1800
-XCHAT_REOPEN_LATE_TRIES = 48
 XCHAT_REOPEN_TICK = 5
+XCHAT_UNLOCK_AFTER = (60, 600, 3600)
 XCHAT_SILENT_KINDS = ("MarkRead", "ReactionRemoved")
 
 
-async def reopened(client: Any, event: dict[str, Any]) -> dict[str, Any] | None:
+def stored_unopened(spec: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    from twitterApi import inboxSync
+
+    state = inboxSync.read_state(sync_path(spec)) if spec.get("account") else None
+    since = (time.time() - UNOPENED_DAYS * 86400) * 1000
+    out: dict[str, dict[str, Any]] = {}
+    for cid, conv in ((state or {}).get("xchat") or {}).items():
+        for m in conv["messages"]:
+            if inboxSync.unopened(m) and m.get("original_b64") and m.get("event_id") and int(m.get("time_ms") or 0) >= since:
+                out[str(m["event_id"])] = {"event": {**m, "conversation_id": cid}, "tries": 0, "since": int(m["time_ms"]) / 1000, "error": str(m.get("error") or "no key")[:200], "due": None}
+    return out
+
+
+def opened_locally(client: Any, event: dict[str, Any]) -> dict[str, Any] | None:
+    opener = getattr(client, "open_xchat_held", None)
+    opened = opener(event["original_b64"]) if opener else None
+    return opened if opened is not None and (opened.get("text") is not None or opened.get("media") or opened.get("kind") in XCHAT_SILENT_KINDS) else None
+
+
+async def reopened(client: Any, event: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None]:
     try:
         opened = await client._xchat_open(event["original_b64"])
-    except Exception:
-        return None
-    if opened.get("text") is None and not opened.get("media"):
-        return None
-    return opened
+    except Exception as e:
+        return None, str(e) if rate_limited(e) else None
+    if opened.get("text") is None and not opened.get("media") and opened.get("kind") not in XCHAT_SILENT_KINDS:
+        return None, str(opened["error"]) if rate_limited(opened.get("error")) else None
+    return opened, None
 
 
 async def send(client: Any, spec: dict[str, Any]) -> dict[str, Any]:
@@ -2264,7 +2373,7 @@ async def act(client: Any, cookies: dict[str, str], spec: dict[str, Any], govern
         if not spec.get("pinPath"):
             return {"ok": False, "code": "xchatPinMissing", "detail": "no PIN was given to check", "loginState": "loggedIn"}
         try:
-            await xchat_read_keys(client, spec)
+            await xchat_read_keys(client, spec, fresh=True)
         except Exception as e:
             return {"ok": False, "code": "xchatLocked", "detail": f"X Chat didn't unlock with that PIN: {redact(e, cookies)[:200]}", "loginState": "loggedIn"}
         return {"ok": True, "loginState": "loggedIn", "userId": own_user_id(cookies)}

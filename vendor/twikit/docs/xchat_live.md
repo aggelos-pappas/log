@@ -14,7 +14,7 @@ async for event in client.watch_xchat():
   - `{'type': 'Message', 'conversation_id', 'sender_id', 'time_ms', 'text', 'event_id'}` for each message, decrypted when `unlock_xchat` ran (`'encrypted': True` when it didn't, `'error'` when it couldn't open);
   - `{'type': 'instruction', 'instruction', 'sequence_start'}` for X's instructions;
   - `{'type': 'socket', 'state': 'open' | 'closed' | 'connectFailed' | 'keysNotPrimed'}`.
-- Keys: a pushed message carries only its key version, so `watch_xchat` first feeds every conversation's key-change events from the inbox to chat-xdk (`_xchat_prime_keys`), and re-reads the newest inbox page once for a message whose key it doesn't have yet.
+- Keys: a pushed message carries only its key version, so `watch_xchat` first feeds every conversation's key-change events from the inbox to chat-xdk (`_xchat_prime_keys`), reads one chat's keys (`_xchat_refresh_keys`) for a message whose key it doesn't have yet, and keeps the keys of a pushed key change.
 - Frames: `xchat.frame_of(raw)` reads the Thrift binary `Message` union from `vendor/chatXdk/thrift/event.thrift`. A `MessageEvent` comes out as the base64 struct `Chat.decrypt_event` takes.
 - Tests: `tests/test_xchat_frames.py`.
 

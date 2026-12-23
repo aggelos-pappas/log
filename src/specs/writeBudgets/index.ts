@@ -60,7 +60,12 @@ export const writeBudgets = {
       { kind: 'symbol', file: TRANSPORT, name: 'new_session' },
       { kind: 'symbol', file: 'python/checks/linkedinTransport.py', name: 'problems_in' },
     ],
+    'REQ-BUDGET-14': [
+      { kind: 'symbol', file: X_ENGINE, name: 'watch_budget_wait' },
+      { kind: 'uses', file: X_ENGINE, name: 'WATCH_SHARE' },
+    ],
     'REQ-BUDGET-13': [
+      { kind: 'symbol', file: DISCORD, name: 'chat_closed' },
       { kind: 'symbol', file: DISCORD, name: 'export_of' },
       { kind: 'symbol', file: DISCORD, name: 'refusal_of' },
     ],
@@ -78,7 +83,8 @@ export const writeBudgets = {
     'REQ-BUDGET-10': noul('When Discord answers 429 in history_of, does it return the messages read so far with a refusal and stop paging without asking for that page again?'),
     'REQ-BUDGET-11': noul('When Discord or LinkedIn answers 429 to the session check, does the engine answer code rateLimited with event throttled rather than a logged in or logged out state?'),
     'REQ-BUDGET-12': noul('Does new_session return a curl_cffi Session with impersonate set to IMPERSONATE, and do the Client REQUEST_HEADERS carry no User-Agent of their own?'),
-    'REQ-BUDGET-13': noul('In python/discordApi/engine.py, when history_of returns a refused stop (an HTTP status other than 200) for one conversation, does export_of return at once with the conversations read so far, stopped naming that conversationId and the httpStatus and answer Discord gave, without reading any later conversation, while a network drop (no status) only adds to problems and goes on to the next one?'),
+    'REQ-BUDGET-14': noul('Do the X watch polls wait through watch_budget_wait, which rests until the next day once day_count reaches WATCH_SHARE of daily_cap and until the next hour once hour_count reaches WATCH_SHARE of hourly_cap?'),
+    'REQ-BUDGET-13': noul('In python/discordApi/engine.py, when history_of returns a refused stop (an HTTP status other than 200) for one conversation, does export_of return at once with the conversations read so far, stopped naming that conversationId and the httpStatus and answer Discord gave, without reading any later conversation, while a network drop (no status) or a chat_closed answer (50001 or 10003) only adds to problems and goes on to the next one?'),
     unspecifiedBehavior: noul('Is there a path where a platform write is sent without the account governor being asked first, or goes past the governor without force set, that the specification does not describe?'),
   },
   assertions: {
@@ -95,6 +101,7 @@ export const writeBudgets = {
     'REQ-BUDGET-11': MET,
     'REQ-BUDGET-12': MET,
     'REQ-BUDGET-13': MET,
+    'REQ-BUDGET-14': MET,
     unspecifiedBehavior: NOT_VIOLATED,
   },
 }
