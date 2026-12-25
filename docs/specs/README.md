@@ -4,7 +4,7 @@ title: "Specs"
 
 # Specs
 
-What log-cli must do, in order by domain: 66 domains, 772 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
+What log-cli must do, in order by domain: 67 domains, 779 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
 
 ## [Command shape](./commandShape.md)
 
@@ -925,6 +925,18 @@ log's notification cards in a corner of the screen, in an installed app for Wind
 
 One schema says what a message can hold on every platform. Every card draws from it: the map's, the ones in an AI chat and the desktop app's.
 
+
+## [SDK](./sdk.md)
+
+Code can call log through `src/sdk`. Each log tool is one typed method, written from log's own tool list, and every call goes through log's MCP server. The design and what comes next are in [the plan](../../plans/sdk/logSdk.md). Rules 1, 8, 55, 94, 105 and 163.
+
+- **REQ-SDK-01** One method for each tool, written from the tool list
+- **REQ-SDK-02** Names follow the command
+- **REQ-SDK-03** Inputs are typed, and a live one needs its confirmation
+- **REQ-SDK-04** Every call goes through log's MCP server
+- **REQ-SDK-05** A refusal and a lost answer are different errors, and neither is tried again
+- **REQ-SDK-06** A long run is followed to its end
+- **REQ-SDK-07** Every SocialAPI operation is accounted for
 
 ## [First-class platforms](./firstClass.md)
 
