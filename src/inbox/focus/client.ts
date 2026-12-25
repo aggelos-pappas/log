@@ -4,9 +4,27 @@ import type { FocusRead, PickAsk, ProcessRow } from './types'
 const FOCUS_SCRIPT = `
 Add-Type @"
 using System;
+using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Text;
 public static class LogFocusRead {
+  [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct Entry {
+    public uint size; public uint usage; public uint pid; public IntPtr heap; public uint module; public uint threads; public uint parentPid; public int priority; public uint flags;
+    [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string name;
+  }
+  [DllImport("kernel32.dll", SetLastError = true)] static extern IntPtr CreateToolhelp32Snapshot(uint flags, uint pid);
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool Process32FirstW(IntPtr h, ref Entry e);
+  [DllImport("kernel32.dll", CharSet = CharSet.Unicode)] static extern bool Process32NextW(IntPtr h, ref Entry e);
+  [DllImport("kernel32.dll")] static extern bool CloseHandle(IntPtr h);
+  public static List<Entry> Processes() {
+    var rows = new List<Entry>();
+    var snapshot = CreateToolhelp32Snapshot(2, 0);
+    if (snapshot == new IntPtr(-1)) return rows;
+    var e = new Entry(); e.size = (uint)Marshal.SizeOf(typeof(Entry));
+    if (Process32FirstW(snapshot, ref e)) do { rows.Add(e); } while (Process32NextW(snapshot, ref e));
+    CloseHandle(snapshot);
+    return rows;
+  }
   [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
   [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
@@ -18,7 +36,7 @@ $h = [LogFocusRead]::GetForegroundWindow()
 [void][LogFocusRead]::GetWindowThreadProcessId($h, [ref]$p)
 $sb = New-Object System.Text.StringBuilder 512
 [void][LogFocusRead]::GetWindowText($h, $sb, 512)
-$rows = @(Get-CimInstance Win32_Process | ForEach-Object { @{ pid = [int]$_.ProcessId; parentPid = [int]$_.ParentProcessId; name = [string]$_.Name } })
+$rows = @([LogFocusRead]::Processes() | ForEach-Object { @{ pid = [int]$_.pid; parentPid = [int]$_.parentPid; name = [string]$_.name } })
 @{ pid = [int]$p; title = $sb.ToString(); processes = $rows } | ConvertTo-Json -Compress -Depth 3
 `
 

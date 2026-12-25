@@ -76,3 +76,23 @@ describe("what a client needs from the server (MCP client best practices)", () =
     await client.close();
   }, LOADS_EVERY_TOOL_MS);
 });
+
+describe("log MCP over HTTP refuses other sites on loopback", () => {
+  const init = { jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "rebinding", version: "0" } } };
+  const post = (url: string, host: string, origin?: string) =>
+    fetch(url, { method: "POST", headers: { host, ...(origin ? { origin } : {}), "content-type": "application/json", accept: "application/json, text/event-stream" }, body: JSON.stringify(init) });
+
+  test("a Host or Origin that isn't loopback gets 403, loopback still connects", async () => {
+    const served = serveLogMcpHttp({ port: 0 });
+    try {
+      const port = new URL(served.url).port;
+      expect((await post(served.url, "evil.example")).status).toBe(403);
+      expect((await post(served.url, `evil.example:${port}`)).status).toBe(403);
+      expect((await post(served.url, `127.0.0.1:${port}`, "http://evil.example")).status).toBe(403);
+      expect((await post(served.url, `127.0.0.1:${port}`)).status).toBe(200);
+      expect((await post(served.url, `localhost:${port}`, `http://localhost:${port}`)).status).toBe(200);
+    } finally {
+      served.stop();
+    }
+  }, STARTS_SERVER_MS);
+});

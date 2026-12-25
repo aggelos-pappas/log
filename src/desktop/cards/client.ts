@@ -20,6 +20,8 @@ export const desktopHome = (): string => join(logHome(), "desktop");
 const installersHome = (): string => join(desktopHome(), "installers");
 
 export function installedApp(): string | null {
+  const named = process.env.LOG_DESKTOP_APP;
+  if (named) return existsSync(named) ? named : null;
   const places = process.platform === "win32" ? [join(process.env.LOCALAPPDATA ?? join(homedir(), "AppData", "Local"), "Log", "logDesktop.exe")] : process.platform === "darwin" ? ["/Applications/Log.app", join(homedir(), "Applications", "Log.app")] : [];
   return places.find((place) => existsSync(place)) ?? null;
 }
