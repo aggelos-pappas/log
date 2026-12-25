@@ -42,6 +42,7 @@ process.env.LOG_SEARCH_DIR ??= join(scratch, "search")
 process.env.LOG_TRANSCRIPTS_DIR ??= join(scratch, "transcripts")
 process.env.LOG_BILLING_ANSWERS ??= join(scratch, "billing", "ledger.db")
 delete process.env.ASSEMBLYAI_API_KEY
+process.env.LOG_DESKTOP_APP = join(scratch, 'noDesktopApp')
 process.env.LOG_VOICE_CLONE_DIR ??= join(scratch, "voice")
 process.env.LOG_VOICE_NOTES_DIR ??= join(scratch, "voiceNotes")
 delete process.env.FISH_API_KEY

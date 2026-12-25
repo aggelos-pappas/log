@@ -4,6 +4,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import type { JSONRPCMessage } from "@modelcontextprotocol/sdk/types.js";
 import { marketplaceFixture } from "../../accounts/store/index.ts";
 import { MCP_APP_MIME_TYPE, UI_EXTENSION_ID } from "../apps/browserView/index.ts";
+import { logIcons } from "../apps/icon.ts";
 import { dualEraTransport, META_KEYS } from "../stateless/index.ts";
 import { createLogMcpServer, serveLogMcpHttp, statelessLogHandlers, statelessTools } from "./index.ts";
 import { LOADS_EVERY_TOOL_MS } from "../../../scripts/tests/timeouts.ts";
@@ -57,7 +58,7 @@ describe("the local log server speaks 2026-07-28 beside the older revisions", ()
     const discovered = (await ask(call("d", "server/discover"))).result as Record<string, unknown>;
     expect(discovered).toMatchObject({ resultType: "complete", supportedVersions: expect.arrayContaining(["2026-07-28", "2025-11-25"]), capabilities: { tools: {}, resources: {} } });
     expect(String(discovered.instructions)).toContain("getGuide");
-    expect((discovered._meta as Record<string, unknown>)[META_KEYS.serverInfo]).toEqual({ name: "log", version: "0.1.0" });
+    expect((discovered._meta as Record<string, unknown>)[META_KEYS.serverInfo]).toEqual({ name: "log", version: "0.1.0", icons: logIcons() });
     const resources = (await ask(call("r", "resources/list"))).result as { resources: { uri: string }[] };
     const uris = resources.resources.map((r) => r.uri);
     expect(uris.slice(0, 4)).toEqual(["log://agents", expect.stringMatching(/^ui:\/\/log\/browserView\/[0-9a-z]+$/), "ui://log/report", "ui://log/blocks"]);
