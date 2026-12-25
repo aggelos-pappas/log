@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,6 +16,21 @@ import { twitterDmsDeps } from "./helpers/dms.ts";
 import { loadConversations } from "../../search/conversations/index.ts";
 import { appendEvent, markGap, openGap } from "../../inbox/store/index.ts";
 import { chatContextOf } from "../../inbox/context/index.ts";
+
+const before = { LOG_DB: process.env.LOG_DB, LOG_TWITTER_STATE: process.env.LOG_TWITTER_STATE };
+const own = mkdtempSync(join(tmpdir(), "twitterFamilies"));
+
+beforeAll(() => {
+  process.env.LOG_DB = join(own, "log.db");
+  process.env.LOG_TWITTER_STATE = join(own, "twitter");
+});
+
+afterAll(() => {
+  for (const [key, value] of Object.entries(before)) {
+    if (value === undefined) delete process.env[key];
+    else process.env[key] = value;
+  }
+});
 
 beforeEach(() => {
   ownActivityDeps.refresh = async () => ({ ok: true, fresh: true, added: 0 });

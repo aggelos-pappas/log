@@ -11,7 +11,7 @@ concurrency:
 
 jobs:
   check:
-    runs-on: windows-latest
+    runs-on: nscloud-ubuntu-24.04-amd64-4x8
     timeout-minutes: 40
     defaults:
       run:
@@ -29,12 +29,25 @@ jobs:
 
       - uses: astral-sh/setup-uv@v6
 
+      - name: The X Chat wheel built before from the same source
+        uses: actions/cache@v4
+        id: chatXdk
+        with:
+          path: .cache/chatXdkWheel
+          key: chatXdkWheel-linux-${{ hashFiles('vendor/chatXdk/**') }}
+
+      - name: Build the X Chat wheel from vendor/chatXdk, as docker/hostedWorkspace does
+        if: steps.chatXdk.outputs.cache-hit != 'true'
+        run: |
+          git clone --quiet --depth 1 --branch 0.3.7 https://github.com/juicebox-systems/juicebox-sdk vendor/juicebox-sdk
+          cd vendor/chatXdk/crates/pyo3
+          uvx --python 3.12 maturin build --release --out "$GITHUB_WORKSPACE/.cache/chatXdkWheel"
+
       - name: Python for the engines
         run: |
           uv venv --python 3.12 .venv
-          uv pip install --python .venv -r vendor/twikit/requirements.txt ./vendor/fbk ./vendor/endcord ./vendor/openLinkedinApi ./vendor/instagrapi brotli pycurl "cryptography>=42" "scikit-learn>=1.5,<2" "myuri==5.0.0" "camoufox==0.5.8" vendor/chatXdk/wheels/chatxdk-0.5.2-cp310-abi3-win_amd64.whl
-          uv pip install --python .venv --no-deps "curl-adapter>=1.2.3"
-          echo "LOG_PYTHON=$(cygpath -w "$PWD/.venv/Scripts/python.exe")" >> "$GITHUB_ENV"
+          uv pip install --python .venv --overrides vendor/pythonOverrides.txt -r vendor/twikit/requirements.txt ./vendor/fbk ./vendor/endcord ./vendor/openLinkedinApi "./vendor/instagrapi[curl]" brotli pycurl "cryptography>=42" "scikit-learn>=1.5,<2" "myuri==5.0.0" "camoufox==0.5.8" .cache/chatXdkWheel/*.whl
+          echo "LOG_PYTHON=$PWD/.venv/bin/python" >> "$GITHUB_ENV"
 
       - name: Install
         run: bun install --frozen-lockfile
@@ -49,5 +62,5 @@ jobs:
         run: |
           uv venv --python 3.12 .venv/service
           uv pip install --python .venv/service -r python/controlService/requirements.txt
-          export LOG_SERVICE_PYTHON="$(cygpath -w "$PWD/.venv/service/Scripts/python.exe")"
+          export LOG_SERVICE_PYTHON="$PWD/.venv/service/bin/python"
           bun run check:mcpAppsHosted

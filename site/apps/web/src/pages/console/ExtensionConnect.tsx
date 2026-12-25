@@ -130,14 +130,15 @@ export function ExtensionConnect({ target, onSignedIn, prompt = false }: { targe
   async function connect(session: HandedSession) {
     if (!target) return
     setBusy(session.platform)
+    const label = PLATFORMS.find((entry) => entry.service === session.platform)?.label ?? session.platform
     try {
       const answer = await signInAccount(target, { platform: session.platform, method: 'cookies', account: 'browser', cookies: session.cookies, source: 'browser', browser: browserIdentity() })
-      if (!answer.signedIn) { toast.error(answer.detail || 'That session wasn’t accepted.'); return }
+      if (!answer.signedIn) { toast.error(`${label}: ${answer.detail || 'That session wasn’t accepted.'}`); return }
       setDone((current) => ({ ...current, [session.platform]: answer.detail.replace(/ is connected$/, '') }))
-      toast.success(answer.detail || 'Connected.')
+      toast.success(`${label}: ${answer.detail || 'Connected.'}`)
       onSignedIn(answer)
     } catch (error) {
-      toast.error(errorText(error))
+      toast.error(`${label}: ${errorText(error)}`)
     } finally {
       setBusy(null)
     }

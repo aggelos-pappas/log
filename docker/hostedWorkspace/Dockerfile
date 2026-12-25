@@ -15,7 +15,8 @@ WORKDIR /app
 COPY . /app/
 RUN bun install --ignore-scripts
 RUN uv venv --python 3.12 /app/.venv \
- && uv pip install --python /app/.venv -r vendor/twikit/requirements.txt ./vendor/fbk ./vendor/endcord ./vendor/openLinkedinApi ./vendor/instagrapi
+ && uv pip install --python /app/.venv --overrides vendor/pythonOverrides.txt -r vendor/twikit/requirements.txt ./vendor/fbk ./vendor/endcord ./vendor/openLinkedinApi "./vendor/instagrapi[curl]" \
+ && /app/.venv/bin/python -c "from instagrapi import Client; Client().set_retry_config(private_transport='curl', public_transport='curl', public_request_retries_count=0)"
 COPY --from=chatxdk /wheels /wheels
 RUN uv pip install --python /app/.venv /wheels/*.whl && /app/.venv/bin/python -c "import chat_xdk"
 RUN chmod 755 /app/docker/hostedWorkspace/boot.sh

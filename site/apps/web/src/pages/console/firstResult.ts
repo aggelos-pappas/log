@@ -1,19 +1,12 @@
 import { api, ControlError } from '@/lib/controlApi'
 import type { LocalConnection } from './connectionsData'
 import type { ConsoleTarget } from './consoleClient'
+import { jsonIn, READ_TOOLS } from './homeReads'
 
-export type FirstRead = { service: string; title: string; tool: string; args: (account: string) => Record<string, unknown> }
-export type FirstResult = { lines: string[]; raw: unknown }
+export { READ_TOOLS }
+
+export type FirstResult = { lines: string[]; raw: unknown; people: WaitingPerson[] }
 type OperationAnswer = { operationId: string; state: string; result?: unknown; error?: { code?: string; message?: string } | null }
-
-const X_READ: FirstRead = { service: 'x', title: 'X messages', tool: 'twitterDms', args: (account) => ({ account, waiting: true, limit: 5 }) }
-
-export const READ_TOOLS: Record<string, FirstRead> = {
-  twitter: X_READ,
-  x: X_READ,
-  discord: { service: 'discord', title: 'Discord chats', tool: 'discordChats', args: (account) => ({ account, limit: 5 }) },
-  linkedin: { service: 'linkedin', title: 'LinkedIn inbox', tool: 'linkedinInbox', args: (account) => ({ account, limit: 5 }) },
-}
 
 const FINISHED = new Set(['succeeded', 'failed', 'canceled', 'expired'])
 
@@ -44,7 +37,7 @@ function sleep(ms: number) {
 
 export async function readFirstResult(target: ConsoleTarget, account: LocalConnection): Promise<FirstResult> {
   const read = READ_TOOLS[account.platform]
-  if (!read || target.kind !== 'hosted') return { lines: [], raw: null }
+  if (!read || target.kind !== 'hosted') return { lines: [], raw: null, people: [] }
   const base = `/teams/${encodeURIComponent(target.teamId)}/operations`
   let answer = await api<OperationAnswer>(base, { method: 'POST', body: { operationId: crypto.randomUUID(), tool: read.tool, args: read.args(account.name) } })
   for (let tries = 0; !FINISHED.has(answer.state) && tries < 30; tries += 1) {
@@ -52,7 +45,7 @@ export async function readFirstResult(target: ConsoleTarget, account: LocalConne
     answer = await api<OperationAnswer>(`${base}/${answer.operationId}`)
   }
   if (answer.error || answer.state !== 'succeeded') throw new ControlError(502, answer.error?.code ?? 'operationFailed', answer.error?.message ?? 'Your account could not be read just now. Try again.')
-  return { lines: textLines(answer.result), raw: answer.result }
+  return { lines: textLines(answer.result), raw: answer.result, people: homePeople(account.platform, answer.result) }
 }
 
 export type WaitingPerson = { who: string; when: string; text: string }
@@ -65,6 +58,14 @@ export function shortWhen(value: string, now = Date.now()): string {
   if (minutes < 60 * 24) return `${Math.round(minutes / 60)}h`
   if (minutes < 60 * 24 * 7) return `${Math.round(minutes / 1440)}d`
   return new Date(at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+}
+
+export function homePeople(platform: string, result: unknown, now = Date.now()): WaitingPerson[] {
+  const read = READ_TOOLS[platform]
+  if (!read?.rows) return waitingPeople(result, now)
+  const data = jsonIn(result)
+  if (!data) throw new Error('consoleResponseInvalid')
+  return read.rows(data).map((row) => ({ who: row.who, when: row.at ? shortWhen(row.at, now) : '', text: row.text }))
 }
 
 export function waitingPeople(result: unknown, now = Date.now()): WaitingPerson[] {
