@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from platformKit import media
+from platformKit import content, media
 
 PEER_KEY = re.compile(r"^(user|chat|channel):\d+$")
 INVITE = re.compile(r"(?:t\.me/(?:\+|joinchat/)|^\+)([A-Za-z0-9_-]{8,})")
@@ -64,6 +64,16 @@ def chat_row(key: str, users: dict[int, Any], chats: dict[int, Any]) -> dict[str
     return row
 
 
+def titles_of(page: dict[str, Any]) -> dict[str, str]:
+    people = {f"user:{u['id']}": person_name(u) for u in page.get("users", []) if u.get("id")}
+    rooms = {f"{kind}:{c['id']}": str(c["title"]) for c in page.get("chats", []) if c.get("title") for kind in ("chat", "channel")}
+    return people | rooms
+
+
+def content_of(message: dict[str, Any], titles: dict[str, str]) -> list[dict[str, Any]]:
+    return content.told(content.telegram(message, titles.get, peer_key))
+
+
 def voice_of(message: dict[str, Any]) -> dict[str, Any] | None:
     found = message.get("media") or {}
     document = found.get("document") if found.get("_") == "messageMediaDocument" else None
@@ -104,6 +114,93 @@ class VoiceKeeper:
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)
         return {**plain, "path": str(path)}
+
+
+def file_attachment(message: dict[str, Any]) -> dict[str, Any] | None:
+    found = message.get("media") or {}
+    number = message.get("id")
+    if found.get("_") == "messageMediaPhoto" and (found.get("photo") or {}).get("_") == "photo":
+        return {"name": f"photo_{number}.jpg", "type": "image/jpeg"}
+    document = found.get("document") if found.get("_") == "messageMediaDocument" else None
+    if not isinstance(document, dict) or document.get("_") != "document":
+        return None
+    kind = str(document.get("mime_type") or "application/octet-stream")
+    if kind.startswith("audio/"):
+        return None
+    named = next((a.get("file_name") for a in document.get("attributes") or [] if a.get("_") == "documentAttributeFilename"), None)
+    return {"name": str(named or f"{kind.split('/')[0]}_{number}"), "type": kind}
+
+
+PICTURE_SIDE = 800
+PICTURE_BYTES = 380 * 1024
+PICTURES_PER_RUN = 12
+
+
+def size_bytes(size: dict[str, Any]) -> int:
+    return int(max(size.get("sizes") or [size.get("size") or 0]))
+
+
+def best_size(sizes: list[dict[str, Any]] | None) -> str | None:
+    drawn = [s for s in sizes or [] if s.get("_") in ("photoSize", "photoSizeProgressive") and size_bytes(s) <= PICTURE_BYTES]
+    fitting = [s for s in drawn if max(int(s["w"]), int(s["h"])) <= PICTURE_SIDE]
+    if fitting:
+        return str(max(fitting, key=lambda s: int(s["w"]) * int(s["h"]))["type"])
+    return str(min(drawn, key=lambda s: int(s["w"]) * int(s["h"]))["type"]) if drawn else None
+
+
+def picture_place(message: dict[str, Any]) -> tuple[dict[str, Any], int] | None:
+    found = message.get("media") or {}
+    shown = found.get("webpage") if found.get("_") == "messageMediaWebPage" else found if found.get("_") == "messageMediaPhoto" else None
+    photo = (shown or {}).get("photo")
+    if isinstance(photo, dict) and photo.get("_") == "photo":
+        size = best_size(photo.get("sizes"))
+        return ({"_": "inputPhotoFileLocation", "id": photo["id"], "access_hash": photo["access_hash"], "file_reference": photo["file_reference"], "thumb_size": size}, int(photo["dc_id"])) if size else None
+    document = found.get("document") if found.get("_") == "messageMediaDocument" else None
+    if not isinstance(document, dict) or document.get("_") != "document":
+        return None
+    whole = document.get("mime_type") in ("image/jpeg", "image/png", "image/webp", "image/gif") and int(document.get("size") or 0) <= PICTURE_BYTES
+    size = "" if whole else best_size(document.get("thumbs"))
+    if size is None:
+        return None
+    return {"_": "inputDocumentFileLocation", "id": document["id"], "access_hash": document["access_hash"], "file_reference": document["file_reference"], "thumb_size": size}, int(document["dc_id"])
+
+
+def page_named(client: Any, key: str, numbers: list[int]) -> dict[str, Any]:
+    wanted = [{"_": "inputMessageID", "id": number} for number in numbers]
+    if key.startswith("channel:"):
+        return client.call({"_": "channels.getMessages", "channel": input_channel(client, key), "id": wanted})
+    return client.call({"_": "messages.getMessages", "id": wanted})
+
+
+def pictures(client: Any, asked: list[dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
+    import base64
+
+    chats: dict[str, list[int]] = {}
+    for one in asked[:PICTURES_PER_RUN]:
+        key, number = str(one.get("chat") or ""), str(one.get("id") or "")
+        if PEER_KEY.match(key) and number.isdigit():
+            chats.setdefault(key, []).append(int(number))
+    out: list[dict[str, Any]] = []
+    contents: list[dict[str, Any]] = []
+    for key, numbers in chats.items():
+        if key.startswith("channel:") and key not in (client.store.data.get("peers") or {}):
+            continue
+        page = page_named(client, key, numbers)
+        titles = titles_of(page)
+        for message in page.get("messages", []):
+            if message.get("_") == "messageEmpty" or (message.get("peer_id") and peer_key(message["peer_id"]) != key):
+                continue
+            contents.append({"chat": key, "id": str(message["id"]), "content": content_of(message, titles)})
+            place = picture_place(message)
+            if not place:
+                continue
+            try:
+                data = client.download(*place)
+            except SystemExit:
+                continue
+            if data:
+                out.append({"chat": key, "id": str(message["id"]), "pictureData": base64.b64encode(data).decode("ascii")})
+    return {"pictures": out, "contents": contents}
 
 
 def text_of(message: dict[str, Any]) -> str:
@@ -193,6 +290,51 @@ def profile_photos(client: Any, users: dict[int, Any], skip: set[str], most: int
     return out
 
 
+def face_peer(client: Any, chat: str, number: int, key: str, who: dict[str, Any]) -> dict[str, Any]:
+    if who.get("_") == "user" and who.get("min"):
+        return {"_": "inputPeerUserFromMessage", "peer": client.input_peer(chat), "msg_id": number, "user_id": who["id"]}
+    if key in (client.store.data.get("peers") or {}):
+        return client.input_peer(key)
+    if who.get("_") == "user":
+        return {"_": "inputPeerUser", "user_id": who["id"], "access_hash": who["access_hash"]}
+    return {"_": "inputPeerChannel", "channel_id": who["id"], "access_hash": who["access_hash"]}
+
+
+def faces(client: Any, asked: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    import base64
+
+    chats: dict[str, dict[int, str]] = {}
+    for one in asked[:PICTURES_PER_RUN]:
+        key, number, user = str(one.get("chat") or ""), str(one.get("id") or ""), str(one.get("user") or "")
+        if PEER_KEY.match(key) and PEER_KEY.match(user) and number.isdigit():
+            chats.setdefault(key, {})[int(number)] = user
+    out: list[dict[str, Any]] = []
+    for chat, wanted in chats.items():
+        if chat.startswith("channel:") and chat not in (client.store.data.get("peers") or {}):
+            continue
+        page = page_named(client, chat, list(wanted))
+        known = {f"user:{u['id']}": u for u in page.get("users", [])} | {f"channel:{c['id']}": c for c in page.get("chats", [])}
+        for number, user in wanted.items():
+            who = known.get(user)
+            if not who:
+                continue
+            photo = who.get("photo") or {}
+            if photo.get("_") not in ("userProfilePhoto", "chatPhoto"):
+                out.append({"userId": user})
+                continue
+            try:
+                data = client.download({"_": "inputPeerPhotoFileLocation", "peer": face_peer(client, chat, number, user, who), "photo_id": photo["photo_id"]}, int(photo["dc_id"]))
+            except SystemExit:
+                continue
+            except Exception as error:
+                if "FLOOD" in str(error).upper():
+                    raise
+                continue
+            if data:
+                out.append({"userId": user, "pictureData": base64.b64encode(data).decode("ascii")})
+    return out
+
+
 def chat_list_with_photos(client: Any, limit: int, archived: bool, skip: set[str]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     rows, users, chats, messages = dialogs(client, limit, archived)
     dm_users = {d["peer"]["user_id"] for d in rows if d.get("peer", {}).get("_") == "peerUser"}
@@ -237,6 +379,7 @@ def history(client: Any, key: str, limit: int, offset_id: int = 0, keeper: Voice
     client.remember_peers(result.get("users", []), result.get("chats", []))
     users = {u["id"]: u for u in result.get("users", [])}
     chats = {c["id"]: c for c in result.get("chats", [])}
+    titles = titles_of(result)
     out = []
     for m in reversed(result.get("messages", [])):
         if m.get("_") == "messageEmpty":
@@ -244,8 +387,9 @@ def history(client: Any, key: str, limit: int, offset_id: int = 0, keeper: Voice
         sender_key = peer_key(m["from_id"]) if m.get("from_id") else peer_key(m["peer_id"])
         sender = "me" if m.get("out") else chat_row(sender_key, users, chats)["title"]
         voice = voice_of(m)
-        heard = {"attachments": [keeper.keep(key, m["id"], voice) if keeper else voice_attachment(m["id"], voice)]} if voice else {}
-        out.append({"id": str(m["id"]), "at": iso(m.get("date")), "from": sender, "fromId": sender_key, "fromMe": bool(m.get("out")), "text": text_of(m), "replyTo": (m.get("reply_to") or {}).get("reply_to_msg_id"), "media": (m.get("media") or {}).get("_"), "action": (m.get("action") or {}).get("_"), **heard})
+        file = None if voice else file_attachment(m)
+        heard = {"attachments": [keeper.keep(key, m["id"], voice) if keeper else voice_attachment(m["id"], voice)]} if voice else {"attachments": [file]} if file else {}
+        out.append({"id": str(m["id"]), "at": iso(m.get("date")), "from": sender, "fromId": sender_key, "fromMe": bool(m.get("out")), "text": text_of(m), "replyTo": (m.get("reply_to") or {}).get("reply_to_msg_id"), "media": (m.get("media") or {}).get("_"), "action": (m.get("action") or {}).get("_"), **({"content": sent} if (sent := content_of(m, titles)) else {}), **heard})
     return out
 
 

@@ -34,6 +34,7 @@ import { governorCommand } from "../governor/index.ts";
 import { sessionsCommand } from "../sessions/index.ts";
 import { chatsCommand, messagesCommand, voiceNotesCommand } from "../capabilities/index.ts";
 import { watchersCommand } from "../watchers/index.ts";
+import { desktopCommand } from "../desktop/index.ts";
 import { cloneCommand } from "../clone/index.ts";
 import { discordVoiceCommand, instagramVoiceCommand, slackVoiceCommand, twitterVoiceCommand } from "../voiceNote/index.ts";
 import { transcribeCommand } from "../transcribe/index.ts";
@@ -160,6 +161,7 @@ export const COMMANDS: Command[] = [
   chatsCommand,
   messagesCommand,
   watchersCommand,
+  desktopCommand,
   voiceNotesCommand,
   cloneCommand,
   transcribeCommand,

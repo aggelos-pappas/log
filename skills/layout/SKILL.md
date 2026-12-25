@@ -41,7 +41,8 @@ from browser import proxyGate
   - its card in Connections' "Add a connection" (`PLATFORMS` in `site/apps/web/src/pages/console/ConnectionsPage.tsx`), with a real logo, not `faPlug`;
   - its animated preview above that card (`PLATFORM_DEMOS` in `site/apps/web/src/landing/PlatformDemos.tsx`), showing what log really does there;
   - its logo in Events and Platforms (`platformIcons` in `site/apps/web/src/pages/console/EventLogo.tsx`); a brand Font Awesome lacks goes in `site/apps/web/src/lib/brandIcons.ts` from `simple-icons`;
-  - its schema (`src/<name>/schema.yaml`).
+  - its schema (`src/<name>/schema.yaml`);
+  - its message types (`src/<name>/messages.yaml`): every type of message the platform has, each with an example and the kind it is read as. `check:messageTypes` fails until the file and the reader agree.
 - The list lives in `src/scaffold/platform/helpers/console.ts`. `bun run check:platforms` (lefthook pre-commit) reads the same list and refuses the commit until each piece is there.
 
 ## Worktrees

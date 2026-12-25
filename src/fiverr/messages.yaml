@@ -1,0 +1,30 @@
+# Every type of message this platform has, and what each one is read as. Format: docs/platforms/messagesYaml.md.
+platform: fiverr
+reads: none
+why: "the reader is ready, but only the session check is built: log doesn't open Fiverr's live connection yet, and no answer with older messages has been recorded"
+source: "the inbox_message_received frames in log's own recording of fiverr.com, and the routes its page names"
+lists:
+  - {file: "src/fiverr/messageTypeNames.txt", match: "^(?!source|read)([\\w.]+)$"}
+types:
+  basic:
+    example: {type: "basic", body: "See you at ten", attachments: []}
+    shown: []
+  basic.attachment:
+    example: {type: "basic", body: "", attachments: [{fileName: "brief.pdf", fileSize: 4096, contentType: "application/pdf", downloadUrl: "https://example.com/brief.pdf"}]}
+    shown: [{kind: "file", name: "brief.pdf", mimeType: "application/pdf", size: 4096}]
+  basic.picture:
+    example: {type: "basic", body: "The logo", attachments: [{fileName: "logo.png", fileSize: 2048, contentType: "image/png", downloadUrl: "https://example.com/logo.png"}]}
+    shown: [{kind: "picture", name: "logo.png", mimeType: "image/png", size: 2048}]
+notRead:
+  custom_offer: "Fiverr's page has routes for custom offers, but none has been recorded, so its shape isn't known"
+order:
+  from: recording
+  source: "log's recording of fiverr.com on 2026-12-04, and the routes the page names"
+  steps:
+    - {via: page, call: "GET the signed-in page", does: "gives the session and the page's controller and action"}
+    - {via: request, call: "POST /realtime/websocket", does: "answers with a token, a subscription id and the socket's address. On some page loads the socket opened with no such request first, so the page can reuse a token it holds"}
+    - {via: connect, call: "wss://rt3.fiverr.com", does: "opens the one socket, which stays open"}
+    - {via: live, call: "websocket_authentication", does: "the first frame sent: username, token, subscription, controller and action"}
+    - {via: request, call: "GET /notification_items/unread_count, then GET /inbox/counters/unread", does: "the unread counts"}
+    - {via: request, call: "GET /inbox/contacts, /inbox/contacts/:contact_name/conversation, then /inbox/contacts/:username/load_more", does: "the chats and older messages: the page names these routes, but their answers aren't recorded"}
+    - {via: live, call: "inbox_message_received, with inbox_message_realtime_notification beside it in either order", does: "each new message as it is sent"}

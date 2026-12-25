@@ -140,7 +140,7 @@ async function drawsCards(tool: string): Promise<boolean> {
   const [{ cardOfTool }, { AROUND_READ_TOOL, REPLIES_TOOL }, { BROWSER_VIEW_URI }] = await Promise.all([import("../../mcp/apps/cards.ts"), import("../../mcp/apps/mapCards/types.ts"), import("../../mcp/apps/index.ts")]);
   if (tool === AROUND_READ_TOOL) return false;
   const card = cardOfTool(tool);
-  return tool === REPLIES_TOOL || Boolean(card && card.uri !== BROWSER_VIEW_URI);
+  return tool === REPLIES_TOOL || Boolean(card && !card.uri.startsWith(BROWSER_VIEW_URI));
 }
 
 export function isolationRefusal(env: Record<string, string | undefined>): string | null {

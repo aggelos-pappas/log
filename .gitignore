@@ -38,6 +38,8 @@ skills-lock.json
 .playwright-mcp/
 
 vendor/chatXdk/target/
+src/desktop/app/gen/
+src/desktop/app/target/
 vendor/juicebox-sdk/
 
 /log/

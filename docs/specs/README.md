@@ -4,7 +4,7 @@ title: "Specs"
 
 # Specs
 
-What log-cli must do, in order by domain: 64 domains, 760 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
+What log-cli must do, in order by domain: 66 domains, 772 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
 
 ## [Command shape](./commandShape.md)
 
@@ -115,7 +115,7 @@ Whether an account is signed in, and signing it back in, is one capability with 
 - **REQ-SESSIONS-10** What the owner sees is decided from what the host declares
 - **REQ-SESSIONS-11** Page states are classified per platform
 - **REQ-SESSIONS-12** The live view's polling writes no hosted journal row
-- **REQ-SESSIONS-13** One live browser view for the console and the chat
+- **REQ-SESSIONS-13** One live browser view in the chat, one in the console
 - **REQ-SESSIONS-14** Showing a signed-in account's browser, and saving only what a browser wrote
 - **REQ-SESSIONS-19** A sign-in browser nobody uses closes itself
 - **REQ-SESSIONS-15** The owner drives the browser he opened
@@ -905,6 +905,27 @@ log knows its own version, hears about a newer release at most once a day withou
 - **REQ-UPDATE-08** The README lists every release in order, with its models
 - **REQ-UPDATE-09** Every merge to main that passed CI is a nightly, and an install picks its track
 
+## [The desktop app](./desktop.md)
+
+log's notification cards in a corner of the screen, in an installed app for Windows and macOS (Tauri 2, `src/desktop/app`). The app is a see-through window and nothing else: what it shows, what it plays and which chats stay quiet are log's own code (`src/desktop/cards`), run from the log on that computer, so the cards are the map's cards and nothing leaves the machine. Rules 6, 47, 55, 63, 154, 172 and 179.
+
+- **REQ-DESKTOP-01** The app starts log's own host and stops with it
+- **REQ-DESKTOP-02** The page is served to the app alone
+- **REQ-DESKTOP-03** The window never gets in the way
+- **REQ-DESKTOP-04** New messages and engagement land as cards
+- **REQ-DESKTOP-05** Cards stack, float and make a sound
+- **REQ-DESKTOP-06** A person looks the same on every card
+- **REQ-DESKTOP-09** A sent picture shows on every card
+- **REQ-DESKTOP-10** A press opens the app itself, on that chat
+- **REQ-DESKTOP-11** What is loading shimmers
+- **REQ-DESKTOP-07** The pill holds the settings
+- **REQ-DESKTOP-08** Everything is a log command
+
+## [What a message holds](./messageContent.md)
+
+One schema says what a message can hold on every platform. Every card draws from it: the map's, the ones in an AI chat and the desktop app's.
+
+
 ## [First-class platforms](./firstClass.md)
 
 X is the platform log does everything for. Every other platform is measured against it, and whatever it lacks is written down with what the owner notices because of it, so a half-built platform is never mistaken for a quiet one. Rules 83, 117 and 123.
@@ -1064,6 +1085,7 @@ What `log new platform telegram` made, and what the platform's code must keep do
 - **REQ-TELEGRAM-13** DMs and mentions reach the inbox; the owner's @log reaches a session
 - **REQ-TELEGRAM-14** Sending goes through the claim, the governor and the voice gate
 - **REQ-TELEGRAM-15** Reading answers from log.db when the watcher is live
+- **REQ-TELEGRAM-16** A sent picture is drawn live and never saved
 
 ## [TikTok](./tiktok.md)
 

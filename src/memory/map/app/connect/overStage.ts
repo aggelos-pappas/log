@@ -1,6 +1,6 @@
 import type { Scene } from "@liquid-dom/core";
 import { cardHtmlOf } from "../cards/cardHtml.ts";
-import { placeOf } from "../placedCards.ts";
+import { clipTo, placeOf } from "../placedCards.ts";
 
 interface Laid {
   card: HTMLElement;
@@ -38,6 +38,8 @@ export function tickOver(scene: Scene): void {
     setStyle(element, "width", `${stage.offsetWidth}px`);
     setStyle(element, "height", `${stage.offsetHeight}px`);
     setStyle(element, "transform", `matrix(${[a, b, c, d, e, f].map((share) => Number(share.toFixed(5))).join(", ")}) translate(${stage.offsetLeft}px, ${stage.offsetTop}px)`);
+    const clipPath = clipTo(placed.seen, { left: stage.offsetLeft, top: stage.offsetTop, width: stage.offsetWidth, height: stage.offsetHeight });
+    if (element.style.clipPath !== clipPath) element.style.clipPath = clipPath;
     setStyle(element, "opacity", String(Number(placed.opacity.toFixed(3))));
     setStyle(element, "filter", placed.blur > 0.05 ? `blur(${placed.blur.toFixed(2)}px)` : "none");
   }

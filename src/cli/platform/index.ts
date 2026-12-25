@@ -1,5 +1,6 @@
 import { loadPlatformSchema, SchemaError, schemaView, thingsOf, thingView } from "../../platformKit/schema/index.ts";
 import type { PlatformSchemaView, ReadView, SessionNeeds } from "../../platformKit/schema/index.ts";
+import { loadPlatformMessages, messageLines } from "../../platformKit/messages/index.ts";
 import { isPlatform, PLATFORMS } from "../runner/helpers/platforms.ts";
 import { JSON_FLAG, parseArgs, parserSpecOf, refuseInput } from "../runner/helpers/index.ts";
 import type { Command, CommandInput } from "../runner/types.ts";
@@ -8,6 +9,7 @@ export const PLATFORM_USAGE = [
   "Usage: log platform schema [<platform>] [--thing <name>] [--json]",
   `What log can do and read on a platform, from its src/<platform>/schema.yaml: ${PLATFORMS.join(", ")}.`,
   "An account action is one of log's own tools: it acts as a connected account and needs that account's session cookies. A public read needs no account: it goes through treg and is paid from the treg balance.",
+  "For one platform it also lists every type of message it has and the kind a card draws each as, from src/<platform>/messages.yaml.",
   "Without a platform it lists every platform. --thing shows one thing (user, post, video…), on one platform or on every platform that has it, with its fields and the treg providers that return them. Reading it calls nothing and spends nothing.",
 ].join("\n");
 
@@ -84,8 +86,9 @@ export const platformCommand: Command = {
         if (json) return { code: 0, stdout: JSON.stringify(one, null, 2) };
         return { code: 0, stdout: [`log platform schema ${platform} --thing ${thing}:`, ...one.reads.flatMap(readLines)].join("\n") };
       }
-      if (json) return { code: 0, stdout: JSON.stringify(view, null, 2) };
-      return { code: 0, stdout: ["log platform schema:", ...platformLines(view)].join("\n") };
+      const messages = loadPlatformMessages(platform);
+      if (json) return { code: 0, stdout: JSON.stringify({ ...view, messages }, null, 2) };
+      return { code: 0, stdout: ["log platform schema:", ...platformLines(view), ...messageLines(messages)].join("\n") };
     } catch (error) {
       if (error instanceof SchemaError) return refuseInput("platform", error.message);
       throw error;

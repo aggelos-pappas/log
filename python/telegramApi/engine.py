@@ -304,6 +304,16 @@ async def readAction(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str,
     return with_client(spec, lambda client: read_chat(spec, client))
 
 
+async def picturesAction(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]:
+    asked = [one for one in spec.get("messages") or [] if isinstance(one, dict)]
+    return with_client(spec, lambda client: {"ok": True, "method": "upload.getFile", **tg.pictures(client, asked)})
+
+
+async def facesAction(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]:
+    asked = [one for one in spec.get("messages") or [] if isinstance(one, dict)]
+    return with_client(spec, lambda client: {"ok": True, "method": "upload.getFile", "faces": tg.faces(client, asked)})
+
+
 async def infoAction(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]:
     return with_client(spec, lambda client: {"ok": True, "chat": tg.chat_info(client, tg.find_chat(client, str(spec.get("chat") or ""))["id"])})
 
@@ -451,7 +461,7 @@ async def sendAction(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str,
     return with_client(spec, lambda client: send_lines(spec, client))
 
 
-ACTIONS = {"watch": watchAction, "catchUp": catchUpAction, "find": findAction, "send": sendAction, "chats": chatsAction, "read": readAction, "info": infoAction, "leave": leaveAction, "join": joinAction, "apiRead": apiReadAction, "apiWrite": apiWriteAction, "ping": ping, "sendCode": sendCode, "signIn": signIn, "password": passwordAction, "import": importAction, "sessionInfo": sessionInfo}
+ACTIONS = {"watch": watchAction, "catchUp": catchUpAction, "find": findAction, "send": sendAction, "chats": chatsAction, "read": readAction, "pictures": picturesAction, "faces": facesAction, "info": infoAction, "leave": leaveAction, "join": joinAction, "apiRead": apiReadAction, "apiWrite": apiWriteAction, "ping": ping, "sendCode": sendCode, "signIn": signIn, "password": passwordAction, "import": importAction, "sessionInfo": sessionInfo}
 
 
 if __name__ == "__main__":

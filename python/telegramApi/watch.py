@@ -98,8 +98,10 @@ def message_event(message: dict[str, Any], names: Names, pts: int | None = None)
     sender = tg.peer_key(message["from_id"]) if message.get("from_id") else chat
     out = bool(message.get("out"))
     voice = tg.voice_of(message)
+    file = None if voice else tg.file_attachment(message)
     return {
         **({VOICE: voice, "attachments": [tg.voice_attachment(message["id"], voice)]} if voice else {}),
+        **({"attachments": [file]} if file else {}),
         "type": "message",
         "chat": chat,
         "kind": names.kind(chat),
@@ -115,6 +117,7 @@ def message_event(message: dict[str, Any], names: Names, pts: int | None = None)
         "replyTo": (message.get("reply_to") or {}).get("reply_to_msg_id"),
         "pts": pts,
         "date": message.get("date"),
+        **({"content": sent} if (sent := tg.content_of(message, names.titles)) else {}),
     }
 
 

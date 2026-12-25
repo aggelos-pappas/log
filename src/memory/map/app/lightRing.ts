@@ -28,11 +28,20 @@ const rimGlowWidth = 2.5;
 
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const canvas = document.createElement("canvas");
-const context = canvas.getContext("2d")!;
+const wholeContext = canvas.getContext("2d")!;
 const rings = new Set<Ring>();
 
+interface CardLight {
+  ring: Ring;
+  holder: () => HTMLElement | null;
+  canvas: HTMLCanvasElement;
+  context: CanvasRenderingContext2D;
+}
+
+const cardLights = new Set<CardLight>();
 
 const lightDensity = 0.5;
+const cardDensity = 1;
 let version = 0;
 
 export function lightNow(): { canvas: HTMLCanvasElement; version: number; lit: boolean } {
@@ -46,7 +55,7 @@ function smoothstep(edge0: number, edge1: number, value: number): number {
 
 const cornerSteps = 16;
 
-function tilted(shape: RingShape): void {
+function tilted(context: CanvasRenderingContext2D, shape: RingShape): void {
   if (!shape.turn && !shape.lean) return;
   const centerX = shape.left + shape.width / 2;
   const centerY = shape.top + shape.height / 2;
@@ -56,7 +65,7 @@ function tilted(shape: RingShape): void {
   context.translate(-centerX, -centerY);
 }
 
-function roundedRect(shape: RingShape): void {
+function roundedRect(context: CanvasRenderingContext2D, shape: RingShape): void {
   const r = Math.min(shape.radius, shape.width / 2, shape.height / 2);
   const left = shape.left;
   const top = shape.top;
@@ -91,11 +100,38 @@ function roundedRect(shape: RingShape): void {
 
 export function lightRing(shape: () => RingShape | null, contact: () => { x: number; y: number }): void {
   if (reducedMotion.matches) return;
-  const sparkles = Array.from({ length: sparkleCount }, () => ({ angle: Math.random() * Math.PI * 2, offset: (Math.random() - 0.5) * bandWidth, size: 0.6 + Math.random() * 1.4, delay: Math.random() * 0.25 }));
-  rings.add({ shape, contact, startedAt: performance.now(), sparkles });
+  rings.add(ringOf(shape, contact));
 }
 
-function drawRing(ring: Ring, now: number): boolean {
+function ringOf(shape: Ring["shape"], contact: Ring["contact"]): Ring {
+  const sparkles = Array.from({ length: sparkleCount }, () => ({ angle: Math.random() * Math.PI * 2, offset: (Math.random() - 0.5) * bandWidth, size: 0.6 + Math.random() * 1.4, delay: Math.random() * 0.25 }));
+  return { shape, contact, startedAt: performance.now(), sparkles };
+}
+
+export function cardLight(holder: () => HTMLElement | null, at: { x: number; y: number }, radius: number): void {
+  if (reducedMotion.matches) return;
+  const own = Object.assign(document.createElement("canvas"), { className: "cardLight" });
+  const size = () => ({ width: holder()?.offsetWidth ?? 0, height: holder()?.offsetHeight ?? 0 });
+  const ring = ringOf(() => ({ left: 0, top: 0, ...size(), radius, turn: 0, lean: 0 }), () => ({ x: size().width * at.x, y: size().height * at.y }));
+  cardLights.add({ ring, holder, canvas: own, context: own.getContext("2d")! });
+}
+
+function tickCardLight(light: CardLight, now: number): void {
+  const { ring, holder, canvas: own, context } = light;
+  const held = holder();
+  if (held && own.parentElement !== held) held.append(own);
+  const width = Math.round((held?.offsetWidth ?? 0) * cardDensity);
+  const height = Math.round((held?.offsetHeight ?? 0) * cardDensity);
+  if (own.width !== width || own.height !== height) Object.assign(own, { width, height });
+  context.setTransform(cardDensity, 0, 0, cardDensity, 0, 0);
+  context.clearRect(0, 0, own.width, own.height);
+  context.globalCompositeOperation = "lighter";
+  if (drawRing(context, ring, now)) return;
+  own.remove();
+  cardLights.delete(light);
+}
+
+function drawRing(context: CanvasRenderingContext2D, ring: Ring, now: number): boolean {
   const age = (now - ring.startedAt) / 1000;
   const t = Math.min(1, age / ringSeconds);
   if (t >= 1) return false;
@@ -109,8 +145,8 @@ function drawRing(ring: Ring, now: number): boolean {
   const strength = 1 - smoothstep(fadeFrom, 1, t);
 
   context.save();
-  tilted(shape);
-  roundedRect(shape);
+  tilted(context, shape);
+  roundedRect(context, shape);
   context.clip();
 
   context.save();
@@ -144,7 +180,7 @@ function drawRing(ring: Ring, now: number): boolean {
   if (arrival > 0) {
     context.lineWidth = rimGlowWidth * 2;
     context.strokeStyle = `rgba(230,170,255,${0.55 * arrival})`;
-    roundedRect(shape);
+    roundedRect(context, shape);
     context.stroke();
     context.fillStyle = `rgba(255,235,250,${0.08 * arrival})`;
     context.fill();
@@ -154,6 +190,7 @@ function drawRing(ring: Ring, now: number): boolean {
 }
 
 export function tickLightRing(): void {
+  for (const light of cardLights) tickCardLight(light, performance.now());
   if (!rings.size && !canvas.dataset.dirty) return;
   version += 1;
   const dpr = lightDensity;
@@ -163,11 +200,11 @@ export function tickLightRing(): void {
     canvas.width = width;
     canvas.height = height;
   }
-  context.setTransform(dpr, 0, 0, dpr, 0, 0);
-  context.clearRect(0, 0, window.innerWidth, window.innerHeight);
-  context.globalCompositeOperation = "lighter";
+  wholeContext.setTransform(dpr, 0, 0, dpr, 0, 0);
+  wholeContext.clearRect(0, 0, window.innerWidth, window.innerHeight);
+  wholeContext.globalCompositeOperation = "lighter";
   const now = performance.now();
-  for (const ring of rings) if (!drawRing(ring, now)) rings.delete(ring);
+  for (const ring of rings) if (!drawRing(wholeContext, ring, now)) rings.delete(ring);
   if (rings.size) canvas.dataset.dirty = "";
   else delete canvas.dataset.dirty;
 }

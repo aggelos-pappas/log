@@ -3,7 +3,7 @@ import type { Platform } from "../../../../cli/runner/helpers/platforms.ts";
 import { db } from "../../../../inbox/store/index.ts";
 import { personThreadOf } from "../../../../memory/map/index.ts";
 import { aroundChat, aroundPerson } from "../../../../memory/map/app/cards/aroundServer.ts";
-import { isConnected } from "../../../../memory/map/app/connect/connectServer.ts";
+import { isConnected, platformOfAccount } from "../../../../memory/map/app/connect/connectServer.ts";
 import { warmEmbeds } from "../../../../memory/map/app/cards/warmServer.ts";
 import { noticeOffer, offerOf } from "../../../../memory/map/app/asks/offers.ts";
 import { notificationScreens } from "../../../../memory/map/app/screens/screensServer.ts";
@@ -77,7 +77,10 @@ function connectOpening(platform: Platform, account: string | undefined): Around
 }
 
 export function openingFor({ person, platform, chat, notification, map, connect, account }: AroundAsk): AroundOpening | null {
-  if (connect) return isPlatform(platform) ? connectOpening(platform, account) : null;
+  if (connect || (account && !platform && !person && !chat && !map)) {
+    const on = isPlatform(platform) ? platform : account ? platformOfAccount(account) : null;
+    return on ? connectOpening(on, account) : null;
+  }
   if (chat) return chatOpening(chat);
   if (person) return personOpening(person, isPlatform(platform) ? platform : null);
   if (isPlatform(platform)) return isConnected(platform) ? noticeOpening(platform, notification) : connectOpening(platform, account);

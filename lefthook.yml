@@ -83,6 +83,12 @@ pre-commit:
       glob:
         - *code
 
+    - name: messageTypes
+      run: bun run check:messageTypes
+      glob:
+        - *code
+        - "src/*/messages.yaml"
+
     - name: agnostic
       run: bun scripts/checks/cachedCheck.ts check:agnostic
       glob: &surface

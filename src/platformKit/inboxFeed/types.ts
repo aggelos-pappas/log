@@ -9,6 +9,7 @@ export interface FeedEvent {
   text?: string
   title?: string | null
   attachments?: { name: string; type?: string }[]
+  content?: unknown
   bot?: boolean
   quiet?: boolean
   own?: string

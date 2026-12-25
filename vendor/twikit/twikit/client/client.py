@@ -3776,12 +3776,12 @@ class Client:
         X for nothing, and answers None when the key isn't held or the event
         doesn't open with it.
         """
-        from ..xchat import message_of
+        from ..xchat import read_message
 
         if getattr(self, '_xchat', None) is None or not self._xchat_key_held(encoded):
             return None
         try:
-            return message_of({'event': self._xchat_with_held_key(encoded), 'original_b64': encoded})
+            return read_message({'event': self._xchat_with_held_key(encoded), 'original_b64': encoded}, getattr(self, '_xchat_conversation_keys', None))
         except Exception:
             return None
 
@@ -3804,7 +3804,7 @@ class Client:
         return {**result, 'messages': messages, 'errors': errors}
 
     async def _xchat_decrypt(self, events: list, people: set) -> dict[str, list[dict]]:
-        from ..xchat import decode_event, message_of, unopened_of
+        from ..xchat import decode_event, read_message, unopened_of
 
         people = set(people) | {s for s in (decode_event(e).get('sender_id') for e in events) if s and str(s).isdigit()}
         self._xchat_keep_signers(await self.get_xchat_public_keys(sorted(people)))
@@ -3820,7 +3820,7 @@ class Client:
         self._keep_xchat_keys(result)
         out: dict[str, list[dict]] = {}
         for decrypted in result.get('messages') or []:
-            message = message_of(decrypted)
+            message = read_message(decrypted, getattr(self, '_xchat_conversation_keys', None))
             if message['type'] != 'Message':
                 continue
             out.setdefault(message['conversation_id'], []).append(message)
@@ -4148,7 +4148,7 @@ class Client:
             self._keep_xchat_keys(self._xchat.decrypt_events(events))
 
     async def _xchat_open(self, encoded: str) -> dict:
-        from ..xchat import contents_version_of, decode_event, event_kind_of, message_of, RECEIPT_KINDS, unopened_of
+        from ..xchat import contents_version_of, decode_event, event_kind_of, read_message, RECEIPT_KINDS, unopened_of
 
         head = decode_event(encoded)
         if getattr(self, '_xchat', None) is None:
@@ -4172,7 +4172,7 @@ class Client:
                 getattr(self, '_xchat_signing', {}).pop(str(head['sender_id']), None)
                 await self._xchat_signers({str(head['sender_id'])})
                 try:
-                    return message_of({'event': opened_event(), 'original_b64': encoded})
+                    return read_message({'event': opened_event(), 'original_b64': encoded}, getattr(self, '_xchat_conversation_keys', None))
                 except Exception as error_again:
                     error = error_again
             if 'no matching key' not in str(error):
@@ -4190,7 +4190,7 @@ class Client:
                     event = opened_event()
                 except Exception as last:
                     return unopened_of(encoded, last)
-        return message_of({'event': event, 'original_b64': encoded})
+        return read_message({'event': event, 'original_b64': encoded}, getattr(self, '_xchat_conversation_keys', None))
 
     async def watch_xchat(self, seconds: float | None = None, keepalive: float = 30):
         """

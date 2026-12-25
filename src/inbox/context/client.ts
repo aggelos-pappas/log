@@ -1,7 +1,8 @@
 import { partiesOf } from '../claims/index'
 import { mediaLine, mediaOf } from '../../media/describer/index'
-import { chatEvents } from '../store/index'
+import { chatEvents, db } from '../store/index'
 import { sameChatId } from '../../twitter/dm/person/client'
+import { PLACEHOLDER } from '../../twitter/dm/stored/types'
 import type { StoredEvent } from '../store/index'
 import type { ChatContext, ContextMessage, Who } from './types'
 
@@ -11,6 +12,13 @@ function payloadOf(row: StoredEvent): Record<string, unknown> {
   } catch {
     return {}
   }
+}
+
+function textNow(row: StoredEvent): string {
+  const key = (row as StoredEvent & { messageKey?: string | null }).messageKey
+  if (!key || !PLACEHOLDER.test(row.text)) return row.text
+  const held = db().prepare('SELECT text FROM messages WHERE messageKey = ?').get(key) as { text: string } | null
+  return held?.text && !PLACEHOLDER.test(held.text) ? held.text : row.text
 }
 
 function isTheirs(platform: string, row: StoredEvent, payload: Record<string, unknown>, who: Who): boolean {
@@ -31,7 +39,7 @@ export function chatContextOf(platform: string, account: string, who: Who, since
     const payload = payloadOf(row)
     if (!isTheirs(platform, row, payload, who)) continue
     if (row.type === 'notification') activity.push(payload)
-    else messages.push({ id: row.eventId, conversationId: row.conversationId, senderId: row.type === 'ownMessage' ? 'me' : row.withWho, text: row.text, time: row.sourceAt || row.receivedAt, fromMe: row.type === 'ownMessage', source: row.source, mediaLines: (media.get(row.eventId) ?? []).map(mediaLine) })
+    else messages.push({ id: row.eventId, conversationId: row.conversationId, senderId: row.type === 'ownMessage' ? 'me' : row.withWho, text: textNow(row), time: row.sourceAt || row.receivedAt, fromMe: row.type === 'ownMessage', source: row.source, mediaLines: (media.get(row.eventId) ?? []).map(mediaLine) })
   }
   return { messages, activity }
 }

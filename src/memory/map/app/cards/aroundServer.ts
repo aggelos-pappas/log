@@ -2,10 +2,10 @@ import { defaultDbPath, openDatabase } from "../../../../storage/schema/client";
 import { FACT_TITLES } from "../../../../memory/map/types";
 import type { Platform } from "../../../../cli/runner/helpers/platforms.ts";
 import { clipWords } from "../words/codes.ts";
-import { spokenWords } from "../words/spoken.ts";
 import { xPartiesOf } from "../../../../twitter/dm/person/client.ts";
-import { firstLink } from "./links.ts";
-import { attachmentOf, personOf, pictureOfAttachment, serverOfChat } from "./chatServer.ts";
+import { personOf, serverOfChat } from "./chatServer.ts";
+import { roomOf } from "./roomServer.ts";
+import { sentOf } from "./sentServer.ts";
 import { factLimit, knownPerson, ownerIdOf, pictureOf, type KnownPerson, type PersonCard } from "./personServer.ts";
 import type { CardRow, MapCard, RowsCard, TalkCard, TalkLine } from "./types.ts";
 
@@ -44,7 +44,6 @@ const doneRows = 5;
 const circleRows = 6;
 const circleRooms = 5;
 const speakersShown = 9;
-const lineMost = 320;
 const factMost = 200;
 
 const didWords: Readonly<Record<string, string>> = { like: "Liked your post", repost: "Reposted your post", reply: "Replied to you", quote: "Quoted your post", mention: "Mentioned you", follow: "Followed you", reaction: "Reacted to your message" };
@@ -75,19 +74,14 @@ function linesAroundThem(chatId: string, userIds: readonly string[]): MessageRow
 }
 
 function lineOf(chat: ChatRow, row: MessageRow, ownerId: string | null): TalkLine {
-  const attachment = attachmentOf(row.messageKey);
   const mine = Boolean(row.fromOwner) || row.senderUserId === ownerId;
-  const imageUrl = pictureOfAttachment(row.messageKey, attachment);
-  const said = row.text.trim() || !imageUrl ? spokenWords(row.text, attachment?.kind ?? null) : "";
   return {
     who: mine ? "You" : (row.who ?? "Someone"),
     person: mine || !row.senderUserId ? null : `${chat.platform}:${row.senderUserId}`,
     pictureUrl: pictureOf(chat.platform, row.senderUserId),
     mine,
-    text: said.length > lineMost ? clipWords(said, lineMost) : said,
-    link: firstLink(row.text),
-    imageUrl,
     at: row.at,
+    ...sentOf(row.messageKey, row.text),
   };
 }
 
@@ -104,13 +98,14 @@ function personSpokenTo(chat: ChatRow, ownerId: string | null): { name: string; 
 
 function talkOf(chat: ChatRow, rows: readonly MessageRow[], side: Side | null, pictureUrl: string | null): TalkCard | null {
   const ownerId = ownerIdOf(chat.platform);
-  const lines = rows.map((row) => lineOf(chat, row, ownerId)).filter((line) => line.text || line.imageUrl);
+  const lines = rows.map((row) => lineOf(chat, row, ownerId)).filter((line) => line.text || line.parts.length);
   if (!lines.length) return null;
   const place = serverOfChat(chat.platform, chat.account, chat.conversationId);
+  const room = roomOf(chat);
   const others = [...new Set(lines.filter((line) => !line.mine).map((line) => line.who))];
-  const alone = !others.length && !place && chat.kind === "dm" ? personSpokenTo(chat, ownerId) : null;
-  const title = place ? `#${place.channel ?? chat.name ?? "channel"}` : (side?.label ?? chat.name ?? alone?.name ?? (chat.kind === "dm" && others.length === 1 ? others[0] : null) ?? (["You", ...others.slice(0, 3)].join(", ")));
-  return { type: "talk", platform: chat.platform, id: `talk:${chat.chatId}`, chatId: chat.chatId, at: lines[lines.length - 1]!.at, title, about: side?.text || null, server: place?.server ?? null, pictureUrl: place ? null : (pictureUrl ?? alone?.pictureUrl ?? null), lines };
+  const alone = !others.length && !room && chat.kind === "dm" ? personSpokenTo(chat, ownerId) : null;
+  const title = room?.name ?? (side?.label ?? chat.name ?? alone?.name ?? (chat.kind === "dm" && others.length === 1 ? others[0] : null) ?? (["You", ...others.slice(0, 3)].join(", ")));
+  return { type: "talk", platform: chat.platform, id: `talk:${chat.chatId}`, chatId: chat.chatId, at: lines[lines.length - 1]!.at, title, about: side?.text || null, server: place?.server ?? null, room, pictureUrl: place ? null : (pictureUrl ?? alone?.pictureUrl ?? (room ? null : lines.find((line) => !line.mine)?.pictureUrl) ?? null), lines };
 }
 
 function talksOf({ card, context }: KnownPerson): TalkCard[] {

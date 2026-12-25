@@ -66,6 +66,7 @@ export interface LogMapLine {
   avatar: string | null
   platform?: string
   messageKey?: string
+  picture?: string
 }
 
 export const FACT_TITLES: Readonly<Record<string, (person: string) => string>> = {

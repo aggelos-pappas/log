@@ -1,3 +1,6 @@
+import { SOUND_PATH } from "../../../media/content/types.ts";
+import { LIVE_FACE_PATH, LIVE_PICTURE_PATH } from "../../../media/livePicture/helpers.ts";
+
 export interface ApiAsk {
   method?: "GET" | "POST";
   body?: unknown;
@@ -25,9 +28,16 @@ export async function api<T>(path: string, ask: ApiAsk = {}): Promise<T> {
 const pictures = new Map<string, Promise<string | null>>();
 let gathering: Map<string, (url: string | null) => void> | null = null;
 
+type AskedPicture = [path: string, done: (url: string | null) => void];
+
 async function fetchGathered(): Promise<void> {
-  const asked = [...(gathering ?? [])];
+  const all = [...(gathering ?? [])];
   gathering = null;
+  const fromPlatform = ([path]: AskedPicture): boolean => path.startsWith(LIVE_PICTURE_PATH) || path.startsWith(LIVE_FACE_PATH);
+  await Promise.all([fetchPictures(all.filter((one) => !fromPlatform(one))), fetchPictures(all.filter(fromPlatform))]);
+}
+
+async function fetchPictures(asked: AskedPicture[]): Promise<void> {
   while (asked.length) {
     const some = asked.splice(0, picturesAtOnce);
     const found = await api<{ pictures: Record<string, string | null> }>("/api/pictures", { method: "POST", body: { paths: some.map(([path]) => path) } }).catch(() => ({ pictures: {} as Record<string, string | null> }));
@@ -49,6 +59,7 @@ function hostedPicture(path: string): Promise<string | null> {
     gathering.set(path, resolve);
   });
   pictures.set(path, asked);
+  void asked.then((url) => url || pictures.delete(path));
   return asked;
 }
 
@@ -57,7 +68,13 @@ export function pictureAddress(path: string): string {
 }
 
 export function pictureReady(path: string): Promise<string | null> {
-  return host && path.startsWith("/api/") ? hostedPicture(path) : Promise.resolve(path);
+  if (host && path.startsWith("/api/")) return hostedPicture(path);
+  return new Promise((resolve) => {
+    const probe = new Image();
+    probe.onload = () => resolve(path);
+    probe.onerror = () => resolve(null);
+    probe.src = path;
+  });
 }
 
 function fillPicture(image: HTMLImageElement): void {
@@ -83,6 +100,11 @@ export function useHost(next: ApiHost): void {
       for (const node of record.addedNodes) fill(node);
     }
   }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["src"] });
+}
+
+export async function soundReady(path: string): Promise<string | null> {
+  if (!host) return path;
+  return (await api<{ sound: string | null }>(SOUND_PATH, { method: "POST", body: { path } }).catch(() => ({ sound: null }))).sound;
 }
 
 export const hosted = (): boolean => host !== null;

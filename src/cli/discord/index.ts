@@ -1,3 +1,4 @@
+import { carried } from "../../media/content/read";
 import { cancel, intro, isCancel, outro, password, text } from "@clack/prompts";
 import { TYPING_HOLD_MS, clearTyping, recordTyping, typingNow, waitOutTyping } from "../../inbox/typing/index.ts";
 import { chatTitleOf, namedMentions, readHeadOf, replyNameOf } from "../../inbox/readNames/index.ts";
@@ -230,6 +231,7 @@ interface DiscordRead {
   audio?: AudioOf[];
   images?: MessageAttachment[];
   files?: SavedFile[];
+  content?: unknown;
 }
 
 export interface SavedFile extends MessageAttachment {
@@ -338,7 +340,7 @@ export const discordReadCommand: Command = {
       if (run.answer.ok && kind !== "channel" && !after && !before) markBackfilled("discord", account.accountName, target, context.now?.() ?? new Date());
       const code = run.answer.ok ? 0 : 1;
       const messages = await withVoiceNotes({ platform: "discord", account: account.accountName, conversationId: target }, (run.answer.messages as DiscordRead[] | undefined) ?? [], (m) => m.audio ?? [], context.err);
-      if (run.answer.ok) for (const m of messages) storeRead("discord", account.accountName, target, "dm", { id: m.id, at: m.at, from: m.from, fromMe: m.fromMe, bot: m.bot, text: m.text, attachments: storedAttachmentsOf(m) }, context.now?.() ?? new Date(), "backfill");
+      if (run.answer.ok) for (const m of messages) storeRead("discord", account.accountName, target, kind === "dm" || kind === "group" ? kind : "channel", { id: m.id, at: m.at, from: m.from, fromMe: m.fromMe, bot: m.bot, text: m.text, attachments: storedAttachmentsOf(m), content: m.content }, context.now?.() ?? new Date(), "backfill");
       if (parsed.flags["json"]) return { code, stdout: JSON.stringify({ engine: "directApi", platform: "discord", account: account.accountName, ...run.answer, ...(run.answer.messages ? { messages } : {}) }, null, 2) };
       if (!run.answer.ok) return { code, stdout: `log discord read: ${account.accountName}: ${run.answer.code}: ${run.answer.detail ?? ""}` };
       return {
@@ -421,7 +423,7 @@ export class ServerTalks {
 
 export function discordInboxMessageOf(account: string, event: Record<string, unknown>, now: Date) {
   const attachments = ((event.attachments as { name?: string; filename?: string; type?: string; content_type?: string; path?: string; error?: string }[] | undefined) ?? []).filter((a) => a.name ?? a.filename).map((a) => ({ name: String(a.name ?? a.filename), ...((a.type ?? a.content_type) ? { type: String(a.type ?? a.content_type) } : {}), ...(a.path ? { path: a.path } : {}), ...(a.error ? { error: a.error } : {}) }));
-  return { platform: "discord", account, conversationId: String(event.channelId ?? ""), with: String(event.from ?? "?"), text: String(event.text ?? ""), at: String(event.at ?? now.toISOString()), box: event.guildId ? (event.mentionsMe ? "mention" : event.repliesToMe ? "reply" : "talk") : "dm", seenAt: now.toISOString(), ...(event.id ? { id: String(event.id) } : {}), ...(event.fromId ? { senderId: String(event.fromId) } : {}), ...(event.fromId && event.fromPicture ? { senderPicture: String(event.fromPicture) } : {}), ...(event.replyTo ? { replyTo: String(event.replyTo) } : {}), ...(event.guildId ? { serverId: String(event.guildId) } : {}), ...(attachments.length ? { attachments } : {}) };
+  return { platform: "discord", account, conversationId: String(event.channelId ?? ""), with: String(event.from ?? "?"), text: String(event.text ?? ""), at: String(event.at ?? now.toISOString()), box: event.guildId ? (event.mentionsMe ? "mention" : event.repliesToMe ? "reply" : "talk") : "dm", seenAt: now.toISOString(), ...(event.id ? { id: String(event.id) } : {}), ...(event.fromId ? { senderId: String(event.fromId) } : {}), ...(event.fromId && event.fromPicture ? { senderPicture: String(event.fromPicture) } : {}), ...(event.replyTo ? { replyTo: String(event.replyTo) } : {}), ...(event.guildId ? { serverId: String(event.guildId) } : {}), ...(attachments.length ? { attachments } : {}), ...carried(event.content) };
 }
 
 export const discordWatchCommand: Command = {
@@ -487,7 +489,7 @@ export const discordWatchCommand: Command = {
               if (!event.guildId) recordPosition("discord", account.accountName, String(event.id), String(event.channelId));
               if (event.fromMe) {
                 const now = context.now?.() ?? new Date();
-                storeRead("discord", account.accountName, String(event.channelId), event.guildId ? "channel" : "dm", { id: String(event.id), at: String(event.at || now.toISOString()), from: "me", fromMe: true, text: String(event.text ?? "") }, now, "live");
+                storeRead("discord", account.accountName, String(event.channelId), event.guildId ? "channel" : "dm", { id: String(event.id), at: String(event.at || now.toISOString()), from: "me", fromMe: true, text: String(event.text ?? ""), content: event.content }, now, "live");
               }
             }
             const mine = toInboxOf(event, talks);

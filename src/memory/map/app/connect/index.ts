@@ -8,7 +8,7 @@ export { renderConnectLive } from "./liveCard.ts";
 export { watchNeeds } from "./needs.ts";
 export { tickOver } from "./overStage.ts";
 export { connectCss } from "./style.ts";
-export { connectOffer } from "./words.ts";
+export { connectOffer, liveTitle } from "./words.ts";
 export type { ConnectNeed, ConnectStart, ConnectView } from "./types.ts";
 
 export const readConnect = (platform: string, account?: string | null): Promise<ConnectView> => api<ConnectView>(`${CONNECT_PATH}?${new URLSearchParams({ platform, ...(account ? { account } : {}) })}`);

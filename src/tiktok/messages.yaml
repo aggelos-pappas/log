@@ -1,0 +1,188 @@
+# Every type of message this platform has, and what each one is read as. Format: docs/platforms/messagesYaml.md.
+platform: tiktok
+reads: none
+why: "the reader is ready, but log doesn't connect to TikTok's messages yet: that needs one recording of a signed-in messages page"
+source: "the MessageType list and the message drawing code in TikTok's own web scripts"
+lists:
+  - {file: "src/tiktok/messageTypeNames.txt", match: "^(?!source|read)([\\w.]+)$"}
+types:
+  LEGACY_MESSAGE_TYPE_TEXT:
+    example: {message_type: 7, content: "{\"text\":\"See you at ten\"}"}
+    shown: []
+  LEGACY_MESSAGE_TYPE_SYSTEM:
+    example: {message_type: 1, content: "{\"tips\":\"{{who}} is on TikTok\",\"template\":[{\"key\":\"who\",\"name\":\"Sam\"}]}"}
+    shown: [{kind: "event", sort: "system", text: "Sam is on TikTok"}]
+  LEGACY_MESSAGE_TYPE_EMOJI:
+    example: {message_type: 5, content: "{\"url\":{\"url_list\":[\"https://example.com/wave.webp\"]},\"width\":320,\"height\":240}"}
+    shown: [{kind: "sticker", width: 320, height: 240}]
+  LEGACY_MESSAGE_TYPE_USER_CARD:
+    example: {message_type: 8, content: "{\"itemId\":\"7000000000000000000\",\"content_name\":\"samexample\",\"aweType\":0,\"content_thumb\":{\"url_list\":[\"https://example.com/a.jpg\"]}}"}
+    shown: [{kind: "post", sort: "video", by: "samexample", site: "TikTok", pictured: true}]
+  LEGACY_MESSAGE_TYPE_USER_CARD.photos:
+    example: {message_type: 8, content: "{\"itemId\":\"7000000000000000000\",\"content_name\":\"samexample\",\"aweType\":810}"}
+    shown: [{kind: "post", sort: "post", by: "samexample", site: "TikTok"}]
+  MsgTypeShareLive:
+    example: {message_type: 1021, content: "{}"}
+    shown: [{kind: "post", sort: "shared", title: "A live video", site: "TikTok"}]
+  MsgTypeShareStory:
+    example: {message_type: 1025, content: "{\"content_name\":\"samexample\"}"}
+    shown: [{kind: "post", sort: "story", by: "samexample", site: "TikTok"}]
+  MsgTypeSmallSystemCardMsg:
+    example: {message_type: 1037, content: "{}"}
+    shown: [{kind: "event", sort: "business", text: "Sent a business invitation"}]
+  MsgTypeGroupNotice.created:
+    example: {message_type: 1031, content: "{\"aweType\":103101,\"subject_users\":[{\"nickname\":\"Sam\",\"uid\":\"1\"}]}"}
+    shown: [{kind: "event", sort: "created", text: "Sam created the group"}]
+  MsgTypeGroupNotice.removed:
+    example: {message_type: 1031, content: "{\"aweType\":103102,\"subject_users\":[{\"nickname\":\"Sam\",\"uid\":\"1\"}],\"object_users\":[{\"nickname\":\"Alex\",\"uid\":\"2\"}]}"}
+    shown: [{kind: "event", sort: "left", text: "Sam removed Alex"}]
+  MsgTypeGroupNotice.admin:
+    example: {message_type: 1031, content: "{\"aweType\":103103,\"subject_users\":[{\"nickname\":\"Sam\",\"uid\":\"1\"}]}"}
+    shown: [{kind: "event", sort: "admin", text: "Sam became group admin"}]
+  MsgTypeGroupNotice.left:
+    example: {message_type: 1031, content: "{\"aweType\":103104,\"subject_users\":[{\"nickname\":\"Sam\",\"uid\":\"1\"}]}"}
+    shown: [{kind: "event", sort: "left", text: "Sam left the group"}]
+  MsgTypeGroupNotice.added:
+    example: {message_type: 1031, content: "{\"aweType\":103105,\"subject_users\":[{\"nickname\":\"Sam\",\"uid\":\"1\"}],\"object_users\":[{\"nickname\":\"Alex\",\"uid\":\"2\"}]}"}
+    shown: [{kind: "event", sort: "joined", text: "Sam added Alex"}]
+  MsgTypeGroupNotice.renamed:
+    example: {message_type: 1031, content: "{\"aweType\":103106,\"subject_users\":[{\"nickname\":\"Sam\",\"uid\":\"1\"}],\"group_name\":\"Weekend\"}"}
+    shown: [{kind: "event", sort: "renamed", text: "Sam named the group “Weekend”"}]
+  MsgTypeGroupNotice.notFriends:
+    example: {message_type: 1031, content: "{\"aweType\":103107,\"subject_users\":[{\"nickname\":\"Sam\",\"uid\":\"1\"}]}"}
+    shown: [{kind: "event", sort: "warning", text: "Sam isn't friends with anyone in this group"}]
+  MsgTypeGroupNotice.nameReset:
+    example: {message_type: 1031, content: "{\"aweType\":103108,\"subject_users\":[{\"nickname\":\"Sam\",\"uid\":\"1\"}]}"}
+    shown: [{kind: "event", sort: "renamed", text: "TikTok reset the group's name"}]
+  MsgTypeGroupNotice.report:
+    example: {message_type: 1031, content: "{\"aweType\":103109,\"subject_users\":[{\"nickname\":\"Sam\",\"uid\":\"1\"}]}"}
+    shown: [{kind: "event", sort: "warning", text: "TikTok showed how to report this group"}]
+  MsgTypeGroupNotice.reportAgain:
+    example: {message_type: 1031, content: "{\"aweType\":103110,\"subject_users\":[{\"nickname\":\"Sam\",\"uid\":\"1\"}]}"}
+    shown: [{kind: "event", sort: "warning", text: "TikTok showed how to report this group"}]
+  MsgTypeGroupNotice.removedByTiktok:
+    example: {message_type: 1031, content: "{\"aweType\":103111,\"subject_users\":[{\"nickname\":\"Sam\",\"uid\":\"1\"}]}"}
+    shown: [{kind: "event", sort: "left", text: "TikTok removed Sam from the group"}]
+  MsgTypeGroupNotice.createdWith:
+    example: {message_type: 1031, content: "{\"aweType\":103112,\"subject_users\":[{\"nickname\":\"Sam\",\"uid\":\"1\"}],\"object_users\":[{\"nickname\":\"Alex\",\"uid\":\"2\"}]}"}
+    shown: [{kind: "event", sort: "created", text: "Sam created the group with Alex"}]
+  MsgTypeGroupNotice.safety:
+    example: {message_type: 1031, content: "{\"aweType\":103114,\"subject_users\":[{\"nickname\":\"Sam\",\"uid\":\"1\"}]}"}
+    shown: [{kind: "event", sort: "warning", text: "TikTok showed a safety warning"}]
+  MsgTypeTemplateImageCard:
+    example: {message_type: 1801, content_pb: {image_card: {title: {title: {text: "Weekend"}, subtitle: {text: "Two days"}}}}}
+    shown: [{kind: "post", sort: "shared", title: "Weekend", text: "Two days", site: "TikTok"}]
+  MsgTypeTemplatePictureCard:
+    example: {message_type: 1802, content_pb: {picture_card: {image: {url_list: ["https://example.com/a.jpg"], resolution: {width: 800, height: 600}}}}}
+    shown: [{kind: "picture", width: 800, height: 600}]
+  MsgTypeTemplateVideoCard:
+    example: {message_type: 1803, content_pb: {video_card: {video: {resolution: {width: 720, height: 1280}}}}}
+    shown: [{kind: "video", width: 720, height: 1280}]
+  MsgTypeTemplateInfoCard:
+    example: {message_type: 1804, content_pb: {info_card: {title: {title: {text: "Sam"}}, content: {description: {text: "Makes videos"}}}}}
+    shown: [{kind: "post", sort: "shared", title: "Sam", text: "Makes videos", site: "TikTok"}]
+  MsgTypeTemplateStickerCard:
+    example: {message_type: 1805, content_pb: {sticker_card: {sticker: {url_list: ["https://example.com/a.jpg"], resolution: {width: 200, height: 200}}}}}
+    shown: [{kind: "sticker", width: 200, height: 200}]
+  MsgTypeTemplateAudioCard:
+    example: {message_type: 1813, content_pb: {audio_card: {}}}
+    shown: [{kind: "voiceNote"}]
+  MsgTypeTemplateCommonCard:
+    example: {message_type: 1900, content_pb: {common_msg_card: {BaseText: {text: "A new badge"}}}}
+    shown: [{kind: "event", sort: "card", text: "A new badge"}]
+  MsgTypeTemplateDynamicCard:
+    example: {message_type: 2000, content_pb: {dynamic_card: {preview_hint: {receiver_preview_text: {text: "Sent an invite"}}}}}
+    shown: [{kind: "event", sort: "card", text: "Sent an invite"}]
+notRead:
+  MsgTypeShareSubOnlyVideo: "only the TikTok app draws it: the web page says it isn't supported, so its contents aren't known"
+  MsgTypeHelloSticker: "only the TikTok app draws it: the web page says it isn't supported, so its contents aren't known"
+  MsgTypeForwardComment: "only the TikTok app draws it: the web page says it isn't supported, so its contents aren't known"
+  MsgTypeShareChallenge: "only the TikTok app draws it: the web page says it isn't supported, so its contents aren't known"
+  MsgTypeShareLiveMsg: "only the TikTok app draws it: the web page says it isn't supported, so its contents aren't known"
+  MsgTypeShareVideoBGM: "only the TikTok app draws it: the web page says it isn't supported, so its contents aren't known"
+  MsgTypeShareProfile: "only the TikTok app draws it: the web page says it isn't supported, so its contents aren't known"
+  MsgTypeH5Card: "only the TikTok app draws it: the web page says it isn't supported, so its contents aren't known"
+  MsgTypeShareQnA: "only the TikTok app draws it: the web page says it isn't supported, so its contents aren't known"
+  MsgTypeShareComment: "only the TikTok app draws it: the web page says it isn't supported, so its contents aren't known"
+  MsgTypeShareProduct: "only the TikTok app draws it: the web page says it isn't supported, so its contents aren't known"
+  MsgTypeShareMixVideo: "only the TikTok app draws it: the web page says it isn't supported, so its contents aren't known"
+  MsgTypeShareEffect: "only the TikTok app draws it: the web page says it isn't supported, so its contents aren't known"
+  MsgTypeFile: "only the TikTok app draws it: the web page says it isn't supported, so its contents aren't known"
+  MsgTypeSystemNotice: "only the TikTok app draws it: the web page says it isn't supported, so its contents aren't known"
+  MsgTypeStrongSystemNotice: "only the TikTok app draws it: the web page says it isn't supported, so its contents aren't known"
+  MsgTypeGroupWelcomeAvatar: "only the TikTok app draws it: the web page says it isn't supported, so its contents aren't known"
+  MsgTypeSystemCardMsg: "only the TikTok app draws it: the web page says it isn't supported, so its contents aren't known"
+  MsgTypeShareGroupInvite: "only the TikTok app draws it: the web page says it isn't supported, so its contents aren't known"
+  MsgTypeShareLiveEvent: "only the TikTok app draws it: the web page says it isn't supported, so its contents aren't known"
+  MsgTypeSharedSearch: "only the TikTok app draws it: the web page says it isn't supported, so its contents aren't known"
+  MsgTypeShareSubscribeInvite: "only the TikTok app draws it: the web page says it isn't supported, so its contents aren't known"
+  MsgTypeTemplatePortraitCard: "only the TikTok app draws it: the web page says it isn't supported, so its contents aren't known"
+  MsgTypeTemplateBotAnswerCard: "only the TikTok app draws it: the web page says it isn't supported, so its contents aren't known"
+  MsgTypeTemplateInteractiveNoticeCard: "only the TikTok app draws it: the web page says it isn't supported, so its contents aren't known"
+  MsgTypeTemplateShareVideo: "only the TikTok app draws it: the web page says it isn't supported, so its contents aren't known"
+  MsgTypeTemplateBubbleCard: "only the TikTok app draws it: the web page says it isn't supported, so its contents aren't known"
+  MsgTypeTemplateShareCommentCard: "only the TikTok app draws it: the web page says it isn't supported, so its contents aren't known"
+  MsgTypeTemplateAIGroupShotCard: "only the TikTok app draws it: the web page says it isn't supported, so its contents aren't known"
+  MsgTypeTemplateInteractionCard: "only the TikTok app draws it: the web page says it isn't supported, so its contents aren't known"
+  MsgTypeTemplatePlaylistImageCard: "only the TikTok app draws it: the web page says it isn't supported, so its contents aren't known"
+  LEGACY_MESSAGE_TYPE_IMAGE: "named in TikTok's code from an older version of its messages; its web page doesn't draw it and its contents aren't known"
+  LEGACY_MESSAGE_TYPE_AUDIO: "named in TikTok's code from an older version of its messages; its web page doesn't draw it and its contents aren't known"
+  LEGACY_MESSAGE_TYPE_VIDEO: "named in TikTok's code from an older version of its messages; its web page doesn't draw it and its contents aren't known"
+  LEGACY_MESSAGE_TYPE_FILE: "named in TikTok's code from an older version of its messages; its web page doesn't draw it and its contents aren't known"
+  LEGACY_MESSAGE_TYPE_TOAST: "named in TikTok's code from an older version of its messages; its web page doesn't draw it and its contents aren't known"
+  LEGACY_MESSAGE_TYPE_GROUP_CARD: "named in TikTok's code from an older version of its messages; its web page doesn't draw it and its contents aren't known"
+  LEGACY_MESSAGE_TYPE_SHARE_PLAYLIST: "named in TikTok's code from an older version of its messages; its web page doesn't draw it and its contents aren't known"
+  MESSAGE_TYPE_TEXT: "named in TikTok's code from an older version of its messages; its web page doesn't draw it and its contents aren't known"
+  MESSAGE_TYPE_STICKER: "named in TikTok's code from an older version of its messages; its web page doesn't draw it and its contents aren't known"
+  MESSAGE_TYPE_IMAGE: "named in TikTok's code from an older version of its messages; its web page doesn't draw it and its contents aren't known"
+  MESSAGE_TYPE_VIDEO: "named in TikTok's code from an older version of its messages; its web page doesn't draw it and its contents aren't known"
+  MESSAGE_TYPE_FILE: "named in TikTok's code from an older version of its messages; its web page doesn't draw it and its contents aren't known"
+  MESSAGE_TYPE_AUDIO: "named in TikTok's code from an older version of its messages; its web page doesn't draw it and its contents aren't known"
+  MESSAGE_TYPE_LOCATION: "named in TikTok's code from an older version of its messages; its web page doesn't draw it and its contents aren't known"
+  MESSAGE_TYPE_SYSTEM: "named in TikTok's code from an older version of its messages; its web page doesn't draw it and its contents aren't known"
+  MESSAGE_TYPE_LINK: "named in TikTok's code from an older version of its messages; its web page doesn't draw it and its contents aren't known"
+  MESSAGE_TYPE_GSDK_AUDIO: "named in TikTok's code from an older version of its messages; its web page doesn't draw it and its contents aren't known"
+  MsgTypeStreakCommandMessage: "only the TikTok app draws it: the web page says it isn't supported, so its contents aren't known"
+  MsgTypeStreakPetCommandMessage: "only the TikTok app draws it: the web page says it isn't supported, so its contents aren't known"
+  MESSAGE_TYPE_VOIP_COMMAND: "a call: the web page has no calls, so its contents aren't known"
+  MESSAGE_TYPE_VOIP_CARD_COMMAND: "a call: the web page has no calls, so its contents aren't known"
+  MESSAGE_TYPE_VOIP_SINGLE_CHAT_STATUS_COMMAND: "a call: the web page has no calls, so its contents aren't known"
+  MESSAGE_TYPE_VOIP_CALLEE_LIST_UPDATE_NOTIFY: "a call: the web page has no calls, so its contents aren't known"
+  MESSAGE_TYPE_VOIP_ROOM_DISMISS_NOTIFY: "a call: the web page has no calls, so its contents aren't known"
+notMessages:
+  MESSAGE_TYPE_NOT_USED: "TikTok's own name for a number it doesn't use"
+  MESSAGE_TYPE_STATUS: "a command between TikTok and its page, not something a person sent"
+  MESSAGE_TYPE_COMMAND: "a command between TikTok and its page, not something a person sent"
+  MESSAGE_TYPE_UPDATE_MESSAGE_EXT: "a command between TikTok and its page, not something a person sent"
+  MESSAGE_TYPE_CONVERSATION_DESTROY: "a command between TikTok and its page, not something a person sent"
+  MESSAGE_TYPE_MODE_CHANGE: "a command between TikTok and its page, not something a person sent"
+  MESSAGE_TYPE_READ_COMMAND: "a command between TikTok and its page, not something a person sent"
+  MESSAGE_TYPE_REFRESH_MESSAGE: "a command between TikTok and its page, not something a person sent"
+  MESSAGE_TYPE_RECALL_MESSAGE: "a command between TikTok and its page, not something a person sent"
+  MESSAGE_TYPE_HIDE_VIOLATIVE_MESSAGE: "a command between TikTok and its page, not something a person sent"
+  MESSAGE_TYPE_RE_FETCH_MESSAGE: "a command between TikTok and its page, not something a person sent"
+  MESSAGE_TYPE_RESET_ALL_MESSAGES: "a command between TikTok and its page, not something a person sent"
+  MESSAGE_TYPE_UPDATE_MESSAGE_PROPERTY: "a command between TikTok and its page, not something a person sent"
+  MESSAGE_TYPE_UPDATE_MIN_INDEX: "a command between TikTok and its page, not something a person sent"
+  MESSAGE_TYPE_USER_ACTION: "a command between TikTok and its page, not something a person sent"
+  MESSAGE_TYPE_BLOCK_COMMAND: "a command between TikTok and its page, not something a person sent"
+  MESSAGE_TYPE_MARK_COMMAND: "a command between TikTok and its page, not something a person sent"
+  MESSAGE_TYPE_SEND_FAILED_RESP: "a command between TikTok and its page, not something a person sent"
+  MESSAGE_TYPE_NOTIFY_STRANGER: "a command between TikTok and its page, not something a person sent"
+  MESSAGE_TYPE_BATCH_UNMARK_COMMAND: "a command between TikTok and its page, not something a person sent"
+  MESSAGE_TYPE_VISIBLE_MESSAGE_COMMAND: "a command between TikTok and its page, not something a person sent"
+  MESSAGE_TYPE_NOTIFY_COMMAND: "a command between TikTok and its page, not something a person sent"
+  MESSAGE_TYPE_MESSAGE_PROPERTY: "a command between TikTok and its page, not something a person sent"
+  MESSAGE_TYPE_CONVERSATION_APPLY_NOTIFY: "a command between TikTok and its page, not something a person sent"
+  MESSAGE_TYPE_CONVERSATION_AUDIT_ACK_NOTIFY: "a command between TikTok and its page, not something a person sent"
+  MsgTypeB2CActionBarRefresh: "tells the page to refresh its buttons"
+order:
+  from: siteCode
+  source: "TikTok's public web scripts, its messages app 1.0.0.428: init, prepareHistoryForInbox, connectWs and send. Not run against a signed-in account yet"
+  steps:
+    - {via: page, call: "GET www.tiktok.com with the session", does: "gives the session and the addresses of the message API and socket"}
+    - {via: request, call: "POST v2/message/get_by_user_init on im-api, once for each of the inboxes 0, 1 (groups) and 3, side by side", does: "loads the chats and their messages, page after page from the cursor until has_more is false"}
+    - {via: connect, call: "wss im-ws /ws/v2", does: "opens the one socket, only after the history is in; it stays open"}
+    - {via: live, call: "commands sent with a sequence id, answered with the same id", does: "every later read and action goes over the open socket first, and by request only after 3 failed tries or a socket idle too long"}
+    - {via: live, call: "command 500 (NEW_MSG_NOTIFY), with sequence id 0", does: "each new message as it is sent"}
+    - {via: request, call: "POST v1/message/get_by_user from the saved cursor, on a 30 second timer", does: "picks up anything the socket missed"}

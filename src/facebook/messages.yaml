@@ -1,0 +1,83 @@
+# Every type of message this platform has, and what each one is read as. Format: docs/platforms/messagesYaml.md.
+platform: facebook
+reads: words
+why: "the Marketplace chat reader keeps only the words of a message; the reader for the rest is ready, but it needs one recording of a signed-in messages page to be connected"
+source: "https://github.com/mautrix/meta/tree/fcd011b4fe660b27dc3b0745b7f8d01a2eed8d68"
+lists:
+  - {file: "src/facebook/messageTypeNames.txt", match: "^(?!source|read)([\\w.]+)$"}
+types:
+  text:
+    example: {Text: "See you at ten"}
+    shown: []
+  AttachmentTypeSticker:
+    example: {Stickers: [{AccessibilitySummaryText: "Thumbs up"}]}
+    shown: [{kind: "sticker", text: "Thumbs up"}]
+  AttachmentTypeImage:
+    example: {BlobAttachments: [{AttachmentFbid: "1", AttachmentType: 2, Filename: "cat.jpg", AttachmentMimeType: "image/jpeg", Filesize: 4096, PreviewWidth: 800, PreviewHeight: 600}]}
+    shown: [{kind: "picture", name: "cat.jpg", mimeType: "image/jpeg", size: 4096, width: 800, height: 600}]
+  AttachmentTypeAnimatedImage:
+    example: {BlobAttachments: [{AttachmentFbid: "1", AttachmentType: 3, PreviewWidth: 800, PreviewHeight: 600}]}
+    shown: [{kind: "gif", width: 800, height: 600}]
+  AttachmentTypeVideo:
+    example: {BlobAttachments: [{AttachmentFbid: "1", AttachmentType: 4, PlayableDurationMs: 12500, PlayableUrlMimeType: "video/mp4", PreviewWidth: 800, PreviewHeight: 600}]}
+    shown: [{kind: "video", mimeType: "video/mp4", width: 800, height: 600, durationMs: 12500}]
+  AttachmentTypeAudio:
+    example: {BlobAttachments: [{AttachmentFbid: "1", AttachmentType: 5, PlayableDurationMs: 7000}]}
+    shown: [{kind: "voiceNote", durationMs: 7000}]
+  AttachmentTypeFile:
+    example: {BlobAttachments: [{AttachmentFbid: "1", AttachmentType: 6, Filename: "notes.pdf", AttachmentMimeType: "application/pdf", Filesize: 4096}]}
+    shown: [{kind: "file", name: "notes.pdf", mimeType: "application/pdf", size: 4096}]
+  AttachmentTypeEphemeralImage:
+    example: {BlobAttachments: [{AttachmentFbid: "1", AttachmentType: 8}]}
+    shown: [{kind: "picture", once: true}]
+  AttachmentTypeEphemeralVideo:
+    example: {BlobAttachments: [{AttachmentFbid: "1", AttachmentType: 9, PlayableDurationMs: 5000}]}
+    shown: [{kind: "video", durationMs: 5000, once: true}]
+  AttachmentTypeSelfieSticker:
+    example: {BlobAttachments: [{AttachmentFbid: "1", AttachmentType: 10}]}
+    shown: [{kind: "sticker"}]
+  AttachmentTypeThirdPartySticker:
+    example: {BlobAttachments: [{AttachmentFbid: "1", AttachmentType: 15}]}
+    shown: [{kind: "sticker"}]
+  AttachmentTypeSoundBite:
+    example: {BlobAttachments: [{AttachmentFbid: "1", AttachmentType: 12, PlayableDurationMs: 3000}]}
+    shown: [{kind: "audio", durationMs: 3000}]
+  AttachmentTypeXMA:
+    example: {XMAAttachments: [{CTA: {Type_: "xma_open_native", ActionUrl: "https://www.facebook.com/marketplace/item/1/"}, TitleText: "Blue chair", SubtitleText: "Used, good", PreviewUrl: "https://example.com/a.jpg"}]}
+    shown: [{kind: "post", sort: "shared", title: "Blue chair", text: "Used, good", url: "https://www.facebook.com/marketplace/item/1/", site: "Facebook", pictured: true}]
+  xma_web_url:
+    example: {XMAAttachments: [{CTA: {Type_: "xma_web_url", ActionUrl: "https://l.facebook.com/l.php?u=https%3A%2F%2Fexample.com%2Fa"}, TitleText: "Example", SourceText: "example.com"}]}
+    shown: [{kind: "link", url: "https://example.com/a", title: "Example", site: "example.com"}]
+  xma_live_location_sharing:
+    example: {XMAAttachments: [{CTA: {Type_: "xma_live_location_sharing"}, TitleText: "Live location"}]}
+    shown: [{kind: "place", sort: "live", title: "Live location"}]
+  xma_rtc_:
+    example: {XMAAttachments: [{CTA: {Type_: "xma_rtc_ended_audio"}}]}
+    shown: [{kind: "call", sort: "voice", change: "ended"}]
+  xma_rtc_.missed:
+    example: {XMAAttachments: [{CTA: {Type_: "xma_rtc_missed_video"}}]}
+    shown: [{kind: "call", sort: "video", change: "missed"}]
+  xma_poll_:
+    example: {XMAAttachments: [{CTA: {Type_: "xma_poll_create"}, TitleText: "Which day?"}]}
+    shown: [{kind: "poll", title: "Which day?"}]
+  IsAdminMessage:
+    example: {IsAdminMessage: true, Text: "Sam named the group Weekend"}
+    shown: [{kind: "event", sort: "admin", text: "Sam named the group Weekend"}]
+  IsUnsent:
+    example: {IsUnsent: true}
+    shown: [{kind: "unreadable", text: "This message was unsent"}]
+notRead:
+  AttachmentTypeCatalogItem: "named in Facebook's list, but the open source client doesn't open it either, so its contents aren't known"
+  AttachmentTypePowerUp: "named in Facebook's list, but the open source client doesn't open it either, so its contents aren't known"
+notMessages:
+  AttachmentTypeNone: "Facebook's way of saying there is no attachment"
+order:
+  from: openSource
+  source: "https://github.com/mautrix/meta/tree/fcd011b4fe660b27dc3b0745b7f8d01a2eed8d68. Not run from log yet"
+  steps:
+    - {via: page, call: "GET the messages page with the session", does: "gives the page's settings, its tokens and the first chats"}
+    - {via: connect, call: "the Lightspeed websocket", does: "opens the one socket, which stays open"}
+    - {via: live, call: "request type 3: fetch threads for sync groups 1 and 95", does: "the list of chats"}
+    - {via: live, call: "sync databases 1, 2, 95 and 104 from their cursors", does: "brings each one up to date; only then can anything be sent"}
+    - {via: live, call: "tables in each answer", does: "new messages, reactions, edits and votes as they happen, each moving the cursor on"}
+    - {via: live, call: "after a dropped connection: sync from the cursors, with no thread fetch", does: "picks up what was missed"}

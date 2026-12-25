@@ -2,7 +2,13 @@ import { NOTIFICATION_KINDS, notificationsOf } from "../../../../inbox/notificat
 import type { LogNotification, NotificationAction } from "../../../../inbox/notifications/index.ts";
 import { PLATFORMS, type Platform } from "../../../../cli/runner/helpers/platforms.ts";
 import { defaultDbPath, openDatabase } from "../../../../storage/schema/client";
-import { personContextFor } from "../cards/personServer.ts";
+import { ownerIdOf, personContextFor, pictureOf } from "../cards/personServer.ts";
+import { roomOfChat } from "../cards/roomServer.ts";
+import { sentOf } from "../cards/sentServer.ts";
+import type { CardSent } from "../cards/sentTypes.ts";
+import { contentWords } from "../../../../media/content/words.ts";
+import { livePathOfFace } from "../../../../media/livePicture/faces.ts";
+import { opensOf } from "./opensServer.ts";
 import { spokenWords } from "../words/spoken.ts";
 import type { NotificationScreen, ScreenContext, ScreenTurn } from "./types.ts";
 
@@ -60,39 +66,44 @@ function contextOf(platform: Platform, one: LogNotification | null, did: Did): S
   if (!person) return null;
   try {
     const found = personContextFor(platform, person.handle ?? person.userId);
-    return found && { ...found, said: found.said && { ...found.said, text: spokenWords(found.said.text, null) }, did: didText(did.get(person.userId)), person: { ...found.person, name: person.name ?? found.person.name, pictureUrl: found.person.pictureUrl ?? person.pictureUrl } };
+    return found && { ...found, did: didText(did.get(person.userId)), person: { ...found.person, name: person.name ?? found.person.name, pictureUrl: found.person.pictureUrl ?? person.pictureUrl } };
   } catch {
     return null;
   }
 }
 
+const sentOfPart = (one: LogNotification | null, part: LogNotification["said"]): CardSent | null => (one?.place && part?.ref ? sentOf(part.ref, part.text ?? "") : null);
+
 function readable(one: LogNotification | null): LogNotification | null {
   if (!one) return null;
-  const words = (part: LogNotification["said"]) => part && { ...part, text: spokenWords(part.text ?? "", part.media[0]?.type ?? null) || null };
-  return { ...one, said: words(one.said), target: words(one.target) };
+  const words = (part: LogNotification["said"]) => {
+    const sent = one.platform === "gmail" ? null : sentOfPart(one, part);
+    if (!part) return part;
+    if (!sent) return { ...part, text: spokenWords(part.text ?? "", part.media[0]?.type ?? null) || null };
+    return { ...part, text: contentWords(sent) || null, media: [] };
+  };
+  const people = one.people.map((person) => (person.pictureHash || person.pictureUrl ? person : { ...person, pictureUrl: livePathOfFace(one.platform, person.userId) }));
+  return { ...one, people, said: words(one.said), target: words(one.target) };
+}
+
+function screenParts(platform: Platform, one: LogNotification | null) {
+  const example = readable(one);
+  return { example, turns: turnsOf(example), room: example?.place ? roomOfChat(example.place.chatId) : null, said: sentOfPart(one, one?.said ?? null), target: sentOfPart(one, one?.target ?? null), ...opensOf(platform, example) };
 }
 
 function turnsOf(one: LogNotification | null): ScreenTurn[] {
   if (one?.action !== "message" || !one.place) return [];
   const rows = openDatabase(defaultDbPath())
     .prepare(
-      "SELECT m.fromOwner, m.senderUserId = (SELECT a.userId FROM accounts a WHERE a.platform = c.platform AND a.account = c.account) AS own, m.text, m.sentAt AS at, coalesce(nullif(i.displayName, ''), nullif(m.senderLabel, ''), nullif(i.handle, ''), 'Someone') AS who, p.avatarHash, (SELECT kind FROM attachments a WHERE a.messageKey = m.messageKey LIMIT 1) AS sent FROM messages m JOIN chats c ON c.chatId = m.chatId LEFT JOIN identities i ON i.platform = c.platform AND i.userId = m.senderUserId LEFT JOIN identityProfiles p ON p.platform = c.platform AND p.userId = m.senderUserId WHERE m.chatId = ? AND m.sentAtMs <= (SELECT sentAtMs FROM messages WHERE messageKey = ?) ORDER BY m.sentAtMs DESC LIMIT ?",
+      "SELECT m.messageKey, m.fromOwner, m.senderUserId = (SELECT a.userId FROM accounts a WHERE a.platform = c.platform AND a.account = c.account) AS own, m.text, m.sentAt AS at, coalesce(nullif(i.displayName, ''), nullif(m.senderLabel, ''), nullif(i.handle, ''), 'Someone') AS who, m.senderUserId, p.avatarHash FROM messages m JOIN chats c ON c.chatId = m.chatId LEFT JOIN identities i ON i.platform = c.platform AND i.userId = m.senderUserId LEFT JOIN identityProfiles p ON p.platform = c.platform AND p.userId = m.senderUserId WHERE m.chatId = ? AND m.sentAtMs <= (SELECT sentAtMs FROM messages WHERE messageKey = ?) ORDER BY m.sentAtMs DESC LIMIT ?",
     )
-    .all(one.place.chatId, one.id, shownTurns) as { fromOwner: number; own: number | null; text: string; at: string | null; who: string; avatarHash: string | null; sent: string | null }[];
-  return rows.reverse().map((row) => ({ mine: Boolean(row.fromOwner || row.own), who: row.fromOwner || row.own ? "You" : row.who, pictureUrl: row.avatarHash ? `/api/avatar/${row.avatarHash}` : null, text: spokenWords(row.text, row.sent), at: row.at }));
-}
-
-function linkOf(platform: Platform, one: LogNotification | null): string | null {
-  if (!one) return null;
-  const direct = one.said?.url ?? one.target?.url;
-  if (direct?.startsWith("https://")) return direct;
-  if (!one.place) return platform === "twitter" && one.people[0]?.handle ? `https://x.com/${one.people[0].handle.replace(/^@/, "")}` : null;
-  const chat = openDatabase(defaultDbPath()).prepare("SELECT conversationId, serverId, kind FROM chats WHERE chatId = ?").get(one.place.chatId) as { conversationId: string; serverId: string | null; kind: string } | null;
-  if (!chat) return null;
-  if (platform === "discord" && /^\d+$/.test(chat.conversationId)) return chat.serverId || chat.kind !== "channel" ? `https://discord.com/channels/${chat.serverId || "@me"}/${chat.conversationId}` : null;
-  if (platform === "twitter") return `https://x.com/messages/${chat.conversationId.replace(":", "-")}`;
-  if (platform === "instagram" && /^\d+$/.test(chat.conversationId)) return `https://www.instagram.com/direct/t/${chat.conversationId}/`;
-  return null;
+    .all(one.place.chatId, one.id, shownTurns) as { messageKey: string; fromOwner: number; own: number | null; text: string; at: string | null; who: string; senderUserId: string | null; avatarHash: string | null }[];
+  const platform = one.platform;
+  const ownerId = ownerIdOf(platform);
+  const mine = ownerId ? pictureOf(platform, ownerId) : null;
+  return rows.reverse().map((row) => {
+    return { ...sentOf(row.messageKey, row.text), mine: Boolean(row.fromOwner || row.own), who: row.fromOwner || row.own ? "You" : row.who, pictureUrl: row.fromOwner || row.own ? mine : row.avatarHash ? `/api/avatar/${row.avatarHash}` : livePathOfFace(platform, row.senderUserId), at: row.at };
+  });
 }
 
 function screensOf(platform: Platform): NotificationScreen[] {
@@ -102,8 +113,8 @@ function screensOf(platform: Platform): NotificationScreen[] {
   const did = didOf(all);
   const screens = NOTIFICATION_KINDS[platform].map((kind) => {
     const found = kind.state === "stored" ? all.filter((one) => one.action === kind.action) : [];
-    const example = readable(bestOf(found, did));
-    return { platform, kind, count: found.length, example, context: contextOf(platform, example, did), turns: turnsOf(example), link: linkOf(platform, example) };
+    const parts = screenParts(platform, bestOf(found, did));
+    return { platform, kind, count: found.length, context: contextOf(platform, parts.example, did), ...parts };
   });
   held.set(platform, { at: Date.now(), screens });
   return screens;
@@ -111,9 +122,8 @@ function screensOf(platform: Platform): NotificationScreen[] {
 
 export function screenOf(one: LogNotification): NotificationScreen {
   const platform = one.platform as Platform;
-  const example = readable(one);
   const kind = NOTIFICATION_KINDS[platform].find((each) => each.action === one.action) ?? { action: one.action, label: one.action, upstream: "", state: "stored" as const, about: "" };
-  return { platform, kind, count: 1, example, context: null, turns: turnsOf(example), link: linkOf(platform, example) };
+  return { platform, kind, count: 1, context: null, ...screenParts(platform, one) };
 }
 
 export function notificationScreens(platform: string): NotificationScreen[] {

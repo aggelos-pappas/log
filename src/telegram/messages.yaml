@@ -1,0 +1,327 @@
+# Every type of message this platform has, and what each one is read as. Format: docs/platforms/messagesYaml.md.
+# bun run check:messageTypes reads every example with log's own reader, so this file can't say something the code doesn't do.
+platform: telegram
+reads: all
+source: "https://core.telegram.org/schema"
+lists:
+  - {file: "vendor/telegramClient/TelegramSchema.tl", match: "^(messageMedia\\w+|messageAction\\w+)#"}
+  - {file: "vendor/telegramWebA/api.tl", match: "^(messageMedia\\w+|messageAction\\w+)#"}
+types:
+  message:
+    example: {message: "See you at ten"}
+    shown: []
+  messageFwdHeader:
+    example: {message: "The original", fwd_from: {_: "messageFwdHeader", from_id: {_: "peerUser", user_id: 2}}, names: {"user:2": "Alex"}}
+    shown: [{kind: "forward", by: "Alex"}]
+  messageMediaPhoto:
+    example: {message: "", media: {_: "messageMediaPhoto", photo: {_: "photo", sizes: [{_: "photoSize", type: "m", w: 320, h: 240}, {_: "photoSize", type: "y", w: 1280, h: 960}]}}}
+    shown: [{kind: "picture", width: 1280, height: 960}]
+  messageMediaPhoto.once:
+    example: {message: "", media: {_: "messageMediaPhoto", photo: {_: "photo", sizes: [{_: "photoSize", type: "m", w: 320, h: 240}, {_: "photoSize", type: "y", w: 1280, h: 960}]}, ttl_seconds: 10}}
+    shown: [{kind: "picture", width: 1280, height: 960, once: true}]
+  messageMediaPhoto.gone:
+    example: {message: "", media: {_: "messageMediaPhoto", ttl_seconds: 10}}
+    shown: [{kind: "unreadable", text: "A picture that has disappeared"}]
+  messageMediaDocument.file:
+    example: {message: "", media: {_: "messageMediaDocument", document: {_: "document", mime_type: "application/pdf", size: 4096, attributes: [{_: "documentAttributeFilename", file_name: "notes.pdf"}]}}}
+    shown: [{kind: "file", name: "notes.pdf", mimeType: "application/pdf", size: 4096}]
+  messageMediaDocument.video:
+    example: {message: "", media: {_: "messageMediaDocument", document: {_: "document", mime_type: "video/mp4", size: 4096, attributes: [{_: "documentAttributeVideo", duration: 12.5, w: 1280, h: 720}, {_: "documentAttributeFilename", file_name: "demo.mp4"}]}}}
+    shown: [{kind: "video", name: "demo.mp4", durationMs: 12500, width: 1280, height: 720, mimeType: "video/mp4", size: 4096}]
+  messageMediaDocument.round:
+    example: {message: "", media: {_: "messageMediaDocument", document: {_: "document", mime_type: "video/mp4", size: 4096, attributes: [{_: "documentAttributeVideo", duration: 5, w: 400, h: 400, round_message: true}]}}}
+    shown: [{kind: "video", durationMs: 5000, round: true, width: 400, height: 400, mimeType: "video/mp4", size: 4096}]
+  messageMediaDocument.voice:
+    example: {message: "", media: {_: "messageMediaDocument", document: {_: "document", mime_type: "audio/ogg", size: 4096, attributes: [{_: "documentAttributeAudio", duration: 7, voice: true}]}}}
+    shown: [{kind: "voiceNote", durationMs: 7000, mimeType: "audio/ogg", size: 4096}]
+  messageMediaDocument.audio:
+    example: {message: "", media: {_: "messageMediaDocument", document: {_: "document", mime_type: "audio/mpeg", size: 4096, attributes: [{_: "documentAttributeAudio", duration: 180, title: "A song", performer: "A band"}, {_: "documentAttributeFilename", file_name: "song.mp3"}]}}}
+    shown: [{kind: "audio", name: "song.mp3", title: "A song", by: "A band", durationMs: 180000, mimeType: "audio/mpeg", size: 4096}]
+  messageMediaDocument.gif:
+    example: {message: "", media: {_: "messageMediaDocument", document: {_: "document", mime_type: "video/mp4", size: 4096, attributes: [{_: "documentAttributeVideo", duration: 2, w: 320, h: 240}, {_: "documentAttributeAnimated"}]}}}
+    shown: [{kind: "gif", width: 320, height: 240, mimeType: "video/mp4", size: 4096}]
+  messageMediaDocument.sticker:
+    example: {message: "", media: {_: "messageMediaDocument", document: {_: "document", mime_type: "image/webp", size: 4096, attributes: [{_: "documentAttributeImageSize", w: 512, h: 512}, {_: "documentAttributeSticker", alt: "👋"}]}}}
+    shown: [{kind: "sticker", emoji: "👋", width: 512, height: 512, mimeType: "image/webp", size: 4096}]
+  messageMediaDocument.gone:
+    example: {message: "", media: {_: "messageMediaDocument", voice: true, ttl_seconds: 10}}
+    shown: [{kind: "unreadable", text: "A voice note that has disappeared"}]
+  messageMediaWebPage:
+    example: {message: "", media: {_: "messageMediaWebPage", webpage: {_: "webPage", url: "https://example.com/post", title: "A post", description: "What it says", site_name: "Example", photo: {_: "photo", sizes: [{_: "photoSize", type: "m", w: 320, h: 240}, {_: "photoSize", type: "y", w: 1280, h: 960}]}}}}
+    shown: [{kind: "link", url: "https://example.com/post", title: "A post", text: "What it says", site: "Example", pictured: true}]
+  messageMediaGeo:
+    example: {message: "", media: {_: "messageMediaGeo", geo: {_: "geoPoint", lat: 10.5, long: 106.5}}}
+    shown: [{kind: "place", url: "https://www.google.com/maps?q=10.5,106.5"}]
+  messageMediaGeoLive:
+    example: {message: "", media: {_: "messageMediaGeoLive", geo: {_: "geoPoint", lat: 10.5, long: 106.5}, period: 900}}
+    shown: [{kind: "place", sort: "live", url: "https://www.google.com/maps?q=10.5,106.5"}]
+  messageMediaVenue:
+    example: {message: "", media: {_: "messageMediaVenue", geo: {_: "geoPoint", lat: 10.5, long: 106.5}, title: "A cafe", address: "1 Example Street"}}
+    shown: [{kind: "place", title: "A cafe", text: "1 Example Street", url: "https://www.google.com/maps?q=10.5,106.5"}]
+  messageMediaContact:
+    example: {message: "", media: {_: "messageMediaContact", first_name: "Sam", last_name: "Example", phone_number: "000"}}
+    shown: [{kind: "contact", name: "Sam Example"}]
+  messageMediaPoll:
+    example: {message: "", media: {_: "messageMediaPoll", poll: {question: {text: "Lunch?"}, answers: [{text: {text: "Yes"}, option: "0"}, {text: {text: "No"}, option: "1"}]}, results: {total_voters: 3, results: [{option: "0", voters: 3}]}}}
+    shown: [{kind: "poll", title: "Lunch?", options: [{text: "Yes", votes: 3}, {text: "No", votes: 0}], votes: 3}]
+  messageMediaToDo:
+    example: {message: "", media: {_: "messageMediaToDo", todo: {title: {text: "Trip"}, list: [{id: 1, title: {text: "Pack"}}, {id: 2, title: {text: "Book"}}]}, completions: [{id: 1}]}}
+    shown: [{kind: "checklist", title: "Trip", options: [{text: "Pack", done: true}, {text: "Book", done: false}]}]
+  messageMediaDice:
+    example: {message: "", media: {_: "messageMediaDice", emoticon: "🎲", value: 6}}
+    shown: [{kind: "event", sort: "dice", text: "🎲 landed on 6"}]
+  messageMediaStory:
+    example: {message: "", media: {_: "messageMediaStory", id: 4, peer: {_: "peerUser", user_id: 2}}}
+    shown: [{kind: "post", sort: "story"}]
+  messageMediaGame:
+    example: {message: "", media: {_: "messageMediaGame", game: {title: "Snake", description: "Eat and grow"}}}
+    shown: [{kind: "link", title: "Snake", text: "Eat and grow", site: "Game"}]
+  messageMediaInvoice:
+    example: {message: "", media: {_: "messageMediaInvoice", title: "A course", description: "Ten lessons", currency: "USD", total_amount: 1500}}
+    shown: [{kind: "payment", text: "A course · 15.00 USD"}]
+  messageMediaGiveaway:
+    example: {message: "", media: {_: "messageMediaGiveaway", quantity: 5, months: 3}}
+    shown: [{kind: "event", sort: "Giveaway", text: "Started a giveaway"}]
+  messageMediaGiveawayResults:
+    example: {message: "", media: {_: "messageMediaGiveawayResults", winners_count: 5}}
+    shown: [{kind: "event", sort: "GiveawayResults", text: "Finished a giveaway"}]
+  messageMediaPaidMedia:
+    example: {message: "", media: {_: "messageMediaPaidMedia", stars_amount: 50, extended_media: [{_: "messageExtendedMediaPreview", w: 800, h: 600}, {_: "messageExtendedMedia", media: {_: "messageMediaPhoto", photo: {_: "photo", sizes: [{_: "photoSize", type: "m", w: 320, h: 240}, {_: "photoSize", type: "y", w: 1280, h: 960}]}}}]}}
+    shown: [{kind: "picture", width: 800, height: 600}, {kind: "picture", width: 1280, height: 960}, {kind: "payment", text: "50 Stars to open"}]
+  messageMediaVideoStream:
+    example: {message: "", media: {_: "messageMediaVideoStream", rtmp_stream: true}}
+    shown: [{kind: "event", sort: "VideoStream", text: "Started a live stream"}]
+  messageMediaWidget:
+    example: {message: "", media: {_: "messageMediaWidget", width: 300, height: 200}}
+    shown: [{kind: "event", sort: "Widget", text: "Sent a mini app"}]
+  messageMediaUnsupported:
+    example: {message: "", media: {_: "messageMediaUnsupported"}}
+    shown: [{kind: "unreadable", text: "Only Telegram's own app can show this"}]
+  messageActionChatCreate:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionChatCreate", title: "Weekend", users: [2]}, names: {"user:1": "Sam", "user:2": "Alex"}}
+    shown: [{kind: "event", sort: "ChatCreate", text: "Created the group “Weekend”"}]
+  messageActionChannelCreate:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionChannelCreate", title: "News"}}
+    shown: [{kind: "event", sort: "ChannelCreate", text: "Created the channel “News”"}]
+  messageActionChatEditTitle:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionChatEditTitle", title: "Weekend"}}
+    shown: [{kind: "event", sort: "ChatEditTitle", text: "Changed the name to “Weekend”"}]
+  messageActionChatEditPhoto:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionChatEditPhoto"}}
+    shown: [{kind: "event", sort: "ChatEditPhoto", text: "Changed the chat's picture"}]
+  messageActionChatDeletePhoto:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionChatDeletePhoto"}}
+    shown: [{kind: "event", sort: "ChatDeletePhoto", text: "Removed the chat's picture"}]
+  messageActionChatAddUser:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionChatAddUser", users: [2]}, names: {"user:1": "Sam", "user:2": "Alex"}}
+    shown: [{kind: "event", sort: "joined", text: "Added Alex"}]
+  messageActionChatDeleteUser:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionChatDeleteUser", user_id: 2}, names: {"user:1": "Sam", "user:2": "Alex"}}
+    shown: [{kind: "event", sort: "left", text: "Removed Alex"}]
+  messageActionChatJoinedByLink:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionChatJoinedByLink", inviter_id: 2}, names: {"user:1": "Sam", "user:2": "Alex"}}
+    shown: [{kind: "event", sort: "ChatJoinedByLink", text: "Joined the chat"}]
+  messageActionChatJoinedByRequest:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionChatJoinedByRequest"}}
+    shown: [{kind: "event", sort: "ChatJoinedByRequest", text: "Joined the chat"}]
+  messageActionChatJoinedViaCommunity:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionChatJoinedViaCommunity", community_id: 9}, names: {"user:1": "Sam", "user:2": "Alex"}}
+    shown: [{kind: "event", sort: "ChatJoinedViaCommunity", text: "Joined the chat"}]
+  messageActionChatMigrateTo:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionChatMigrateTo", channel_id: 9}, names: {"user:1": "Sam", "user:2": "Alex"}}
+    shown: [{kind: "event", sort: "ChatMigrateTo", text: "Upgraded the group"}]
+  messageActionChannelMigrateFrom:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionChannelMigrateFrom", title: "Weekend", chat_id: 9}, names: {"user:1": "Sam", "user:2": "Alex"}}
+    shown: [{kind: "event", sort: "ChannelMigrateFrom", text: "Upgraded the group"}]
+  messageActionChangeCommunity:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionChangeCommunity", community_id: 9}, names: {"user:1": "Sam", "user:2": "Alex"}}
+    shown: [{kind: "event", sort: "ChangeCommunity", text: "Moved the chat into a community"}]
+  messageActionChangeCreator:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionChangeCreator", new_creator_id: 2}, names: {"user:1": "Sam", "user:2": "Alex"}}
+    shown: [{kind: "event", sort: "ChangeCreator", text: "Made Alex the owner"}]
+  messageActionNewCreatorPending:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionNewCreatorPending", new_creator_id: 2}, names: {"user:1": "Sam", "user:2": "Alex"}}
+    shown: [{kind: "event", sort: "NewCreatorPending", text: "Picked Alex as the next owner"}]
+  messageActionPinMessage:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionPinMessage"}}
+    shown: [{kind: "event", sort: "PinMessage", text: "Pinned a message"}]
+  messageActionHistoryClear:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionHistoryClear"}}
+    shown: [{kind: "event", sort: "HistoryClear", text: "Cleared the chat's history"}]
+  messageActionGameScore:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionGameScore", score: 42}}
+    shown: [{kind: "event", sort: "GameScore", text: "Scored 42 in a game"}]
+  messageActionCustomAction:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionCustomAction", message: "Something a bot said"}}
+    shown: [{kind: "event", sort: "CustomAction", text: "Something a bot said"}]
+  messageActionBotAllowed:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionBotAllowed", domain: "example.com"}}
+    shown: [{kind: "event", sort: "BotAllowed", text: "Signed in to example.com with Telegram"}]
+  messageActionBotInvite:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionBotInvite", inviter_id: 2}, names: {"user:1": "Sam", "user:2": "Alex"}}
+    shown: [{kind: "event", sort: "BotInvite", text: "Invited a bot"}]
+  messageActionManagedBotCreated:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionManagedBotCreated", bot_id: 9}, names: {"user:1": "Sam", "user:2": "Alex"}}
+    shown: [{kind: "event", sort: "ManagedBotCreated", text: "Created a bot"}]
+  messageActionScreenshotTaken:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionScreenshotTaken"}}
+    shown: [{kind: "event", sort: "ScreenshotTaken", text: "Took a screenshot"}]
+  messageActionSetMessagesTTL:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionSetMessagesTTL", period: 86400}}
+    shown: [{kind: "event", sort: "SetMessagesTTL", text: "Set messages to disappear after 1 day"}]
+  messageActionSetChatTheme:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionSetChatTheme"}}
+    shown: [{kind: "event", sort: "SetChatTheme", text: "Changed the chat's theme"}]
+  messageActionSetChatWallPaper:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionSetChatWallPaper"}}
+    shown: [{kind: "event", sort: "SetChatWallPaper", text: "Changed the chat's wallpaper"}]
+  messageActionContactSignUp:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionContactSignUp"}}
+    shown: [{kind: "event", sort: "ContactSignUp", text: "Joined Telegram"}]
+  messageActionNoForwardsToggle:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionNoForwardsToggle", prev_value: false, new_value: true}}
+    shown: [{kind: "event", sort: "NoForwardsToggle", text: "Turned copying and forwarding off"}]
+  messageActionNoForwardsRequest:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionNoForwardsRequest", prev_value: true, new_value: false}}
+    shown: [{kind: "event", sort: "NoForwardsRequest", text: "Asked to turn copying and forwarding on"}]
+  messageActionGeoProximityReached:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionGeoProximityReached", from_id: {_: "peerUser", user_id: 1}, to_id: {_: "peerUser", user_id: 2}, distance: 120}, names: {"user:1": "Sam", "user:2": "Alex"}}
+    shown: [{kind: "event", sort: "GeoProximityReached", text: "Sam is within 120 metres of Alex"}]
+  messageActionBoostApply:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionBoostApply", boosts: 2}}
+    shown: [{kind: "event", sort: "BoostApply", text: "Boosted the group 2 times"}]
+  messageActionTopicCreate:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionTopicCreate", title: "Plans"}}
+    shown: [{kind: "event", sort: "TopicCreate", text: "Started the topic “Plans”"}]
+  messageActionTopicEdit:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionTopicEdit", closed: true}}
+    shown: [{kind: "event", sort: "TopicEdit", text: "Closed the topic"}]
+  messageActionSuggestProfilePhoto:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionSuggestProfilePhoto"}}
+    shown: [{kind: "event", sort: "SuggestProfilePhoto", text: "Suggested a profile picture"}]
+  messageActionSuggestBirthday:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionSuggestBirthday"}}
+    shown: [{kind: "event", sort: "SuggestBirthday", text: "Suggested a birthday"}]
+  messageActionRequestedPeer:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionRequestedPeer", peers: [{}]}}
+    shown: [{kind: "event", sort: "RequestedPeer", text: "Shared 1 chat with a bot"}]
+  messageActionRequestedPeerSentMe:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionRequestedPeerSentMe", peers: [{}]}}
+    shown: [{kind: "event", sort: "RequestedPeerSentMe", text: "Shared 1 chat with a bot"}]
+  messageActionSecureValuesSent:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionSecureValuesSent"}}
+    shown: [{kind: "event", sort: "SecureValuesSent", text: "Shared their Telegram Passport documents"}]
+  messageActionSecureValuesSentMe:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionSecureValuesSentMe"}}
+    shown: [{kind: "event", sort: "SecureValuesSentMe", text: "Shared their Telegram Passport documents"}]
+  messageActionWebViewDataSent:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionWebViewDataSent", text: "Order"}}
+    shown: [{kind: "event", sort: "WebViewDataSent", text: "Pressed “Order”"}]
+  messageActionWebViewDataSentMe:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionWebViewDataSentMe", text: "Order"}}
+    shown: [{kind: "event", sort: "WebViewDataSentMe", text: "Pressed “Order”"}]
+  messageActionWalletTonConnectRequest:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionWalletTonConnectRequest", accepted: true, dapp_name: "Example"}}
+    shown: [{kind: "event", sort: "WalletTonConnectRequest", text: "Connected a wallet to Example"}]
+  messageActionTodoCompletions:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionTodoCompletions", completed: [1, 2]}}
+    shown: [{kind: "event", sort: "TodoCompletions", text: "Ticked 2 things on the to-do list"}]
+  messageActionTodoAppendTasks:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionTodoAppendTasks", list: [{title: {text: "Pack"}}]}}
+    shown: [{kind: "event", sort: "TodoAppendTasks", text: "Added to the to-do list: Pack"}]
+  messageActionPollAppendAnswer:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionPollAppendAnswer", answer: {text: {text: "Maybe"}}}}
+    shown: [{kind: "event", sort: "PollAppendAnswer", text: "Added “Maybe” to the poll"}]
+  messageActionPollDeleteAnswer:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionPollDeleteAnswer", answer: {text: {text: "Maybe"}}}}
+    shown: [{kind: "event", sort: "PollDeleteAnswer", text: "Removed “Maybe” from the poll"}]
+  messageActionPhoneCall.ended:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionPhoneCall", duration: 95, reason: {_: "phoneCallDiscardReasonHangup"}}}
+    shown: [{kind: "call", sort: "voice", change: "ended", durationMs: 95000}]
+  messageActionPhoneCall.missed:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionPhoneCall", video: true, reason: {_: "phoneCallDiscardReasonMissed"}}}
+    shown: [{kind: "call", sort: "video", change: "missed"}]
+  messageActionPhoneCall.declined:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionPhoneCall", reason: {_: "phoneCallDiscardReasonBusy"}}}
+    shown: [{kind: "call", sort: "voice", change: "declined"}]
+  messageActionGroupCall:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionGroupCall", duration: 600}}
+    shown: [{kind: "call", change: "ended", durationMs: 600000}]
+  messageActionGroupCallScheduled:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionGroupCallScheduled", schedule_date: 1893456000}}
+    shown: [{kind: "call", change: "planned"}]
+  messageActionInviteToGroupCall:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionInviteToGroupCall", users: [2]}, names: {"user:1": "Sam", "user:2": "Alex"}}
+    shown: [{kind: "call", change: "invited"}]
+  messageActionConferenceCall:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionConferenceCall", active: true}}
+    shown: [{kind: "call", change: "started"}]
+  messageActionGiftPremium:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionGiftPremium", days: 90}}
+    shown: [{kind: "event", sort: "GiftPremium", text: "Sent 90 days of Telegram Premium"}]
+  messageActionGiftCode:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionGiftCode", days: 90}}
+    shown: [{kind: "event", sort: "GiftCode", text: "Sent a code for 90 days of Telegram Premium"}]
+  messageActionGiftStars:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionGiftStars", stars: 100}}
+    shown: [{kind: "event", sort: "GiftStars", text: "Sent 100 Stars"}]
+  messageActionGiftTon:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionGiftTon", crypto_currency: "TON", crypto_amount: 1500000000}}
+    shown: [{kind: "event", sort: "GiftTon", text: "Sent 1.5 TON"}]
+  messageActionPrizeStars:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionPrizeStars", stars: 100}}
+    shown: [{kind: "event", sort: "PrizeStars", text: "Won 100 Stars in a giveaway"}]
+  messageActionGiveawayLaunch:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionGiveawayLaunch"}}
+    shown: [{kind: "event", sort: "GiveawayLaunch", text: "Started a giveaway"}]
+  messageActionGiveawayResults:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionGiveawayResults", winners_count: 5}}
+    shown: [{kind: "event", sort: "GiveawayResults", text: "Finished a giveaway with 5 winners"}]
+  messageActionStarGift:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionStarGift", gift: {_: "starGift", stars: 100}}}
+    shown: [{kind: "event", sort: "StarGift", text: "Sent a gift worth 100 Stars"}]
+  messageActionStarGiftUnique:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionStarGiftUnique", gift: {_: "starGiftUnique", title: "Teddy", num: 7}}}
+    shown: [{kind: "event", sort: "StarGiftUnique", text: "Sent the collectible Teddy #7"}]
+  messageActionStarGiftPurchaseOffer:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionStarGiftPurchaseOffer", gift: {_: "starGiftUnique", title: "Teddy", num: 7}, price: {_: "starsAmount", amount: 50, nanos: 0}}}
+    shown: [{kind: "event", sort: "StarGiftPurchaseOffer", text: "Offered 50 Stars for Teddy #7"}]
+  messageActionStarGiftPurchaseOfferDeclined:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionStarGiftPurchaseOfferDeclined", gift: {_: "starGiftUnique", title: "Teddy", num: 7}, price: {_: "starsAmount", amount: 50, nanos: 0}}}
+    shown: [{kind: "event", sort: "StarGiftPurchaseOfferDeclined", text: "Turned down an offer of 50 Stars for Teddy #7"}]
+  messageActionStarGiftOnchainOffer:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionStarGiftOnchainOffer", gift: {_: "starGiftUnique", title: "Teddy", num: 7}, amount: 2000000000, accepted: true}}
+    shown: [{kind: "event", sort: "StarGiftOnchainOffer", text: "Accepted an offer of 2 TON for Teddy #7"}]
+  messageActionNoPaidMessagesTokenUsed:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionNoPaidMessagesTokenUsed"}}
+    shown: [{kind: "event", sort: "NoPaidMessagesTokenUsed", text: "Wrote without the usual charge"}]
+  messageActionPaidMessagesPrice:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionPaidMessagesPrice", stars: 10}}
+    shown: [{kind: "event", sort: "PaidMessagesPrice", text: "Set each message to cost 10 Stars"}]
+  messageActionSuggestedPostApproval:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionSuggestedPostApproval"}}
+    shown: [{kind: "event", sort: "SuggestedPostApproval", text: "Approved the suggested post"}]
+  messageActionSuggestedPostSuccess:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionSuggestedPostSuccess", price: {_: "starsAmount", amount: 50, nanos: 0}}}
+    shown: [{kind: "event", sort: "SuggestedPostSuccess", text: "The suggested post earned 50 Stars"}]
+  messageActionSuggestedPostRefund:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionSuggestedPostRefund"}}
+    shown: [{kind: "event", sort: "SuggestedPostRefund", text: "Refunded a suggested post"}]
+  messageActionPaymentSent:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionPaymentSent", currency: "USD", total_amount: 1500}}
+    shown: [{kind: "payment", text: "Paid 15.00 USD"}]
+  messageActionPaymentSentMe:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionPaymentSentMe", currency: "USD", total_amount: 1500}}
+    shown: [{kind: "payment", text: "Paid 15.00 USD"}]
+  messageActionPaymentRefunded:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionPaymentRefunded", currency: "USD", total_amount: 1500}}
+    shown: [{kind: "payment", text: "Refunded 15.00 USD"}]
+  messageActionPaidMessagesRefunded:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionPaidMessagesRefunded", count: 3, stars: 30}}
+    shown: [{kind: "payment", text: "Refunded 30 Stars for 3 messages"}]
+  messageActionGramTransfer:
+    example: {from_id: {_: "peerUser", user_id: 1}, action: {_: "messageActionGramTransfer", amount: 1500000000, comment: "For lunch"}}
+    shown: [{kind: "payment", text: "Sent 1.5 TON · For lunch"}]
+notMessages:
+  messageMediaEmpty: "Telegram's way of saying there is no media"
+  messageActionEmpty: "Telegram's way of saying nothing happened"

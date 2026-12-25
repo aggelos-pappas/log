@@ -20,6 +20,8 @@ const cardShadowDark = "0 0 0 .1px rgba(0,0,0,.17),inset 0 0 0 .95px rgba(255,25
 const spring = "cubic-bezier(.34,1.56,.64,1)";
 const inkDark = "rgba(242,246,252,.94)";
 
+export const solidPiece = { light: { top: "#fff", bottom: "#f7f7f5" }, dark: { top: "#1f2127", bottom: "#151619" }, shade: "0 0 0 .75px rgba(13,42,76,.08),0 4px 12px rgba(0,0,0,.12)" };
+
 export const litEdge = `content:"";position:absolute;inset:0;border-radius:inherit;padding:1px;background:linear-gradient(180deg,${white});-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;z-index:1`;
 
 function split(selector: string): string[] {

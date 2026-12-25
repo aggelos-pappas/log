@@ -133,6 +133,18 @@
       "path": "vendor/telegramClient/telegramClient.py",
       "rule": "gitleaks",
       "why": "Telegram Web's public VAPID push key, from tweb's app config, not a secret"
+    },
+    {
+      "path": "src/memory/map/app/elements/glyphs.ts",
+      "rule": "publicIp",
+      "fingerprint": "d557f6aaae37",
+      "why": "False positive: numbers in an SVG icon's path, not an address"
+    },
+    {
+      "path": "src/memory/map/app/elements/glyphs.ts",
+      "rule": "publicIp",
+      "fingerprint": "d531729b66fa",
+      "why": "False positive: numbers in an SVG icon's path, not an address"
     }
   ]
 }

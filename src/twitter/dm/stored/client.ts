@@ -1,10 +1,11 @@
 import { join } from 'node:path'
 import { twitterStateRoot } from '../../../directApi/engine/index'
 import { storeRead } from '../../../inbox/catchUp/index'
+import { HAPPENED } from '../../../inbox/lastWord/types'
 import { checkFence, db, immediate } from '../../../inbox/store/index'
 import { readEngineStore } from '../../../storage/engineStore/index'
 import { insertEventRow, messageEditedEvent, messageKeyOf } from '../../../storage/platform/index'
-import { PLACEHOLDER, SURFACE_DAYS, TWIN_MS, WAKES_AGENT_MS } from './types'
+import { LOST_LINK, PLACEHOLDER, SURFACE_DAYS, TWIN_MS, WAKES_AGENT_MS } from './types'
 import type { StoredXchat, Surfaced } from './types'
 
 export function surfaceStored(account: string, now: Date, state: StoredXchat | null = readEngineStore<StoredXchat>('xInbox', account, join(twitterStateRoot(), account, 'inboxSync.json'), db())): Surfaced {
@@ -24,7 +25,7 @@ export function surfaceStored(account: string, now: Date, state: StoredXchat | n
       const text = m.text
       const held = inInbox.get(key) as { text: string } | null
       if (held) {
-        if (!PLACEHOLDER.test(held.text)) continue
+        if (!PLACEHOLDER.test(held.text) && !(LOST_LINK.test(held.text) && !LOST_LINK.test(text))) continue
         const edited = immediate((handle) => {
           checkFence(handle, 'twitter', account)
           return insertEventRow(handle, messageEditedEvent({ platform: 'twitter', account, conversationId }, key, text, now.toISOString()), now)
@@ -35,8 +36,8 @@ export function surfaceStored(account: string, now: Date, state: StoredXchat | n
       const senderId = String(m.sender_id ?? '')
       const fromMe = senderId === me
       if (fromMe && twin.get(account, conversationId, text, sentAt - TWIN_MS, sentAt + TWIN_MS)) continue
-      const fresh = now.getTime() - sentAt < WAKES_AGENT_MS
-      if (storeRead('twitter', account, conversationId, 'xchat', { id, at: new Date(sentAt).toISOString(), from: chat.handles?.[senderId] ?? (senderId || '?'), senderId, fromMe, text }, now, fresh ? 'catchUp' : 'backfill')) out.added++
+      const fresh = now.getTime() - sentAt < WAKES_AGENT_MS && !HAPPENED.test(text)
+      if (storeRead('twitter', account, conversationId, 'xchat', { id, at: new Date(sentAt).toISOString(), from: chat.handles?.[senderId] ?? (senderId || '?'), senderId, fromMe, text, content: m.content }, now, fresh ? 'catchUp' : 'backfill')) out.added++
     }
   }
   return out

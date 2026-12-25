@@ -1,3 +1,4 @@
+import { LIVE_PICTURE_PATH } from "../../../media/livePicture/helpers.ts";
 import { glassCardsRules } from "../logMap/widget/glassCards.ts";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { createHash } from "node:crypto";
@@ -12,14 +13,18 @@ import { KIT_LOOKS } from "../logMap/helpers/index.ts";
 import { relateContexts } from "../../../relate/graph/index.ts";
 import { db } from "../../../inbox/store/index.ts";
 import { chatThreadOf, promiseItems } from "../../../memory/map/index.ts";
-import { placeNameOf } from "../../../storage/platform/helpers/places.ts";
+import { placeNameOf, placeOf } from "../../../storage/platform/helpers/places.ts";
+import { keptServer } from "../../../inbox/profiles/serverIcons.ts";
+import type { PersonThread } from "../../../memory/map/index.ts";
 import { recipeCards, KIT_RECIPE_LIMITS } from "./recipes/index.ts";
 import type { KitNotice, KitNoticeAttachment, KitRecipeCards, KitRecipeDeps } from "./recipes/index.ts";
 import { drawnCards } from "../mapCards/client.ts";
 import type { ChatPlace } from "../mapCards/types.ts";
 import { REPORT_VIEW_META_KEY } from "../report/types.ts";
 import { KIT_BUTTON_TONES, KIT_CARD_FAMILIES, KIT_ATTENDEE_ANSWERS, KIT_CARD_STATES, KIT_CHART_SHAPES, KIT_PLAYER_LOOKS, KIT_CARDS_INPUT_SCHEMA, KIT_CARDS_LIMITS, KIT_CARDS_OUTPUT_SCHEMA, KIT_CARDS_TOOL, KIT_CARDS_VIEW, KIT_DOCUMENT_LOOKS, KIT_EVENT_STATUSES, KIT_GLYPHS, KIT_ITEM_FACES, KIT_PART_KINDS } from "./types.ts";
-import type { KitAttendee, KitButton, KitCard, KitCardsDropped, KitCardsPayload, KitDay, KitFact, KitFile, KitHead, KitItem, KitLead, KitMark, KitPart, KitRow, KitTurn } from "./types.ts";
+import type { KitAttendee, KitButton, KitCard, KitCardsDropped, KitCardsPayload, KitDay, KitFact, KitFile, KitHead, KitItem, KitLead, KitMark, KitPart, KitPlaceLogo, KitRow, KitTurn } from "./types.ts";
+
+const KEPT_PICTURE = /^\/api\/avatar\/[a-f0-9]{16,128}$/;
 
 type ObjectSchema = { type: "object"; [key: string]: unknown };
 type Loose = Record<string, unknown>;
@@ -67,7 +72,7 @@ const linkOf = (value: unknown): string => {
 };
 const pictureOf = (value: unknown): string => {
   const url = typeof value === "string" ? value.trim() : "";
-  return /^https:\/\//i.test(url) || /^data:image\/(png|jpeg|gif|webp);base64,/i.test(url) ? url : "";
+  return url.startsWith(`${LIVE_PICTURE_PATH}?key=`) || /^https:\/\//i.test(url) || /^data:image\/(png|jpeg|gif|webp);base64,/i.test(url) ? url : "";
 };
 
 const TOKEN = /\[\[([a-z0-9 ._-]{1,40})\]\]/gi;
@@ -76,6 +81,13 @@ function markOf(given: Loose | null): KitMark {
   const platform = given ? words(given.platform, KIT_CARDS_LIMITS.line).toLowerCase() : "";
   const icon = given ? pictureOf(given.icon) : "";
   return { ...(platform ? { platform } : {}), ...(icon ? { icon } : {}) };
+}
+
+function placeLogoOf(value: unknown): KitPlaceLogo | null {
+  const given = loose(value);
+  const name = words(given?.name, KIT_CARDS_LIMITS.line);
+  const picture = typeof given?.picture === "string" && KEPT_PICTURE.test(given.picture) ? given.picture : null;
+  return name && picture ? { name, picture } : null;
 }
 
 export function leadOf(value: unknown): KitLead | null {
@@ -90,7 +102,8 @@ export function leadOf(value: unknown): KitLead | null {
     const apps = [...new Set([platform, ...listed(given.platforms, KIT_CARDS_LIMITS.apps + 1).map((each) => words(each, KIT_CARDS_LIMITS.line).toLowerCase())].filter(Boolean))];
     const icon = pictureOf(given.icon);
     const more = apps.slice(1, KIT_CARDS_LIMITS.apps).map((each) => ({ platform: each }));
-    return apps[0] ? { kind: "app", platform: apps[0], ...(icon ? { icon } : {}), ...(more.length ? { more } : {}) } : null;
+    const place = placeLogoOf(given.place);
+    return apps[0] ? { kind: "app", platform: apps[0], ...(icon ? { icon } : {}), ...(more.length ? { more } : {}), ...(place ? { place } : {}) } : null;
   }
   if (given.kind === "glyph") return { kind: "glyph", glyph: oneOf(KIT_GLYPHS, given.glyph) ?? "unknown" };
   if (given.kind === "picture") {
@@ -646,13 +659,19 @@ export const KIT_CARDS_DEPS: KitCardsDeps = {
   thread: (ask) => LOG_MAP_DEPS.thread(ask),
   face: (ask) => LOG_MAP_DEPS.face(ask),
   avatar: (hash) => LOG_MAP_DEPS.avatar(hash),
-  recipes: { thread: (ask) => LOG_MAP_DEPS.thread(ask), chat: (ask) => chatThreadOf(db(), ask), promises: (most) => promiseItems(db(), most), find: (words, most) => sharedFindItems(words, most), relate: (prompt) => relateContexts(prompt), room: (account, room) => roomNameOf(account, room), notice: (eventId) => noticeOf(eventId), now: () => Date.now() },
+  recipes: { thread: (ask) => LOG_MAP_DEPS.thread(ask), chat: (ask) => chatThreadOf(db(), ask), promises: (most) => promiseItems(db(), most), find: (words, most) => sharedFindItems(words, most), relate: (prompt) => relateContexts(prompt), room: (account, room) => roomNameOf(account, room), logo: (thread) => serverLogoOf(thread), notice: (eventId) => noticeOf(eventId), now: () => Date.now() },
 };
 
 export function cardLabel(card: KitCard): string {
   const first = card.parts[0];
   const words = card.head.title || (card.item ? itemTitle(card.item) : first ? partText(first).split("\n")[0] ?? "" : "");
   return words.replace(/\*\*/g, "").replace(/\s+/g, " ").trim().slice(0, KIT_CARDS_LIMITS.title) || card.id;
+}
+
+function serverLogoOf({ platform, account, conversationId }: PersonThread): KitPlaceLogo | null {
+  const serverId = placeOf(db(), platform, account, conversationId)?.serverId;
+  const kept = serverId ? keptServer(db(), platform, serverId) : null;
+  return kept?.name && kept.iconHash ? { name: kept.name, picture: `/api/avatar/${kept.iconHash}` } : null;
 }
 
 function roomNameOf(account: string, room: string): { name: string | null; platform: string } | null {

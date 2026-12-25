@@ -65,7 +65,7 @@ describe("AGENTS.md in the MCP server", () => {
   test("AGENTS.md itself is the resource log://agents, read from the file", async () => {
     const client = await connected();
     const { resources } = await client.listResources();
-    expect(resources.map((r) => r.uri)).toEqual([AGENTS_URI, "ui://log/browserView"]);
+    expect(resources.map((r) => r.uri)).toEqual([AGENTS_URI, expect.stringMatching(/^ui:\/\/log\/browserView\/[0-9a-z]+$/)]);
     const read = await client.readResource({ uri: AGENTS_URI });
     expect((read.contents[0] as { text: string }).text).toBe(agents);
     await client.close();

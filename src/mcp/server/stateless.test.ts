@@ -47,7 +47,7 @@ describe("the local log server speaks 2026-07-28 beside the older revisions", ()
     const names = plain.tools.map((tool) => tool.name);
     expect(names[0]).toBe("getGuide");
     expect(new Set(names).size).toBe(names.length);
-    expect(plain.tools.find((tool) => tool.name === "sessionsSignIn")?._meta?.ui?.resourceUri).toBe("ui://log/browserView");
+    expect(plain.tools.find((tool) => tool.name === "sessionsSignIn")?._meta?.ui?.resourceUri).toMatch(/^ui:\/\/log\/browserView\/[0-9a-z]+$/);
     expect(plain.tools.find((tool) => tool.name === "browserViewStream")?._meta?.ui?.visibility).toEqual(["app"]);
     expect(JSON.stringify(statelessTools())).toBe(JSON.stringify(plain.tools));
   });
@@ -60,7 +60,7 @@ describe("the local log server speaks 2026-07-28 beside the older revisions", ()
     expect((discovered._meta as Record<string, unknown>)[META_KEYS.serverInfo]).toEqual({ name: "log", version: "0.1.0" });
     const resources = (await ask(call("r", "resources/list"))).result as { resources: { uri: string }[] };
     const uris = resources.resources.map((r) => r.uri);
-    expect(uris.slice(0, 4)).toEqual(["log://agents", "ui://log/browserView", "ui://log/report", "ui://log/blocks"]);
+    expect(uris.slice(0, 4)).toEqual(["log://agents", expect.stringMatching(/^ui:\/\/log\/browserView\/[0-9a-z]+$/), "ui://log/report", "ui://log/blocks"]);
     expect(uris[4]).toMatch(/^ui:\/\/log\/(map|around)\/[0-9a-z]+$/);
     const agents = (await ask(call("a", "resources/read", { uri: "log://agents" }))).result as { contents: { text: string }[]; resultType: string };
     expect(agents.resultType).toBe("complete");

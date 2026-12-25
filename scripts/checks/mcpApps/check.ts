@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { gzipSync } from "node:zlib";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js";
 import { AjvJsonSchemaValidator } from "@modelcontextprotocol/sdk/validation/ajv";
@@ -12,6 +13,7 @@ import { MACHINE_NOW, seedMachineWorld } from "../../../src/relate/machine/fixtu
 import { openDatabase } from "../../../src/storage/schema/index.ts";
 import { Chrome, freePort, type Tab } from "./render.ts";
 import { HOST_STATE, INSPECT, mcpAppsPage, type Drawn } from "./hostPage.ts";
+import { filmMorph } from "./film.ts";
 import { biggerThenBack, foldBack, pressOpen, smallCard, smallTrouble } from "./smallCard.ts";
 import { startHosted, type Hosted } from "./hosted.ts";
 import { CONDENSED_MOST_HEIGHT } from "../../../src/mcp/apps/widgetKit/condensed/types.ts";
@@ -32,6 +34,7 @@ interface Case {
   uri: string;
   view: boolean;
   refusal?: true;
+  unknown?: true;
   brief?: true;
   result?: Record<string, unknown>;
   stubs?: Record<string, Record<string, unknown>>;
@@ -39,7 +42,23 @@ interface Case {
 
 const madeUpPage = readFileSync(join(import.meta.dir, "madeUpSignIn.jpg")).toString("base64");
 const signingIn = { account: ACCOUNT, platform: "linkedin", browser: null, phase: "signInRequired", needsHuman: true, generation: "madeUp", revision: "1", pageState: "loginForm", address: "https://example.com/login", width: 800, height: 500, canInteract: true, signIn: "open", location: "local", streamKind: "frames" };
+const yours = { ...signingIn, phase: "ready", needsHuman: false, pageState: "unknown", address: "https://example.com/feed", signIn: null, ownerDriven: true };
+const watched = { ...yours, ownerDriven: false, canInteract: false };
 const answered = (structuredContent: Record<string, unknown>): Record<string, unknown> => ({ content: [{ type: "text", text: "Made up for the check" }], structuredContent });
+
+const packed = (answer: unknown): Record<string, unknown> => answered({ gz: gzipSync(Buffer.from(JSON.stringify(answer))).toString("base64") });
+const liveStubs = (browser: typeof signingIn): Record<string, Record<string, unknown>> => ({
+  "showAroundRead /start": packed({ start: { connect: { platform: "linkedin", account: ACCOUNT } } }),
+  "showAroundRead /api/connect": packed({ platform: "linkedin", label: "LinkedIn", account: ACCOUNT, accounts: [], standing: browser.signIn ? "signedOut" : "signedIn", step: null, said: null, browser }),
+  browserViewFrame: answered({ data: madeUpPage, revision: "1", seq: 1, view: browser }),
+  browserViewStream: answered({ stream: null }),
+});
+
+const signedOut = {
+  "showAroundRead /start": packed({ start: { connect: { platform: "linkedin", account: ACCOUNT } } }),
+  "showAroundRead /api/connect": packed({ platform: "linkedin", label: "LinkedIn", account: ACCOUNT, accounts: [], standing: "signedOut", step: null, said: null, browser: null }),
+  "showAroundRead /api/connect/open": packed({ going: true }),
+};
 
 const EVERY_CASE: Case[] = [
   { name: "report", view: true, tool: "report", args: { title: "Who messaged me", subtitle: "Last 30 days", blocks: [{ type: "stat", items: [{ label: "Messages in", value: 120 }, { label: "People", value: 3 }] }, { type: "barChart", title: "Messages by person", unit: "msgs", data: [{ label: "linus_k", value: 64 }, { label: "grace_ships", value: 41 }] }] }, uri: "ui://log/around" },
@@ -47,8 +66,11 @@ const EVERY_CASE: Case[] = [
   { name: "mapRoom", view: true, tool: "logMap", args: { from: "relationships", room: "Agent Builders" }, uri: "ui://log/around" },
   { name: "mapCypher", view: true, tool: "logMap", args: { from: "relationships", cypher: "MATCH p = (i:Identity)-[:SAID]->(r:Room) RETURN p LIMIT 5" }, uri: "ui://log/around" },
   { name: "mapCypherWrite", view: true, refusal: true, tool: "logMap", args: { from: "relationships", cypher: "CREATE (n:Identity {key: 'x'}) RETURN n" }, uri: "ui://log/around" },
-  { name: "browserMissing", view: true, tool: "browserView", args: { account: ACCOUNT }, uri: "ui://log/browserView" },
-  { name: "signInPage", view: true, tool: "browserView", args: { account: ACCOUNT }, uri: "ui://log/browserView", result: answered({ view: signingIn }), stubs: { browserViewDone: answered({ done: false, view: signingIn }), browserViewFrame: answered({ data: madeUpPage, revision: "1", seq: 1, view: signingIn }) } },
+  { name: "browserMissing", view: true, unknown: true, tool: "browserView", args: { account: ACCOUNT }, uri: "ui://log/browserView" },
+  { name: "signInPage", view: true, tool: "browserView", args: { account: ACCOUNT }, uri: "ui://log/browserView", result: answered({ exit: 0, json: signingIn }), stubs: liveStubs(signingIn) },
+  { name: "signInAgain", view: true, tool: "browserView", args: { account: ACCOUNT }, uri: "ui://log/browserView", result: answered({ exit: 0, json: { ...signingIn, phase: "browserMissing", generation: null } }), stubs: signedOut },
+  { name: "yourBrowser", view: true, tool: "browserView", args: { account: ACCOUNT }, uri: "ui://log/browserView", result: answered({ exit: 0, json: yours }), stubs: liveStubs(yours) },
+  { name: "watchedBrowser", view: true, tool: "browserView", args: { account: ACCOUNT }, uri: "ui://log/browserView", result: answered({ exit: 0, json: watched }), stubs: liveStubs(watched) },
   { name: "signIn", view: false, tool: "sessionsSignIn", args: { account: ACCOUNT }, uri: "ui://log/browserView" },
   { name: "reportRefused", view: true, refusal: true, tool: "report", args: { title: "Nothing", blocks: [{ type: "nothing" }] }, uri: "ui://log/around" },
   { name: "blocks", view: true, tool: "showBlocks", args: { title: "Launch week", subtitle: "GenUI blocks in an MCP Apps host", blocks: [{ type: "kpis", items: [{ label: "Replies", value: 12 }, { label: "Calls booked", value: 3 }] }, { type: "checklist", title: "Before Friday", items: [{ text: "Record the demo" }, { text: "Post the thread" }] }, { type: "timeline", events: [{ time: "Mon", title: "Draft" }, { time: "Wed", title: "Record" }, { time: "Fri", title: "Ship" }] }, { type: "table", columns: ["Who", "Status"], rows: [["linus_k", "replied"], ["grace_ships", "waiting"]] }, { type: "callout", tone: "tip", text: "Reply to the two waiting before the demo." }] }, uri: "ui://log/blocks" },
@@ -71,6 +93,9 @@ const WIDTH = Number(process.argv.find((arg) => arg.startsWith("--width="))?.sli
 const CASES = only ? EVERY_CASE.filter((spec) => only.includes(spec.name)) : EVERY_CASE;
 
 const throughHosted = process.argv.includes("--hosted");
+const filmed = process.argv.includes("--film");
+const servedAt = Number(process.argv.find((arg) => arg.startsWith("--serve="))?.slice("--serve=".length)) || null;
+const servedForMs = 600_000;
 let hosted: Hosted | null = null;
 
 const REFUSALS = /^(failed: )?[a-z][A-Za-z]+: /;
@@ -248,7 +273,7 @@ async function main(): Promise<void> {
   const pluginSdkShim = ["export const TRANSCRIPT_DIRECTIVE_AREA = \"transcript\";", "export const host = { composer: { send: () => {}, fill: () => {} } };", ""].join("\n");
   const pluginScript = await Bun.file(join(root, "hermesPlugin", "desktop", "plugin.js")).text();
 
-  const port = freePort();
+  const port = servedAt ?? freePort();
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port,
@@ -284,6 +309,14 @@ async function main(): Promise<void> {
     },
   });
 
+  if (servedAt) {
+    for (const { name } of CASES.filter((each) => each.view)) console.log(`http://127.0.0.1:${port}/page?case=${name}&theme=dark`);
+    await Bun.sleep(servedForMs);
+    server.stop(true);
+    await client.close();
+    return;
+  }
+
   const chrome = await Chrome.launch(join(scratch, "chrome"));
   const renders: { name: string; theme: string; file: string; drawn: Drawn; trouble: number }[] = [];
   try {
@@ -295,6 +328,10 @@ async function main(): Promise<void> {
         await tab.waitWithin("document.body !== null").catch(() => {});
         await tab.waitFor("window.__mcpHost && window.__mcpHost.initialized", 20_000).catch(() => {});
         const small = await smallCard(tab);
+        if (filmed) {
+          told(await filmMorph(tab, join(shots, `${spec.name}-${theme}`)));
+          continue;
+        }
         told(smallTrouble(small, spec.refusal === true));
         const drawnAs = async (name: string): Promise<Drawn> => {
           const inner = await tab.within<Omit<Drawn, "height" | "calls" | "unknown" | "initialized" | "ready">>(INSPECT);
@@ -307,13 +344,14 @@ async function main(): Promise<void> {
           return drawn;
         };
         await drawnAs(spec.name);
-        if (spec.refusal || small.shut) continue;
+        if (spec.unknown && !small.text.includes(ACCOUNT)) note(`${spec.name} (${theme}): doesn't say which account log has no record of`);
+        if (spec.refusal || spec.unknown || small.shut) continue;
         told(await pressOpen(tab));
         await tab.waitWithin(`((document.body.innerText || '') + [...document.querySelectorAll('iframe')].map((f) => { try { return f.contentDocument?.body?.innerText || ''; } catch { return ''; } }).join('')).trim().length >= ${spec.uri === "ui://log/around" ? 20 : 1} && (!document.getElementById('opening') || document.getElementById('opening').dataset.state === 'landed')`).catch(() => {});
         await Bun.sleep(900);
         await tab.waitWithin("document.documentElement.scrollHeight <= innerHeight + 1", 4000).catch(() => {});
         await drawnAs(`${spec.name}-open`);
-        if (spec.name === "report" || spec.name === "browserMissing") {
+        if (spec.name === "report" || spec.name === "signInPage") {
           const other = theme === "light" ? "dark" : "light";
           await tab.evaluate(`window.__setTheme(${JSON.stringify(other)})`);
           await Bun.sleep(700);

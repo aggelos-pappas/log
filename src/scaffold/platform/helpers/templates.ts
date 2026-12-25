@@ -1,5 +1,6 @@
 import type { PlatformNames } from "../types.ts";
 import { PIECE_IDS, PIECES } from "../../../platformKit/firstClass/types.ts";
+import { MESSAGES_GUIDE } from "../../../platformKit/messages/index.ts";
 
 export const BORN_WITHOUT = PIECE_IDS.filter((id) => id !== "session");
 
@@ -240,6 +241,17 @@ ${BORN_WITHOUT.map((id, i) => `${i + 1}. **${PIECES[id].title}** (\`${id}\`). ${
 
 The live watch is the piece everything else leans on. Its \`message\` events carry \`chat\`, \`id\`, \`at\`, \`from\`, \`fromId\`, \`fromMe\`, \`text\`, \`title\` and \`attachments\`; \`quiet\` keeps one in log.db without waking anyone, and \`bot\` marks an automated sender. \`python/gmailApi/engine.py\` is the example to copy where there is no push connection, \`python/telegramApi/watch.py\` where there is one.
 `;
+}
+
+export function messagesYaml(n: PlatformNames): string {
+  return [
+    `# Every type of message this platform has, and what each one is read as. Format: ${MESSAGES_GUIDE}.`,
+    "# When log starts reading its messages, bun run check:messageTypes fails until every type is listed here with an example.",
+    `platform: ${n.name}`,
+    "reads: none",
+    `why: ${JSON.stringify("only the session check is built")}`,
+    "",
+  ].join("\n");
 }
 
 export function schemaYaml(n: PlatformNames, tregCommit: string): string {

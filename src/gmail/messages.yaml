@@ -1,0 +1,47 @@
+# Every type of message this platform has, and what each one is read as. Format: docs/platforms/messagesYaml.md.
+# bun run check:messageTypes reads every example with log's own reader, so this file can't say something the code doesn't do.
+platform: gmail
+reads: all
+source: "https://www.iana.org/assignments/media-types/media-types.xml"
+lists:
+  - {file: "src/gmail/messageTypeNames.txt", match: "^(?!source|read)([\\w.]+)$"}
+types:
+  text:
+    example: {text: "See you at ten", attachments: []}
+    shown: []
+  attachments.application:
+    example: {text: "", attachments: [{name: "notes.pdf", mime: "application/pdf", size: 4096}]}
+    shown: [{kind: "file", name: "notes.pdf", mimeType: "application/pdf", size: 4096}]
+  attachments.example:
+    example: {text: "", attachments: [{name: "sample.bin", mime: "example/sample", size: 4096}]}
+    shown: [{kind: "file", name: "sample.bin", mimeType: "example/sample", size: 4096}]
+  attachments.font:
+    example: {text: "", attachments: [{name: "brand.woff2", mime: "font/woff2", size: 4096}]}
+    shown: [{kind: "file", name: "brand.woff2", mimeType: "font/woff2", size: 4096}]
+  attachments.haptics:
+    example: {text: "", attachments: [{name: "buzz.ahap", mime: "haptics/ivs", size: 4096}]}
+    shown: [{kind: "file", name: "buzz.ahap", mimeType: "haptics/ivs", size: 4096}]
+  attachments.image:
+    example: {text: "", attachments: [{name: "plan.png", mime: "image/png", size: 4096}]}
+    shown: [{kind: "picture", name: "plan.png", mimeType: "image/png", size: 4096}]
+  attachments.image.gif:
+    example: {text: "", attachments: [{name: "wave.gif", mime: "image/gif", size: 4096}]}
+    shown: [{kind: "gif", name: "wave.gif", mimeType: "image/gif", size: 4096}]
+  attachments.message:
+    example: {text: "", attachments: [{name: "Forwarded.eml", mime: "message/rfc822", size: 4096}]}
+    shown: [{kind: "file", name: "Forwarded.eml", mimeType: "message/rfc822", size: 4096}]
+  attachments.model:
+    example: {text: "", attachments: [{name: "part.stl", mime: "model/stl", size: 4096}]}
+    shown: [{kind: "file", name: "part.stl", mimeType: "model/stl", size: 4096}]
+  attachments.multipart:
+    example: {text: "", attachments: [{name: "signed.p7m", mime: "multipart/signed", size: 4096}]}
+    shown: [{kind: "file", name: "signed.p7m", mimeType: "multipart/signed", size: 4096}]
+  attachments.text:
+    example: {text: "", attachments: [{name: "notes.txt", mime: "text/plain", size: 4096}]}
+    shown: [{kind: "file", name: "notes.txt", mimeType: "text/plain", size: 4096}]
+  attachments.audio:
+    example: {text: "", attachments: [{name: "song.mp3", mime: "audio/mpeg", size: 4096}]}
+    shown: [{kind: "audio", name: "song.mp3", mimeType: "audio/mpeg", size: 4096}]
+  attachments.video:
+    example: {text: "", attachments: [{name: "demo.mp4", mime: "video/mp4", size: 4096}]}
+    shown: [{kind: "video", name: "demo.mp4", mimeType: "video/mp4", size: 4096}]

@@ -1,5 +1,5 @@
 export const openingCss = `.opening{position:fixed;inset:0;z-index:10;display:grid;place-items:center;padding:24px;pointer-events:none;color:var(--color-text-secondary,#85827b);font:500 15px/21px system-ui,sans-serif;text-align:center;transition:opacity .18s ease-out}
-.opening[data-state="landed"],.opening[data-state="idle"]{opacity:0}
+.opening[data-state="landed"],.opening[data-state="idle"],.opening[data-state="held"]{opacity:0}
 .openingCard{position:relative;box-sizing:border-box;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;width:min(460px,100%);min-height:min(260px,calc(100vh - 48px));padding:28px;border-radius:28px;background:rgba(127,127,127,.09);box-shadow:inset 0 0 0 1px rgba(127,127,127,.2);overflow:hidden}
 .openingCard::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 35%,rgba(160,160,160,.14) 50%,transparent 65%);transform:translateX(-100%);animation:openingSweep 1.7s ease-in-out infinite}
 .opening:not([data-state="loading"]) .openingCard::after{display:none}

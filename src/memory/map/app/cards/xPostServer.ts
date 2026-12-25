@@ -66,7 +66,7 @@ function postOf(raw: SyndicationPost): XPost {
     author: {
       name: raw.user?.name ?? null,
       handle: raw.user?.screen_name ?? null,
-      pictureUrl: raw.user?.profile_image_url_https?.replace("_normal.", "_bigger.") ?? null,
+      pictureUrl: raw.user?.profile_image_url_https?.replace("_normal.", "_200x200.") ?? null,
       verified: raw.user?.is_blue_verified ?? raw.user?.verified ?? null,
     },
     media,
@@ -81,15 +81,6 @@ export async function attachEmbeds(cards: { post?: { id?: string | null; isReply
   const wanted = cards.filter((card) => card.post?.id && !card.post.isReply);
   await warmPosts(wanted.map((card) => card.post!.id!));
   for (const card of wanted) card.embed = await xPost(card.post!.id!).catch(() => null);
-}
-
-export async function attachThumbnails(cards: { postId?: string | null; thumbnailUrl?: string | null }[]): Promise<void> {
-  const wanted = cards.filter((card) => card.postId && !card.thumbnailUrl);
-  await warmPosts(wanted.map((card) => card.postId!));
-  for (const card of wanted) {
-    const post = await xPost(card.postId!).catch(() => null);
-    card.thumbnailUrl = post?.media[0]?.url ?? post?.author.pictureUrl ?? null;
-  }
 }
 
 export async function warmPosts(ids: readonly string[]): Promise<void> {
@@ -130,7 +121,7 @@ export function postOfEmbed(id: string, raw: EmbedPost): XPost | null {
   const $ = load(raw.html ?? "");
   const said = $("blockquote > p").first();
   said.find("br").replaceWith("\n");
-  const text = said.text().replace(/\s*(?:pic\.(?:twitter|x)\.com\/\w+\s*)+$/, "").trim();
+  const text = said.text().replace(/\s*(?:(?:pic\.(?:twitter|x)\.com|https:\/\/t\.co)\/\w+\s*)+$/, "").trim();
   const handle = /\/([^/?#]+)\/?$/.exec(raw.author_url ?? "")?.[1] ?? null;
   if (!text || !handle) return null;
   const at = Date.parse(`${$("blockquote > a").last().text()} UTC`);

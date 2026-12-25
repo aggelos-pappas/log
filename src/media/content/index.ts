@@ -1,0 +1,6 @@
+export { contentNow, contentOf, picturePlace, rememberContent, soundOf } from './client'
+export { flatParts, picturedParts, platformOfKey } from './helpers'
+export { carried, readPart, readParts } from './read'
+export { readText } from './text'
+export { byText, callText, contentWords, hostOf, lengthText, partWords, sizeText } from './words'
+export * from './types'

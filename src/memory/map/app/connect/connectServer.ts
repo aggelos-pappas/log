@@ -39,6 +39,8 @@ export function connectNeeds(): ConnectNeed[] {
     .map((row) => ({ ...accountOf(row), platform: row.platform, label: PLATFORM_LABELS[row.platform] }));
 }
 
+export const platformOfAccount = (account: string): Platform | null => readConnectionRows().find((row) => row.name.toLowerCase() === account.toLowerCase() && row.status !== "deactivated")?.platform ?? null;
+
 export const isConnected = (platform: Platform): boolean => rowsOn(platform).length > 0;
 
 async function stillOpen(platform: Platform): Promise<string | null> {
@@ -65,7 +67,7 @@ export async function connectView(platform: Platform, named: string | null): Pro
     standing: chosen?.standing ?? null,
     step: now?.step ?? null,
     said: now?.said ?? null,
-    browser: viewer?.generation ? { phase: viewer.phase, generation: viewer.generation, revision: viewer.revision, address: viewer.address, canInteract: viewer.canInteract, width: viewer.width, height: viewer.height, signIn: viewer.signIn ?? null } : null,
+    browser: viewer?.generation ? { phase: viewer.phase, generation: viewer.generation, revision: viewer.revision, address: viewer.address, canInteract: viewer.canInteract, ownerDriven: viewer.ownerDriven === true, width: viewer.width, height: viewer.height, signIn: viewer.signIn ?? null } : null,
   };
 }
 

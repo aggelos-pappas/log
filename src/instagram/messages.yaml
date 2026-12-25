@@ -1,0 +1,182 @@
+# Every type of message this platform has, and what each one is read as. Format: docs/platforms/messagesYaml.md.
+# bun run check:messageTypes reads every example with log's own reader, so this file can't say something the code doesn't do.
+platform: instagram
+reads: all
+source: "https://github.com/mautrix/instagram/blob/master/mauigpapi/types/thread_item.py"
+lists:
+  - {file: "src/instagram/messageTypeNames.txt", match: "^(?!source|read)([\\w.]+)$"}
+types:
+  text:
+    example: {item_type: "text", text: "See you at ten"}
+    shown: []
+  like:
+    example: {item_type: "like", like: "❤️"}
+    shown: [{kind: "reaction", emoji: "❤️"}]
+  link:
+    example: {item_type: "link", link: {text: "https://example.com/post", link_context: {link_url: "https://example.com/post", link_title: "A post", link_summary: "What it says", link_image_url: "https://cdn.example.com/post.png"}}}
+    shown: [{kind: "link", url: "https://example.com/post", title: "A post", text: "What it says", pictured: true}]
+  media.picture:
+    example: {item_type: "media", media: {media_type: 1, original_width: 800, original_height: 600}}
+    shown: [{kind: "picture", width: 800, height: 600}]
+  media.video:
+    example: {item_type: "media", media: {media_type: 2, original_width: 720, original_height: 1280, video_duration: 12.5}}
+    shown: [{kind: "video", width: 720, height: 1280, durationMs: 12500}]
+  raven_media:
+    example: {item_type: "raven_media", visual_media: {view_mode: "once", media: {media_type: 1, original_width: 800, original_height: 600}}}
+    shown: [{kind: "picture", width: 800, height: 600, once: true}]
+  voice_media:
+    example: {item_type: "voice_media", voice_media: {media: {audio: {duration: 7000}}}}
+    shown: [{kind: "voiceNote", durationMs: 7000}]
+  animated_media:
+    example: {item_type: "animated_media", animated_media: {images: {fixed_height: {width: "320", height: "200"}}}}
+    shown: [{kind: "gif", width: 320, height: 200}]
+  animated_media.sticker:
+    example: {item_type: "animated_media", animated_media: {is_sticker: true, images: {fixed_height: {width: "200", height: "200"}}}}
+    shown: [{kind: "sticker", width: 200, height: 200}]
+  media_share:
+    example: {item_type: "media_share", media_share: {code: "AbC123", user: {username: "sam.example"}, caption: {text: "A day out"}}}
+    shown: [{kind: "post", sort: "post", by: "sam.example", title: "A day out", url: "https://www.instagram.com/p/AbC123/", site: "Instagram", pictured: true}]
+  clip:
+    example: {item_type: "clip", clip: {clip: {code: "AbC123", user: {username: "sam.example"}, caption: {text: "A day out"}}}}
+    shown: [{kind: "post", sort: "reel", by: "sam.example", title: "A day out", url: "https://www.instagram.com/reel/AbC123/", site: "Instagram", pictured: true}]
+  felix_share:
+    example: {item_type: "felix_share", felix_share: {video: {code: "AbC123", user: {username: "sam.example"}, caption: {text: "A day out"}}}}
+    shown: [{kind: "post", sort: "video", by: "sam.example", title: "A day out", url: "https://www.instagram.com/p/AbC123/", site: "Instagram", pictured: true}]
+  story_share:
+    example: {item_type: "story_share", story_share: {media: {code: "AbC123", user: {username: "sam.example"}, caption: {text: "A day out"}}}}
+    shown: [{kind: "post", sort: "story", by: "sam.example", title: "A day out", site: "Instagram", pictured: true}]
+  reel_share:
+    example: {item_type: "reel_share", reel_share: {type: "reply", text: "Nice", media: {code: "AbC123", user: {username: "sam.example"}, caption: {text: "A day out"}}}}
+    shown: [{kind: "post", sort: "story", by: "sam.example", title: "A day out", site: "Instagram", pictured: true}]
+  reel_share.reaction:
+    example: {item_type: "reel_share", reel_share: {type: "reaction", text: "🔥", reaction_info: {emoji: "🔥"}, media: {code: "AbC123", user: {username: "sam.example"}, caption: {text: "A day out"}}}}
+    shown: [{kind: "post", sort: "story", by: "sam.example", title: "A day out", site: "Instagram", pictured: true}, {kind: "reaction", emoji: "🔥"}]
+  profile:
+    example: {item_type: "profile", profile: {username: "sam.example", full_name: "Sam Example", profile_pic_url: "https://cdn.example.com/sam.png"}}
+    shown: [{kind: "post", sort: "profile", by: "sam.example", title: "Sam Example", url: "https://www.instagram.com/sam.example/", site: "Instagram", pictured: true}]
+  hashtag:
+    example: {item_type: "hashtag", hashtag: {name: "travel"}}
+    shown: [{kind: "post", sort: "shared", title: "travel", text: "Hashtag", site: "Instagram"}]
+  location:
+    example: {item_type: "location", location: {name: "A cafe", address: "1 Example Street", lat: 10.5, lng: 106.5}}
+    shown: [{kind: "place", title: "A cafe", text: "1 Example Street", url: "https://www.google.com/maps?q=10.5,106.5"}]
+  xma_clip:
+    example: {item_type: "xma_clip", xma_clip: [{target_url: "https://www.instagram.com/reel/AbC123/", header_title_text: "sam.example", title_text: "A day out", preview_url: "https://cdn.example.com/reel.png"}]}
+    shown: [{kind: "post", sort: "reel", by: "sam.example", title: "A day out", url: "https://www.instagram.com/reel/AbC123/", site: "Instagram", pictured: true}]
+  xma_media_share:
+    example: {item_type: "xma_media_share", xma_media_share: [{target_url: "https://www.instagram.com/sam.example/", header_title_text: "sam.example", title_text: "A day out", preview_url: "https://cdn.example.com/reel.png"}]}
+    shown: [{kind: "post", sort: "post", by: "sam.example", title: "A day out", url: "https://www.instagram.com/sam.example/", site: "Instagram", pictured: true}]
+  xma_reel_share:
+    example: {item_type: "xma_reel_share", xma_reel_share: [{target_url: "https://www.instagram.com/sam.example/", header_title_text: "sam.example", title_text: "A day out", preview_url: "https://cdn.example.com/reel.png"}]}
+    shown: [{kind: "post", sort: "story", by: "sam.example", title: "A day out", url: "https://www.instagram.com/sam.example/", site: "Instagram", pictured: true}]
+  xma_story_share:
+    example: {item_type: "xma_story_share", xma_story_share: [{target_url: "https://www.instagram.com/sam.example/", header_title_text: "sam.example", title_text: "A day out", preview_url: "https://cdn.example.com/reel.png"}]}
+    shown: [{kind: "post", sort: "story", by: "sam.example", title: "A day out", url: "https://www.instagram.com/sam.example/", site: "Instagram", pictured: true}]
+  xma_reel_mention:
+    example: {item_type: "xma_reel_mention", xma_reel_mention: [{target_url: "https://www.instagram.com/sam.example/", header_title_text: "sam.example", title_text: "A day out", preview_url: "https://cdn.example.com/reel.png"}]}
+    shown: [{kind: "post", sort: "story", by: "sam.example", title: "A day out", url: "https://www.instagram.com/sam.example/", site: "Instagram", pictured: true}]
+  xma_profile:
+    example: {item_type: "xma_profile", xma_profile: [{target_url: "https://www.instagram.com/sam.example/", header_title_text: "sam.example", title_text: "A day out", preview_url: "https://cdn.example.com/reel.png"}]}
+    shown: [{kind: "post", sort: "profile", by: "sam.example", title: "A day out", url: "https://www.instagram.com/sam.example/", site: "Instagram", pictured: true}]
+  xma_link:
+    example: {item_type: "xma_link", xma_link: [{target_url: "https://www.instagram.com/sam.example/", header_title_text: "sam.example", title_text: "A day out", preview_url: "https://cdn.example.com/reel.png"}]}
+    shown: [{kind: "post", sort: "shared", by: "sam.example", title: "A day out", url: "https://www.instagram.com/sam.example/", site: "Instagram", pictured: true}]
+  generic_xma:
+    example: {item_type: "generic_xma", generic_xma: [{target_url: "https://www.instagram.com/reel/AbC123/", header_title_text: "sam.example", title_text: "A day out", preview_url: "https://cdn.example.com/reel.png"}]}
+    shown: [{kind: "post", sort: "reel", by: "sam.example", title: "A day out", url: "https://www.instagram.com/reel/AbC123/", site: "Instagram", pictured: true}]
+  video_call_event:
+    example: {item_type: "video_call_event", video_call_event: {action: "started", description: "Sam started a video chat"}}
+    shown: [{kind: "call", sort: "video", change: "started"}]
+  video_call_event.ended:
+    example: {item_type: "video_call_event", video_call_event: {action: "ended", description: "Audio call ended"}}
+    shown: [{kind: "call", sort: "voice", change: "ended"}]
+  action_log:
+    example: {item_type: "action_log", action_log: {description: "Sam named the group Weekend"}}
+    shown: [{kind: "event", text: "Sam named the group Weekend"}]
+  title:
+    example: {item_type: "title", title: "Weekend"}
+    shown: [{kind: "event", sort: "title", text: "Changed the chat's name to “Weekend”"}]
+  placeholder:
+    example: {item_type: "placeholder", placeholder: {title: "Message unavailable", message: "This content may have been deleted"}}
+    shown: [{kind: "unreadable", text: "This content may have been deleted"}]
+  expired_placeholder:
+    example: {item_type: "expired_placeholder", expired_placeholder: {}}
+    shown: [{kind: "unreadable", text: "This has expired"}]
+  deprecated_channel:
+    example: {item_type: "deprecated_channel", deprecated_channel: {}}
+    shown: [{kind: "unreadable", text: "Instagram no longer shows this"}]
+  product:
+    example: {item_type: "product", product: {name: "A mug"}}
+    shown: [{kind: "post", sort: "shared", title: "A mug", text: "Product", site: "Instagram"}]
+  product_share:
+    example: {item_type: "product_share", product_share: {product: {name: "A mug"}}}
+    shown: [{kind: "post", sort: "shared", title: "A mug", text: "Product", site: "Instagram"}]
+  guide_share:
+    example: {item_type: "guide_share", guide_share: {title: "Where to eat"}}
+    shown: [{kind: "post", sort: "shared", title: "Where to eat", text: "Guide", site: "Instagram"}]
+  ar_effect:
+    example: {item_type: "ar_effect", ar_effect: {name: "Sparkle"}}
+    shown: [{kind: "post", sort: "shared", title: "Sparkle", text: "Effect", site: "Instagram"}]
+  static_sticker:
+    example: {item_type: "static_sticker", static_sticker: {}}
+    shown: [{kind: "sticker"}]
+  avatar_sticker:
+    example: {item_type: "avatar_sticker", avatar_sticker: {}}
+    shown: [{kind: "sticker"}]
+  selfie_sticker:
+    example: {item_type: "selfie_sticker", selfie_sticker: {}}
+    shown: [{kind: "sticker"}]
+  live_video_share:
+    example: {item_type: "live_video_share", live_video_share: {}}
+    shown: [{kind: "event", sort: "live", text: "Shared a live video"}]
+  live_viewer_invite:
+    example: {item_type: "live_viewer_invite", live_viewer_invite: {}}
+    shown: [{kind: "event", sort: "live", text: "Shared a live video"}]
+  live_invite_guest:
+    example: {item_type: "live_invite_guest", live_invite_guest: {}}
+    shown: [{kind: "event", sort: "live", text: "Invited you to join their live video"}]
+  cta_link:
+    example: {item_type: "cta_link", cta_link: {title: "Shop now", url: "https://example.com/shop"}}
+    shown: [{kind: "link", url: "https://example.com/shop", title: "Shop now"}]
+  poll_vote:
+    example: {item_type: "poll_vote", poll_vote: {}}
+    shown: [{kind: "event", sort: "poll_vote", text: "Voted in a poll"}]
+  reaction:
+    example: {item_type: "reaction", reaction: {emoji: "🔥"}}
+    shown: [{kind: "reaction", emoji: "🔥"}]
+  user_reaction:
+    example: {item_type: "user_reaction", user_reaction: {emoji: "🔥"}}
+    shown: [{kind: "reaction", emoji: "🔥"}]
+  reel_react:
+    example: {item_type: "reel_react", reel_react: {emoji: "🔥"}}
+    shown: [{kind: "reaction", emoji: "🔥"}]
+  reaction_log:
+    example: {item_type: "reaction_log", reaction_log: {}}
+    shown: [{kind: "event", sort: "reaction_log", text: "Reacted to a message"}]
+  history_edit:
+    example: {item_type: "history_edit", history_edit: {}}
+    shown: [{kind: "event", sort: "history_edit", text: "Changed the chat's history"}]
+  deletion:
+    example: {item_type: "deletion", deletion: {}}
+    shown: [{kind: "event", sort: "deletion", text: "Unsent a message"}]
+  configure_photo:
+    example: {item_type: "configure_photo", configure_photo: {}}
+    shown: [{kind: "picture"}]
+  configure_video:
+    example: {item_type: "configure_video", configure_video: {}}
+    shown: [{kind: "video"}]
+  share_voice:
+    example: {item_type: "share_voice", share_voice: {}}
+    shown: [{kind: "voiceNote"}]
+  photo_attachment:
+    example: {item_type: "photo_attachment", photo_attachment: {}}
+    shown: [{kind: "picture"}]
+  video_attachment:
+    example: {item_type: "video_attachment", video_attachment: {}}
+    shown: [{kind: "video"}]
+  voice_attachment:
+    example: {item_type: "voice_attachment", voice_attachment: {}}
+    shown: [{kind: "voiceNote"}]
+notMessages:
+  type_max: "the end of Instagram's own list"
+  test: "Instagram's own testing"

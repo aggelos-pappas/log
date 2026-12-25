@@ -1,7 +1,7 @@
-import { cssUrl } from "./imageUrl.ts";
+import { drawSent } from "../elements/index.ts";
 import { attachMiniProfile } from "./miniProfile.ts";
 import { badgedPicture, part } from "./talk.ts";
-import { firstLetter } from "../words/codes.ts";
+import { wearFace } from "./wearFace.ts";
 import { sayWords } from "../words/index.ts";
 import type { CardPerson, PersonContextCard } from "./types.ts";
 
@@ -34,9 +34,7 @@ export const personContextCss = `.personCard{position:relative;display:flex;flex
 .personSpeakerPicture{position:relative;width:28px;height:28px;margin-top:2px;border-radius:50%;background:var(--pictureFill) center/cover no-repeat;display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--pictureInk)}`;
 
 function speakerPicture(url: string | null, name: string): HTMLElement {
-  const picture = part("div", "personSpeakerPicture", url ? "" : firstLetter(name));
-  if (url) picture.style.backgroundImage = cssUrl(url);
-  return picture;
+  return wearFace(part("div", "personSpeakerPicture"), name, url);
 }
 
 function spoken(url: string | null, name: string, body: HTMLElement[]): HTMLElement {
@@ -73,7 +71,7 @@ export function renderPersonContext(card: PersonContextCard): HTMLElement {
     const quote = part("div", "personQuote");
     const quoteBy = part("span", "personQuoteBy", `${card.person.name} said`);
     attachMiniProfile(quoteBy, person, card.platform, { underline: true });
-    quote.append(spoken(card.person.pictureUrl, card.person.name, [quoteBy, sayWords(part("span", "personQuoteText"), card.said.text, card.platform)]));
+    quote.append(spoken(card.person.pictureUrl, card.person.name, [quoteBy, drawSent(card.said, { words: (text) => sayWords(part("span", "personQuoteText"), text, card.platform) })]));
     element.append(quote);
   }
 
@@ -95,17 +93,14 @@ export function renderPersonContext(card: PersonContextCard): HTMLElement {
       block.dataset.chatId = room.chatId;
       const words = part("div", "");
       if (room.server) {
-        const icon = part("div", "personRoomIcon", room.serverIconUrl ? "" : firstLetter(room.server));
-        if (room.serverIconUrl) icon.style.backgroundImage = cssUrl(room.serverIconUrl);
+        const icon = wearFace(part("div", "personRoomIcon"), room.server, room.serverIconUrl);
         words.append(part("span", "personRoomKind", "Server"), part("span", "personRoomServer", room.server), part("span", "personRoomChannel", `#${room.name} · ${room.others + 2} people`));
         block.append(icon, words);
       } else {
         const faces = part("div", "personRoomFaces");
         const shown = [{ name: card.person.name, pictureUrl: card.person.pictureUrl }, ...room.members].slice(0, 2);
         for (const member of shown) {
-          const face = part("div", "personRoomFace", member.pictureUrl ? "" : firstLetter(member.name));
-          if (member.pictureUrl) face.style.backgroundImage = cssUrl(member.pictureUrl);
-          faces.append(face);
+          faces.append(wearFace(part("div", "personRoomFace"), member.name, member.pictureUrl));
         }
         const named = room.members.map((member) => member.name);
         const rest = Math.max(0, room.others - named.length);

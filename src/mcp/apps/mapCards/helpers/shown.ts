@@ -13,7 +13,7 @@ const idOf = (value: unknown, letters = 16): string => createHash("sha256").upda
 function storedCard({ kit, place, stored }: GivenCard): MapCard | null {
   if (!place || !stored) return null;
   const card = (stored === "person" ? aroundChat(place).find((one) => one.type === "personContext") : null) ?? chatTalk(place);
-  return card?.type === "talk" && kit.head.title && kit.head.title !== card.title ? { ...card, about: kit.head.title } : card;
+  return card?.type === "talk" && kit.head.title && kit.head.title !== card.title ? { ...card, about: card.room ? kit.head.title.replace(/^(\d+ new) in .*$/s, "$1") : kit.head.title } : card;
 }
 
 function openedCard(given: GivenCard): OpenedCard {

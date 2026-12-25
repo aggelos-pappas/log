@@ -586,7 +586,7 @@ export function statelessLogHandlers(context: Partial<CommandContext> = {}, opti
   const principal = options.principal ?? "local";
   const stateKey = options.stateKey ?? randomBytes(32);
   return {
-    serverInfo: { ...STATELESS_SERVER_INFO },
+    serverInfo: { ...STATELESS_SERVER_INFO, icons: logIcons() },
     instructions: SERVER_INSTRUCTIONS,
     capabilities: { tools: {}, resources: {}, extensions: { [UI_EXTENSION_ID]: { mimeTypes: [MCP_APP_MIME_TYPE] } } },
     listTools: async () => statelessTools(),

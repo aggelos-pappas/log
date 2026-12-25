@@ -1,5 +1,6 @@
 import { badgedPicture, part } from "../cards/talk.ts";
-import { cssUrl } from "../cards/imageUrl.ts";
+import { pictureInto } from "../cards/pictureSlot.ts";
+import { appTile } from "../screens/notificationCard.ts";
 import { sayWords } from "../words/index.ts";
 import type { KitCard, KitItem, KitLead, KitPart, KitRow } from "../../../../mcp/apps/kitCards/types.ts";
 
@@ -63,7 +64,7 @@ export function repliesOf(options: readonly string[], picked: string | null, pic
 
 export function leadOf(lead: KitLead | undefined): HTMLElement | null {
   if (lead?.kind === "person") return badgedPicture(lead.platform ?? "", lead.picture ?? null, lead.name);
-  if (lead?.kind === "app") return badgedPicture(lead.platform, null, lead.platform);
+  if (lead?.kind === "app") return lead.place ? badgedPicture(lead.platform, lead.place.picture, lead.place.name, true) : appTile(lead.platform);
   return lead?.kind === "picture" ? badgedPicture("", lead.src, " ") : null;
 }
 
@@ -112,7 +113,7 @@ function picturesOf(pictures: readonly string[], captions: readonly string[] = [
   const row = part("div", "askPictures");
   pictures.forEach((src, index) => {
     const picture = part("div", "askPicture");
-    picture.style.backgroundImage = cssUrl(src);
+    pictureInto(picture, src, { missing: () => picture.remove() });
     row.append(picture);
     if (captions[index]) row.append(part("div", "askNote", captions[index]));
   });

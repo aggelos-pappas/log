@@ -1,9 +1,10 @@
 import type { CardPerson, TwitterLikeCard } from "./types.ts";
-import { xEmbedCss, xEmbedReady } from "./xEmbed.ts";
-import { firstLink, linkNow } from "./embeds.ts";
-import { linkEmbed } from "./linkEmbed.ts";
+import { linkReady } from "../elements/link/index.ts";
+import { firstLink } from "../elements/plan.ts";
+import { xPostOf } from "../elements/xPost/index.ts";
 import { attachMiniProfile, attachPeopleList } from "./miniProfile.ts";
-import { cssUrl } from "./imageUrl.ts";
+import { pictureInto } from "./pictureSlot.ts";
+import { wearFace } from "./wearFace.ts";
 
 export const likePink = "#F91880";
 const verifiedBlue = "#1D9BF0";
@@ -17,7 +18,7 @@ export const twitterLikeCss = `.likeCard{position:relative;display:grid;grid-tem
 .likeCard:has(.likeMedia){grid-template-columns:40px minmax(0,1fr) 104px;width:560px}
 .likeHeart{grid-row:1;grid-column:1;justify-self:end;width:32px;height:32px;fill:${likePink}}
 .likePictures{grid-row:1;grid-column:2;display:flex;gap:6px;min-width:0;overflow:hidden}
-.likePicture{position:relative;flex:none;width:32px;height:32px;border-radius:50%;background:var(--pictureFill) center/cover no-repeat}
+.likePicture{position:relative;flex:none;width:32px;height:32px;border-radius:50%;background:var(--pictureFill) center/cover no-repeat;display:grid;place-items:center;font-size:12px;font-weight:700;text-decoration:none}
 .likeLine{grid-row:2;grid-column:2;margin-top:10px;font-size:16px;line-height:21px;font-weight:500;color:${mutedInk};overflow-wrap:anywhere}
 .likeName{font-weight:700;color:var(--ink);text-decoration:none}
 .likeVerified{display:inline-block;width:18px;height:18px;margin:0 2px 0 3px;vertical-align:-3px;fill:${verifiedBlue}}
@@ -25,8 +26,7 @@ export const twitterLikeCss = `.likeCard{position:relative;display:grid;grid-tem
 .likePost{grid-row:3;grid-column:2;margin-top:3px;font-size:15px;line-height:20px;font-weight:500;color:${mutedInk};text-decoration:none;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
 .likeMedia{grid-row:1 / span 3;grid-column:3;align-self:center;justify-self:end;position:relative;width:104px;height:104px;border-radius:14px;overflow:hidden;background:var(--well) center/cover no-repeat;box-shadow:inset 0 0 0 .75px var(--wellRing)}
 .likePlay{position:absolute;inset:0;margin:auto;width:34px;height:34px;border-radius:50%;background:rgba(0,0,0,.55);display:grid;place-items:center}
-.likePlay svg{width:18px;height:18px;fill:#fff}
-${xEmbedCss}`;
+.likePlay svg{width:18px;height:18px;fill:#fff}`;
 
 const monthDay = new Intl.DateTimeFormat("en", { month: "short", day: "numeric" });
 
@@ -75,7 +75,7 @@ function pictureOf(person: CardPerson): HTMLElement {
   const picture = document.createElement(person.handle ? "a" : "div") as HTMLElement;
   picture.className = "likePicture";
   picture.title = person.name ?? person.handle ?? "";
-  if (person.pictureUrl) picture.style.backgroundImage = cssUrl(person.pictureUrl);
+  wearFace(picture, person.name ?? person.handle ?? "?", person.pictureUrl);
   link(picture, person.handle ? `https://x.com/${encodeURIComponent(person.handle)}` : null);
   attachMiniProfile(picture, person, "twitter");
   return picture;
@@ -129,14 +129,14 @@ export function renderTwitterLike(card: TwitterLikeCard): HTMLElement {
   if (embedded && card.embed) {
     element.dataset.embed = "x";
     post?.remove();
-    element.append(xEmbedReady(card.embed));
+    element.append(xPostOf(card.embed));
   }
 
   const media = card.post.media[0];
   if (media && !embedded) {
     const thumb = document.createElement(card.post.url ? "a" : "div") as HTMLElement;
     thumb.className = "likeMedia";
-    thumb.style.backgroundImage = cssUrl(media.url);
+    pictureInto(thumb, media.url);
     link(thumb, card.post.url);
     if (media.type === "video" || media.type === "animated_gif") {
       const play = document.createElement("div");
@@ -146,8 +146,7 @@ export function renderTwitterLike(card: TwitterLikeCard): HTMLElement {
     }
     element.append(thumb);
   }
-  const href = embedded ? null : firstLink(text);
-  const preview = linkNow(href);
-  if (preview) element.append(linkEmbed(preview));
+  const linked = embedded ? null : linkReady(firstLink(text));
+  if (linked) element.append(linked);
   return element;
 }

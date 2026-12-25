@@ -1,5 +1,6 @@
 import { renderChatMessage } from "../cards/chatMessage.ts";
 import { sayWords } from "../words/index.ts";
+import { unsent } from "../cards/sentTypes.ts";
 import type { ChatMessageCard } from "../cards/types.ts";
 import type { MapItem, MapItemDetail } from "./types.ts";
 
@@ -9,16 +10,13 @@ function chatCardOf(item: MapItem, text: string): ChatMessageCard {
     platform: item.platform as ChatMessageCard["platform"],
     id: item.id,
     account: "",
-    chatKind: "dm",
     chatId: null,
     server: null,
     at: item.at,
     sender: { name: item.person ?? item.app, pictureUrl: item.pictureUrl, isYou: false },
+    room: null,
     where: item.about,
-    text,
-    sent: "text",
-    postId: null,
-    thumbnailUrl: null,
+    ...unsent(text),
   };
 }
 

@@ -74,7 +74,8 @@ addEventListener('message', async (event) => {
       return;
     case 'tools/call': {
       window.__mcpHost.calls.push(message.params && message.params.name);
-      const stub = spec.stubs && spec.stubs[message.params.name];
+      const asked = String(message.params.arguments?.path ?? '').split('?')[0];
+      const stub = spec.stubs && (spec.stubs[message.params.name + ' ' + asked] ?? spec.stubs[message.params.name]);
       if (stub) return reply(message.id, stub);
       try {
         const answer = await fetch('/call?case=' + encodeURIComponent(spec.name), { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(message.params) });

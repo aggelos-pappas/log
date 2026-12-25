@@ -1,0 +1,167 @@
+# Every type of message this platform has, and what each one is read as. Format: docs/platforms/messagesYaml.md.
+# bun run check:messageTypes reads every example with log's own reader, so this file can't say something the code doesn't do.
+platform: twitter
+reads: all
+source: "vendor/chatXdk/thrift"
+lists:
+  - {file: "vendor/chatXdk/thrift/product.thrift", after: "union MessageEntryContents", match: "^\\s+\\d+: \\w+ (\\w+)$"}
+  - {file: "vendor/chatXdk/thrift/product.thrift", after: "union MessageAttachment", match: "^\\s+\\d+: \\w+ (\\w+)$"}
+  - {file: "vendor/chatXdk/thrift/product.thrift", after: "enum MediaType", match: "^\\s+(\\w+) = \\d+$", prefix: "media."}
+  - {file: "vendor/chatXdk/thrift/event.thrift", after: "union MessageEventDetail", match: "^\\s+\\d+: \\w+ (\\w+)$"}
+  - {file: "vendor/chatXdk/thrift/event.thrift", after: "union GroupChange ", match: "^\\s+\\d+: \\w+ (\\w+)$"}
+  - {file: "vendor/chatXdk/thrift/event.thrift", after: "union ConversationMetadataChange ", match: "^\\s+\\d+: \\w+ (\\w+)$"}
+types:
+  message:
+    example: {event: {type: "Message", sender_id: "1", content: {content_type: "Text", text: "See you at ten"}}}
+    shown: []
+  media.IMAGE:
+    example: {event: {type: "Message", sender_id: "1", content: {content_type: "Text", text: "", attachments: [{media: {media_hash_key: "example", type: "Image", filesize_bytes: 4096, filename: "plan.png", dimensions: {width: 800, height: 600}}}]}}}
+    shown: [{kind: "picture", name: "plan.png", size: 4096, width: 800, height: 600}]
+  media.GIF:
+    example: {event: {type: "Message", sender_id: "1", content: {content_type: "Text", text: "", attachments: [{media: {media_hash_key: "example", type: "Gif", filesize_bytes: 4096, filename: "wave.gif", dimensions: {width: 320, height: 240}}}]}}}
+    shown: [{kind: "gif", name: "wave.gif", size: 4096, width: 320, height: 240}]
+  media.VIDEO:
+    example: {event: {type: "Message", sender_id: "1", content: {content_type: "Text", text: "", attachments: [{media: {media_hash_key: "example", type: "Video", filesize_bytes: 4096, filename: "demo.mp4", dimensions: {width: 1280, height: 720}, duration_millis: 12500}}]}}}
+    shown: [{kind: "video", name: "demo.mp4", size: 4096, durationMs: 12500, width: 1280, height: 720}]
+  media.AUDIO:
+    example: {event: {type: "Message", sender_id: "1", content: {content_type: "Text", text: "", attachments: [{media: {media_hash_key: "example", type: "Audio", filesize_bytes: 4096, filename: "voice.m4a", duration_millis: 7000}}]}}}
+    shown: [{kind: "voiceNote", name: "voice.m4a", size: 4096, durationMs: 7000}]
+  media.FILE:
+    example: {event: {type: "Message", sender_id: "1", content: {content_type: "Text", text: "", attachments: [{media: {media_hash_key: "example", type: "File", filesize_bytes: 4096, filename: "notes.pdf"}}]}}}
+    shown: [{kind: "file", name: "notes.pdf", size: 4096}]
+  media.SVG:
+    example: {event: {type: "Message", sender_id: "1", content: {content_type: "Text", text: "", attachments: [{media: {media_hash_key: "example", type: "Svg", filesize_bytes: 4096, filename: "logo.svg"}}]}}}
+    shown: [{kind: "picture", name: "logo.svg", size: 4096}]
+  post:
+    example: {event: {type: "Message", sender_id: "1", content: {content_type: "Text", text: "", attachments: [{post: {rest_id: "100", post_url: "https://x.com/i/status/100"}}]}}}
+    shown: [{kind: "post", sort: "post", url: "https://x.com/i/status/100", site: "X"}]
+  url:
+    example: {event: {type: "Message", sender_id: "1", content: {content_type: "Text", text: "", attachments: [{url: {url: "https://example.com/post", display_title: "A post"}}]}}}
+    shown: [{kind: "link", url: "https://example.com/post", title: "A post"}]
+  unified_card:
+    example: {event: {type: "Message", sender_id: "1", content: {content_type: "Text", text: "", attachments: [{unified_card: {url: "https://example.com/card"}}]}}}
+    shown: [{kind: "link", url: "https://example.com/card"}]
+  money:
+    example: {event: {type: "Message", sender_id: "1", content: {content_type: "Text", text: "", attachments: [{money: {fallback_text: "Sent 5 dollars", payload: "AAAA"}}]}}}
+    shown: [{kind: "payment", text: "Sent 5 dollars"}]
+  jetfuel:
+    example: {event: {type: "Message", sender_id: "1", content: {content_type: "Text", text: "", attachments: [{money: {fallback_text: "Payment attachment", payload: null}}]}}}
+    shown: [{kind: "unknown", name: "jetfuel", text: "Sent a card that only X can open"}]
+  jetfuel.link:
+    example: {kind: "Text", text: "https://x.com/i/example", shared: [{jetfuel: {url: "https://x.com/i/example", attachment_id: "example"}}]}
+    shown: [{kind: "link", url: "https://x.com/i/example", title: "A card inside X"}]
+  message.forwarded:
+    example: {event: {type: "Message", sender_id: "1", content: {content_type: "Text", text: "", forwarded_message: {message_text: "The original"}}}}
+    shown: [{kind: "forward"}]
+  message.choices:
+    example: {event: {type: "Message", sender_id: "1", content: {content_type: "Text", text: "Which one?", quick_reply: {request: {options: {options: [{id: "1", label: "Yes"}, {id: "2", label: "No"}]}}}}}}
+    shown: [{kind: "event", sort: "choices", text: "Asked to pick one: Yes · No"}]
+  message.buttons:
+    example: {event: {type: "Message", sender_id: "1", content: {content_type: "Text", text: "Have a look", ctas: [{label: "Open", url: "https://example.com/open"}]}}}
+    shown: [{kind: "link", url: "https://example.com/open", title: "Open"}]
+  reaction_add:
+    example: {event: {type: "Message", sender_id: "1", content: {content_type: "Reaction", emoji: "🔥", target_message_id: "100"}}}
+    shown: [{kind: "reaction", emoji: "🔥"}]
+  message_edit:
+    example: {event: {type: "Message", sender_id: "1", content: {content_type: "Edit", new_text: "See you at eleven", target_message_id: "100"}}}
+    shown: [{kind: "event", sort: "edited", text: "Edited"}]
+  av_call_started:
+    example: {call: {change: "started", sort: "video"}}
+    shown: [{kind: "call", sort: "video", change: "started"}]
+  av_call_ended:
+    example: {call: {change: "ended", sort: "voice", seconds: 120}}
+    shown: [{kind: "call", sort: "voice", change: "ended", durationMs: 120000}]
+  av_call_missed:
+    example: {call: {change: "missed", sort: "voice"}}
+    shown: [{kind: "call", sort: "voice", change: "missed"}]
+  screen_capture_detected:
+    example: {happened: {sort: "screenCapture", text: "Took a screenshot"}}
+    shown: [{kind: "event", sort: "screenCapture", text: "Took a screenshot"}]
+  accept_message_request:
+    example: {happened: {sort: "requestAccepted", text: "Accepted the message request"}}
+    shown: [{kind: "event", sort: "requestAccepted", text: "Accepted the message request"}]
+  nickname_message:
+    example: {happened: {sort: "nickname", text: "Set a nickname"}}
+    shown: [{kind: "event", sort: "nickname", text: "Set a nickname"}]
+  group_create:
+    example: {event: {type: "GroupChange", sender_id: "1", change: {change_type: "Created", member_ids: ["1", "2"], admin_ids: ["1"], title: "Weekend plans"}}}
+    shown: [{kind: "event", sort: "groupCreated", text: "Started the group “Weekend plans”"}]
+  group_title_change:
+    example: {event: {type: "GroupChange", sender_id: "1", change: {change_type: "TitleChanged", new_title: "Weekend plans"}}}
+    shown: [{kind: "event", sort: "groupRenamed", text: "Changed the group's name to “Weekend plans”"}]
+  group_avatar_change:
+    example: {event: {type: "GroupChange", sender_id: "1", change: {change_type: "AvatarChanged", new_avatar_url: "https://example.com/group.png"}}}
+    shown: [{kind: "event", sort: "groupPicture", text: "Changed the group's picture"}]
+  group_admin_add:
+    example: {event: {type: "GroupChange", sender_id: "1", change: {change_type: "AdminsAdded", admin_ids: ["2"]}}}
+    shown: [{kind: "event", sort: "adminsAdded", text: "Made someone an admin"}]
+  group_admin_remove:
+    example: {event: {type: "GroupChange", sender_id: "1", change: {change_type: "AdminsRemoved", admin_ids: ["2"]}}}
+    shown: [{kind: "event", sort: "adminsRemoved", text: "Took admin away from someone"}]
+  group_member_add:
+    example: {event: {type: "GroupChange", sender_id: "1", change: {change_type: "MembersAdded", member_ids: ["2", "3"]}}}
+    shown: [{kind: "event", sort: "peopleAdded", text: "Added 2 people"}]
+  group_member_add.joined:
+    example: {event: {type: "GroupChange", sender_id: "1", change: {change_type: "MembersAdded", member_ids: ["1"]}}}
+    shown: [{kind: "event", sort: "peopleAdded", text: "Joined the group"}]
+  group_member_remove:
+    example: {event: {type: "GroupChange", sender_id: "1", change: {change_type: "MembersRemoved", member_ids: ["2"]}}}
+    shown: [{kind: "event", sort: "peopleRemoved", text: "Removed someone"}]
+  group_member_remove.left:
+    example: {event: {type: "GroupChange", sender_id: "1", change: {change_type: "MembersRemoved", member_ids: ["1"]}}}
+    shown: [{kind: "event", sort: "peopleRemoved", text: "Left the group"}]
+  group_invite_enable:
+    example: {event: {type: "GroupChange", sender_id: "1", change: {change_type: "InviteEnabled", invite_url: "https://example.com/invite"}}}
+    shown: [{kind: "event", sort: "inviteOn", text: "Turned on the invite link"}]
+  group_invite_disable:
+    example: {event: {type: "GroupChange", sender_id: "1", change: {change_type: "InviteDisabled", disabled_by: "1"}}}
+    shown: [{kind: "event", sort: "inviteOff", text: "Turned off the invite link"}]
+  group_join_request:
+    example: {event: {type: "GroupChange", sender_id: "1", change: {change_type: "JoinRequested", user_id: "1"}}}
+    shown: [{kind: "event", sort: "joinAsked", text: "Asked to join"}]
+  group_join_reject:
+    example: {event: {type: "GroupChange", sender_id: "1", change: {change_type: "JoinRejected", user_ids: ["2"]}}}
+    shown: [{kind: "event", sort: "joinRefused", text: "Turned down someone"}]
+  group_admin_settings_change:
+    example: {event: {type: "GroupChange", sender_id: "1", change: {change_type: "Unknown"}}, original_b64: "CwABAAAAAzkwMAsAAgAAAAdleGFtcGxlCwADAAAAATELAAQAAAACZzIMAAcMAAQMAAEMAAwCAAQBAAAAAAA="}
+    shown: [{kind: "event", sort: "groupRules", text: "Changed what people can do in the group"}]
+  message_duration_change:
+    example: {event: {type: "SettingsChange", sender_id: "1", change: {setting: "MessageDuration", ttl_msec: 86400000, apply_to_all: false}}}
+    shown: [{kind: "event", sort: "disappearingOn", text: "Set messages to disappear after 1 day"}]
+  message_duration_remove:
+    example: {event: {type: "SettingsChange", sender_id: "1", change: {setting: "MessageDurationRemoved"}}}
+    shown: [{kind: "event", sort: "disappearingOff", text: "Turned off disappearing messages"}]
+  enable_screen_capture_detection:
+    example: {event: {type: "SettingsChange", sender_id: "1", change: {setting: "ScreenCaptureDetectionEnabled"}}}
+    shown: [{kind: "event", sort: "screenshotAlertsOn", text: "Turned on screenshot alerts"}]
+  disable_screen_capture_detection:
+    example: {event: {type: "SettingsChange", sender_id: "1", change: {setting: "ScreenCaptureDetectionDisabled"}}}
+    shown: [{kind: "event", sort: "screenshotAlertsOff", text: "Turned off screenshot alerts"}]
+  enable_screen_capture_blocking:
+    example: {event: {type: "SettingsChange", sender_id: "1", change: {setting: "ScreenCaptureBlockingEnabled"}}}
+    shown: [{kind: "event", sort: "screenshotsBlocked", text: "Blocked screenshots"}]
+  disable_screen_capture_blocking:
+    example: {event: {type: "SettingsChange", sender_id: "1", change: {setting: "ScreenCaptureBlockingDisabled"}}}
+    shown: [{kind: "event", sort: "screenshotsAllowed", text: "Allowed screenshots"}]
+notMessages:
+  groupChangeEvent: "the envelope around every group change above"
+  conversationMetadataChangeEvent: "the envelope around every chat setting above"
+  mute_conversation: "the owner quietening their own inbox"
+  unmute_conversation: "the owner quietening their own inbox"
+  reaction_remove: "a reaction taken back; the reaction it removes is the message"
+  mark_conversation_read: "a read marker"
+  mark_conversation_unread: "an unread marker"
+  pin_conversation: "how the owner sorts their own inbox"
+  unpin_conversation: "how the owner sorts their own inbox"
+  draft_message: "a draft nobody sent"
+  set_verified_status: "a badge on the person"
+  messageCreateEvent: "the envelope around every type above"
+  conversationKeyChangeEvent: "new encryption keys"
+  messageFailureEvent: "a send that failed"
+  messageTypingEvent: "a typing notice"
+  messageDeleteEvent: "a deletion"
+  conversationDeleteEvent: "a deleted chat"
+  grokSearchResponseEvent: "an answer inside X's own search"
+  markConversationReadEvent: "a read marker"
+  markConversationUnreadEvent: "an unread marker"
+  memberAccountDeleteEvent: "an account that closed"

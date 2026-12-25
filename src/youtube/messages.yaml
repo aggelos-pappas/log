@@ -1,0 +1,4 @@
+# Every type of message this platform has, and what each one is read as. Format: docs/platforms/messagesYaml.md.
+platform: youtube
+reads: none
+why: "YouTube has no private messages"

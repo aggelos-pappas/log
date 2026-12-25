@@ -2,8 +2,6 @@ import type { NameCode, NameKind } from "./types.ts";
 
 export const codeSource = String.raw`<(?:(?<mark>@!?|@&|#)(?<id>\w{5,25})(?:\|(?<label>[^>]*))?|(?<moving>a?):(?<emoji>\w+):(?<emojiId>\d{5,25})|t:(?<when>-?\d{1,13})(?::(?<style>[tTdDfFR]))?|\/(?<command>[^:>]+):\d+|id:(?<guide>\w+))>`;
 
-export const firstLetter = (name: string): string => ([...name.replace(/^[^\p{L}\p{N}]+/u, "")][0] ?? "?").toUpperCase();
-
 const codeWidth = 10;
 
 export const kindOfMark = (mark: string): NameKind => (mark === "#" ? "channel" : mark === "@&" ? "role" : "person");

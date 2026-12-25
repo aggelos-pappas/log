@@ -1,0 +1,15 @@
+source: https://www.iana.org/assignments/media-types/media-types.xml (the top-level types an email part can have)
+read: 2026-12-24
+
+text
+attachments.application
+attachments.audio
+attachments.example
+attachments.font
+attachments.haptics
+attachments.image
+attachments.message
+attachments.model
+attachments.multipart
+attachments.text
+attachments.video

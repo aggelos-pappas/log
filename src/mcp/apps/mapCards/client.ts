@@ -14,7 +14,7 @@ import { keepTroubles } from "./helpers/troubles.ts";
 import { AROUND_DESCRIPTION, AROUND_INPUT_SCHEMA, AROUND_LIMITS, AROUND_OUTPUT_SCHEMA, AROUND_READ_TOOL, AROUND_START_PATH, AROUND_TROUBLE_PATH, AROUND_TOOL, AROUND_WARM_MS, REPLIES_INPUT_SCHEMA, REPLIES_OUTPUT_SCHEMA, REPLIES_TOOL } from "./types.ts";
 import type { AroundAsk, GivenCard } from "./types.ts";
 import { repliesAsk, repliesIn, saveReplies } from "../../../memory/cardReplies/index.ts";
-import { CONNECT_FRAME_PATH, CONNECT_INPUT_PATH, CONNECT_STREAM_PATH } from "../../../memory/map/app/connect/types.ts";
+import { CONNECT_CLOSE_PATH, CONNECT_FRAME_PATH, CONNECT_INPUT_PATH, CONNECT_STREAM_PATH } from "../../../memory/map/app/connect/types.ts";
 import type { MapStart } from "../../../memory/map/app/apiTypes.ts";
 
 type ObjectSchema = { type: "object"; [key: string]: unknown };
@@ -113,7 +113,7 @@ export async function withRepliesAsk(text: string, start: MapStart): Promise<str
   return [text, repliesAsk((await loadReplies()).chatsToAnswer(start), REPLIES_TOOL)].filter(Boolean).join("\n\n");
 }
 
-const TYPED_APART = [CONNECT_INPUT_PATH, CONNECT_FRAME_PATH, CONNECT_STREAM_PATH] as readonly string[];
+const TYPED_APART = [CONNECT_CLOSE_PATH, CONNECT_INPUT_PATH, CONNECT_FRAME_PATH, CONNECT_STREAM_PATH] as readonly string[];
 const refusal = (code: string, message: string): CallToolResult => ({ isError: true, content: [{ type: "text", text: message }], structuredContent: { drawn: false, error: code } });
 const wordsOf = (value: unknown): string | undefined => (typeof value === "string" && value.trim() ? value.trim().slice(0, AROUND_LIMITS.who) : undefined);
 
@@ -154,7 +154,8 @@ export async function drawnAround(text: string, summary: Loose, ask: AroundAsk):
 
 async function startOf(body: Loose | undefined): Promise<MapStart | null> {
   if (typeof body?.view === "string") return (await loadShown()).keptStart(body.view);
-  return (await loadOpening()).openingFor(askOf(body))?.start ?? {};
+  const ask = askOf(body);
+  return (await loadOpening()).openingFor(ask)?.start ?? (ask.connect ? null : {});
 }
 
 function packed(answer: unknown, about: string): CallToolResult {
@@ -170,6 +171,8 @@ export async function runAroundRead(input: Loose | undefined, allowed: boolean):
   if (url.host !== "map") return refusal("aroundPathInvalid", "Only log's own cards can be read here");
   if (url.pathname === AROUND_START_PATH) {
     const start = await startOf(input?.body as Loose | undefined);
+    const { connect, account } = askOf(input?.body as Loose | undefined);
+    if (!start && connect) return refusal("aroundAccountUnknown", account ? `log has no account called ${account}.` : "log doesn't know that app");
     return start ? packed({ start }, "Where the cards open") : refusal("aroundViewGone", "These cards are more than a day old. Ask for them again.");
   }
   if (url.pathname === AROUND_TROUBLE_PATH) return packed({ kept: keepTroubles((input?.body as Loose | undefined)?.troubles) }, "Kept what went wrong");

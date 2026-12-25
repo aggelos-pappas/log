@@ -53,6 +53,7 @@ flowchart TB
     c_chats["chats"]
     c_messages["messages"]
     c_watchers["watchers"]
+    c_desktop["desktop"]
     c_voiceNotes["voiceNotes"]
     c_clone["clone"]
     c_transcribe["transcribe"]
@@ -376,6 +377,8 @@ flowchart TB
   c_messages --> live
   cli --> c_watchers
   mcp --> c_watchers
+  cli --> c_desktop
+  mcp --> c_desktop
   cli --> c_voiceNotes
   mcp --> c_voiceNotes
   cli --> c_clone

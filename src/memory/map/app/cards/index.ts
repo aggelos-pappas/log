@@ -1,18 +1,21 @@
 import { api } from "../api.ts";
 import { attachAsk, asksCss, gatherAsks, itemWords, kitOffer, offerOf, platformOf } from "../asks/index.ts";
+import type { ContentPart } from "../../../../media/content/types.ts";
 import type { OpenedCard } from "../apiTypes.ts";
 import type { KitCard } from "../../../../mcp/apps/kitCards/types.ts";
 import type { MapCard } from "./types.ts";
 import { renderTwitterLike, twitterLikeCss } from "./twitterLike.ts";
 import { chatMessageCss, renderChatMessage } from "./chatMessage.ts";
 import { personContextCss, renderPersonContext } from "./personContext.ts";
-import { gatherEmbeds, linkedTexts } from "./embeds.ts";
+import { gatherLinks } from "../elements/gather.ts";
+import { elementsCss } from "../elements/index.ts";
+import { linkedTexts } from "../elements/plan.ts";
 import { renderRows, renderTalk, talkCss } from "./talk.ts";
 import { aroundPath } from "../start.ts";
 import { opensCss, type Opening } from "./opens.ts";
 import { gatherNames, wordsCss } from "../words/index.ts";
 import type { SpokenText } from "../words/types.ts";
-import { linkEmbedCss } from "./linkEmbed.ts";
+import { groupFaceCss } from "./groupFace.ts";
 import { miniProfileCss } from "./miniProfile.ts";
 import { floatPanelCss } from "./floatPanel.ts";
 import { glassCss } from "../../../../mcp/apps/widgetKit/glass.ts";
@@ -28,7 +31,8 @@ ${talkCss}
 ${wordsCss}
 ${opensCss}
 ${asksCss}
-${linkEmbedCss}
+${elementsCss}
+${groupFaceCss}
 ${miniProfileCss}
 ${floatPanelCss}
 ${glassCss({ avatar: ".likePicture, .xPostPicture, .chatPicture, .chatBadge, .personSpeakerPicture, .personRoomIcon, .chatServerIcon, .personRoomFace, .miniPicture, .miniBadge", dark: [`html[data-kit-theme="dark"] body`] })}`;
@@ -44,15 +48,17 @@ const extraLoaders: Partial<Record<Platform, () => Promise<MapCard[]>>> = {
   twitter: () => fetchCards("/api/cards/twitter?limit=24"),
 };
 
+const forwardedIn = (parts: readonly ContentPart[]): string[] => parts.flatMap((part) => (part.kind === "forward" && part.text ? [part.text] : []));
+
 function saidIn(card: MapCard): SpokenText[] {
   const { platform } = card;
   switch (card.type) {
     case "chatMessage":
-      return [{ platform, text: card.text }];
+      return [card.text, ...forwardedIn(card.parts)].map((text) => ({ platform, text }));
     case "personContext":
       return [card.said?.text, ...card.facts.map((fact) => fact.value)].map((text) => ({ platform, text }));
     case "talk":
-      return card.lines.map(({ text }) => ({ platform, text }));
+      return card.lines.flatMap(({ text, parts }) => [text, ...forwardedIn(parts)]).map((text) => ({ platform, text }));
     case "rows":
       return card.rows.map((row) => ({ platform: row.platform, text: row.text }));
     default:
@@ -65,7 +71,7 @@ const talkWaitMs = 250;
 async function gatherFor(cards: readonly MapCard[]): Promise<void> {
   const talks = cards.filter(({ type }) => type === "talk");
   const others = cards.filter(({ type }) => type !== "talk");
-  await Promise.all([gatherEmbeds({ texts: talks.flatMap(linkedTexts), most: talkWaitMs }), gatherEmbeds({ texts: others.flatMap(linkedTexts) }), gatherNames(cards.flatMap(saidIn)), gatherAsks(cards.map(offerOf))]);
+  await Promise.all([gatherLinks({ texts: talks.flatMap(linkedTexts), most: talkWaitMs }), gatherLinks({ texts: others.flatMap(linkedTexts) }), gatherNames(cards.flatMap(saidIn)), gatherAsks(cards.map(offerOf))]);
 }
 
 function saidOnKit(card: KitCard): SpokenText[] {

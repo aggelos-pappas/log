@@ -9,6 +9,10 @@ import { rankOwed } from '../../inbox/owed/index'
 import type { OwedTier } from '../../inbox/owed/index'
 import { MONEY_TOPIC, readMoneyUnanswered } from '../../inbox/money/index'
 import type { MoneyFlag } from '../../inbox/money/index'
+import { contentOf } from '../../media/content/index'
+import { contentWords } from '../../media/content/words'
+import { placeholderKind } from '../../media/livePicture/helpers'
+import { picturePathOf } from '../../media/livePicture/kept'
 import { AVATAR_TYPES } from '../../inbox/profiles/types'
 import { logDbMemoryStore } from '../helpers/store'
 import { matchesQuery, regionsOf } from './helpers/index'
@@ -147,13 +151,38 @@ function namedIn(handle: Database, room: ChatRoom | null, text: string): string 
 const linePick = (handle: Database): string =>
   `SELECT m.messageKey AS messageKey, m.senderLabel AS senderLabel, m.fromOwner AS fromOwner, m.text AS text, m.sentAtMs AS sentAtMs, ${tableExists(handle, 'identityProfiles') ? 'a.avatarHash' : 'NULL'} AS avatarHash, p.name AS personName, i.displayName AS displayName, i.handle AS handle FROM messages m LEFT JOIN identities i ON i.platform = m.senderPlatform AND i.userId = m.senderUserId${linkedPerson(handle, 'i', { platform: 'm.senderPlatform', userId: 'm.senderUserId' })}${tableExists(handle, 'identityProfiles') ? ' LEFT JOIN identityProfiles a ON a.platform = m.senderPlatform AND a.userId = m.senderUserId' : ''}`
 
-const lineOf = (handle: Database, room: ChatRoom | null, most: number) => (line: ChatLine): LogMapLine => ({ who: line.fromOwner ? null : readableName(line.personName, line.displayName, line.handle, line.senderLabel), mine: Boolean(line.fromOwner), text: cut(namedIn(handle, room, line.text ?? ''), most), at: line.sentAtMs ? new Date(line.sentAtMs).toISOString() : null, avatar: line.fromOwner ? null : line.avatarHash })
+function sentPicture(handle: Database, messageKey: string, text: string): string | null {
+  const path = picturePathOf(handle, messageKey)
+  if (!path) return null
+  if (placeholderKind(text)) return path
+  if (!tableExists(handle, 'attachments')) return null
+  return handle.prepare("SELECT 1 FROM attachments WHERE messageKey = ? AND kind IN ('image', 'gif', 'video') LIMIT 1").get(messageKey) ? path : null
+}
+
+function wordsOf(handle: Database, line: ChatLine): string {
+  const { words, parts } = contentOf(handle, line.messageKey, line.text ?? '')
+  return contentWords({ text: words, parts })
+}
+
+const lineOf = (handle: Database, room: ChatRoom | null, most: number) => (line: ChatLine): LogMapLine => ({ who: line.fromOwner ? null : readableName(line.personName, line.displayName, line.handle, line.senderLabel), mine: Boolean(line.fromOwner), text: cut(namedIn(handle, room, wordsOf(handle, line)), most), at: line.sentAtMs ? new Date(line.sentAtMs).toISOString() : null, avatar: line.fromOwner ? null : line.avatarHash })
+
+function pictured(handle: Database, messageKey: string, text: string | null, line: LogMapLine): LogMapLine {
+  const picture = sentPicture(handle, messageKey, text ?? '')
+  return picture ? { ...line, picture } : line
+}
+
+function holdsSomething(handle: Database): string {
+  const files = tableExists(handle, 'attachments') ? ' OR EXISTS (SELECT 1 FROM attachments a WHERE a.messageKey = m.messageKey)' : ''
+  const known = tableExists(handle, 'events') ? " OR EXISTS (SELECT 1 FROM events e WHERE e.messageKey = m.messageKey AND json_valid(e.payload) AND json_type(e.payload, '$.content') = 'array')" : ''
+  return `(m.text != ''${files}${known})`
+}
 
 function linesAround(handle: Database, chatId: number | string | null, atMs: number | null, room: ChatRoom | null): LogMapLine[] {
   if (chatId === null || atMs === null || !Number.isFinite(atMs) || !tableExists(handle, 'messages')) return []
   const picked = linePick(handle)
-  const before = stmt(handle, `${picked} WHERE m.chatId = ? AND m.sentAtMs <= ? AND m.text IS NOT NULL AND m.text != '' ORDER BY m.sentAtMs DESC LIMIT ?`).all(chatId, atMs, LOG_MAP_LIMITS.linesBefore) as ChatLine[]
-  const after = stmt(handle, `${picked} WHERE m.chatId = ? AND m.sentAtMs > ? AND m.text IS NOT NULL AND m.text != '' ORDER BY m.sentAtMs ASC LIMIT ?`).all(chatId, atMs, LOG_MAP_LIMITS.linesAfter) as ChatLine[]
+  const held = holdsSomething(handle)
+  const before = stmt(handle, `${picked} WHERE m.chatId = ? AND m.sentAtMs <= ? AND ${held} ORDER BY m.sentAtMs DESC LIMIT ?`).all(chatId, atMs, LOG_MAP_LIMITS.linesBefore) as ChatLine[]
+  const after = stmt(handle, `${picked} WHERE m.chatId = ? AND m.sentAtMs > ? AND ${held} ORDER BY m.sentAtMs ASC LIMIT ?`).all(chatId, atMs, LOG_MAP_LIMITS.linesAfter) as ChatLine[]
   return [...before.reverse(), ...after].map((row) => ({ ...lineOf(handle, room, LOG_MAP_LIMITS.threadLine)(row), ...(room ? { platform: room.platform } : {}) }))
 }
 
@@ -210,9 +239,8 @@ export function personThreadOf(handle: Database, ask: PersonThreadAsk): PersonTh
   const person = readableName(identity.personName, identity.displayName, identity.handle) ?? ask.person.trim()
   if (hatedNow(handle).has(nameKey(person))) return null
   const most = Math.max(1, Math.ceil(LOG_MAP_LIMITS.threadLines / parts.length))
-  const hasAttachments = tableExists(handle, 'attachments') ? " OR EXISTS (SELECT 1 FROM attachments a WHERE a.messageKey=m.messageKey AND (a.contentType LIKE 'audio/%' OR a.contentType LIKE 'image/%'))" : ''
   const lines = parts
-    .flatMap((part) => (handle.prepare(`${linePick(handle)} WHERE m.chatId = ? AND (m.text != ''${hasAttachments}) ORDER BY m.sentAtMs DESC LIMIT ?`).all(part.chat.chatId, most) as ChatLine[]).map((line) => ({ ...lineOf(handle, part.chat, LOG_MAP_LIMITS.threadLine)(line), platform: part.chat.platform, messageKey: line.messageKey })))
+    .flatMap((part) => (handle.prepare(`${linePick(handle)} WHERE m.chatId = ? AND ${holdsSomething(handle)} ORDER BY m.sentAtMs DESC LIMIT ?`).all(part.chat.chatId, most) as ChatLine[]).map((line) => ({ ...pictured(handle, line.messageKey, line.text, lineOf(handle, part.chat, LOG_MAP_LIMITS.threadLine)(line)), platform: part.chat.platform, messageKey: line.messageKey })))
     .sort((a, b) => (a.at ?? '').localeCompare(b.at ?? ''))
   const facts = tableExists(handle, 'personFacts')
     ? (handle.prepare('SELECT slot, text, quote FROM personFacts WHERE platform = ? AND userId = ? AND closedAt IS NULL ORDER BY validFrom DESC LIMIT ?').all(identity.platform, identity.userId, LOG_MAP_LIMITS.threadFacts) as { slot: string; text: string; quote: string }[]).filter((f) => fitsSlot(f.slot, f.quote || f.text))
@@ -269,8 +297,8 @@ export function chatThreadOf(handle: Database, ask: ChatThreadAsk): PersonThread
   const chat = handle.prepare(`SELECT c.chatId AS chatId, c.platform AS platform, c.account AS account, c.conversationId AS conversationId, c.kind AS kind, c.name AS name, (SELECT MAX(m.sentAtMs) FROM messages m WHERE m.chatId = c.chatId) AS lastAtMs, (SELECT COUNT(*) FROM messages n WHERE n.chatId = c.chatId) AS total FROM chats c WHERE ${where} ORDER BY lastAtMs DESC LIMIT 1`).get(ask.conversationId.trim(), ...(ask.platform ? [ask.platform.toLowerCase()] : []), ...(ask.account ? [ask.account] : [])) as (DirectChat & { kind: string | null; name: string | null }) | null
   if (!chat) return null
   const hated = hatedNow(handle)
-  const rows = handle.prepare(`${linePick(handle)} WHERE m.chatId = ? AND m.text IS NOT NULL AND m.text != '' ORDER BY m.sentAtMs DESC LIMIT ?`).all(chat.chatId, LOG_MAP_LIMITS.threadLines) as ChatLine[]
-  const lines = rows.reverse().map(lineOf(handle, chat, LOG_MAP_LIMITS.threadLine)).filter((line) => !line.who || !hated.has(nameKey(line.who)))
+  const rows = handle.prepare(`${linePick(handle)} WHERE m.chatId = ? AND ${holdsSomething(handle)} ORDER BY m.sentAtMs DESC LIMIT ?`).all(chat.chatId, LOG_MAP_LIMITS.threadLines) as ChatLine[]
+  const lines = rows.reverse().map((row) => pictured(handle, row.messageKey, row.text, lineOf(handle, chat, LOG_MAP_LIMITS.threadLine)(row))).filter((line) => !line.who || !hated.has(nameKey(line.who)))
   const group = chat.kind !== 'dm'
   const person = group ? (roomNameOf(handle, chat.kind, chat.name, chat) ?? 'A group chat') : (lines.find((line) => !line.mine && line.who)?.who ?? chat.name ?? 'Someone')
   if (!group && hated.has(nameKey(person))) return null

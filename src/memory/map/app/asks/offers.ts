@@ -1,3 +1,5 @@
+import { contentWords } from "../../../../media/content/words.ts";
+import { roomTitle, roomWords } from "../cards/sentTypes.ts";
 import { PLATFORM_BRANDS } from "../platformBrands.ts";
 import { plainWords } from "../words/plain.ts";
 import type { MapCard } from "../cards/types.ts";
@@ -17,7 +19,7 @@ export function offerOf(card: MapCard): AskOffer {
     case "personContext": {
       const { name, handle, waitingOnYou } = card.person;
       return {
-        about: { card: `person:${card.id}`, title: name, platform, person: card.id, chatId: null, text: joined([handle && `@${handle}`, card.how, card.said && `They said: ${said(card.said.text)}`, ...card.facts.map((fact) => `${fact.label}: ${said(fact.value)}`)]) },
+        about: { card: `person:${card.id}`, title: name, platform, person: card.id, chatId: null, text: joined([handle && `@${handle}`, card.how, card.said && `They said: ${said(contentWords(card.said))}`, ...card.facts.map((fact) => `${fact.label}: ${said(fact.value)}`)]) },
         buttons: [waitingOnYou ? { label: "Draft a reply", words: `Draft my reply to ${name}` } : { label: "Draft a message", words: `Draft a message from me to ${name}` }],
         placeholder: `Ask about ${firstName(name)}`,
         replyIn: null,
@@ -25,14 +27,14 @@ export function offerOf(card: MapCard): AskOffer {
     }
     case "talk":
       return {
-        about: { card: card.id, title: card.title, platform, person: null, chatId: card.chatId, text: joined([card.server && `Server: ${card.server.name}`, ...card.lines.map((line) => `${line.who}: ${said(line.text) || "(a picture)"}`)]) },
-        buttons: [{ label: "Draft a reply", words: `Draft my reply ${card.title.startsWith("#") ? "in" : "to"} ${card.title}` }],
+        about: { card: card.id, title: card.title, platform, person: null, chatId: card.chatId, text: joined([card.server ? `Server: ${card.server.name}` : card.room && roomWords(card.room), ...card.lines.map((line) => `${line.who}: ${said(contentWords(line)) || "sent something"}`)]) },
+        buttons: [{ label: "Draft a reply", words: `Draft my reply ${card.room ? "in" : "to"} ${card.title}` }],
         placeholder: "Ask, or say what to reply",
         replyIn: card.chatId,
       };
     case "chatMessage":
       return {
-        about: { card: `chat:${card.chatId ?? card.id}`, title: joined([card.server?.name, card.where ?? card.sender.name], " · "), platform, person: null, chatId: card.chatId, text: `${card.sender.isYou ? "You" : card.sender.name}: ${said(card.text) || `(${card.sent})`}` },
+        about: { card: `chat:${card.chatId ?? card.id}`, title: joined([card.server?.name, card.room?.name ?? card.where ?? card.sender.name], " · "), platform, person: null, chatId: card.chatId, text: `${card.sender.isYou ? "You" : card.sender.name}: ${said(contentWords(card)) || "sent something"}` },
         buttons: [card.sender.isYou ? { label: "Draft a follow up", words: "Draft my follow up in this chat" } : { label: "Draft a reply", words: `Draft my reply to ${card.sender.name}` }],
         placeholder: "Ask, or say what to reply",
         replyIn: card.sender.isYou ? null : card.chatId,
@@ -68,7 +70,7 @@ export function noticeOffer(screen: NotificationScreen, one: LogNotification): A
       platform: one.platform,
       person: person ? `${one.platform}:${person.handle?.replace(/^@/, "") ?? person.userId}` : null,
       chatId: one.place?.chatId ?? null,
-      text: joined([one.place && `In: ${one.place.name ?? "a chat"}`, one.said?.text && `They said: ${said(one.said.text)}`, one.target?.text && `About yours: ${said(one.target.text)}`, ...screen.turns.map((turn) => `${turn.who}: ${said(turn.text)}`)]),
+      text: joined([one.place && `In: ${screen.room ? `${roomTitle(screen.room)} (${roomWords(screen.room)})` : (one.place.name ?? "a chat")}`, one.said?.text && `They said: ${said(one.said.text)}`, one.target?.text && `About yours: ${said(one.target.text)}`, ...screen.turns.map((turn) => `${turn.who}: ${said(contentWords(turn)) || "sent something"}`)]),
     },
     buttons: [greets ? { label: "Draft a DM", words: `Draft a first DM from me to ${name}` } : { label: "Draft a reply", words: `Draft my reply to ${name}` }],
     placeholder: "Ask, or say what to reply",

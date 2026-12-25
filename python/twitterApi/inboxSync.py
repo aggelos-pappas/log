@@ -5,6 +5,8 @@ import os
 from pathlib import Path
 from typing import Any
 
+from platformKit import content
+
 VERSION = 1
 STORE = "xInbox"
 
@@ -13,6 +15,32 @@ def shown(m: dict[str, Any]) -> bool:
     return m.get("type", "Message") == "Message" and not (m.get("text") is None and not m.get("error") and m.get("kind") not in (None, "Text"))
 
 
+def said_by_them(m: dict[str, Any]) -> bool:
+    return shown(m) and m.get("kind") != "Happened"
+
+
+def people_of(m: dict[str, Any]) -> list[str]:
+    happened = m.get("happened")
+    return [str(one) for one in happened.get("people") or []] if isinstance(happened, dict) else []
+
+
+def named(m: dict[str, Any], me: str, handles: dict[str, Any]) -> dict[str, Any]:
+    people = people_of(m)
+    words = (m.get("happened") or {}).get("words") if people else None
+    if not words:
+        return m
+    known = ["you" if one == me else f"@{handles[one]}" for one in people if one == me or handles.get(one)][:NAMES_SHOWN]
+    if not known:
+        return m
+    left = len(people) - len(known)
+    listed = [*known, *([f"{left} other{'' if left == 1 else 's'}"] if left else [])]
+    told = words.replace("{people}", listed[0] if len(listed) == 1 else f"{', '.join(listed[:-1])} and {listed[-1]}")
+    told = told[:1].upper() + told[1:]
+    return {**m, "happened": {**m["happened"], "text": told}, "text": f"> *{told}*"}
+
+
+NAMES_SHOWN = 4
+KEPT = ("event_id", "sender_id", "time_ms", "text", "conversation_id", "kind", "error", "media", "shared", "call", "happened", "forwarded", "asked", "buttons", "unread", "key_version")
 WAITING_FOR_KEY = "waitingForKey"
 WAITING_FOR_UNLOCK = "waitingForUnlock"
 WAITING_FOR_RETRY = "waitingForRetry"
@@ -146,6 +174,8 @@ def add_messages(conv: dict[str, Any], messages: list[dict[str, Any]]) -> int:
             old = conv["messages"][held[key]]
             if (old.get("text") is None and (m.get("text") is not None or (m.get("kind") and not old.get("kind")))) or (m.get("media") and not old.get("media")):
                 conv["messages"][held[key]] = m
+            elif m.get("content") and m.get("text") is not None and not old.get("content"):
+                conv["messages"][held[key]] = {**old, **{k: v for k, v in m.items() if v is not None}}
             elif unopened(old) and unopened(m):
                 keep_progress(old, m)
             continue
@@ -179,9 +209,9 @@ def seed_xchat(state: dict[str, Any], conversations: list[dict[str, Any]], opene
         mark_last(conv, c.get("last_time_ms"), c.get("last_sender_id"))
     for cid, messages in (opened or {}).items():
         conv = state["xchat"].setdefault(cid, {"participants": [], "handles": {}, "lastMs": None, "lastSender": None, "messages": []})
-        add_messages(conv, [m for m in messages if m.get("type", "Message") == "Message"])
+        add_messages(conv, [named(m, str(state.get("userId") or ""), conv["handles"]) for m in messages if m.get("type", "Message") == "Message"])
         for m in messages:
-            if shown(m) and m.get("text") is not None:
+            if said_by_them(m) and m.get("text") is not None:
                 mark_last(conv, m.get("time_ms"), m.get("sender_id"))
 
 
@@ -193,10 +223,10 @@ def merge_xchat(state: dict[str, Any], me: str, heads: list[dict[str, Any]], ope
         conv["handles"].update(detail.get("handles") or {})
     for cid, messages in opened.items():
         conv = state["xchat"].setdefault(cid, {"participants": [p for p in cid.split(":") if p.isdigit() and p != me], "handles": {}, "lastMs": None, "lastSender": None, "messages": []})
-        said = [m for m in messages if m.get("type", "Message") == "Message"]
+        said = [named(m, me, conv["handles"]) for m in messages if m.get("type", "Message") == "Message"]
         added += add_messages(conv, said)
         for m in said:
-            if shown(m):
+            if said_by_them(m):
                 mark_last(conv, m.get("time_ms"), m.get("sender_id"))
     if not decrypted:
         for head in heads:
@@ -246,18 +276,19 @@ def xchat_threads(state: dict[str, Any], me: str, decrypted: bool) -> list[dict[
     out = []
     for cid, conv in state["xchat"].items():
         people = [{"userId": uid, "handle": conv["handles"].get(uid)} for uid in conv.get("participants") or []]
-        visible = [m for m in conv["messages"] if shown(m)]
+        visible = [m for m in conv["messages"] if said_by_them(m)]
+        changes = [m for m in conv["messages"] if m.get("kind") == "Happened"]
         said = [m for m in visible if m.get("text") is not None]
         last_ms, sender = conv.get("lastMs"), conv.get("lastSender")
         newest = visible[-1] if visible else None
-        markers = {m.get("time_ms") for m in conv["messages"] if not shown(m)}
+        markers = {m.get("time_ms") for m in conv["messages"] if not said_by_them(m)}
         held = {m.get("time_ms") for m in conv["messages"]}
         if newest is not None and (last_ms in markers or (last_ms is not None and last_ms not in held and int(last_ms) > int(newest.get("time_ms") or 0))):
             last_ms, sender = newest.get("time_ms"), newest.get("sender_id")
         if said and (last_ms is None or (said[-1].get("time_ms") or 0) >= int(last_ms)):
             last_ms, sender = said[-1].get("time_ms"), said[-1].get("sender_id")
         from_me = str(sender or "") == me
-        read_by_them = [int(m.get("time_ms") or 0) for m in conv["messages"] if m.get("kind") == "Unknown" and str(m.get("sender_id") or "") not in ("", me)]
+        read_by_them = [int(m.get("time_ms") or 0) for m in conv["messages"] if m.get("kind") in ("Unknown", "MarkRead") and m.get("text") is None and str(m.get("sender_id") or "") not in ("", me)]
         opened = bool(from_me and last_ms is not None and read_by_them and max(read_by_them) >= int(last_ms))
         if last_ms is None:
             text = None
@@ -267,6 +298,9 @@ def xchat_threads(state: dict[str, Any], me: str, decrypted: bool) -> list[dict[
             text = f"(could not open: {newest.get('error') or 'no key'})" if decrypted else "(encrypted X Chat message)"
         else:
             text = "(could not open)" if decrypted else "(encrypted X Chat message)"
+        only_changes = bool(changes and newest is None and (last_ms is None or last_ms in markers))
+        if only_changes:
+            last_ms, text, from_me = changes[-1].get("time_ms"), changes[-1]["text"], str(changes[-1].get("sender_id") or "") == me
         out.append({
             "conversationId": cid,
             "box": "xchat",
@@ -276,7 +310,7 @@ def xchat_threads(state: dict[str, Any], me: str, decrypted: bool) -> list[dict[
             "lastAt": iso(last_ms),
             "lastFromMe": from_me,
             "lastText": text,
-            "unread": bool(last_ms is not None and not from_me),
+            "unread": bool(last_ms is not None and not from_me and not only_changes),
             **({"request": conv["request"]} if conv.get("request") else {}),
             "openedByThem": opened,
             "messagesLoaded": len(said),
@@ -305,12 +339,18 @@ def push_message(path: Path | None, me: str, event: dict[str, Any], handle: str 
     sender = str(event.get("sender_id") or "")
     if handle and sender and sender != me:
         conv["handles"].setdefault(sender, handle)
-    kept = {k: event.get(k) for k in ("event_id", "sender_id", "time_ms", "text", "conversation_id")} | {k: event[k] for k in ("kind", "error", "original_b64", "media", "key_version") if event.get(k) is not None and (k != "original_b64" or event.get("text") is None)}
+    event = named(event, me, conv["handles"])
+    kept = {k: event.get(k) for k in ("event_id", "sender_id", "time_ms", "text", "conversation_id")} | {k: event[k] for k in (*KEPT, "original_b64") if event.get(k) is not None and (k != "original_b64" or event.get("text") is None)} | sent_along(event)
     added = add_messages(conv, [kept])
-    if shown(kept):
+    if said_by_them(kept):
         mark_last(conv, event.get("time_ms"), sender)
     write_state(path, state)
     return bool(added)
+
+
+def sent_along(message: dict[str, Any]) -> dict[str, Any]:
+    sent = content.told(content.x_chat(message))
+    return {"content": sent} if sent else {}
 
 
 def opened_of(state: dict[str, Any]) -> dict[str, list[dict[str, Any]]]:

@@ -1,4 +1,5 @@
 export interface StoredXchatMessage {
+  content?: unknown
   event_id?: string | number
   sender_id?: string | number
   time_ms?: number | null
@@ -22,3 +23,4 @@ export const WAKES_AGENT_MS = 24 * 3_600_000
 export const TWIN_MS = 120_000
 
 export const PLACEHOLDER = /^\((could not open|encrypted X Chat message)/
+export const LOST_LINK = /^\(a card\)$/

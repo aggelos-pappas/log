@@ -11,7 +11,7 @@ export interface TwitterGovernor {
   cooldown_remaining_s: number
 }
 
-export type TwitterAction = 'ping' | 'follows' | 'inbox' | 'followers' | 'userPosts' | 'notifications' | 'postEngagers' | 'webClient' | 'xchatContacts' | 'xchatUnlock' | 'xchatWatch' | 'reply' | 'quote' | 'like' | 'repost' | 'delete' | 'dm' | 'follow' | 'post' | 'react' | 'lists' | 'listCreate' | 'listAdd' | 'ownActivity'
+export type TwitterAction = 'ping' | 'follows' | 'inbox' | 'followers' | 'userPosts' | 'notifications' | 'postEngagers' | 'webClient' | 'xchatContacts' | 'xchatUnlock' | 'xchatWatch' | 'pictures' | 'faces' | 'reply' | 'quote' | 'like' | 'repost' | 'delete' | 'dm' | 'follow' | 'post' | 'react' | 'lists' | 'listCreate' | 'listAdd' | 'ownActivity'
 
 export const TWITTER_WRITES: readonly TwitterAction[] = ['reply', 'quote', 'like', 'dm', 'follow', 'post', 'react', 'listCreate', 'listAdd']
 
@@ -37,6 +37,7 @@ export interface TwitterEngineSpec {
   pages?: number
   screenName?: string
   mediaEvents?: string[]
+  messages?: readonly { chat: string; id: string }[]
   olderPages?: number
   messageId?: string
   emoji?: string

@@ -1,4 +1,5 @@
 import { api } from "../api.ts";
+import { sendAsk } from "../asks/store.ts";
 import { growRoom, roomCanGrow } from "../hostRoom.ts";
 import { button, connectHead, part } from "./head.ts";
 import { fitLive } from "./liveSize.ts";
@@ -7,9 +8,9 @@ import { pageScreen } from "./pageScreen.ts";
 import { pageInput } from "./pageInput.ts";
 import { pageStream, showJpeg } from "./stream.ts";
 import type { PagePicture } from "./stream.ts";
-import { CONNECT_FINISH_PATH, CONNECT_FRAME_PATH, CONNECT_INPUT_PATH, CONNECT_OPEN_PATH, CONNECT_PATH, CONNECT_STREAM_PATH } from "./types.ts";
+import { CONNECT_CLOSE_PATH, CONNECT_FINISH_PATH, CONNECT_FRAME_PATH, CONNECT_INPUT_PATH, CONNECT_OPEN_PATH, CONNECT_PATH, CONNECT_STREAM_PATH } from "./types.ts";
 import type { ConnectBrowser, ConnectEvent, ConnectFrame, ConnectStream, ConnectView } from "./types.ts";
-import { standingLine, standingTone, whyWords } from "./words.ts";
+import { browserUse, connectOffer, standingLine, standingTone, whyWords } from "./words.ts";
 
 const lookEveryMs = 1100;
 const viewEveryMs = 1000;
@@ -18,6 +19,7 @@ const unseenEveryMs = 45_000;
 const goneAfterMs = 12_000;
 const mostQueued = 100;
 const mostTyped = 2048;
+const doneWords = { signIn: "I'm signed in", yours: "Close browser", needsYou: "Done, carry on", working: "" } as const;
 const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
 
 function mark(element: HTMLElement, name: string, value: string): void {
@@ -33,7 +35,7 @@ export function renderConnectLive(first: ConnectView, account: string, deps: Liv
   const { label } = first;
   const card = part("article", "glassCard connectLive");
   const head = connectHead(first.platform);
-  const done = button("I'm signed in", () => void finish(), "primary");
+  const done = button(doneWords.signIn, () => void settle(), "primary");
   const bigger = button("Open bigger", growRoom);
   bigger.classList.add("connectBigger");
   head.element.append(bigger, done);
@@ -113,6 +115,28 @@ export function renderConnectLive(first: ConnectView, account: string, deps: Liv
     void follow();
   }
 
+  async function closeYours(): Promise<void> {
+    done.disabled = true;
+    stream.stop();
+    const answer = (await post(CONNECT_CLOSE_PATH).catch((error: unknown) => failed(error))) as { closed?: boolean } | undefined;
+    if (!answer?.closed && !trouble) trouble = `${label}'s browser didn't close. Try again.`;
+    done.disabled = false;
+    if (!trouble) adopt(null);
+    void follow();
+  }
+
+  function settle(): Promise<void> {
+    const use = browser ? browserUse(browser) : "signIn";
+    return use === "yours" ? closeYours() : use === "needsYou" ? carryOn() : finish();
+  }
+
+  async function carryOn(): Promise<void> {
+    done.disabled = true;
+    await sendAsk(connectOffer(view), `I'm done in ${account}'s ${label} browser. Check it with browserView and carry on.`, doneWords.needsYou).catch(failed);
+    done.disabled = false;
+    paint();
+  }
+
   function fillCover(): void {
     const showing = !live() || !drawn;
     const state = JSON.stringify([showing, view.standing, view.step, view.said, trouble, Boolean(browser?.generation)]);
@@ -145,12 +169,15 @@ export function renderConnectLive(first: ConnectView, account: string, deps: Liv
     layOver(screen.element, card, stage);
     const on = live();
     head.say(on ? `${account} · Live page` : view.step === "opening" || browser?.generation ? `${account} · Opening` : view.step === "finishing" ? `${account} · Saving` : standingLine(view), on || view.step ? "live" : view.standing ? standingTone[view.standing] : "");
-    done.hidden = !on;
+    const use = on && browser ? browserUse(browser) : null;
+    done.hidden = !use || use === "working";
+    if (use && !done.hidden && done.textContent !== doneWords[use]) done.textContent = doneWords[use];
     mark(page, "takes", String(on && Boolean(browser?.canInteract)));
     if (!on && document.activeElement === keys) keys.blur();
     const at = on ? (browser?.address?.replace(/^https?:\/\//, "") ?? "") : "";
     if (address.textContent !== at) address.textContent = at;
     hint.hidden = !on;
+    hint.textContent = browser?.canInteract ? "Click the page, then type" : use === "working" ? "log is using this page" : "";
     fillCover();
   }
 

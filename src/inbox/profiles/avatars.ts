@@ -39,8 +39,10 @@ export function isAvatarImage(bytes: Uint8Array): boolean {
   return bytes.length > 0 && bytes.length <= AVATAR_MAX_BYTES && AVATAR_TYPES.some(([, magic]) => magic.every((byte, i) => bytes[i] === byte));
 }
 
+export const sharpest = (url: string): string => (/^https:\/\/pbs\.twimg\.com\/profile_images\//.test(url) ? url.replace(/_(?:normal|bigger|mini)(?=\.\w+$)/, "_200x200") : url);
+
 export async function fetchAvatarBytes(url: string, fetcher: AvatarFetch = fetch): Promise<Uint8Array | null> {
-  const response = await fetcher(url, { signal: AbortSignal.timeout(AVATAR_TIMEOUT_MS) });
+  const response = await fetcher(sharpest(url), { signal: AbortSignal.timeout(AVATAR_TIMEOUT_MS) });
   if (!response.ok) return null;
   const declared = Number(response.headers.get("content-length") ?? 0);
   if (Number.isFinite(declared) && declared > AVATAR_MAX_BYTES) return null;

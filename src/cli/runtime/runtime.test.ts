@@ -23,8 +23,8 @@ describe("the hosted relay serves the report widget", () => {
     const { tools, reads } = manifest.result as { tools: { name: string; annotations?: { readOnlyHint?: boolean }; _meta?: { ui?: { resourceUri?: string } } }[]; reads: string[] };
     const byName = new Map(tools.map((tool) => [tool.name, tool]));
     expect(byName.get("report")?._meta?.ui?.resourceUri).toBe(cardOfTool("report")!.uri);
-    expect(byName.get("browserView")?._meta?.ui?.resourceUri).toBe("ui://log/browserView");
-    expect(byName.get("sessionsSignIn")?._meta?.ui?.resourceUri).toBe("ui://log/browserView");
+    expect(byName.get("browserView")?._meta?.ui?.resourceUri).toBe(cardOfTool("browserView")!.uri);
+    expect(byName.get("sessionsSignIn")?._meta?.ui?.resourceUri).toBe(cardOfTool("browserView")!.uri);
     expect(byName.has("browserViewStream")).toBe(true);
     expect(byName.has(AROUND_READ_TOOL)).toBe(true);
     expect(reads).not.toContain(AROUND_READ_TOOL);

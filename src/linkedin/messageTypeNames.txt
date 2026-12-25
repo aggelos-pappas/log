@@ -1,0 +1,19 @@
+source: https://github.com/mautrix/linkedin/blob/5f7b5dc027d53326e9158fade7da886e85a7017f/pkg/linkedingo/messages.go (RenderContent and MessageBodyRenderFormat)
+read: 2026-12-24
+
+audio
+awayMessage
+callMessageContent
+externalMedia
+file
+forwardedMessageContent
+hostUrnData
+repliedMessageContent
+unavailableContent
+vectorImage
+video
+videoMeeting
+body.DEFAULT
+body.EDITED
+body.RECALLED
+body.SYSTEM

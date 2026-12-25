@@ -116,6 +116,6 @@ Checked by: code and SubQ
 
 ### REQ-XCHAT-18: A message opened late still reaches the inbox
 
-A catch-up appends what is newer than its gap. A message that arrived before the gap and opened during it is older, so `surfaceStored` in `src/twitter/dm/stored/client.ts` runs after every catch-up and inbox read: from log's own store, with no request to X, it adds each readable message of the last 30 days that the inbox doesn't have, and corrects a row still showing "(could not open …)" through a `messageEdited` event. Each message is kept once by its event id, and an own message already stored under another id (same chat and text within 2 minutes) is skipped. Only a message from the last 24 hours can wake the agent; older ones are added quietly as `backfill`.
+A catch-up appends what is newer than its gap. A message that arrived before the gap and opened during it is older, so `surfaceStored` in `src/twitter/dm/stored/client.ts` runs after every catch-up and inbox read: from log's own store, with no request to X, it adds each readable message of the last 30 days that the inbox doesn't have, and corrects a row still showing "(could not open …)" through a `messageEdited` event. Each message is kept once by its event id, and an own message already stored under another id (same chat and text within 2 minutes) is skipped. Only a message from the last 24 hours can wake the agent; older ones are added quietly as `backfill`. A saved line that only says `(a card)` is corrected the same way once a later read brings the card's link.
 
 Checked by: code and SubQ

@@ -47,6 +47,7 @@ export function consolePieces(root: string, platform: string): ConsolePiece[] {
     { piece: "its animated preview above that card, showing what log really does there", where: `PLATFORM_DEMOS in ${CONSOLE_FILES.previews}, key ${service}`, done: new RegExp(`\\n\\s+${service}: `).test(previews) },
     { piece: "its logo in Events and Platforms, not the plug fallback", where: `platformIcons in ${CONSOLE_FILES.logos}, key ${platform}`, done: new RegExp(`[{,]\\s*${platform}: (?!faPlug\\b)\\w`).test(logos) },
     { piece: "its schema, which the Platforms pages and the terminal console read", where: `src/${platform}/schema.yaml`, done: existsSync(join(root, `src/${platform}/schema.yaml`)) },
+    { piece: "its list of message types, which cards and check:messageTypes read", where: `src/${platform}/messages.yaml`, done: existsSync(join(root, `src/${platform}/messages.yaml`)) },
   ];
 }
 

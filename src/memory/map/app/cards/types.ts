@@ -1,3 +1,4 @@
+import type { CardRoom, CardSent } from "./sentTypes.ts";
 import type { Platform } from "../../../../cli/runner/helpers/platforms.ts";
 
 export interface CardPerson {
@@ -50,23 +51,17 @@ export interface CardServer {
   iconUrl: string | null;
 }
 
-export type ChatSent = "text" | "post" | "picture" | "video" | "gif" | "voiceNote" | "file";
-
-export interface ChatMessageCard {
+export interface ChatMessageCard extends CardSent {
   type: "chatMessage";
   platform: Platform;
   id: string;
   account: string;
-  chatKind: "group" | "dm" | "channel";
   at: string | null;
   chatId: string | null;
   server: CardServer | null;
   sender: { name: string; pictureUrl: string | null; isYou: boolean };
+  room: CardRoom | null;
   where: string | null;
-  text: string;
-  sent: ChatSent;
-  postId: string | null;
-  thumbnailUrl: string | null;
 }
 
 export interface PersonContextCard {
@@ -79,7 +74,7 @@ export interface PersonContextCard {
   how: string | null;
   talked: { theirs: number; ours: number; lastAt: string | null } | null;
   facts: { label: string; value: string; by: "owner" | "them" }[];
-  said: { text: string; at: string | null } | null;
+  said: (CardSent & { at: string | null }) | null;
   rooms: PersonRoom[];
 }
 
@@ -92,14 +87,11 @@ export interface PersonRoom {
   members: { name: string; pictureUrl: string | null }[];
 }
 
-export interface TalkLine {
+export interface TalkLine extends CardSent {
   who: string;
   person: string | null;
   pictureUrl: string | null;
   mine: boolean;
-  text: string;
-  link: string | null;
-  imageUrl: string | null;
   at: string | null;
 }
 
@@ -112,6 +104,7 @@ export interface TalkCard {
   title: string;
   about: string | null;
   server: CardServer | null;
+  room: CardRoom | null;
   pictureUrl: string | null;
   lines: TalkLine[];
 }

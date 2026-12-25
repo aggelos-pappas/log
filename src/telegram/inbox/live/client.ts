@@ -1,3 +1,4 @@
+import { carried } from '../../../media/content/read'
 import type { PlatformAccount, PlatformEngineSpec } from '../../../platformKit/session/index'
 import type { CatchUpResult, PlatformRead } from '../../../inbox/catchUp/index'
 import { storeRead } from '../../../inbox/catchUp/index'
@@ -59,7 +60,7 @@ export function pushBoxOf(event: TelegramEvent, active: boolean, me: () => Owner
 }
 
 export function inboxMessageOf(account: string, event: TelegramEvent, now: Date, box: string = boxOf(event)): InboxMessage {
-  const message = { platform: 'telegram', account, conversationId: String(event.chat), with: String(event.from ?? '?'), text: String(event.text ?? ''), at: String(event.at || now.toISOString()), box, seenAt: now.toISOString(), ...(event.id ? { id: String(event.id) } : {}), ...(event.fromId ? { senderId: String(event.fromId) } : {}), ...(event.replyTo ? { replyTo: String(event.replyTo) } : {}), chatName: event.title ?? null }
+  const message = { platform: 'telegram', account, conversationId: String(event.chat), with: String(event.from ?? '?'), text: String(event.text ?? ''), at: String(event.at || now.toISOString()), box, seenAt: now.toISOString(), ...(event.id ? { id: String(event.id) } : {}), ...(event.fromId ? { senderId: String(event.fromId) } : {}), ...(event.replyTo ? { replyTo: String(event.replyTo) } : {}), chatName: event.title ?? null, ...carried(event.content) }
   return message as InboxMessage
 }
 
@@ -74,7 +75,7 @@ export function storeTelegramEvent(account: string, given: TelegramEvent, now: D
   const event = { ...withSavedSize(account, given), chat: given.chat, at: given.at }
   recordSizes(account, { [event.chat]: given.members }, now)
   const box = boxOf(event)
-  const read = { id: event.id, at: event.at, from: event.fromMe ? 'me' : event.from ?? '?', fromId: event.fromId ?? null, fromMe: event.fromMe === true, text: event.text ?? '', chatName: event.title ?? null }
+  const read = { id: event.id, at: event.at, from: event.fromMe ? 'me' : event.from ?? '?', fromId: event.fromId ?? null, fromMe: event.fromMe === true, text: event.text ?? '', chatName: event.title ?? null, content: event.content }
   if (event.fromMe) {
     storeRead('telegram', account, event.chat, box, read, now, source)
     return 'own'

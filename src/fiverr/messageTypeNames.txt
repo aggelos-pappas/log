@@ -1,0 +1,5 @@
+source: log's own recording of fiverr.com (the type of each inbox_message_received frame, and the inbox routes its page names)
+read: 2026-12-24
+
+basic
+custom_offer
