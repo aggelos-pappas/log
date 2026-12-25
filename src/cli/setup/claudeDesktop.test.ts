@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test";
 import { homedir } from "node:os";
-import { join } from "node:path";
+import { join, resolve } from "node:path";
 import { hermesHome } from "../../agentHooks/hermes/index.ts";
 import { opencodeConfigDir } from "../../agentHooks/opencode/index.ts";
 import { CLAUDE_DESKTOP_BACKUPS_KEPT, CLAUDE_DESKTOP_SERVER, claudeDesktopDeps, claudeDesktopDirs, claudeDesktopServer, installClaudeDesktop, mainCheckout, pruneClaudeDesktopBackups, setupClaudeDesktopStep } from "./helpers/index.ts";
@@ -69,8 +69,8 @@ describe("log setup puts the live browser card's server in Claude desktop's own 
   });
 
   test("setup run from a worktree points Claude desktop at the main checkout, so deleting the worktree never breaks logView", () => {
-    const main = join("C:", "repos", "log");
-    const worktree = join("C:", "Temp", "fiverrDocsWt");
+    const main = resolve("/", "repos", "log");
+    const worktree = resolve("/", "Temp", "fiverrDocsWt");
     const gitDir = join(main, ".git", "worktrees", "fiverrDocsWt");
     const files: Record<string, string> = { [join(worktree, ".git")]: `gitdir: ${gitDir}\n`, [join(gitDir, "commondir")]: "../..\n" };
     claudeDesktopDeps.read = (path) => files[path] ?? null;
@@ -84,8 +84,8 @@ describe("log setup puts the live browser card's server in Claude desktop's own 
   });
 
   test("a worktree whose main checkout has no logMcp.ts keeps its own, and a checkout without one gives nothing", () => {
-    const worktree = join("C:", "wt");
-    const gitDir = join("C:", "gone", ".git", "worktrees", "wt");
+    const worktree = resolve("/", "wt");
+    const gitDir = resolve("/", "gone", ".git", "worktrees", "wt");
     claudeDesktopDeps.read = (path) => (path === join(worktree, ".git") ? `gitdir: ${gitDir}` : null);
     claudeDesktopDeps.exists = (path) => path === join(worktree, "bin", "logMcp.ts");
     claudeDesktopDeps.checkout = () => worktree;
