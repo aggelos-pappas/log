@@ -4,6 +4,7 @@ import { spawn } from "node:child_process";
 import { join } from "node:path";
 import type { TwitterDmMessage, TwitterDmThread, TwitterInboxSync, TwitterSessionAnswer, XChatOpenFailure } from "../../../twitter/account/session/index.ts";
 import { storeRead } from "../../../inbox/catchUp/index.ts";
+import { xInboxUnopened } from "../../../inbox/store/index.ts";
 import { chatContextOf } from "../../../inbox/context/index.ts";
 import { markBackfilled, readSourceFor, sourceLine, userIdOfHandle } from "../../../inbox/dbRead/index.ts";
 import { lastWordOf, personKeyOf } from "../../../inbox/lastWord/index.ts";
@@ -21,9 +22,15 @@ import { withVoiceNotes } from "../../transcribe/index.ts";
 
 const audioOf = (m: TwitterDmMessage) => (m.media ?? []).filter((a) => a.filename).map((a) => ({ name: a.filename, ...(a.audio !== undefined ? { audio: a.audio } : a.type === "audio" ? { audio: true } : {}), path: a.path ?? null, ...(a.error ? { error: a.error } : {}) }));
 
+export function unopenedReadLine(account: string, who: string, answer: TwitterSessionAnswer): string | null {
+  const count = answer.unopened ?? (answer.messages ?? []).filter((m) => m.unopened).length;
+  if (!count) return null;
+  return `${account}: ${count} message${count === 1 ? "" : "s"} with ${who} arrived but could NOT be opened yet (shown as "could not open"), so they wrote more than this shows; log tries them again for up to 7 days`;
+}
+
 export function backfillThread(account: string, messages: readonly TwitterDmMessage[], now: Date): number {
   let stored = 0;
-  for (const m of messages) if (m.conversationId && m.time && storeRead("twitter", account, m.conversationId, "dm", { id: m.id, at: m.time, from: m.fromMe ? "me" : m.senderId, fromMe: m.fromMe === true, text: m.text }, now, "backfill")) stored++;
+  for (const m of messages) if (!m.unopened && !PLACEHOLDER.test(m.text) && m.conversationId && m.time && storeRead("twitter", account, m.conversationId, "dm", { id: m.id, at: m.time, from: m.fromMe ? "me" : m.senderId, fromMe: m.fromMe === true, text: m.text }, now, "backfill")) stored++;
   return stored;
 }
 
@@ -215,7 +222,9 @@ export const dmsCommand: Command = {
         const held = chatContextOf("twitter", ref, { handle: needle, userId });
         const source = await readSourceFor("twitter", ref, `with:${needle.toLowerCase()}`, held.messages.length, limit);
         if (source.from === "refused") return refuse("twitter dms", "accountBehind", source.refused);
-        if (source.from === "db") {
+        const unopenedHeld = source.from === "db" ? xInboxUnopened(ref, { userId, handle: needle }, context.now?.() ?? new Date()) : 0;
+        if (unopenedHeld) context.err(`${ref}: @${needle} has ${unopenedHeld} X Chat message${unopenedHeld === 1 ? "" : "s"} that didn't open, so this reads X for them instead of only log.db`);
+        if (source.from === "db" && !unopenedHeld) {
           const messages: TwitterDmMessage[] = dropMirrors(held.messages.map((m) => ({ id: m.id, conversationId: m.conversationId, time: m.time, senderId: m.senderId, text: m.mediaLines.length ? [m.text, ...m.mediaLines].filter(Boolean).join("\n") : m.text, fromMe: m.fromMe }))).slice(-limit);
           const store = readNotificationStore(notificationStorePath(ref));
           const otherId = userId ?? messages.find((m) => !m.fromMe)?.senderId ?? null;
@@ -250,6 +259,8 @@ export const dmsCommand: Command = {
         const person = await read({ limit, withHandle: needle });
         if (!person.answer.ok) return { code: 1, stdout: render(opened.account.accountName, person.answer, false) };
         const answer = { ...person.answer, messages: await withVoiceNotes({ platform: "twitter", account: opened.account.accountName, conversationId: `with:${needle}` }, dropMirrors(person.answer.messages ?? []).slice(-limit), audioOf, context.err) };
+        const unopenedWith = unopenedReadLine(opened.account.accountName, `@${needle}`, answer);
+        if (unopenedWith) context.err(unopenedWith);
         backfillThread(opened.account.accountName, answer.messages, context.now?.() ?? new Date());
         if (answer.ok) markBackfilled("twitter", opened.account.accountName, `with:${needle.toLowerCase()}`, context.now?.() ?? new Date());
         context.err(`${opened.account.accountName}: and what @${needle} did on the account's posts (its notifications, what is new read first)`);
@@ -276,6 +287,8 @@ export const dmsCommand: Command = {
       if (requestsRead) context.err(requestsRead);
       const unopened = raw.answer.sync ? unopenedLine(opened.account.accountName, raw.answer.sync) : null;
       if (unopened) context.err(unopened);
+      const unopenedOne = convoId && raw.answer.ok ? unopenedReadLine(opened.account.accountName, `conversation ${convoId}`, raw.answer) : null;
+      if (unopenedOne) context.err(unopenedOne);
       if (raw.answer.ok && raw.answer.conversations) {
         const added = backfillInbox(opened.account.accountName, raw.answer, context.now?.() ?? new Date());
         if (added) context.err(`${opened.account.accountName}: ${added} message${added === 1 ? "" : "s"} X had that log.db didn't, added now`);

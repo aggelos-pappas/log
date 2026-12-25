@@ -84,9 +84,9 @@ log twitter dm --account xAccount --userId <id> --text "<draft>" --approvedBy <o
 
 ### When it goes wrong
 
-- `(could not open: … no matching key found …)`: the conversation's key
-  wasn't primed. The watch re-reads the newest inbox page once and retries;
-  if it still fails, restart the watch (it primes every key at start).
+- `(could not open: … no matching key found …)`: the key wasn't primed.
+  Reads still list it (`unopened: true`); the watch stores it and retries
+  it across restarts. If it never opens, restart the watch.
 - `socket closed` / `connectFailed`: the watch takes a new token and
   reconnects on its own (2 s, doubling to 60 s).
 - Nothing arriving: check `~/.logCli/inbox/twitter/<a>/watch.log` and

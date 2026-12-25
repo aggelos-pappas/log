@@ -1149,9 +1149,18 @@ async def xchat_conversation(client: Any, cookies: dict[str, str], spec: dict[st
             fetched[key] = m
     merged = sorted(fetched.values(), key=lambda m: int(m.get("time_ms") or 0))
     shown = [m for m in merged if inboxSync.shown(m)]
-    messages = [xchat_message(m, me, handles) for m in shown if m.get("text") is not None or m.get("media")][-limit:]
+    messages = [xchat_shown(m, me, handles) for m in shown if m.get("text") is not None or m.get("media") or m.get("error")][-limit:]
     unnamed = {u: HANDLE_ERRORS.get(u, "no screen_name in X's answer") for u in dict.fromkeys(m["senderId"] for m in messages) if u and u != me and not handles.get(u)}
-    return {"ok": True, "loginState": "loggedIn", "userId": me, "conversationId": conversation_id, "box": "xchat", "hasMore": page.get("has_more"), "olderPages": page.get("older_pages") or [], "fromStore": len(held), "messages": messages, **({"unnamed": unnamed} if unnamed else {})}
+    unopened = sum(1 for m in messages if m.get("unopened"))
+    return {"ok": True, "loginState": "loggedIn", "userId": me, "conversationId": conversation_id, "box": "xchat", "hasMore": page.get("has_more"), "olderPages": page.get("older_pages") or [], "fromStore": len(held), "messages": messages, **({"unopened": unopened} if unopened else {}), **({"unnamed": unnamed} if unnamed else {})}
+
+
+def xchat_shown(m: dict[str, Any], me: str, handles: dict[str, str]) -> dict[str, Any]:
+    out = xchat_message(m, me, handles)
+    if m.get("text") is None and not m.get("media"):
+        out["unopened"] = True
+        out["error"] = str(m.get("error") or "no key")[:200]
+    return out
 
 
 MEDIA_PER_READ = 8
@@ -1355,7 +1364,9 @@ async def with_person(client: Any, cookies: dict[str, str], spec: dict[str, Any]
         m["fromMe"] = m["senderId"] == me
         m["from"] = m.get("from") or (handle if m["senderId"] == them else None)
     messages.sort(key=lambda m: m.get("time") or "")
-    return {"ok": True, "loginState": "loggedIn", "userId": me, "with": {"userId": them, "handle": handle}, "conversationId": " + ".join(ids), "limits": limits, "olderPages": older_pages, "messages": messages[-limit:]}
+    shown = messages[-limit:]
+    unopened = sum(1 for m in shown if m.get("unopened"))
+    return {"ok": True, "loginState": "loggedIn", "userId": me, "with": {"userId": them, "handle": handle}, "conversationId": " + ".join(ids), "limits": limits, "olderPages": older_pages, "messages": shown, **({"unopened": unopened} if unopened else {})}
 
 
 async def conversation(client: Any, cookies: dict[str, str], conversation_id: str, limit: int) -> dict[str, Any]:

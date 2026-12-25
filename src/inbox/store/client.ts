@@ -416,6 +416,22 @@ export function xInboxHandleOf(account: string, userId: string, root: string = p
   return null
 }
 
+export function xInboxUnopened(account: string, person: { userId?: string | null; handle?: string | null }, now: Date = new Date(), root: string = process.env.LOG_TWITTER_STATE || join(logHome(), 'twitter')): number {
+  const state = readEngineStore<{ userId?: string; xchat?: Record<string, { participants?: string[]; handles?: Record<string, string>; messages?: { text?: string | null; error?: string; openState?: string; sender_id?: string; time_ms?: number }[] }> }>('xInbox', account, join(root, account, 'inboxSync.json'), db())
+  const handle = (person.handle ?? '').replace(/^@/, '').toLowerCase()
+  const since = now.getTime() - UNOPENED_DAYS * 86_400_000
+  let count = 0
+  for (const [conversationId, c] of Object.entries(state?.xchat ?? {})) {
+    const ids = [...(c.participants ?? []), ...conversationId.split(':')]
+    const theirs = (person.userId && ids.includes(String(person.userId))) || (handle && Object.values(c.handles ?? {}).some((h) => h.replace(/^@/, '').toLowerCase() === handle))
+    if (!theirs) continue
+    count += (c.messages ?? []).filter((m) => m.text == null && m.error && m.openState !== 'neverOpens' && Number(m.time_ms ?? 0) >= since).length
+  }
+  return count
+}
+
+const UNOPENED_DAYS = 14
+
 export function behindOf(platform: string, account: string): GapRow | null {
   return openGapOf(platform, account)
 }
