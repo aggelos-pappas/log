@@ -21,6 +21,8 @@ const LAKE_FILE = /^(lakefile|lake-manifest|lean-toolchain|\.lake$)/;
 const PROOF_FOLDERS = ["src/sdk/client/helpers", "src/sdk/client/generated"];
 const LSC = join(process.env.PDD_KIT_TOOLS_HOME ?? join(homedir(), ".pdd-kit", "tools"), "lemmascript", "0.6.19", "node_modules", "lemmascript", "tools", "dist", "lsc.js");
 const STAND_IN = `${HELPERS}/lean/LemmaScript.lean`;
+const PLAN = "plans/sdk/actions.md";
+const TABLE = "src/sdk/client/generated/methods.table.lean";
 const PLAIN_AXIOMS = ["propext", "Classical.choice", "Quot.sound"];
 const FORBIDDEN = /\b(sorry|admit|axiom|native_decide|implemented_by|extern|unsafe|private|lemma|macro|elab|syntax|notation|skipKernelTC|run_cmd)\b|#eval/;
 
@@ -90,10 +92,13 @@ async function noHiddenAssumptions(): Promise<string> {
   if (flat(readFileSync(join(root, STAND_IN), "utf8")).replace(/\/-[\s\S]*?-\//g, "").trim()) throw new Error(`${STAND_IN} must stay empty`);
   const texts = PROOFS.map((file) => flat(readFileSync(join(root, file), "utf8")));
   for (const [at, text] of texts.entries()) {
-    const found = FORBIDDEN.exec(text.replace(/\/-[\s\S]*?-\//g, ""));
+    const found = FORBIDDEN.exec(text);
     if (found) throw new Error(`${PROOFS[at]} uses ${found[0]}`);
   }
   const theorems = texts.flatMap((text) => [...text.matchAll(/^theorem (\S+)/gm)].map((match) => match[1]));
+  const promised = [...readFileSync(join(root, PLAN), "utf8").matchAll(/`([a-z]+(?:_[a-z]+)+)`/g)].map((match) => match[1]);
+  const gone = promised.filter((name) => !theorems.includes(name));
+  if (!promised.length || gone.length) throw new Error(`${PLAN} names theorems that are not there: ${gone.join(", ")}`);
   const said = await leanSays("axioms", `import «decisions.proof»\n${theorems.map((name) => `#print axioms ${name}`).join("\n")}\n`);
   const reports = said.split(/\n(?=')/);
   if (reports.length !== theorems.length) throw new Error(`Lean reported ${reports.length} theorems, not ${theorems.length}`);
@@ -178,6 +183,8 @@ async function badAnswersOnTheRealClient(): Promise<string> {
     ["ok as a word", { structuredContent: { ...OK, ok: "false" } }, "commandFailed"],
     ["not ok as a word with no exit", { structuredContent: { ok: "false", code: "rateLimited" } }, "rateLimited"],
     ["running with an empty run id", { structuredContent: running("") }, "commandFailed"],
+    ["an exit that is a word", { structuredContent: { exit: "1", code: "rateLimited" } }, "rateLimited"],
+    ["a code and nothing else", { structuredContent: { code: "rateLimited" } }, "rateLimited"],
     ["not ok with no exit", { structuredContent: { ok: false, code: "rateLimited" } }, "rateLimited"],
     ["running with no run id", { structuredContent: { ...OK, exit: -1, ok: false } }, "commandFailed"],
   ];
@@ -188,6 +195,8 @@ async function badAnswersOnTheRealClient(): Promise<string> {
     ["a failed run with a good result", [job("j1", "failed", OK)], "LogAnswerLost"],
     ["a cancelled run", [job("j1", "cancelled", null)], "LogAnswerLost"],
     ["a run that ended still running", [job("j1", "completed", running("j1"))], "LogAnswerLost"],
+    ["its own result with an error mark", [job("j1", "completed", { ...OK, isError: true })], "commandFailed"],
+    ["a status that is itself still running", [{ ...running("j2"), ...job("j1", "completed", OK), exit: -1, ok: false }], "LogAnswerLost"],
     ["no run at all", [{ ...OK, json: {} }], "LogAnswerLost"],
   ];
   for (const [what, answer, expected] of single) {
@@ -201,6 +210,7 @@ async function badAnswersOnTheRealClient(): Promise<string> {
     const log = await clientOf(({ name }) => ({ structuredContent: name === "jobStatus" ? waiting.shift() : running("j1") }));
     const ended = await ending(log.version().then((answer) => log.finish(answer)));
     await log.close();
+    if (ended === "answered" && waiting.length) throw new Error(`following to ${what} stopped early`);
     if (ended !== expected) throw new Error(`following to ${what} ended as ${ended}, not ${expected}`);
   }
   const log = await clientOf(() => ({ structuredContent: OK }));
@@ -250,6 +260,9 @@ async function everyMethodOnTheRealClient(): Promise<string> {
       seen.length = 0;
       await method({ ...given, json: undefined });
       expect("an undefined json hid the one the client adds", seen[0].arguments?.json === true);
+      seen.length = 0;
+      await method({ ...given, json: false });
+      expect("the caller's own json was changed", seen[0].arguments?.json === false);
     }
     answer = { ...OK, exit: 1, ok: false, code: "rateLimited" };
     seen.length = 0;
@@ -278,6 +291,30 @@ const BROKEN: readonly { what: string; from: string; to: string }[] = [
   { what: "a failed run counts as done", from: 'return { code: result.code, kind: "refused" }', to: 'return { kind: "finished" }' },
   { what: "following stops early", from: 'if (view.status === "running")', to: 'if (view.status === "started")' },
 ];
+
+const BROKEN_TABLES: readonly { what: string; from: RegExp; to: string }[] = [
+  { what: "a live method needs no confirming", from: /(⟨"twitterDmLive", .*?, true, )true⟩/, to: "$1false⟩" },
+  { what: "two methods call one tool", from: /⟨"twitterDms", /, to: '⟨"twitterPosts", ' },
+];
+
+async function brokenTablesFail(): Promise<string> {
+  const table = flat(readFileSync(join(root, TABLE), "utf8"));
+  for (const broken of BROKEN_TABLES) {
+    const folder = mkdtempSync(join(tmpdir(), "logSdkTable"));
+    try {
+      for (const path of [...readdirSync(root).filter((name) => LAKE_FILE.test(name)), ...PROOF_FOLDERS]) cpSync(join(root, path), join(folder, path), { recursive: true });
+      const changed = table.replace(broken.from, broken.to);
+      if (changed === table) throw new Error(`"${broken.what}" no longer matches ${TABLE}`);
+      writeFileSync(join(folder, TABLE), changed);
+      const proof = await run("lake", ["build", "--wfail"], folder);
+      if (proof.code === 0) throw new Error(`the proofs still pass when ${broken.what}`);
+      if (!/error: src.sdk.client.helpers.methods\.proof\.lean/.test(proof.text)) throw new Error(`"${broken.what}" failed for another reason: ${proof.text.trim()}`);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  }
+  return `the proofs reject ${BROKEN_TABLES.length} broken tables`;
+}
 
 async function brokenVersionsFail(): Promise<string> {
   const source = flat(readFileSync(join(root, SOURCE), "utf8"));
@@ -321,7 +358,7 @@ async function main(): Promise<number> {
   };
   await Promise.all([step(methodsAreTheTools), step(translationIsCurrent), step(leanAccepts), step(everyMethodOnTheRealClient), step(badAnswersOnTheRealClient)]);
   if (!failed) await Promise.all([step(noHiddenAssumptions), step(tableIsTheClients), step(leanAndTypeScriptAgree)]);
-  if (!failed) await step(brokenVersionsFail);
+  if (!failed) await Promise.all([step(brokenVersionsFail), step(brokenTablesFail)]);
   console.log(failed ? `proveSdk: ${failed} step(s) failed` : "proveSdk: the SDK's actions are proven");
   return failed ? 1 : 0;
 }

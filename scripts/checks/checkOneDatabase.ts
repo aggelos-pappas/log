@@ -136,7 +136,7 @@ const ALLOWED: Record<string, { writes: number; kind: Kind }> = {
   'hermesPlugin/__init__.py': { writes: 1, kind: 'fallback' },
   'scripts/browserView/hostBench.py': { writes: 3, kind: 'capture' },
   'scripts/browserView/openBench.py': { writes: 1, kind: 'capture' },
-  'scripts/sdk/proveSdk.ts': { writes: 4, kind: 'session' },
+  'scripts/sdk/proveSdk.ts': { writes: 6, kind: 'session' },
   'scripts/selfHeal/fileIssue.ts': { writes: 2, kind: 'log' },
   'src/mcp/reload/client.ts': { writes: 2, kind: 'log' },
   'src/mcp/reload/helpers/selfHeal.ts': { writes: 1, kind: 'log' },

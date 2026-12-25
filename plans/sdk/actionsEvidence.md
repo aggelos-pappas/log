@@ -19,8 +19,9 @@ It needs Lean 4.37.0 and pdd-kit's `lsc` 0.6.19, and takes about two minutes. It
 | Compare the proven table with the client's `METHODS` | The 440 methods proven are the 440 shipped |
 | Ask Lean and TypeScript the same 208 questions | The translation gives the same answers |
 | Drive the real client through all 440 methods | The code around the proven functions does as they say |
-| Give the real client 18 good and bad answers, single and followed | Each ends as the proofs say |
-| Break the code in 16 ways | The proofs fail each time, so they aren't empty |
+| Give the real client 22 good and bad answers, single and followed | Each ends as the proofs say |
+| Break the code in 16 ways and the table in 2 | The proofs fail each time, so they aren't empty |
+| Look for every theorem the plan names | None has been dropped |
 
 ## Proof strategy
 
@@ -56,7 +57,8 @@ pdd-kit asks for two reviewers from other model families, each running the check
 
 | Reviewer | Result |
 | --- | --- |
-| Gemini, by reading only | Broke the first version: an `ok` that is a word with no exit code, following an answer refused for its error mark, the undefined `json`, and two sentences in the plan that said more than the theorems. All are fixed above. It wasn't allowed to run commands, so it didn't run the checker |
+| Gemini, by reading only | Broke the first version: an `ok` that is a word with no exit code, following an answer refused for its error mark, the undefined `json`, and two sentences in the plan that said more than the theorems. All are fixed |
+| Gemini again, on the fixed code | Broke it again, on answers log's server isn't known to send: a refusal with a code but no `ok`, a status answer that was itself unfinished, and an error mark inside a run's result. It also found ways to weaken `prove:sdk` by editing it or the theorems. It found the theorems sound, and no way to send an unconfirmed live call. All but the last kind are fixed. It wasn't allowed to run commands in either round, so it never ran the checker |
 | A second family | Missing. Codex and Grok couldn't connect or sign in here, and DeepSeek's model wasn't available |
 
 ## Why it is not pdd-kit's own gate

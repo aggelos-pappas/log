@@ -102,7 +102,10 @@ Scenario: an answer about another run
 | log's server does what a tool's name says | It is a separate program. Its own live gate was tested on all 101 methods and refused each one |
 | The network, the platforms and the MCP library | They are outside this code. A lost connection becomes `LogAnswerLost` |
 | `lsc` translates TypeScript to Lean faithfully | It is a published tool that isn't itself proven. Its checks accept the file, and both sides agree on 208 inputs |
-| The code around the three functions | It is async code `lsc` doesn't take. It was run on all 440 methods against a recording server, each reached by its own path, and on 18 good and bad answers |
+| The code around the three functions | It is async code `lsc` doesn't take. It was run on all 440 methods against a recording server, each reached by its own path, and on 22 good and bad answers |
+| Lean, `lake` and `prove:sdk` itself | They do the checking. `prove:sdk` can't tell whether a theorem says the right thing, so a change to a theorem's statement needs a reader |
+| `src/sdk/catalog` reads log's tools correctly | It writes the table. `check:docs` fails when the table falls behind |
+| The calling program doesn't change the SDK's own tables while it runs | JavaScript would let it |
 
 # What is not proven
 
