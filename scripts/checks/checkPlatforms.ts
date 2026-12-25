@@ -24,7 +24,7 @@ for (const platform of PLATFORMS.filter((p) => p !== PLATFORMS[0])) {
   if (!has(`python/${platform}Api/engine.py`)) problems.push(`${platform}: no python/${platform}Api/engine.py`);
   else {
     const engine = readFileSync(join(root, `python/${platform}Api/engine.py`), "utf8");
-    const keepsMedia = /^from platformKit import media\b/m.test(engine) && /"(attachments|media)"/.test(engine);
+    const keepsMedia = /^from platformKit import (?:\w+(?: as \w+)?, )*media\b/m.test(engine) && /"(attachments|media)"/.test(engine);
     if (/"messages"/.test(engine) && !keepsMedia) problems.push(`${platform}: python/${platform}Api/engine.py answers with messages but drops their attachments: keep each message's attachments and mark audio with python/platformKit/media.py (rule 126)`);
   }
   if (!has(`docs/platforms/${platform}/README.md`) && !has(`docs/${platform}Platform.md`)) problems.push(`${platform}: no docs/platforms/${platform}/README.md`);

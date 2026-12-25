@@ -1,4 +1,5 @@
 export * from "./helpers/index.ts";
+import { carried } from "../../media/content/read";
 import { withVoiceNotes } from "../transcribe/index.ts";
 import type { AudioOf } from "../transcribe/index.ts";
 import { existsSync, statSync } from "node:fs";
@@ -105,6 +106,7 @@ export const INSTAGRAM_DMS_INPUT: CommandInput = {
 };
 
 interface InstagramMessage {
+  content?: unknown;
   id: string;
   at: string | null;
   from: string;
@@ -185,7 +187,7 @@ export const instagramDmsCommand: Command = {
       }
       const thread = run.answer.thread as InstagramThread;
       const messages = await withVoiceNotes({ platform: "instagram", account: account.accountName, conversationId: thread.id }, (run.answer.messages as InstagramMessage[] | undefined) ?? [], (m) => m.audio ?? [], context.err);
-      for (const m of messages) if (m.at) storeRead("instagram", account.accountName, thread.id, "dm", { id: m.id, at: m.at, from: m.from, fromMe: m.fromMe, text: m.text }, context.now?.() ?? new Date(), "backfill");
+      for (const m of messages) if (m.at) storeRead("instagram", account.accountName, thread.id, "dm", { id: m.id, at: m.at, from: m.from, fromMe: m.fromMe, text: m.text, content: m.content }, context.now?.() ?? new Date(), "backfill");
       if (messages.length) {
         instagramDmsDeps.save([instagramConversationOf(account.accountName, thread, messages)]);
         instagramDmsDeps.reindex();
@@ -351,7 +353,7 @@ export function instagramWatchLine(event: Record<string, unknown>): string {
 }
 
 export function instagramInboxMessageOf(account: string, event: Record<string, unknown>, now: Date) {
-  return { platform: "instagram", account, conversationId: String(event.thread ?? ""), with: String(event.from ?? "?"), text: String(event.text ?? ""), at: String(event.at ?? now.toISOString()), box: "dm", seenAt: now.toISOString(), ...(event.itemId ? { id: String(event.itemId) } : {}), ...(event.userId ? { senderId: String(event.userId) } : {}) };
+  return { platform: "instagram", account, conversationId: String(event.thread ?? ""), with: String(event.from ?? "?"), text: String(event.text ?? ""), at: String(event.at ?? now.toISOString()), box: "dm", seenAt: now.toISOString(), ...(event.itemId ? { id: String(event.itemId) } : {}), ...(event.userId ? { senderId: String(event.userId) } : {}), ...carried(event.content) };
 }
 
 export const instagramWatchCommand: Command = {
@@ -393,7 +395,7 @@ export const instagramWatchCommand: Command = {
             }
             if (event.type === "message" && event.fromMe && event.thread) {
               const now = context.now?.() ?? new Date();
-              storeRead("instagram", account.accountName, String(event.thread), "dm", { id: String(event.itemId ?? event.id ?? ""), at: String(event.at || now.toISOString()), from: "me", fromMe: true, text: String(event.text ?? "") }, now, "live");
+              storeRead("instagram", account.accountName, String(event.thread), "dm", { id: String(event.itemId ?? event.id ?? ""), at: String(event.at || now.toISOString()), from: "me", fromMe: true, text: String(event.text ?? ""), content: event.content }, now, "live");
             }
             if (event.type === "message" && event.at) recordPosition("instagram", account.accountName, String(event.at));
             context.err(parsed.flags["json"] ? JSON.stringify(event) : instagramWatchLine(event));

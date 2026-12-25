@@ -1,3 +1,4 @@
+import { glassKept } from "../placedCards.ts";
 import { Container, Glass, Group, Html, type Scene } from "@liquid-dom/core";
 import { AnimationManager, Easing, easing, spring } from "@liquid-dom/layout/animation";
 import { cardRadius } from "../appCard.ts";
@@ -47,6 +48,7 @@ function swapContent(content: HTMLElement): void {
 
 export function initFloatPanel(scene: Scene): void {
   host = scene.add(new Container({ blur: 18, spacing: 28, tint: panelGlass, zIndex: 1000 }));
+  glassKept.add(host);
   manager = new AnimationManager();
   measure = document.createElement("div");
   measure.className = "floatMeasure";

@@ -15,7 +15,7 @@ for folder in (str(ROOT), str(ROOT.parent / LIBRARY)):
 
 import secretStore
 from platformKit import engine as kit
-from platformKit import media
+from platformKit import content, media
 from platformKit import pollWatch
 
 from gmailApi import transport
@@ -102,7 +102,7 @@ async def read(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]:
             source = m["html"] if spec.get("quotes") else shapes.without_quote(m["html"])
             files = [{"name": f["name"], "mime": f["mime"], "size": f["size"], **({"path": saved[f["url"]]} if f["url"] in saved else {})} for f in m["attachments"]]
             base = message_of(m["id"], iso(m["time"]), shown(m["from"]), m["from"]["email"].lower() == me, shapes.html_text(source), files)
-            messages.append({**base, "to": [shown(p) for p in m["to"]], "cc": [shown(p) for p in m["cc"]], "replyTo": [shown(p) for p in m["replyTo"]], "unread": m["unread"], "draft": m["draft"], "spam": m["spam"]})
+            messages.append({**base, **({"content": sent} if (sent := content.mail(files)) else {}), "to": [shown(p) for p in m["to"]], "cc": [shown(p) for p in m["cc"]], "replyTo": [shown(p) for p in m["replyTo"]], "unread": m["unread"], "draft": m["draft"], "spam": m["spam"]})
         return {"thread": detail["id"], "subject": detail["subject"], "messages": messages}
 
     return await opened(spec, work)
@@ -171,7 +171,8 @@ def live_message(detail: dict[str, Any], m: dict[str, Any], me: str, joined: boo
     base = message_of(m["id"], iso(m["time"]), m["from"]["name"] or m["from"]["email"], mine, shapes.html_text(shapes.without_quote(m["html"]))[:WATCH_TEXT_CHARS], names)
     by_machine = automated(m["from"]["email"])
     crowd = not joined and any(t in QUIET_TABS for t in m["tabs"])
-    return {**base, "chat": detail["id"], "title": detail["subject"], "fromId": m["from"]["email"].lower(), "bot": by_machine or crowd, "quiet": by_machine or crowd}
+    sent = content.mail(m["attachments"])
+    return {**base, **({"content": sent} if sent else {}), "chat": detail["id"], "title": detail["subject"], "fromId": m["from"]["email"].lower(), "bot": by_machine or crowd, "quiet": by_machine or crowd}
 
 
 async def changed(client: GmailClient, since: int, count: Callable[[], None], pages: int = 1, seen: dict[str, tuple[int, int]] | None = None, told: set[str] | None = None) -> dict[str, Any]:

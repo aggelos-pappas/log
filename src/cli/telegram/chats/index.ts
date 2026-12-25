@@ -6,7 +6,7 @@ import type { Command, CommandInput } from "../../runner/types.ts";
 import { ACCOUNT_FLAG, CHAT_FLAG, JSON_FLAG, engineJson, failedLine, openTelegram } from "../helpers.ts";
 
 interface ChatRow { id: string; kind: string; title: string; username?: string | null; unread?: number; members?: number | null; lastAt?: string | null; last?: string | null; left?: boolean }
-interface MessageRow { id: string; at: string | null; from: string; fromId: string; fromMe: boolean; text: string; replyTo?: number | null }
+interface MessageRow { id: string; at: string | null; from: string; fromId: string; fromMe: boolean; text: string; replyTo?: number | null; content?: unknown }
 
 const PEER_KEY = /^(user|chat|channel):\d+$/;
 
@@ -136,7 +136,7 @@ export const telegramReadCommand: Command = {
       const messages = (run.answer.messages as MessageRow[] | undefined) ?? [];
       const now = context.now?.() ?? new Date();
       const box = chat.kind === "user" || chat.kind === "bot" ? "dm" : chat.kind === "channel" ? "channel" : "group";
-      for (const m of messages) if (m.at) storeRead("telegram", account, chat.id, box, { id: m.id, at: m.at, from: m.from, fromId: m.fromId, fromMe: m.fromMe, text: m.text, chatName: chat.title }, now, "backfill");
+      for (const m of messages) if (m.at) storeRead("telegram", account, chat.id, box, { id: m.id, at: m.at, from: m.from, fromId: m.fromId, fromMe: m.fromMe, text: m.text, chatName: chat.title, content: m.content }, now, "backfill");
       if (!offsetId) markBackfilled("telegram", account, chat.id, now);
       if (parsed.flags["json"]) return { code: 0, stdout: engineJson(opened.account, run.answer) };
       return {

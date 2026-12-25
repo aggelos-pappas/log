@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { addImport, addToArray, addToInterface, addToObject, addToReturnedObject, arrayHasText, hasImport, interfaceHasMember, objectHasKey, returnedObjectHasKey } from "./helpers/index.ts";
 import { consoleEdits } from "./helpers/index.ts";
-import { accountIndex, bornGaps, cliIndex, cliTest, platformDoc, pythonEngine, schemaYaml, sessionClient, sessionIndex, specDoc, specIndex } from "./helpers/index.ts";
+import { accountIndex, bornGaps, cliIndex, cliTest, messagesYaml, platformDoc, pythonEngine, schemaYaml, sessionClient, sessionIndex, specDoc, specIndex } from "./helpers/index.ts";
 import type { NewPlatformOptions, PlannedEdit, PlannedFile, PlatformNames, PlatformPlan } from "./types.ts";
 import { NEW_PLATFORM_RULE } from "./types.ts";
 import { BORN_WITHOUT } from "./helpers/index.ts";
@@ -70,6 +70,7 @@ export function planNewPlatform(root: string, options: NewPlatformOptions): Plat
     { path: `src/${n.name}/account/session/index.ts`, content: sessionIndex() },
     { path: `src/${n.name}/account/index.ts`, content: accountIndex() },
     { path: `src/${n.name}/schema.yaml`, content: schemaYaml(n, tregCommitOf()) },
+    { path: `src/${n.name}/messages.yaml`, content: messagesYaml(n) },
     { path: `src/cli/${n.name}/index.ts`, content: cliIndex(n) },
     { path: `src/cli/${n.name}/${n.name}.test.ts`, content: cliTest(n) },
     { path: `python/${n.name}Api/__init__.py`, content: "" },
@@ -107,6 +108,7 @@ export function planNewPlatform(root: string, options: NewPlatformOptions): Plat
   const notes: string[] = [`${n.label} starts with ${BORN_WITHOUT.length} pieces missing, each listed in docs/platforms/firstClass.md after bun run docs:build with what it causes and how to build it. Take each one out of FIRST_CLASS_GAPS as it is built.`];
   if (!n.library) notes.push(`No client is vendored: python/${n.name}Api/engine.py answers engineNotBuilt until one is (--library vendor/<folder>).`);
   notes.push(`src/${n.name}/schema.yaml lists its session check only: add each new tool to its actions, and when treg has the platform, name it in TREG_PLATFORM_NAMES (src/platformKit/schema/types.ts) and run bun scripts/schema/fromTreg.ts.`);
+  notes.push(`src/${n.name}/messages.yaml says no messages are read yet. Before its messages are read, list every type ${n.label} has there, each with a made-up example and the kind it is drawn as, and write its reader in python/platformKit/content: check:messageTypes fails every commit until they agree.`);
   return { names: n, files, edits, notes };
 }
 

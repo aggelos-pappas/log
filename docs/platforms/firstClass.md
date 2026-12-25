@@ -181,7 +181,7 @@ These are the steps for a new platform too: `log new platform <name>` lists ever
 4. **Catch-up after a gap** (`catchUp`). Save a position with each message, and add the engine's `catchUp` action that reads from it. `platformWatchCommand` calls it after every gap.
 5. **Likes, comments, reactions and follows** (`activity`). Emit each one as a `notification` event from the watch.
 6. **Listing chats** (`chatsList`). Add the list command and its row under chats list in `CAPABILITIES`.
-7. **Reading a chat** (`messagesRead`). Add the read command and its row under messages read in `CAPABILITIES`.
+7. **Reading a chat** (`messagesRead`). Add the read command and its row under messages read in `CAPABILITIES`, then list every type of message the platform has in `src/<platform>/messages.yaml` and read each one in `python/platformKit/content`; `check:messageTypes` fails until every type is there.
 8. **The shared watch tool** (`messagesWatch`). Add the watch command's row under messages watch in `CAPABILITIES`.
 9. **Sending a message** (`messagesSend`). Add the send command, a dry run without `--live --approvedBy`, and its row under messages send in `CAPABILITIES`.
 10. **Reacting** (`messagesReact`). Add the react command and its row under messages react in `CAPABILITIES`.

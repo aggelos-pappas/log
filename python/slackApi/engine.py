@@ -14,7 +14,7 @@ for p in (str(ROOT), str(VENDOR / "gabrielSlack")):
         sys.path.insert(0, p)
 
 from platformKit import engine as kit
-from platformKit import media
+from platformKit import content, media
 from platformKit import reactions
 
 PLATFORM = "slack"
@@ -278,6 +278,7 @@ async def read(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]:
                 "threadTs": m.get("thread_ts"),
                 "replies": m.get("reply_count"),
                 "attachments": [{k: v for k, v in a.items() if k != "url"} for a in attachments],
+                **({"content": sent} if (sent := content.slack(m)) else {}),
             }
             if spec.get("saveAudio") is not False and any(media.is_audio(a) for a in attachments):
                 row["audio"] = await saved_audio(core, spec, chat, str(m.get("ts") or ""), attachments)
@@ -392,6 +393,8 @@ async def watch(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]
                     row["from"] = "me" if row["fromMe"] else names.get(user, user or data.get("username") or "?")
                     attachments = files_of(data)
                     row["text"] = media.text_with_audio(text, attachments)
+                    if sent := content.slack(data):
+                        row["content"] = sent
                     if attachments:
                         row["attachments"] = [{k: v for k, v in a.items() if k != "url"} for a in attachments]
                     wanted = [a for a in attachments if media.is_audio(a) or (media.is_visual(a) and not row["fromMe"])]

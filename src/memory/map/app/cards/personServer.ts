@@ -1,7 +1,9 @@
+import { sentOf } from "./sentServer.ts";
 import { defaultDbPath, openDatabase } from "../../../../storage/schema/client";
 import { cardFor } from "../../../../people/client";
 import { FACT_TITLES } from "../../../../memory/map/types";
 import { keepServerIcons } from "../../../../inbox/profiles/serverIcons";
+import { livePathOfFace } from "../../../../media/livePicture/faces.ts";
 import { clipWords } from "../words/codes.ts";
 import { serverOfChat } from "./chatServer.ts";
 import type { Platform } from "../../../../cli/runner/helpers/platforms.ts";
@@ -17,6 +19,7 @@ const avatarHash = /^[0-9a-f]{16,128}$/;
 export const factLimit = 4;
 const roomLimit = 4;
 const saidLimit = 220;
+const wordless = "[attachment]";
 const ownerSlots: ReadonlySet<string> = new Set(["promisedByOwner", "owes"]);
 const iconRefreshMs = 10 * 60 * 1000;
 let iconsKeptAt = 0;
@@ -25,7 +28,16 @@ const database = () => openDatabase(defaultDbPath());
 
 export function pictureOf(platform: string, userId: string): string | null {
   const row = database().prepare("SELECT avatarHash FROM identityProfiles WHERE platform = ? AND userId = ?").get(platform, userId) as { avatarHash: string | null } | null;
-  return row?.avatarHash && avatarHash.test(row.avatarHash) ? `/api/avatar/${row.avatarHash}` : null;
+  if (row?.avatarHash && avatarHash.test(row.avatarHash)) return `/api/avatar/${row.avatarHash}`;
+  const mine = database().prepare("SELECT 1 FROM accounts WHERE platform = ? AND userId = ?").get(platform, userId);
+  return (mine ? ownerPicture() : null) ?? livePathOfFace(platform, userId);
+}
+
+function ownerPicture(): string | null {
+  const row = database()
+    .prepare("SELECT p.avatarHash FROM accounts a JOIN identityProfiles p ON p.platform = a.platform AND p.userId = a.userId WHERE p.avatarHash IS NOT NULL ORDER BY (SELECT count(*) FROM chats c WHERE c.platform = a.platform AND c.account = a.account) DESC LIMIT 1")
+    .get() as { avatarHash: string } | null;
+  return row && avatarHash.test(row.avatarHash) ? `/api/avatar/${row.avatarHash}` : null;
 }
 
 export function ownerIdOf(platform: string): string | null {
@@ -87,7 +99,7 @@ function contextOf(platform: Platform, card: PersonCard, userId: string, handle:
     how,
     talked: here ? { theirs: here.theirs + here.theirsInGroups, ours: here.ours, lastAt: here.lastAtMs ? new Date(here.lastAtMs).toISOString() : null } : null,
     facts: card.facts.slice(0, factLimit).map((fact) => ({ label: FACT_TITLES[fact.slot]?.(name) ?? fact.slot, value: clipWords(fact.quote || fact.text, 160), by: ownerSlots.has(fact.slot) ? "owner" : "them" })),
-    said: said ? { text: clipWords(said.text, saidLimit), at: said.at } : null,
+    said: said ? { ...sentOf(said.messageKey, said.text === wordless ? "" : said.text, saidLimit), at: said.at } : null,
     rooms: card.chats
       .filter((chat) => chat.platform === platform && !chat.oneToOne && chat.name)
       .slice(0, roomLimit)

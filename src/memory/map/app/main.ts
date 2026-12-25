@@ -4,7 +4,7 @@ import { appCardStyle, cardRadius, mountAppCard } from "./appCard.ts";
 import { PLATFORM_BRANDS } from "./platformBrands.ts";
 import { dragCss, dragShear, dragTilt, makeDraggable } from "./drag.ts";
 import { makeHoverable, tickHover } from "./hover.ts";
-import { lightRing, tickLightRing, type RingShape } from "./lightRing.ts";
+import { cardLight, lightRing, tickLightRing, type RingShape } from "./lightRing.ts";
 import { arrive, forgetRing, inRing, leave, letGo, ringPose, tickRing, type RingTurn } from "./ring/index.ts";
 import { glassContentCss, swapPictures } from "./glassContent.ts";
 import { markHost, snapshotReady, startGlassStage } from "./glassStage.ts";
@@ -27,8 +27,10 @@ import { cornerShapeOf } from "./cornerShape.ts";
 import { applyTheme, lookCss } from "./look/index.ts";
 import { fadeRoom } from "./look/edgeFade.ts";
 import { api, hosted } from "./api.ts";
-import { foldRoom, growRoom, roomCanGrow, roomFolded, roomGrown, roomSize, type RoomSize } from "./hostRoom.ts";
-import { connectCss, connectOffer, needsSignIn, readConnect, renderConnectAsk, renderConnectLive, tickOver, viewOfNeed, watchNeeds, type ConnectStart, type ConnectView } from "./connect/index.ts";
+import { arcInsideSquircle, clipTo, lookInside } from "./placedCards.ts";
+import { roomGrowsInto, roomHolds, roomHosted, roomOpens, roomPose, showsIn, wholeRoom, foldRoom, growRoom, roomCanGrow, roomFolded, roomGrown, roomSize, type RoomSize } from "./hostRoom.ts";
+import type { GrowthRect } from "../../../mcp/apps/widgetKit/condensed/types.ts";
+import { connectCss, connectOffer, liveTitle, needsSignIn, readConnect, renderConnectAsk, renderConnectLive, tickOver, viewOfNeed, watchNeeds, type ConnectStart, type ConnectView } from "./connect/index.ts";
 import { askedStart, openingFailed, openingLanded, showAddress } from "./start.ts";
 import { notificationCardCss } from "./screens/notificationCard.ts";
 
@@ -63,6 +65,7 @@ ${pageDotsCss}
 ${glassContentCss}
 ${dragCss}`;
 document.head.append(style);
+if (roomHosted()) document.documentElement.dataset.onePiece = "";
 const cardStyle = appCardStyle();
 
 const canvas = document.querySelector<HTMLCanvasElement>("#mapCanvas")!;
@@ -104,7 +107,8 @@ function addGlass(element: HTMLElement, live: HTMLElement = element): { group: G
     pressedAt = { x: (event.clientX - rect.left) / Math.max(1, rect.width), y: (event.clientY - rect.top) / Math.max(1, rect.height) };
   });
   live.addEventListener("click", () => {
-    lightRing(() => glassShapeOf(element), () => pointIn(element, pressedAt));
+    if (roomHosted()) cardLight(() => pieceOf(standing(element)), pressedAt, cardRadius);
+    else lightRing(() => glassShapeOf(standing(element)), () => pointIn(standing(element), pressedAt));
   });
   const press = { value: 1, target: 1 };
   pressOf.set(element, press);
@@ -270,10 +274,101 @@ function tiltAndShear(tilt: number, shear: number): { outer: number; scaleX: num
 }
 
 const filmDepth = new Map<Group, number>();
+let growing: HTMLElement | null = null;
+let signing = false;
+const restsAt = new WeakMap<HTMLElement, GrowthRect>();
 
 function placeGlass(): void {
   placeGlassCards();
   if (filmDepth.size) (container as unknown as { _children: Group[] })._children.sort((a, b) => (filmDepth.get(a) ?? 0) - (filmDepth.get(b) ?? 0));
+}
+
+const surfaceOf = new WeakMap<HTMLElement, HTMLElement>();
+const heirOf = new WeakMap<HTMLElement, HTMLElement>();
+
+function standing(element: HTMLElement): HTMLElement {
+  const heir = heirOf.get(element);
+  return heir ? standing(heir) : element;
+}
+
+function pieceOf(element: HTMLElement): HTMLElement | null {
+  return surfaceOf.get(element) ?? contentOf.get(element)?.card ?? null;
+}
+
+function wearSurface(slot: HTMLElement): () => void {
+  const content = contentOf.get(slot);
+  if (!content || !roomPose()) return () => undefined;
+  const { card, html } = content;
+  const surface = Object.assign(document.createElement("div"), { className: "growSurface" });
+  html.host.prepend(surface);
+  surfaceOf.set(slot, surface);
+  card.dataset.morphing = "";
+  return () => {
+    surface.remove();
+    surfaceOf.delete(slot);
+    lookInside(html, null);
+    delete card.dataset.morphing;
+    card.style.removeProperty("opacity");
+    card.style.clipPath = "";
+  };
+}
+
+function poseGrowing(element: HTMLElement, squeeze: number): void {
+  const pose = roomPose();
+  const placed = glassOf.get(element);
+  const content = contentOf.get(element);
+  const surface = surfaceOf.get(element);
+  if (!pose || !placed || !content || !surface) return;
+  const { group, glass } = placed;
+  const { card, html } = content;
+  const origin = { x: pose.width / 2, y: pose.height / 2 };
+  Object.assign(glass, { width: pose.width, height: pose.height, cornerRadius: pose.radius, origin, rotation: 0 });
+  Object.assign(group, { x: pose.left, y: pose.top, origin, rotation: 0, scaleX: 1, scaleY: 1 });
+  const scale = Math.min(squeeze, pose.width / html.width);
+  Object.assign(html, { x: (pose.width - html.width * scale) / 2, y: 0, origin: { x: 0, y: 0 }, scaleX: scale, scaleY: scale, blur: 0 });
+  Object.assign(surface.style, { left: `${-html.x / scale}px`, width: `${pose.width / scale}px`, height: `${pose.height / scale}px`, borderRadius: `${pose.radius / scale}px`, cornerShape: cornerShapeOf(pose.width, pose.height, pose.radius) });
+  card.style.opacity = pose.opacity.toFixed(3);
+  card.style.clipPath = clipTo({ left: -html.x / scale, top: 0, width: pose.width / scale, height: pose.height / scale, radius: (pose.radius / scale) * arcInsideSquircle }, { left: 0, top: 0, width: html.width, height: html.height });
+  lookInside(html, pose.opacity);
+}
+
+const calmFrameMs = 32;
+const calmInARow = 4;
+const calmMostMs = 900;
+const calmSwapMostMs = 300;
+
+async function calmFrames(slot: HTMLElement, mostMs: number): Promise<void> {
+  const began = performance.now();
+  let before = began;
+  let calm = 0;
+  let room = "";
+  while (calm < calmInARow && growing === slot && performance.now() - began < mostMs) {
+    await nextFrame();
+    const now = performance.now();
+    const size = `${window.innerWidth},${window.innerHeight}`;
+    calm = now - before < calmFrameMs && size === room ? calm + 1 : 0;
+    before = now;
+    room = size;
+  }
+}
+
+async function growCard(slot: HTMLElement, from: HTMLElement | null = null): Promise<void> {
+  const rests = () => restsAt.get(slot) ?? null;
+  const at = from && restsAt.get(from);
+  const face = from && contentOf.get(from)?.card;
+  if (at && face) roomHolds(at, face);
+  if (from) {
+    heirOf.set(from, slot);
+    dropSlots([from]);
+  }
+  const bare = wearSurface(slot);
+  growing = slot;
+  placeGlass();
+  await calmFrames(slot, from ? calmSwapMostMs : calmMostMs);
+  await roomGrowsInto(rests, contentOf.get(slot)?.card);
+  if (growing === slot) growing = null;
+  bare();
+  placeGlass();
 }
 
 function placeGlassCards(): void {
@@ -337,7 +432,11 @@ function placeGlassCards(): void {
       html.origin = { x: html.width / 2, y: html.height / 2 };
       html.blur = (flight?.blur ?? 0) + (seen?.blur ?? 0);
       html.opacity = waiting.has(element) ? 0 : (flight?.opacity ?? 1) * (seen?.opacity ?? 1);
+      html.scaleX = 1;
+      html.scaleY = 1;
     }
+    if (width) restsAt.set(element, { left: centerX + shiftX - (width * squeeze) / 2, top: centerY + shiftY - (height * squeeze) / 2, width: width * squeeze, height: height * squeeze, radius: cardRadius * squeeze });
+    if (element === growing) poseGrowing(element, squeeze);
   }
 }
 
@@ -585,13 +684,16 @@ async function showPage(open: Book, page: number, turn: RingTurn): Promise<void>
   await Promise.all(slots.map(slotReady));
   if (stale()) return;
   const wait = lifted.length ? besideMs : grid.hidden ? 0 : afterDeckMs;
+  const swapped = signing && lifted.length === 1 && slots.length === 1 ? lifted.pop()! : null;
+  signing = false;
   sendOff(turn);
   letGo();
   open.shown = page;
   openingLanded();
   tellShowing(open, page);
   slots.forEach(bringForward);
-  const landed = arrive(slots, turn, wait);
+  const grows = swapped || roomOpens() ? slots[0] : undefined;
+  const landed = Promise.all([arrive(grows ? slots.slice(1) : slots, turn, wait), grows ? growCard(grows, swapped) : undefined]);
   placeGlass();
   await landed;
   if (stale()) return;
@@ -761,7 +863,8 @@ function openConnectLive(view: ConnectView, account: string): Promise<void> {
       if (book) showing({ title: book.title, path: [], cards: [seenLine(connectOffer(next))] });
     },
   });
-  return openAlone(`Sign in to ${view.label}`, { make, offer: connectOffer({ ...view, account }), steady: true }, !connectAlone());
+  signing = roomHosted() && connectAlone();
+  return openAlone(liveTitle(view), { make, offer: connectOffer({ ...view, account }), steady: true }, !connectAlone());
 }
 
 async function openConnect(start: ConnectStart): Promise<void> {
@@ -831,6 +934,7 @@ function showScreen(shown: ShownCard[], turn: RingTurn, title: string): void {
   cardGrid.hidden = false;
   if (!shown.length) {
     openingLanded();
+    void roomGrowsInto(wholeRoom);
     return closeBook();
   }
   const makers = shown.map((one) => {
@@ -872,6 +976,7 @@ function openMap(asked: Pick<MapStart, "find" | "group"> = {}): Promise<void> {
   showing({ title: "The map of everything log remembers", path: [], cards: [] });
   placeGlass();
   openingLanded();
+  void roomGrowsInto(wholeRoom);
   roomSize("tall");
   return mapView.open(asked);
 }
@@ -901,6 +1006,7 @@ function showPlatforms(): void {
   void Promise.all(slots.map(slotReady)).then(() => {
     if (seq !== openSeq) return;
     openingLanded();
+    void roomGrowsInto(wholeRoom);
     slots.forEach(bringForward);
     void arrive(slots, -1, wait);
     placeGlass();
@@ -991,13 +1097,47 @@ function easeLight(): void {
   if (easePresses(Math.min(64, now - lastFrame))) placeGlass();
   const seeing = tickLens(Math.min(64, now - lastFrame));
   const leaned = push.tick(Math.min(64, now - lastFrame));
-  if (tickRing(performance.now()) || leaned || seeing || floating()) placeGlass();
+  if (tickRing(performance.now()) || leaned || seeing || growing || floating()) placeGlass();
   tickOver(glassScene);
   tickLightRing();
   lastFrame = now;
 }
 window.addEventListener("pointermove", aimLight);
 const stopWatching = watchPointer();
+
+function frontSlot(): HTMLElement | null {
+  if (mapView.isOpen() || cardGrid.hidden || !book || book.shown === null) return null;
+  return book.slots.get(book.shown)?.[0] ?? null;
+}
+showsIn({
+  front: () => {
+    const slot = frontSlot();
+    return slot ? (restsAt.get(slot) ?? null) : wholeRoom();
+  },
+  leaves: () => {
+    const slot = frontSlot();
+    const card = slot && contentOf.get(slot)?.card;
+    if (!slot || !card || book!.slots.get(book!.shown!)!.length > 1) return null;
+    let bare = (): void => undefined;
+    return {
+      body: card,
+      begin: () => {
+        bare = wearSurface(slot);
+        growing = slot;
+        placeGlass();
+      },
+      done: () => {
+        if (growing === slot) growing = null;
+        bare();
+        placeGlass();
+      },
+    };
+  },
+  returns: () => {
+    const slot = frontSlot();
+    void (slot ? growCard(slot) : roomGrowsInto(wholeRoom));
+  },
+});
 
 const asked = askedStart();
 const mapFirst = Boolean(asked.map) && !asked.connect && !asked.shown?.cards.length;

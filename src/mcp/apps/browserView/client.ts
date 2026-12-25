@@ -6,6 +6,7 @@ import { browserViewJson, browserViewLocation, browserViewText } from "../../../
 import type { BrowserViewLocation } from "../../../cli/browser/index.ts";
 import { SIGN_IN_TOOL } from "../signIn/types.ts";
 import { appResourceMeta, appToolMeta } from "../meta.ts";
+import { browserPageUri } from "../mapCards/helpers/buildId.ts";
 import { widgetHtml } from "./helpers/index.ts";
 import { APP_TOOLS, BROWSER_DIRECTIVE, BROWSER_VIEW_DONE_TOOL, BROWSER_VIEW_FRAME_TOOL, BROWSER_VIEW_INPUT_TOOL, BROWSER_VIEW_STREAM_TOOL, BROWSER_VIEW_TOOL, BROWSER_VIEW_URI, MCP_APP_MIME_TYPE, UI_EXTENSION_ID } from "./types.ts";
 import type { AppToolDefinition, AppToolName, BrowserViewCsp } from "./types.ts";
@@ -45,7 +46,7 @@ function appTool(name: AppToolName, title: string, description: string, properti
     description,
     inputSchema: { type: "object", properties, required, additionalProperties: false },
     annotations: { title, readOnlyHint: readOnly, destructiveHint: false, idempotentHint: readOnly, openWorldHint: !readOnly },
-    _meta: appToolMeta(BROWSER_VIEW_URI, { visibility: ["app"] }) as AppToolDefinition["_meta"],
+    _meta: appToolMeta(browserPageUri(), { visibility: ["app"] }) as AppToolDefinition["_meta"],
   };
 }
 

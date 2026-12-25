@@ -13,6 +13,7 @@ import { createLogMcpServer } from "../../server/index.ts";
 import { browserViewJson } from "../../../cli/browser/index.ts";
 import { stopRelay } from "../../../browser/viewer/index.ts";
 import { appTools, BROWSER_VIEW_URI, browserViewCsp, httpLocation, MCP_APP_MIME_TYPE, settleLocation, readBrowserViewResource, runAppTool, uiCapable, UI_EXTENSION_ID, withBrowserView } from "./index.ts";
+import { browserPageUri } from "../mapCards/helpers/buildId.ts";
 import { LOADS_EVERY_TOOL_MS } from "../../../../scripts/tests/timeouts.ts";
 
 const UI = { extensions: { [UI_EXTENSION_ID]: { mimeTypes: [MCP_APP_MIME_TYPE] } } };
@@ -37,7 +38,7 @@ describe("the browser view as an MCP App", () => {
 
   test("app-only tools are hidden from the model and point at the view", () => {
     for (const tool of appTools()) {
-      expect(tool._meta.ui).toEqual({ resourceUri: BROWSER_VIEW_URI, visibility: ["app"] });
+      expect(tool._meta.ui).toEqual({ resourceUri: browserPageUri(), visibility: ["app"] });
       expect(tool._meta["openai/widgetAccessible"]).toBe(true);
       expect(tool._meta["openai/outputTemplate"]).toBeUndefined();
     }
@@ -48,21 +49,21 @@ describe("the browser view as an MCP App", () => {
     const client = await connected(UI);
     const { tools } = await client.listTools();
     const view = tools.find((tool) => tool.name === "browserView");
-    expect(view?._meta?.ui).toEqual({ resourceUri: BROWSER_VIEW_URI });
-    expect(view?._meta?.["openai/outputTemplate"]).toBe(BROWSER_VIEW_URI);
+    expect(view?._meta?.ui).toEqual({ resourceUri: browserPageUri() });
+    expect(view?._meta?.["openai/outputTemplate"]).toBe(browserPageUri());
     expect(view?._meta?.["openai/widgetAccessible"]).toBe(true);
     expect(tools.filter((tool) => (tool._meta?.ui as { visibility?: string[] } | undefined)?.visibility?.includes("app") && !(tool._meta?.ui as { visibility: string[] }).visibility.includes("model")).map((tool) => tool.name)).toEqual(["browserViewStream", "browserViewFrame", "browserViewInput", "browserViewDone", "showAroundRead"]);
     const { resources } = await client.listResources();
-    expect(resources.some((resource) => resource.uri === BROWSER_VIEW_URI && resource.mimeType === MCP_APP_MIME_TYPE)).toBe(true);
+    expect(resources.some((resource) => resource.uri === browserPageUri() && resource.mimeType === MCP_APP_MIME_TYPE)).toBe(true);
   }, LOADS_EVERY_TOOL_MS);
 
   test("a host that declares no MCP Apps support still gets the view, its app tools and the resource, with the text answer kept", async () => {
     const client = await connected({});
     const { tools } = await client.listTools();
-    expect(tools.find((tool) => tool.name === "browserView")?._meta?.ui).toEqual({ resourceUri: BROWSER_VIEW_URI });
+    expect(tools.find((tool) => tool.name === "browserView")?._meta?.ui).toEqual({ resourceUri: browserPageUri() });
     expect(tools.some((tool) => tool.name === "browserViewFrame")).toBe(true);
     const { resources } = await client.listResources();
-    expect(resources.map((resource) => resource.uri)).toContain(BROWSER_VIEW_URI);
+    expect(resources.map((resource) => resource.uri)).toContain(browserPageUri());
     const called = await client.callTool({ name: "browserViewInput", arguments: { account: "a", generation: "g", revision: "r", event: { type: "click", x: 1, y: 1 } } });
     expect(called.isError).toBe(true);
     expect((called.structuredContent as { error: string }).error).toBe("browserMissing");

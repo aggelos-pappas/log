@@ -1,10 +1,8 @@
 import { PLATFORM_BRANDS } from "../platformBrands.ts";
 import { sayWords } from "../words/index.ts";
-import { firstLetter } from "../words/codes.ts";
-import { lateEmbeds, linkNow, postNow, statusIdOf } from "./embeds.ts";
-import { cssUrl } from "./imageUrl.ts";
-import { linkEmbed } from "./linkEmbed.ts";
-import { xEmbedReady } from "./xEmbed.ts";
+import { wearFace } from "./wearFace.ts";
+import { groupFaces, groupLine } from "./groupFace.ts";
+import { drawSent } from "../elements/index.ts";
 import type { CardRow, RowsCard, TalkCard, TalkLine } from "./types.ts";
 
 export const talkCss = `.talkCard,.rowsCard{position:relative;display:flex;flex-direction:column;gap:12px;width:460px;box-sizing:border-box;padding:16px 18px 18px 16px;border-radius:28px;color:var(--ink);font-family:"Satoshi",sans-serif;pointer-events:auto}
@@ -18,15 +16,6 @@ export const talkCss = `.talkCard,.rowsCard{position:relative;display:flex;flex-
 .talkLine[data-mine] .talkBubble{border-radius:17px 17px 6px 17px}
 .talkWho{display:block;font-size:12px;font-weight:700;line-height:16px}
 .talkWords{font-size:14.5px;font-weight:500;line-height:20px;white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden}
-.talkPicture{position:relative;width:220px;max-width:100%;height:140px;margin-top:4px;border-radius:12px;background:var(--pictureFill) center/cover no-repeat;overflow:hidden}
-.talkBubble .linkEmbed,.talkBubble .xEmbed{width:300px;max-width:100%;margin:6px 0 4px}
-.talkBubble .linkCard,.talkBubble .xPost{border-radius:12px}
-.talkBubble .xEmbed{box-sizing:border-box;padding:12px 13px;border-radius:12px;background:var(--well);box-shadow:inset 0 0 0 .75px var(--wellRing)}
-.talkBubble .linkImage{height:112px}
-.talkBubble .linkBody{padding:8px 12px 10px}
-.talkBubble .linkTitle{margin-top:1px;font-size:14px;line-height:18px}
-.talkBubble .linkDesc{margin-top:2px;font-size:12.5px;line-height:16px}
-.talkBubble .xPostText{font-size:14px;line-height:19px;display:-webkit-box;-webkit-line-clamp:5;-webkit-box-orient:vertical;overflow:hidden}
 .rowsTitle{padding:0 3px;font-size:16px;font-weight:700;line-height:21px}
 .rowsList{display:flex;flex-direction:column;gap:8px}
 .rowsRow{display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:10px;align-items:center;padding:9px 13px 10px;border-radius:14px;background:var(--well);box-shadow:inset 0 0 0 .75px var(--wellRing)}
@@ -43,7 +32,6 @@ export const talkCss = `.talkCard,.rowsCard{position:relative;display:flex;flex-
 .rowsWhen{align-self:start;font-size:12px;font-weight:500;line-height:16px}`;
 
 const sameTalkMs = 7 * 60 * 1000;
-const mostEmbeds = 2;
 
 export function part(tag: string, className: string, text?: string): HTMLElement {
   const element = document.createElement(tag);
@@ -64,9 +52,8 @@ export function ageText(at: string | null, now = Date.now()): string {
 
 export function badgedPicture(platform: string, url: string | null, name: string, server = false): HTMLElement {
   const avatar = part("div", "chatAvatar");
-  const picture = part("div", "chatPicture", url ? "" : firstLetter(name));
+  const picture = wearFace(part("div", "chatPicture"), name, url);
   if (server) picture.dataset.server = "";
-  if (url) picture.style.backgroundImage = cssUrl(url);
   avatar.append(picture);
   const brand = PLATFORM_BRANDS.find((one) => one.platform === platform);
   if (!brand) return avatar;
@@ -77,35 +64,13 @@ export function badgedPicture(platform: string, url: string | null, name: string
   return avatar;
 }
 
-function embedOf(link: string | null): HTMLElement | null {
-  const post = postNow(statusIdOf(link));
-  if (post) return xEmbedReady(post);
-  const preview = linkNow(link);
-  return preview && linkEmbed(preview);
-}
-
-function embedsOf(lines: readonly TalkLine[]): Map<TalkLine, HTMLElement> {
-  const embeds = new Map<TalkLine, HTMLElement>();
-  const shown = new Set<string>();
-  for (const line of [...lines].reverse()) {
-    if (embeds.size >= mostEmbeds) break;
-    if (!line.link || shown.has(line.link)) continue;
-    const embed = embedOf(line.link);
-    if (!embed) continue;
-    shown.add(line.link);
-    embeds.set(line, embed);
-  }
-  return embeds;
-}
-
-function lineOf(line: TalkLine, before: TalkLine | undefined, platform: string, embed: HTMLElement | null): HTMLElement {
+function lineOf(line: TalkLine, before: TalkLine | undefined, platform: string): HTMLElement {
   const follows = before !== undefined && before.who === line.who && before.mine === line.mine && Date.parse(line.at ?? "") - Date.parse(before.at ?? "") < sameTalkMs;
   const row = part("div", "talkLine");
   const bubble = part("div", "talkBubble");
   if (line.mine) row.dataset.mine = "";
   else {
-    const picture = part("div", "personSpeakerPicture", line.pictureUrl ? "" : firstLetter(line.who));
-    if (line.pictureUrl) picture.style.backgroundImage = cssUrl(line.pictureUrl);
+    const picture = wearFace(part("div", "personSpeakerPicture"), line.who, line.pictureUrl);
     if (line.person) picture.dataset.person = line.person;
     row.append(picture);
     if (follows) row.dataset.more = "";
@@ -115,14 +80,7 @@ function lineOf(line: TalkLine, before: TalkLine | undefined, platform: string, 
       bubble.append(who);
     }
   }
-  const words = embed && line.text === line.link ? "" : line.text;
-  if (words) bubble.append(sayWords(part("div", "talkWords"), words, platform));
-  if (embed) bubble.append(embed);
-  if (line.imageUrl) {
-    const picture = part("div", "talkPicture");
-    picture.style.backgroundImage = cssUrl(line.imageUrl);
-    bubble.append(picture);
-  }
+  bubble.append(drawSent(line, { words: (text) => sayWords(part("div", "talkWords"), text, platform) }));
   row.append(bubble);
   return row;
 }
@@ -131,22 +89,16 @@ export function renderTalk(card: TalkCard): HTMLElement {
   const element = part("article", "talkCard");
   element.dataset.card = card.type;
   element.dataset.platform = card.platform;
+  if (card.room) element.dataset.room = card.room.kind;
   const head = part("div", "personHead");
   const words = part("div", "");
   if (card.server) words.append(part("div", "talkServer", card.server.name));
   words.append(part("div", "personName", card.title));
-  if (card.about) words.append(part("div", "personHow", card.about));
-  head.append(badgedPicture(card.platform, card.server ? card.server.iconUrl : card.pictureUrl, card.server?.name ?? card.title.replace(/^You(?: and|,) /, ""), Boolean(card.server)), words, part("span", "chatAge", ageText(card.at)));
+  if (card.room) words.append(groupLine(card.room, card.about ?? ""));
+  else if (card.about) words.append(part("div", "personHow", card.about));
+  head.append(card.room && !card.server ? groupFaces(card.room, card.platform) : badgedPicture(card.platform, card.server ? card.server.iconUrl : card.pictureUrl, card.server?.name ?? card.title.replace(/^You(?: and|,) /, ""), Boolean(card.server)), words, part("span", "chatAge", ageText(card.at)));
   const lines = part("div", "talkLines");
-  const draw = () => {
-    const embeds = embedsOf(card.lines);
-    lines.replaceChildren(...card.lines.map((line, index) => lineOf(line, card.lines[index - 1], card.platform, embeds.get(line) ?? null)));
-    return embeds.size;
-  };
-  const drawn = draw();
-  void lateEmbeds(card.lines.map(({ link }) => link))?.then(() => {
-    if (embedsOf(card.lines).size > drawn || drawn === mostEmbeds) draw();
-  });
+  lines.append(...card.lines.map((line, index) => lineOf(line, card.lines[index - 1], card.platform)));
   element.append(head, lines);
   return element;
 }

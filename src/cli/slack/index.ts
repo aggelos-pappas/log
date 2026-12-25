@@ -1,3 +1,4 @@
+import { carried } from "../../media/content/read";
 import { watermarkLine, watermarkReadingOf } from "../../twitter/copy/watermark/index.ts";
 import { findSlackAccount, recordSlackSession, slackGate } from "../../slack/account/session/index.ts";
 import { labelOf, matchChat } from "../../discord/chat/match/index.ts";
@@ -231,6 +232,7 @@ export const SLACK_READ_INPUT: CommandInput = {
 };
 
 interface SlackRead {
+  content?: unknown;
   ts: string;
   at: string;
   from: string;
@@ -263,7 +265,7 @@ export const slackReadCommand: Command = {
       const run = context.directSlack!(opened.account, { action: "read", chat: chat.id, limit, ...inWorkspace(opened.workspace) });
       const code = run.answer.ok ? 0 : 1;
       const messages = (await withVoiceNotes({ platform: "slack", account: opened.account.accountName, conversationId: chat.id }, ((run.answer.messages as SlackRead[] | undefined) ?? []).map((m) => ({ ...m, id: m.ts })), (m) => m.audio ?? [], context.err));
-      if (run.answer.ok) for (const m of messages) storeRead("slack", opened.account.accountName, chat.id, "dm", { id: m.ts, at: m.at, from: m.from, fromMe: m.from === "me", text: m.text }, context.now?.() ?? new Date(), "backfill");
+      if (run.answer.ok) for (const m of messages) storeRead("slack", opened.account.accountName, chat.id, "dm", { id: m.ts, at: m.at, from: m.from, fromMe: m.from === "me", text: m.text, content: m.content }, context.now?.() ?? new Date(), "backfill");
       if (parsed.flags["json"]) return { code, stdout: JSON.stringify({ engine: "directApi", platform: "slack", account: opened.account.accountName, ...run.answer, ...(run.answer.messages ? { messages } : {}) }, null, 2) };
       if (!run.answer.ok) return failed("slack read", opened.account, run.answer);
       return {
@@ -324,7 +326,7 @@ export function slackTypingOf(account: string, event: Record<string, unknown>, n
 
 export function slackInboxMessageOf(account: string, event: Record<string, unknown>, now: Date) {
   const channel = String(event.channel ?? "");
-  return { platform: "slack", account, conversationId: channel, with: String(event.from ?? "?"), text: String(event.text ?? ""), at: String(event.at ?? now.toISOString()), box: channel.startsWith("D") ? "dm" : channel.startsWith("G") ? "group" : "mention", seenAt: now.toISOString(), workspace: String(event.workspace ?? ""), ...(event.ts ? { id: String(event.ts) } : {}), ...(event.user ? { senderId: String(event.user) } : {}), ...(event.threadTs ? { replyTo: String(event.threadTs) } : {}), ...(Array.isArray(event.attachments) && event.attachments.length ? { attachments: event.attachments as { name: string }[] } : {}) };
+  return { platform: "slack", account, conversationId: channel, with: String(event.from ?? "?"), text: String(event.text ?? ""), at: String(event.at ?? now.toISOString()), box: channel.startsWith("D") ? "dm" : channel.startsWith("G") ? "group" : "mention", seenAt: now.toISOString(), workspace: String(event.workspace ?? ""), ...(event.ts ? { id: String(event.ts) } : {}), ...(event.user ? { senderId: String(event.user) } : {}), ...(event.threadTs ? { replyTo: String(event.threadTs) } : {}), ...(Array.isArray(event.attachments) && event.attachments.length ? { attachments: event.attachments as { name: string }[] } : {}), ...carried(event.content) };
 }
 
 export const slackWatchCommand: Command = {
@@ -373,7 +375,7 @@ export const slackWatchCommand: Command = {
               if (slackToInboxOf({ ...event, fromMe: false })) recordPosition("slack", opened.account.accountName, String(event.ts), String(event.channel));
               if (event.fromMe) {
                 const now = context.now?.() ?? new Date();
-                storeRead("slack", opened.account.accountName, String(event.channel), String(event.channel).startsWith("D") ? "dm" : "channel", { id: String(event.ts), at: String(event.at || now.toISOString()), from: "me", fromMe: true, text: String(event.text ?? "") }, now, "live");
+                storeRead("slack", opened.account.accountName, String(event.channel), String(event.channel).startsWith("D") ? "dm" : "channel", { id: String(event.ts), at: String(event.at || now.toISOString()), from: "me", fromMe: true, text: String(event.text ?? ""), content: event.content }, now, "live");
               }
             }
             const mine = slackToInboxOf(event);

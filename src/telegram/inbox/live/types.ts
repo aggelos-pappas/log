@@ -11,6 +11,7 @@ export interface TelegramEvent {
   fromId?: string
   fromMe?: boolean
   text?: string
+  content?: unknown
   mentioned?: boolean
   replyTo?: number | null
   pts?: number | null

@@ -1,16 +1,19 @@
+import { livePathOfFace } from "../../../../media/livePicture/faces.ts";
 import { defaultDbPath, openDatabase } from "../../../../storage/schema/client";
-import { readBlobBytes } from "../../../../storage/platform/client";
+import { faceBytes } from "../../../../media/livePicture/sharper.ts";
 import type { Platform } from "../../../../cli/runner/helpers/platforms.ts";
 import { keptServer } from "../../../../inbox/profiles/serverIcons";
 import { CATALOG_PLATFORMS, placeOf } from "../../../../storage/platform/helpers/places";
-import type { CardServer, ChatMessageCard, ChatSent } from "./types.ts";
+import { roomOf } from "./roomServer.ts";
+import { sentOf } from "./sentServer.ts";
+import type { CardServer, ChatMessageCard } from "./types.ts";
 
 interface LatestRow {
   chatId: string;
   platform: Platform;
   account: string;
   conversationId: string;
-  kind: ChatMessageCard["chatKind"];
+  kind: string;
   name: string | null;
   messageKey: string;
   senderUserId: string;
@@ -27,10 +30,7 @@ interface PersonRow {
 }
 
 const database = () => openDatabase(defaultDbPath());
-const postLink = /^\s*https?:\/\/(?:www\.)?(?:x|twitter)\.com\/\w+\/status\/(\d+)\S*\s*$/i;
 const avatarHash = /^[0-9a-f]{16,128}$/;
-
-const sentFromAttachment: Record<string, ChatSent> = { image: "picture", video: "video", gif: "gif", audio: "voiceNote", file: "file" };
 
 export function personOf(platform: string, userId: string): PersonRow {
   const row = database()
@@ -39,39 +39,6 @@ export function personOf(platform: string, userId: string): PersonRow {
     )
     .get(platform, userId) as PersonRow | null;
   return row ?? { userId, name: null, avatarHash: null };
-}
-
-function ownerIdOf(platform: string, account: string): string | null {
-  const row = database().prepare("SELECT userId FROM accounts WHERE platform = ? AND account = ?").get(platform, account) as { userId: string } | null;
-  return row?.userId ?? null;
-}
-
-function whereOf(row: LatestRow, ownerId: string | null): string | null {
-  if (row.name) return row.name;
-  const members = database()
-    .prepare("SELECT userId FROM memberships WHERE platform = ? AND roomId = ? ORDER BY coalesce(position, 1e9), firstSeenAt")
-    .all(row.platform, row.chatId) as { userId: string }[];
-  const others = members.filter((member) => member.userId !== ownerId && member.userId !== row.senderUserId).map((member) => personOf(row.platform, member.userId).name).filter((name): name is string => Boolean(name));
-  if (!others.length) return null;
-  const head = ["You", others[0]];
-  return others.length > 1 ? `${head.join(", ")} and ${others.length - 1} other${others.length - 1 === 1 ? "" : "s"}` : head.join(" and ");
-}
-
-export interface KeptAttachment {
-  kind: string;
-  n: number;
-  url: string | null;
-  path: string | null;
-}
-
-export function attachmentOf(messageKey: string): KeptAttachment | null {
-  return database().prepare("SELECT kind, n, url, path FROM attachments WHERE messageKey = ? ORDER BY n LIMIT 1").get(messageKey) as KeptAttachment | null;
-}
-
-export function pictureOfAttachment(messageKey: string, attachment: KeptAttachment | null): string | null {
-  if (!attachment || (attachment.kind !== "image" && attachment.kind !== "gif")) return null;
-  if (attachment.path) return `/api/attachment?key=${encodeURIComponent(messageKey)}&n=${attachment.n}`;
-  return attachment.url?.startsWith("https://") ? attachment.url : null;
 }
 
 export function attachmentPath(messageKey: string, n: number): string | null {
@@ -98,37 +65,28 @@ export function groupChatCards(platform: Platform, limit: number): ChatMessageCa
     )
     .all(JSON.stringify(CATALOG_PLATFORMS.includes(platform) ? ["group", "channel", "thread", "forumPost"] : ["group"]), platform, limit) as LatestRow[];
   return rows.map((row) => {
-    const ownerId = ownerIdOf(row.platform, row.account);
     const sender = personOf(row.platform, row.senderUserId);
-    const attachment = attachmentOf(row.messageKey);
-    const post = row.text.match(postLink);
-    const sent: ChatSent = post ? "post" : attachment && !row.text.trim() ? sentFromAttachment[attachment.kind] ?? "file" : "text";
-    const thumbnail = pictureOfAttachment(row.messageKey, attachment);
-    const place = row.kind === "group" ? null : serverOfChat(row.platform, row.account, row.conversationId);
+    const place = serverOfChat(row.platform, row.account, row.conversationId);
     return {
+      ...sentOf(row.messageKey, row.text),
       type: "chatMessage",
       platform: row.platform,
       id: row.messageKey,
       account: row.account,
-      chatKind: row.kind,
       at: row.sentAt,
       sender: {
         name: row.fromOwner ? "You" : sender.name ?? row.senderLabel ?? "Someone",
-        pictureUrl: sender.avatarHash && avatarHash.test(sender.avatarHash) ? `/api/avatar/${sender.avatarHash}` : null,
+        pictureUrl: sender.avatarHash && avatarHash.test(sender.avatarHash) ? `/api/avatar/${sender.avatarHash}` : livePathOfFace(row.platform, row.senderUserId),
         isYou: Boolean(row.fromOwner),
       },
       chatId: row.chatId,
       server: place?.server ?? null,
-      where: place ? `#${place.channel ?? "channel"}` : whereOf(row, ownerId),
-      text: row.text.trim(),
-      sent,
-      postId: post?.[1] ?? null,
-      thumbnailUrl: thumbnail,
+      room: roomOf(row),
+      where: row.name,
     };
   });
 }
 
-export function avatarBytes(hash: string): Uint8Array | null {
-  if (!avatarHash.test(hash)) return null;
-  return readBlobBytes(database(), hash);
+export async function avatarBytes(hash: string): Promise<Uint8Array | null> {
+  return avatarHash.test(hash) ? faceBytes(hash) : null;
 }

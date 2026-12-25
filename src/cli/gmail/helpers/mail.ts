@@ -43,6 +43,7 @@ interface ListedThread {
 }
 
 interface ReadMessage {
+  content?: unknown;
   id: string;
   at: string | null;
   from: string | null;
@@ -153,7 +154,7 @@ export function keepRead(account: string, thread: string, answer: PlatformAnswer
     if (m.draft || !m.at) continue;
     const who = PERSON.exec(m.from ?? "");
     const address = (who?.[2] ?? m.from ?? "?").trim().toLowerCase();
-    storeRead("gmail", account, thread, "dm", { id: m.id, at: m.at, from: m.fromMe ? "me" : who?.[1]?.trim() || address, fromId: address, fromMe: m.fromMe === true, text: m.text ?? "", chatName: String(answer.subject ?? "") || null, attachments: m.attachments.map((a) => ({ name: a.name, ...(a.path ? { path: a.path } : {}) })) }, now, "backfill");
+    storeRead("gmail", account, thread, "dm", { id: m.id, at: m.at, from: m.fromMe ? "me" : who?.[1]?.trim() || address, fromId: address, fromMe: m.fromMe === true, text: m.text ?? "", chatName: String(answer.subject ?? "") || null, attachments: m.attachments.map((a) => ({ name: a.name, ...(a.path ? { path: a.path } : {}) })), content: m.content }, now, "backfill");
   }
   markBackfilled("gmail", account, thread, now);
 }

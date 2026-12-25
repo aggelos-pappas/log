@@ -11,7 +11,7 @@ Every card is laid out in the card grid, which has no visible frame of its own. 
 
 ## Where the data comes from
 
-The cards read log's private store only. The dev server opens the workspace `log.db` (`~/.logCli/log.db` by default) through log's own readers. It never calls a platform. Because log.db is opened with `bun:sqlite`, the dev server runs under Bun (`bun --bun vite`).
+The cards read log's private store only. The dev server opens the workspace `log.db` (`~/.logCli/log.db` by default) through log's own readers. It never calls a platform, except while a card draws: to fetch a sent picture or an older message's details, which are never saved (`/api/media`, `/api/contents`, [REQ-DESKTOP-09](../../../../../docs/specs/desktop.md)), or a profile picture log has none of, which it keeps (`/api/face`, [REQ-DESKTOP-06](../../../../../docs/specs/desktop.md)). Both go through the account's own session and governor. Because log.db is opened with `bun:sqlite`, the dev server runs under Bun (`bun --bun vite`).
 
 | Platform | Store | Reader |
 | --- | --- | --- |
@@ -68,11 +68,11 @@ The embed is drawn by the map, not by X's iframe, so it uses the card's own look
 2. Only when log has no copy, it asks the public address X's own embed uses ([xPostServer.ts](xPostServer.ts)), with no account and no cookies. On 2026-12-23 X answered 403 to every post asked. After one 401, 403 or 429 the server stops asking that address until it is restarted.
 3. Then it asks X's public oEmbed address (`publish.twitter.com/oembed`), which gives the words, the author and the day, but no pictures or counts. The author's picture comes from log.db when log knows them. After a 401 or 429 it rests for ten minutes.
 
-A chat's card (`talk`) shows the first link of a message inside its bubble: the X post, or the page's picture, title and description ([talk.ts](talk.ts)). Only the two newest links with a preview show one, so a chat full of links stays readable; older ones stay plain links. A message that is only the link shows the preview alone. The server starts reading a card's links as soon as the card is asked for ([warmServer.ts](warmServer.ts)).
+A chat's card (`talk`) shows every link of a message inside its bubble, up to four: the X post, or the page's picture, title and description ([elements/link](../elements/link/index.ts)). A line that is only a link shows the preview alone, and a link the platform already sent a preview for is drawn once (`planOf` in [plan.ts](../elements/plan.ts)). The server starts reading a card's links as soon as the card is asked for ([warmServer.ts](warmServer.ts)), and a shimmering placeholder holds the preview's place until it lands ([wait.ts](../elements/wait.ts)). A link with no preview stays a pressable row. Faces and photos shimmer the same way ([pictureSlot.ts](pictureSlot.ts)).
 
 A page is read by [threadOpenGraph.ts](../../helpers/threadOpenGraph.ts), six at a time: its `og:` tags, else its `<title>` and description. YouTube links go through YouTube's oEmbed address. Sharing parameters (`utm_*`, `usp`, `si`) are dropped, and any other link with a query is not opened, since it may carry a token. A page that needs a sign-in, such as a private repository, has no preview.
 
-Embeds are fetched before a card is drawn ([embeds.ts](embeds.ts)), for up to 1.5 seconds. A chat waits only 0.25 seconds: it is drawn with its words, and a post or link that comes later is put in place on the card (`lateEmbeds`). There are no grey loading bars. What is refused keeps its plain words.
+Embeds are fetched before a card is drawn ([gather.ts](../elements/gather.ts)), for up to 1.5 seconds. A chat waits only 0.25 seconds: it is drawn with its words, and a post or link that comes later is put in place on the card (`lateLinks`). There are no grey loading bars. What is refused keeps its plain words.
 
 `XPost`, as the route returns it:
 
@@ -91,15 +91,24 @@ Up to four media items show as X lays them out: one full width, two side by side
 
 The X view loads the newest 24 cards across all three types. The grid scrolls when they don't fit, and the glass follows it.
 
+### What was sent
+
+Every card draws a message through one piece, `drawSent` in [elements](../elements/README.md), from the `CardSent` in [sentTypes.ts](sentTypes.ts): the words, and the typed parts of [`CONTENT_SCHEMA`](../../../../media/content/types.ts). The schema is described in [REQ-MEDIA-CONTENT-01](../../../../../docs/specs/messageContent.md). Each kind has its own element there, so a new kind doesn't compile until it has one.
+
+A message log stored before it kept these details is marked `thin`. Its card asks `/api/contents` once it is drawn, and swaps the real thing in.
+
+### A group chat
+
+`roomOf` in [roomServer.ts](roomServer.ts) decides whether a chat is a group or a channel. The card then shows up to three faces together, the group's name (or "A, B and N others"), and a line with a people icon: "Group chat · 15 people" ([groupFace.ts](groupFace.ts)). A chat with one other person is never drawn as a group.
+
 ### `chatMessage`
 
 The newest message in a chat, laid out like an iOS notification. It works for any platform: `platform` comes with the card, and the badge, colour and logo follow it. Group chats come first. Every platform's view lists its 24 group chats with the newest messages. The X view mixes them in with the like cards, newest first.
 
-- A round picture of the sender on the left, from their stored profile picture (`identityProfiles.avatarHash`, served at `/api/avatar/<hash>`), or their initial when there is none. The platform's badge sits in its bottom-right corner: a small rounded square in the platform's colour with its white logo, from [platformBrands.ts](../platformBrands.ts).
+- A round picture of the sender on the left, from their stored profile picture (`identityProfiles.avatarHash`, served at `/api/avatar/<hash>`), or up to two initials on a colour picked from their name when there is none (`wearFace` in [wearFace.ts](wearFace.ts), shared with the notification cards and the desktop app). The platform's badge sits in its bottom-right corner: a small rounded square in the platform's colour with its white logo, from [platformBrands.ts](../platformBrands.ts).
 - The sender's name in bold, or "You" when you sent it, with its age on the right ("57m ago", "3h ago", "2d ago", then "Nov 29").
 - Where it was said: the group's name, or "You, A and N others" built from the group's members.
-- The message's text, up to two lines, or what they sent: "Sent a post" (the message is only an X post link), "Sent a picture", "Sent a video", "Sent a GIF", "Sent a voice note" or "Sent a file".
-- A thumbnail on the right for a picture or GIF, or for a shared X post (its first media, else its author's picture, from `/api/x/post`).
+- The message's text, and everything sent with it, drawn by `drawSent`.
 
 | Field | Type | From log.db |
 | --- | --- | --- |
@@ -107,14 +116,11 @@ The newest message in a chat, laid out like an iOS notification. It works for an
 | `platform` | `Platform` | `chats.platform` |
 | `id` | `string` | `messages.messageKey` |
 | `account` | `string` | `chats.account` |
-| `chatKind` | `"group" \| "dm" \| "channel"` | `chats.kind` |
+| `room` | `CardRoom \| null` | `roomOf`: `chats`, `memberships`, who wrote, and Telegram's own member count |
 | `at` | `string \| null` | `messages.sentAt` |
 | `sender` | `{ name, pictureUrl, isYou }` | `identities` / `people` by `senderUserId`, `identityProfiles.avatarHash`, `messages.fromOwner` |
 | `where` | `string \| null` | `chats.name`, else `memberships` (by `roomId` = `chatId`) without you and the sender |
-| `text` | `string` | `messages.text` |
-| `sent` | `"text" \| "post" \| "picture" \| "video" \| "gif" \| "voiceNote" \| "file"` | the text, else the first `attachments.kind` |
-| `postId` | `string \| null` | the post ID when the text is only an X post link |
-| `thumbnailUrl` | `string \| null` | the first image or GIF attachment's `url` |
+| `key`, `text`, `parts`, `thin` | `CardSent` | `contentOf`: the newest event's `payload.content`, else read from the text and `attachments` |
 
 ## Dragging
 

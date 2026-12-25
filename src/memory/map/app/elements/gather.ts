@@ -1,8 +1,6 @@
 import { api } from "../api.ts";
-import { firstLink, statusIdOf } from "./links.ts";
-import type { LinkPreview, XPost } from "./types.ts";
-
-export { firstLink, linkedTexts, statusIdOf } from "./links.ts";
+import { linksIn, statusIdOf } from "./plan.ts";
+import type { LinkPreview, XPost } from "../cards/types.ts";
 
 const waitMs = 1500;
 const asking = new Map<string, Promise<void>>();
@@ -20,13 +18,13 @@ function askOnce(key: string, read: () => Promise<void>): Promise<void> {
 
 const keyOf = (href: string): string => statusIdOf(href) ?? href;
 
-export function lateEmbeds(hrefs: readonly (string | null)[]): Promise<unknown> | null {
+export function lateLinks(hrefs: readonly (string | null)[]): Promise<unknown> | null {
   const late = hrefs.flatMap((href) => (href ? (asking.get(keyOf(href)) ?? []) : []));
   return late.length ? Promise.all(late) : null;
 }
 
-export async function gatherEmbeds(ask: { postIds?: (string | null)[]; texts?: (string | null | undefined)[]; most?: number }): Promise<void> {
-  const hrefs = (ask.texts ?? []).map(firstLink).filter((href): href is string => Boolean(href));
+export async function gatherLinks(ask: { postIds?: (string | null)[]; texts?: (string | null | undefined)[]; most?: number }): Promise<void> {
+  const hrefs = (ask.texts ?? []).flatMap(linksIn);
   const postIds = new Set([...(ask.postIds ?? []), ...hrefs.map(statusIdOf)].filter((id): id is string => Boolean(id) && !posts.has(id!)));
   const pages = new Set(hrefs.filter((href) => !statusIdOf(href) && !links.has(href)));
   const asked = [

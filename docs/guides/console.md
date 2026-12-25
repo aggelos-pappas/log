@@ -1,6 +1,6 @@
 # console
 
-The local console: this machine's log.db, MCP, accounts, usage, events, AI client config, settings and provider keys, read in the terminal, as JSON per screen, or in the web console on loopback with no sign-in.
+The local console: this machine's log.db, MCP, accounts, usage, events, AI client config, settings and provider keys, read in the terminal, as JSON per screen, or in the web console on loopback with no sign-in; and the desktop app that shows new messages as cards in a corner of the screen.
 
 Written by `bun run docs:build` from the code, the skills and AGENTS.md. Not edited by hand: change the command's usage, its skill or the rule, and rebuild.
 
@@ -26,6 +26,12 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 | `consoleAiClients` | MCP config for Claude Code, Codex, OpenCode, Hermes, Grok or… | `log console aiClients [--client <claudeCode\|codex\|opencode\|hermes\|grok>] [--json]` |
 | `consoleSettings` | Where log.db, runs, accounts and settings live, each account's… | `log console settings [--json]` |
 | `credentialsRead` | A provider's saved values that are not secret, the same read the… | `log credentials read --provider <adsPower\|brave\|camouwolf> [--json]` |
+| `desktopStart` | Open log's desktop app | `log desktop start [--json]` |
+| `desktopStop` | Close log's desktop app | `log desktop stop [--json]` |
+| `desktopStatus` | Show whether log's desktop app is installed and open, and its settings | `log desktop status [--json]` |
+| `desktopMute` | Keep one chat off the cards on the screen, or bring it back | `log desktop mute <chat> [--undo] [--json]` |
+| `desktopInstall` | Open the installer for log's desktop app, building it first when… | `log desktop install [--json]` |
+| `desktopBuild` | Build a new installer for log's desktop app on this computer | `log desktop build [--json]` |
 
 ## The work, step by step: console
 
@@ -88,3 +94,4 @@ Each by its number and first line. The full text is in AGENTS.md (`log://agents`
 - **Rule 164.** Use existing provider balance/status and timing diagnostics when needed.
 - **Rule 168.** Reset governor or browser-launch counts only when The owner explicitly asks, using the existing recorded reset command.
 - **Rule 172.** The selected persistent cloud workspace owns private accounts, credentials/sessions, messages and execution data in existing SQLite plus protected files.
+- **Rule 179.** The log Map (`logMap`) is the first way in, for MCP and CLI alike: anything about people, conversations, memories, relationships or the network is drawn there first, unasked, carrying all its context.

@@ -1,0 +1,75 @@
+# Every type of message this platform has, and what each one is read as. Format: docs/platforms/messagesYaml.md.
+platform: reddit
+reads: none
+why: "the reader is ready, but log doesn't connect to Reddit's chat yet: that needs one recording of a signed-in chat page"
+source: "https://github.com/ricardo-duarte-av/matrix-redditchat-bridge/tree/f7c3a5ca03caa28f97fd5e1d36d2037ab732f10e"
+lists:
+  - {file: "src/reddit/messageTypeNames.txt", match: "^(?!source|read)([\\w.]+)$"}
+types:
+  m.text:
+    example: {type: "m.room.message", content: {msgtype: "m.text", body: "See you at ten"}}
+    shown: []
+  m.notice:
+    example: {type: "m.room.message", content: {msgtype: "m.notice", body: "Chat rules changed"}}
+    shown: []
+  m.emote:
+    example: {type: "m.room.message", content: {msgtype: "m.emote", body: "waves"}}
+    shown: []
+  m.image:
+    example: {type: "m.room.message", content: {msgtype: "m.image", body: "cat.jpg", info: {mimetype: "image/jpeg", w: 800, h: 600, size: 4096}}}
+    shown: [{kind: "picture", name: "cat.jpg", mimeType: "image/jpeg", size: 4096, width: 800, height: 600}]
+  m.image.gif:
+    example: {type: "m.room.message", content: {msgtype: "m.image", body: "wave.gif", info: {mimetype: "image/gif", w: 320, h: 240, size: 2048}}}
+    shown: [{kind: "gif", name: "wave.gif", mimeType: "image/gif", size: 2048, width: 320, height: 240}]
+  m.video:
+    example: {type: "m.room.message", content: {msgtype: "m.video", body: "clip.mp4", info: {mimetype: "video/mp4", w: 1280, h: 720, duration: 12500}}}
+    shown: [{kind: "video", name: "clip.mp4", mimeType: "video/mp4", width: 1280, height: 720, durationMs: 12500}]
+  m.audio:
+    example: {type: "m.room.message", content: {msgtype: "m.audio", body: "note.mp3", info: {mimetype: "audio/mpeg", duration: 7000}}}
+    shown: [{kind: "audio", name: "note.mp3", mimeType: "audio/mpeg", durationMs: 7000}]
+  m.file:
+    example: {type: "m.room.message", content: {msgtype: "m.file", body: "notes.pdf", info: {mimetype: "application/pdf", size: 4096}}}
+    shown: [{kind: "file", name: "notes.pdf", mimeType: "application/pdf", size: 4096}]
+  m.reaction:
+    example: {type: "m.reaction", content: {"m.relates_to": {rel_type: "m.annotation", event_id: "$1", key: "👍"}}}
+    shown: [{kind: "reaction", emoji: "👍"}]
+  m.reaction.picture:
+    example: {type: "m.reaction", content: {event_id: "$1", key: "abc123.gif"}}
+    shown: [{kind: "unknown", name: "m.reaction", text: "Reacted with one of Reddit's own pictures"}]
+  m.room.member:
+    example: {type: "m.room.member", content: {membership: "join", displayname: "Sam"}}
+    shown: [{kind: "event", sort: "joined", text: "Sam joined the chat"}]
+  m.room.member.left:
+    example: {type: "m.room.member", content: {membership: "leave", displayname: "Sam"}}
+    shown: [{kind: "event", sort: "left", text: "Sam left the chat"}]
+  m.room.member.invited:
+    example: {type: "m.room.member", content: {membership: "invite", displayname: "Sam"}}
+    shown: [{kind: "event", sort: "invited", text: "Invited Sam"}]
+  m.room.name:
+    example: {type: "m.room.name", content: {name: "Weekend"}}
+    shown: [{kind: "event", sort: "renamed", text: "Changed the name to “Weekend”"}]
+  m.room.topic:
+    example: {type: "m.room.topic", content: {topic: "Plans"}}
+    shown: [{kind: "event", sort: "topic", text: "Changed the topic to “Plans”"}]
+  m.room.avatar:
+    example: {type: "m.room.avatar", content: {url: "mxc://example.com/a"}}
+    shown: [{kind: "event", sort: "picture", text: "Changed the chat's picture"}]
+notMessages:
+  com.reddit.chat.type: "says whether a chat is direct or a group"
+  com.reddit.profile: "a person's name and picture"
+  com.reddit.review_open: "Reddit's own review of a chat"
+  com.reddit.review_close: "Reddit's own review of a chat"
+  com.reddit.hidden_chat: "says the chat is hidden"
+  com.reddit.invite_spam_status: "says a chat request is spam"
+order:
+  from: openSource
+  source: "https://github.com/ricardo-duarte-av/matrix-redditchat-bridge/tree/f7c3a5ca03caa28f97fd5e1d36d2037ab732f10e, tested by its author on Reddit's live server. Not run from log yet"
+  steps:
+    - {via: page, call: "GET www.reddit.com/chat with the session", does: "gives the chat token, good for 24 hours"}
+    - {via: request, call: "GET /_matrix/client/v3/account/whoami on matrix.redditspace.com", does: "says which person the token belongs to"}
+    - {via: request, call: "GET /sync with no filter", does: "the chats, and where to carry on from; with a filter Reddit leaves reactions out"}
+    - {via: request, call: "GET /joined_rooms, once", does: "the chats the first sync leaves out: it stops at 20 joined and 20 requests"}
+    - {via: connect, call: "GET /sync?since=, held open and asked again as soon as it answers", does: "Reddit's live connection: a held request, not a websocket"}
+    - {via: live, call: "timeline events in each held answer", does: "each new message as it is sent"}
+    - {via: request, call: "GET /rooms/{id}/messages backwards, first with no from, until t0_0", does: "older messages"}
+    - {via: request, call: "GET /rooms/{id}/messages for each chat request not accepted yet", does: "sync never reports these, and accepting one is an action of its own"}

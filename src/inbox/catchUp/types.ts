@@ -15,6 +15,7 @@ export interface ReadMessage {
   bot?: boolean
   text?: string | null
   attachments?: MessageAttachment[]
+  content?: unknown
   chatName?: string | null
 }
 

@@ -64,7 +64,7 @@ Checked by: code and SubQ
 
 `sessionsSignIn` is one tool on the local and the hosted server. `signInCall` (`src/mcp/apps/signIn/client.ts`) runs it and, when the machine is waiting for the owner on a remote runtime, picks one rung per session (`signInRungOf`):
 
-1. A host that draws MCP Apps gets the live browser inline: `structuredContent.view`, with the tool carrying `ui://log/browserView`; the view reads `view` as well as `json`.
+1. A host that draws MCP Apps gets the live browser inline: `structuredContent.view`, with the tool carrying `ui://log/browserView/<build>`, which is log's own sign-in card (REQ-MCP-33).
 2. A host without MCP Apps that declares `elicitation.url` is asked to open the console link with `elicitation/create` in `mode: "url"`. On a legacy session the local server sends it as a server-initiated request; on revision 2026-07-28 both servers return it in an `InputRequiredResult` and finish when the client retries with the answer and the `requestState` (REQ-MCP-24). A legacy session on the hosted server, which answers each POST with one JSON body, gets rungs 1 and 3 only.
 3. Every other host gets plain text with the same link.
 
@@ -88,9 +88,9 @@ The bridge runs a tool in `UNJOURNALED_TOOLS` (`src/console/operations/types.ts`
 
 Checked by: code and SubQ
 
-### REQ-SESSIONS-13: One live browser view for the console and the chat
+### REQ-SESSIONS-13: One live browser view in the chat, one in the console
 
-The console's browser dialog (`BrowserCheckDialog.tsx`) and the chat's browser view (the MCP App widget, which Hermes draws through `::logbrowser`) both mount `mountBrowserFrame` and build their state with `frameModel` from `src/mcp/apps/browserView/widget/view.ts`: one header (platform, account, browser badge, live pill), one address bar, one stage with the same waiting, signing-in, ready, view-unavailable and busy states, and one footer, styled by `FRAME_CSS` from the host's variables in light and dark. A page in view never reads "Waiting for page…": `addressText` says the page has no web address, and the dialog keeps the last address it saw for the same browser. `check:consoleParity` (`browserViewParityProblems`) fails when either surface stops importing the shared view or draws its own header, address bar or footer.
+In the chat the live browser is log's own sign-in card (`src/memory/map/app/connect`), whichever tool opened it: `showAround` with connect, `sessionsSignIn` or `browserView` (owner, 2026-12-24). The page in `src/mcp/apps/browserView/widget/main.ts` is no longer served to a chat. The console's browser dialog (`BrowserCheckDialog.tsx`) and that page mount `mountBrowserFrame` and build their state with `frameModel` from `src/mcp/apps/browserView/widget/view.ts`: one header (platform, account, browser badge, live pill), one address bar, one stage with the same waiting, signing-in, ready, view-unavailable and busy states, and one footer, styled by `FRAME_CSS` from the host's variables in light and dark. A page in view never reads "Waiting for page…": `addressText` says the page has no web address, and the dialog keeps the last address it saw for the same browser. `check:consoleParity` (`browserViewParityProblems`) fails when either surface stops importing the shared view or draws its own header, address bar or footer.
 
 Checked by: code and SubQ
 

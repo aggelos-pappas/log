@@ -424,8 +424,8 @@ def _direct_timestamp_from_microseconds(timestamp):
 def _preserve_direct_raw_xma(data):
     raw_xma = {
         key: deepcopy(data[key])
-        for key in ("xma_clip", "xma_media_share", "xma_story_share", "xma_profile", "generic_xma")
-        if data.get(key)
+        for key in ("xma_clip", "xma_media_share", "xma_story_share", "xma_profile", "generic_xma", str(data.get("item_type") or ""))
+        if isinstance(data.get(key), (dict, list)) and data[key] and (key not in DirectMessage.model_fields or key == "generic_xma")
     }
     if raw_xma:
         data["raw_xma"] = raw_xma

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import base64
 import contextvars
 import json
 import os
@@ -22,7 +23,7 @@ for p in (str(ROOT), str(VENDOR / "instagrapi")):
 
 from identity import accountRoute
 from platformKit import engine as kit
-from platformKit import media
+from platformKit import content, media
 from platformKit import reactions
 from logHome import log_home
 
@@ -161,6 +162,8 @@ def message_row(m: Any, me: str | None, names: dict[str, str], pictures: dict[st
             row["fromPicture"] = (pictures or {})[str(m.user_id)]
     row["text"] = text_of(m, attachments)
     row["kind"] = m.item_type
+    if sent := content.instagram_model(m):
+        row["content"] = content.told(sent)
     return row
 
 
@@ -396,6 +399,135 @@ def media_ref_of(item: dict[str, Any]) -> dict[str, str] | None:
     return None
 
 
+PICTURE_SIDE = 800
+PICTURE_BYTES = 380 * 1024
+PICTURE_PAGES = 3
+PICTURES_PER_RUN = 12
+UNDRAWN = ("raven_media", "voice_media", "text", "action_log", "video_call_event")
+UNSEARCHED = ("user", "users", "reactions", "caption", "audio")
+
+
+def drawn_candidate(candidates: list[dict[str, Any]]) -> str | None:
+    sized = [c for c in candidates if isinstance(c, dict) and c.get("url")]
+    fitting = [c for c in sized if max(int(c.get("width") or 0), int(c.get("height") or 0)) <= PICTURE_SIDE]
+    side = lambda c: int(c.get("width") or 0) * int(c.get("height") or 0)
+    picked = max(fitting, key=side) if fitting else min(sized, key=side) if sized else None
+    return str(picked["url"]) if picked else None
+
+
+def drawn_url(value: Any, deep: int = 0) -> str | None:
+    if deep > 8:
+        return None
+    if isinstance(value, list):
+        return next((url for one in value if (url := drawn_url(one, deep + 1))), None)
+    if not isinstance(value, dict):
+        return None
+    own = drawn_candidate((value.get("image_versions2") or {}).get("candidates") or [])
+    shown = value.get("preview_url_info") or value.get("fixed_height")
+    own = own or (shown.get("url") if isinstance(shown, dict) else None) or value.get("preview_url")
+    if isinstance(own, str) and own.startswith("https://"):
+        return own
+    return next((url for key, one in value.items() if key not in UNSEARCHED and isinstance(one, (dict, list)) and (url := drawn_url(one, deep + 1))), None)
+
+
+def pictures_in_thread(client: Any, thread_id: str, wanted: set[str]) -> tuple[dict[str, str], dict[str, str], dict[str, list[dict[str, Any]]]]:
+    params = {"visual_message_return_type": "unseen", "direction": "older", "seq_id": "40065", "limit": "20"}
+    found: dict[str, str] = {}
+    missed: dict[str, str] = {}
+    sent: dict[str, list[dict[str, Any]]] = {}
+    left = set(wanted)
+    for _ in range(PICTURE_PAGES):
+        page = client.private_request(f"direct_v2/threads/{thread_id}/", params=params).get("thread") or {}
+        for item in page.get("items") or []:
+            item_id = str(item.get("item_id") or "")
+            if item_id not in left:
+                continue
+            left.discard(item_id)
+            kind = str(item.get("item_type") or "")
+            sent[item_id] = content.told(content.instagram(item))
+            url = None if kind in UNDRAWN else drawn_url(item)
+            if url:
+                found[item_id] = url
+            else:
+                missed[item_id] = f"{kind} has no picture address"
+        cursor = page.get("oldest_cursor")
+        if not left or not cursor:
+            break
+        params["cursor"] = str(cursor)
+    return found, {**missed, **{item_id: "not in the chat's newest messages" for item_id in left}}, sent
+
+
+def pictures_sync(cookies: dict[str, str], asked: list[dict[str, Any]]) -> dict[str, Any]:
+    client, answer = signed_in(cookies)
+    if not client:
+        return answer
+    threads: dict[str, set[str]] = {}
+    for one in asked[:PICTURES_PER_RUN]:
+        chat, item = str(one.get("chat") or ""), str(one.get("id") or "")
+        if chat.isdigit() and item.isdigit():
+            threads.setdefault(chat, set()).add(item)
+    out: list[dict[str, Any]] = []
+    contents: list[dict[str, Any]] = []
+    why: list[str] = []
+    try:
+        for chat, items in threads.items():
+            found, missed, sent = pictures_in_thread(client, chat, items)
+            why.extend(missed.values())
+            contents.extend({"chat": chat, "id": item, "content": parts} for item, parts in sent.items())
+            for item, url in found.items():
+                try:
+                    data = accountRoute.download(url, "instagram", timeout=30)
+                except Exception as error:
+                    why.append(str(error)[:120])
+                    continue
+                if 0 < len(data) <= PICTURE_BYTES * 2:
+                    out.append({"chat": chat, "id": item, "pictureData": base64.b64encode(data).decode("ascii")})
+                else:
+                    why.append(f"the picture is {len(data)} bytes")
+    except Exception as error:
+        refusal = refused(error)
+        if refusal:
+            return refusal
+        raise
+    return {**answer, "pictures": out, "contents": contents, **({"missed": why} if why else {})}
+
+
+def faces_sync(cookies: dict[str, str], asked: list[dict[str, Any]]) -> dict[str, Any]:
+    client, answer = signed_in(cookies)
+    if not client:
+        return answer
+    threads: dict[str, set[str]] = {}
+    for one in asked[:PICTURES_PER_RUN]:
+        chat, user = str(one.get("chat") or ""), str(one.get("user") or "")
+        if chat.isdigit() and user.isdigit():
+            threads.setdefault(chat, set()).add(user)
+    out: list[dict[str, Any]] = []
+    try:
+        for chat, wanted in threads.items():
+            thread = client.private_request(f"direct_v2/threads/{chat}/", params={"visual_message_return_type": "unseen", "direction": "older", "seq_id": "40065", "limit": "1"}).get("thread") or {}
+            for user in (thread.get("users") or []) + (thread.get("left_users") or []):
+                user_id = str(user.get("pk") or "")
+                if user_id in wanted:
+                    url = str(user.get("profile_pic_url") or "")
+                    out.append({"userId": user_id, **({"pictureUrl": url} if url.startswith("https://") else {})})
+    except Exception as error:
+        refusal = refused(error)
+        if refusal:
+            return refusal
+        raise
+    return {**answer, "faces": out}
+
+
+async def faces(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]:
+    asked = [one for one in spec.get("messages") or [] if isinstance(one, dict)]
+    return missing_session(cookies) or await asyncio.to_thread(locked, faces_sync, cookies, asked)
+
+
+async def pictures(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]:
+    asked = [one for one in spec.get("messages") or [] if isinstance(one, dict)]
+    return missing_session(cookies) or await asyncio.to_thread(locked, pictures_sync, cookies, asked)
+
+
 def saved_voice(client: Any, spec: dict[str, Any], thread_id: str, ref: dict[str, str]) -> dict[str, Any]:
     plain = {"name": ref["name"], "type": ref["type"]}
     path = media.media_dir(spec, thread_id) / ref["name"]
@@ -456,7 +588,8 @@ def message_event(wrapper: dict[str, Any], me: str, names: dict[str, str], title
     user = str(item.get("user_id") or "")
     kind = str(item.get("item_type") or "")
     attachments = [{"name": f"voice_{item_id}.m4a", "type": "audio/mp4"}] if kind == "voice_media" else []
-    text = media.text_with_audio(item.get("text"), attachments) or ("" if kind == "text" else f"({kind})")
+    text = media.text_with_audio(content.instagram_words(item), attachments) or ("" if kind == "text" else f"({kind})")
+    sent = content.told(content.instagram(item))
     ref = media_ref_of(item)
     stamp = int(item.get("timestamp") or 0)
     thread_id = str(wrapper.get("thread_id") or "")
@@ -472,6 +605,7 @@ def message_event(wrapper: dict[str, Any], me: str, names: dict[str, str], title
         "text": text,
         "at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(stamp / 1_000_000)) if stamp else None,
         **({"attachments": attachments} if attachments else {}),
+        **({"content": sent} if sent else {}),
         **({"media": ref} if ref and (user != me or kind == "voice_media") else {}),
     }
 
@@ -863,7 +997,7 @@ async def watch(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]
     return missing_session(cookies) or await asyncio.to_thread(watch_sync, cookies, seconds, LIVE_TARGET.get())
 
 
-ACTIONS = {"ping": ping, "inbox": inbox, "thread": thread, "send": send, "react": react, "voice": voice, "watch": watch, "post": post, "profileShow": profile_show, "profile": profile, "comment": comment, "uncomment": uncomment}
+ACTIONS = {"ping": ping, "inbox": inbox, "thread": thread, "pictures": pictures, "faces": faces, "send": send, "react": react, "voice": voice, "watch": watch, "post": post, "profileShow": profile_show, "profile": profile, "comment": comment, "uncomment": uncomment}
 
 
 def main() -> int:

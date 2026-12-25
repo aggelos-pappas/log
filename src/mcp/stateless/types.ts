@@ -59,6 +59,7 @@ export interface Implementation {
   name: string;
   version: string;
   title?: string;
+  icons?: { src: string; mimeType?: string; sizes?: string[] }[];
 }
 
 export interface StatelessCaller {

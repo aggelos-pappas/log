@@ -1,22 +1,10 @@
 import { fileURLToPath } from "node:url";
-import type { BunPlugin } from "bun";
 import { logMark } from "../../icon.ts";
+import { appFiles } from "./appFiles.ts";
 import { condensedCss, condensedHtml, condensedStart } from "../../widgetKit/condensed/page.ts";
 import { openingCss, waitNoteCss, openingHtml } from "./openingPage.ts";
 
 const ENTRY = fileURLToPath(new URL("./main.ts", import.meta.url));
-const APP = fileURLToPath(new URL("../../../../memory/map/app/", import.meta.url));
-const glassFiles: Readonly<Record<string, string>> = { layout: "layout/src/index.ts", core: "core/src/index.ts", "core/layout": "core/src/layout.ts", "core/corners": "core/src/corner-smoothing.ts", three: "three/src/index.ts" };
-const glassFile = (name: string): string => fileURLToPath(new URL(`../../../../../vendor/liquidDom/packages/${glassFiles[name] ?? name.replace(/^layout\/(.+)$/, "layout/src/$1.ts")}`, import.meta.url));
-
-const appFiles: BunPlugin = {
-  name: "appFiles",
-  setup(build) {
-    build.onResolve({ filter: /^@liquid-dom\// }, ({ path }) => ({ path: glassFile(path.slice("@liquid-dom/".length)) }));
-    build.onResolve({ filter: /^three(-html-render)?(\/|$)/ }, ({ path }) => ({ path: Bun.resolveSync(path, APP) }));
-    build.onResolve({ filter: /\.woff\?url$/ }, ({ path, importer }) => ({ path: Bun.resolveSync(path.slice(0, -"?url".length), importer.replace(/[^\\/]+$/, "")) }));
-  },
-};
 
 let page: Promise<string> | null = null;
 

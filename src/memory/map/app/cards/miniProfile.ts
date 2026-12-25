@@ -1,8 +1,7 @@
 import { api } from "../api.ts";
-import { cssUrl } from "./imageUrl.ts";
 import { refreshCardOf } from "./cardHtml.ts";
 import { closeFloatPanel, dropFloatPanel, openFloatPanel, panelHasPointer } from "./floatPanel.ts";
-import { firstLetter } from "../words/codes.ts";
+import { wearFace } from "./wearFace.ts";
 import { gatherNames, sayWords } from "../words/index.ts";
 import { PLATFORM_BRANDS } from "../platformBrands.ts";
 import type { CardPerson, PersonContextCard } from "./types.ts";
@@ -73,8 +72,7 @@ function verifiedSvg(className: string): SVGSVGElement {
 }
 
 function pictureNode(className: string, person: CardPerson, platform: string): HTMLElement {
-  const picture = part("div", className, person.pictureUrl ? "" : firstLetter(person.name ?? person.handle ?? "?"));
-  if (person.pictureUrl) picture.style.backgroundImage = cssUrl(person.pictureUrl);
+  const picture = wearFace(part("div", className), person.name ?? person.handle ?? "?", person.pictureUrl);
   const brand = PLATFORM_BRANDS.find((one) => one.platform === platform);
   if (brand) {
     const badge = part("div", "miniBadge");

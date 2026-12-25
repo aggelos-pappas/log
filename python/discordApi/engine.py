@@ -18,7 +18,7 @@ for p in (str(ROOT), str(VENDOR / "endcord")):
     if p not in sys.path:
         sys.path.insert(0, p)
 
-from platformKit import engine as kit
+from platformKit import content, engine as kit
 from platformKit import media
 from platformKit import reactions
 from discordApi import browserGateway, browserIdentity, browserRest, voiceRoom
@@ -139,6 +139,14 @@ def avatar_in(d: dict[str, Any]) -> Any:
 
 def attachments_of(embeds: Any) -> list[dict[str, Any]]:
     return [{k: e.get(k) for k in ("name", "type", "url", "duration", "size") if e.get(k) is not None} for e in embeds or [] if isinstance(e, dict) and e.get("name") and e.get("url")]
+
+
+def with_content(page: list[dict[str, Any]], raw: Any) -> list[dict[str, Any]]:
+    sent = {str(d.get("id")): content.told(content.discord(d)) for d in raw or [] if isinstance(d, dict)}
+    for m in page:
+        if sent.get(str(m.get("id"))):
+            m["sentContent"] = sent[str(m["id"])]
+    return page
 
 
 def forwarded_of(d: dict[str, Any]) -> dict[str, Any]:
@@ -448,7 +456,7 @@ def history_of(client: Any, channel_id: str, limit: int, pause: float, before: s
                 return out, {"refused": False, "code": "chatClosed", "detail": f"this account can't read channel {channel_id} any more (Discord answered {status}: {said}): only this chat is closed, so go on with the others"}
             return out, {"refused": True, **refusal_of(status, data, f"channel {channel_id} messages")}
         raw = json.loads(data)
-        page = with_avatars(prepare_messages(raw), raw)
+        page = with_content(with_avatars(prepare_messages(raw), raw), raw)
         out = page + out if after else out + page
         if len(page) < asked:
             break
@@ -543,7 +551,7 @@ def replied_of(referenced: Any, me: str) -> dict[str, Any]:
 def read_message(client: Any, spec: dict[str, Any], channel: str, m: dict[str, Any], me: str) -> dict[str, Any]:
     attachments = attachments_of(m.get("embeds"))
     flags = m.get("flags")
-    out = {"id": m["id"], "at": m["timestamp"], "from": m.get("global_name") or m["username"], "fromId": str(m["user_id"]), **({"fromPicture": p} if (p := picture_of(m["user_id"], avatar_in(m))) else {}), "bot": bool(m.get("bot")), "fromMe": str(m["user_id"]) == me, "replyTo": (m.get("referenced_message") or {}).get("id") or (m.get("message_reference") or {}).get("message_id"), **replied_of(m.get("referenced_message"), me), **mentioned_of(m.get("mentions")), "text": with_stickers(text_of(m["content"], attachments, flags), m), "embeds": plain_embeds(m.get("embeds")), "attachments": attachments}
+    out = {"id": m["id"], "at": m["timestamp"], "from": m.get("global_name") or m["username"], "fromId": str(m["user_id"]), **({"fromPicture": p} if (p := picture_of(m["user_id"], avatar_in(m))) else {}), "bot": bool(m.get("bot")), "fromMe": str(m["user_id"]) == me, "replyTo": (m.get("referenced_message") or {}).get("id") or (m.get("message_reference") or {}).get("message_id"), **replied_of(m.get("referenced_message"), me), **mentioned_of(m.get("mentions")), "text": with_stickers(text_of(m["content"], attachments, flags), m), "embeds": plain_embeds(m.get("embeds")), "attachments": attachments, **({"content": m["sentContent"]} if m.get("sentContent") else {})}
     if spec.get("saveAudio") is not False and any(is_audio(a, flags) for a in attachments):
         out["audio"] = saved_audio(client, spec, channel, str(m["id"]), attachments, flags)
     if spec.get("saveImages") is not False and any(media.is_visual(a) for a in attachments):
@@ -569,6 +577,124 @@ async def read(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]:
     if before and after:
         return {"ok": False, "code": "inputInvalid", "detail": "give before or after, not both", "loginState": "unknown"}
     return await asyncio.to_thread(read_of, token, channel, int(spec.get("limit") or 20), after, spec, before)
+
+
+PICTURE_SIDE = 800
+PICTURE_BYTES = 760 * 1024
+PICTURE_PAGE = 50
+PICTURE_READS = 4
+PICTURES_PER_RUN = 12
+
+
+def fitted(url: str, wide: Any, tall: Any) -> str:
+    try:
+        shrink = min(1.0, PICTURE_SIDE / max(int(wide), int(tall)))
+        size = f"&width={max(1, round(int(wide) * shrink))}&height={max(1, round(int(tall) * shrink))}"
+    except (TypeError, ValueError, ZeroDivisionError):
+        size = ""
+    return f"{url}{'' if '?' in url else '?'}&format=webp{size}"
+
+
+def drawn_url(d: dict[str, Any], n: int) -> str | None:
+    drawn = content.pictured(content.discord(d))
+    shown = drawn[n] if 0 <= n < len(drawn) else {}
+    url = shown.get(content.FETCH)
+    return fitted(str(url), shown.get("width"), shown.get("height")) if url and "/attachments/" in str(url) else url
+
+
+def named_in_channel(client: Any, channel: str, wanted: set[str]) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+    found: list[dict[str, Any]] = []
+    left = set(wanted)
+    for turn in range(PICTURE_READS):
+        if not left:
+            break
+        if turn:
+            time.sleep(0.4)
+        newest = max(left, key=int)
+        data, status = client.request("GET", f"/api/v9/channels/{channel}/messages?limit={PICTURE_PAGE if len(left) > 1 else 1}&before={int(newest) + 1}", None, client.header)
+        if not status:
+            return found, None
+        if status != 200:
+            said = data.decode("utf-8", "replace") if isinstance(data, bytes) else str(data or "")
+            return found, None if chat_closed(status, said) else refusal_of(status, data, f"channel {channel} messages")
+        for d in json.loads(data):
+            if str(d.get("id")) in left:
+                left.discard(str(d["id"]))
+                found.append(d)
+        left.discard(newest)
+    return found, None
+
+
+def picture_bytes(client: Any, url: str) -> bytes:
+    import tempfile
+
+    with tempfile.TemporaryDirectory(prefix="logPicture") as folder:
+        saved = client.get_file(url, folder, "picture.webp")
+        return Path(saved).read_bytes() if saved else b""
+
+
+def pictures_of_messages(token: str, asked: list[dict[str, Any]]) -> dict[str, Any]:
+    client, failed = open_client(token)
+    if failed:
+        return failed
+    channels: dict[str, dict[str, list[int]]] = {}
+    for one in asked[:PICTURES_PER_RUN]:
+        chat, message = str(one.get("chat") or ""), str(one.get("id") or "")
+        if chat.isdigit() and message.isdigit():
+            channels.setdefault(chat, {}).setdefault(message, []).append(int(one.get("n") or 0))
+    out: list[dict[str, Any]] = []
+    contents: list[dict[str, Any]] = []
+    for channel, wanted in channels.items():
+        named, refused = named_in_channel(client, channel, set(wanted))
+        if refused:
+            return refused
+        for d in named:
+            message = str(d["id"])
+            contents.append({"chat": channel, "id": message, "content": content.told(content.discord(d))})
+            for n in wanted[message]:
+                url = drawn_url(d, n)
+                data = picture_bytes(client, url) if url else b""
+                if 0 < len(data) <= PICTURE_BYTES:
+                    out.append({"chat": channel, "id": message, "n": n, "pictureData": base64.b64encode(data).decode("ascii")})
+    return {"ok": True, "loginState": "loggedIn", "pictures": out, "contents": contents}
+
+
+def faces_of_people(token: str, asked: list[dict[str, Any]]) -> dict[str, Any]:
+    client, failed = open_client(token)
+    if failed:
+        return failed
+    channels: dict[str, dict[str, str]] = {}
+    for one in asked[:PICTURES_PER_RUN]:
+        chat, message, user = str(one.get("chat") or ""), str(one.get("id") or ""), str(one.get("user") or "")
+        if chat.isdigit() and message.isdigit() and user:
+            channels.setdefault(chat, {})[message] = user
+    out: list[dict[str, Any]] = []
+    for channel, wanted in channels.items():
+        named, refused = named_in_channel(client, channel, set(wanted))
+        if refused:
+            return refused
+        for d in named:
+            author = d.get("author") or {}
+            user = wanted[str(d["id"])]
+            if user.isdigit() and str(author.get("id")) != user:
+                continue
+            url = picture_of(author.get("id"), author.get("avatar"))
+            out.append({"userId": user, **({"pictureUrl": url} if url else {})})
+    return {"ok": True, "loginState": "loggedIn", "faces": out}
+
+
+async def faces(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]:
+    token = cookies.get("token")
+    if not token:
+        return {"ok": False, "code": "noPlatformSession", "detail": "no Discord token saved for this account", "loginState": "unknown"}
+    return await asyncio.to_thread(faces_of_people, token, [one for one in spec.get("messages") or [] if isinstance(one, dict)])
+
+
+async def pictures(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]:
+    token = cookies.get("token")
+    if not token:
+        return {"ok": False, "code": "noPlatformSession", "detail": "no Discord token saved for this account", "loginState": "unknown"}
+    return await asyncio.to_thread(pictures_of_messages, token, [one for one in spec.get("messages") or [] if isinstance(one, dict)])
 
 
 def live(event: dict[str, Any]) -> None:
@@ -633,6 +759,7 @@ def watched(token: str, seconds: float, spec: dict[str, Any], socket: Any, room:
             continue
         if event.get("op") != "MESSAGE_CREATE":
             continue
+        sent = content.told(content.discord(event.get("d") or {}))
         d = forwarded_of(event.get("d") or {})
         count += 1
         attachments = raw_attachments_of(d)
@@ -645,7 +772,7 @@ def watched(token: str, seconds: float, spec: dict[str, Any], socket: Any, room:
         if to_me and str(d.get("user_id")) != me and any(media.is_visual(a) for a in attachments):
             rest = rest or open_client(token)[0]
             attachments = with_visuals(rest, spec, str(d.get("channel_id")), str(d.get("id")), attachments) if rest else [{**a, "error": "no REST session to fetch it"} if media.is_visual(a) else a for a in attachments]
-        live({"kind": "message", "channelId": d.get("channel_id"), "guildId": d.get("guild_id"), "id": d.get("id"), "at": d.get("timestamp"), "from": d.get("global_name") or d.get("username"), "fromId": str(d.get("user_id")), **({"fromPicture": p} if (p := picture_of(d.get("user_id"), avatar_in(d))) else {}), "fromMe": str(d.get("user_id")) == me, "bot": bool(d.get("bot")), "replyTo": (d.get("referenced_message") or {}).get("id"), "mentionsMe": any(str(u.get("id")) == me for u in (d.get("mentions") or []) if isinstance(u, dict)), "repliesToMe": str((d.get("referenced_message") or {}).get("user_id")) == me, "text": with_stickers(text_of(d.get("content"), attachments, d.get("flags")), d), **({"attachments": attachments} if attachments else {}), **({"audio": audio} if audio else {})})
+        live({"kind": "message", "channelId": d.get("channel_id"), "guildId": d.get("guild_id"), "id": d.get("id"), "at": d.get("timestamp"), "from": d.get("global_name") or d.get("username"), "fromId": str(d.get("user_id")), **({"fromPicture": p} if (p := picture_of(d.get("user_id"), avatar_in(d))) else {}), "fromMe": str(d.get("user_id")) == me, "bot": bool(d.get("bot")), "replyTo": (d.get("referenced_message") or {}).get("id"), "mentionsMe": any(str(u.get("id")) == me for u in (d.get("mentions") or []) if isinstance(u, dict)), "repliesToMe": str((d.get("referenced_message") or {}).get("user_id")) == me, "text": with_stickers(text_of(content.discord_words(d), attachments, d.get("flags")), d), **({"attachments": attachments} if attachments else {}), **({"audio": audio} if audio else {}), **({"content": sent} if sent else {})})
     return {"ok": True, "loginState": "loggedIn", "messages": count, "seconds": round(time.time() - started)}
 
 
@@ -1156,7 +1283,7 @@ room = with_token(room_of)
 room_status = with_token(lambda token, spec: voiceRoom.status_of(log_home(), str(spec.get("account") or "account")))
 
 
-ACTIONS = {name: with_identity(action) for name, action in {"room": room, "roomStatus": room_status, "ping": ping, "chats": chats, "export": export, "read": read, "send": send, "delete": delete, "react": react, "openDm": open_dm, "friend": friend, "voice": voice, "watch": watch, "voiceNotes": voice_notes, "servers": servers, "members": members, "member": member, "channels": channels, "posts": posts, "search": search}.items()}
+ACTIONS = {name: with_identity(action) for name, action in {"room": room, "roomStatus": room_status, "ping": ping, "chats": chats, "export": export, "read": read, "pictures": pictures, "faces": faces, "send": send, "delete": delete, "react": react, "openDm": open_dm, "friend": friend, "voice": voice, "watch": watch, "voiceNotes": voice_notes, "servers": servers, "members": members, "member": member, "channels": channels, "posts": posts, "search": search}.items()}
 
 
 if __name__ == "__main__":

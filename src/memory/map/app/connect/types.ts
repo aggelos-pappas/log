@@ -7,12 +7,14 @@ export const CONNECT_STREAM_PATH = "/api/connect/stream";
 export const CONNECT_INPUT_PATH = "/api/connect/input";
 export const CONNECT_OPEN_PATH = "/api/connect/open";
 export const CONNECT_FINISH_PATH = "/api/connect/finish";
+export const CONNECT_CLOSE_PATH = "/api/connect/close";
 export const CONNECT_NEEDS_PATH = "/api/connect/needs";
 export const CONNECT_ACCOUNT = /^[A-Za-z0-9_.@+-]{1,128}$/;
 
 export interface ConnectStart {
   platform: string;
   account?: string | null;
+  opening?: number;
 }
 
 export type ConnectStanding = "signedIn" | "signedOut" | "stopped" | "unknown";
@@ -35,6 +37,7 @@ export interface ConnectBrowser {
   width?: number | null;
   height?: number | null;
   canInteract: boolean;
+  ownerDriven?: boolean;
   signIn?: "open" | "signedIn" | null;
 }
 

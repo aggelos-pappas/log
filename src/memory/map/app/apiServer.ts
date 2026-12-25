@@ -6,11 +6,14 @@ import { attachmentPath, avatarBytes, groupChatCards } from "./cards/chatServer.
 import { linkPreview } from "./cards/linkServer.ts";
 import { personContextCards, personContextFor } from "./cards/personServer.ts";
 import { twitterLikeCards } from "./cards/server.ts";
-import { attachEmbeds, attachThumbnails, xPost } from "./cards/xPostServer.ts";
+import { attachEmbeds, xPost } from "./cards/xPostServer.ts";
 import { connectNeeds, connectView, finishConnect, isPlatform, openConnect } from "./connect/connectServer.ts";
-import { CONNECT_FINISH_PATH, CONNECT_FRAME_PATH, CONNECT_INPUT_PATH, CONNECT_NEEDS_PATH, CONNECT_OPEN_PATH, CONNECT_PATH, CONNECT_STREAM_PATH } from "./connect/types.ts";
+import { CONNECT_CLOSE_PATH, CONNECT_FINISH_PATH, CONNECT_FRAME_PATH, CONNECT_INPUT_PATH, CONNECT_NEEDS_PATH, CONNECT_OPEN_PATH, CONNECT_PATH, CONNECT_STREAM_PATH } from "./connect/types.ts";
 import type { ConnectStart } from "./connect/types.ts";
 import { relayTicket, viewerFrame, viewerInput, viewerState } from "../../../browser/viewer/index.ts";
+import { contentNow, CONTENTS_PATH, picturedParts, SOUND_PATH, soundOf } from "../../../media/content/index.ts";
+import { LIVE_FACE_PATH, LIVE_PICTURE_PATH, liveContent, liveFace, livePicture } from "../../../media/livePicture/index.ts";
+import { defaultDbPath, openDatabase } from "../../../storage/schema/client";
 import { landedSince } from "./live/liveServer.ts";
 import { waitingCounts } from "./live/waitingServer.ts";
 import { findIds, itemDetail, mapAnswer } from "./mapView/mapServer.ts";
@@ -21,11 +24,13 @@ import type { Platform } from "../../../cli/runner/helpers/platforms.ts";
 import type { ApiReply, ApiRequest } from "./apiTypes.ts";
 import type { NameCode } from "./words/types.ts";
 
-const proxiedImageHosts = new Set(["pbs.twimg.com", "abs.twimg.com", "video.twimg.com", "cdn.discordapp.com"]);
+const proxiedImageHosts = new Set(["pbs.twimg.com", "abs.twimg.com", "video.twimg.com", "cdn.discordapp.com", "media.discordapp.net"]);
 const mostPictures = 24;
 const mostInline = 400 * 1024;
 const inlineBudget = 600 * 1024;
 const relationWaitMs = 650;
+const mostSound = 900 * 1024;
+const mostContents = 24;
 
 const json = (body: unknown): ApiReply => ({ kind: "json", body });
 const refused = (status: number, error: string): ApiReply => ({ kind: "refused", status, error });
@@ -99,12 +104,38 @@ async function picturesInline(body: unknown): Promise<ApiReply> {
   return json({ pictures: Object.fromEntries(fitting) });
 }
 
+async function sentPictureAt(key: string, n: number): Promise<ApiReply> {
+  const bytes = await livePicture(key, n);
+  const part = bytes ? undefined : picturedParts(contentNow(openDatabase(defaultDbPath()), key)?.parts ?? [])[n];
+  const address = part && "pictureUrl" in part ? part.pictureUrl : undefined;
+  return address?.startsWith("https://") ? proxied(address) : pictureReply(bytes);
+}
+
 async function pictureAt(path: string, query: URLSearchParams): Promise<ApiReply | null> {
-  if (path.startsWith("/api/avatar/")) return pictureReply(avatarBytes(path.slice("/api/avatar/".length)));
+  if (path.startsWith("/api/avatar/")) return pictureReply(await avatarBytes(path.slice("/api/avatar/".length)));
   if (path === "/api/image") return proxied(query.get("url") ?? "");
+  if (path === LIVE_FACE_PATH) return pictureReply(await liveFace(query.get("platform") ?? "", query.get("user") ?? ""));
+  if (path === LIVE_PICTURE_PATH) return sentPictureAt(query.get("key") ?? "", turnOf(query));
   if (path !== "/api/attachment") return null;
   const file = attachmentPath(query.get("key") ?? "", Number(query.get("n")) || 0);
   return pictureReply(file ? await readFile(file).catch(() => null) : null);
+}
+
+const turnOf = (query: URLSearchParams): number => Math.max(0, Math.floor(Number(query.get("n")) || 0));
+
+const heard = (query: URLSearchParams) => soundOf(openDatabase(defaultDbPath()), query.get("key") ?? "", turnOf(query));
+
+function soundInline(path: unknown): ApiReply {
+  const found = heard(new URL(String(path), "http://map").searchParams);
+  return json({ sound: found && found.bytes.length <= mostSound ? `data:${found.type};base64,${Buffer.from(found.bytes).toString("base64")}` : null });
+}
+
+async function contentsFor(body: unknown): Promise<ApiReply> {
+  const asked = (body as { keys?: unknown } | null)?.keys;
+  const keys = [...new Set((Array.isArray(asked) ? asked : []).filter((key): key is string => typeof key === "string"))].slice(0, mostContents);
+  await Promise.all(keys.map((key) => liveContent(key).catch(() => undefined)));
+  const handle = openDatabase(defaultDbPath());
+  return json({ contents: Object.fromEntries(keys.map((key) => [key, contentNow(handle, key)])) });
 }
 
 type Route = (request: ApiRequest) => Promise<ApiReply> | ApiReply;
@@ -121,11 +152,7 @@ const reads: Readonly<Record<string, Route>> = {
     const [platform, id] = splitId(query.get("person") ?? "");
     return json({ cards: await relationCards(platform as Platform, id) });
   },
-  "/api/cards/chats": async ({ query }) => {
-    const cards = groupChatCards(query.get("platform") as Platform, within(query.get("limit"), 50, 24));
-    await attachThumbnails(cards);
-    return json({ cards });
-  },
+  "/api/cards/chats": ({ query }) => json({ cards: groupChatCards(query.get("platform") as Platform, within(query.get("limit"), 50, 24)) }),
   "/api/cards/twitter": async ({ query }) => {
     const answer = twitterLikeCards(within(query.get("limit"), 50, 1));
     await attachEmbeds(answer.cards as TwitterLikeCard[]);
@@ -133,6 +160,10 @@ const reads: Readonly<Record<string, Route>> = {
   },
   "/api/x/post": async ({ query }) => json({ post: await xPost(query.get("id") ?? "") }),
   "/api/x/link": async ({ query }) => json({ preview: await linkPreview(query.get("href") ?? "") }),
+  [SOUND_PATH]: ({ query }) => {
+    const found = heard(query);
+    return found ? { kind: "bytes", ...found } : refused(404, "no such sound");
+  },
   "/api/asks": ({ query }) => json(answerAsksRead(query.getAll("card"), query.getAll("chat"))),
   "/api/agent": () => json({ agent: agentName() }),
   "/api/waiting": async () => json({ counts: await waitingCounts() }),
@@ -159,6 +190,8 @@ const writes: Readonly<Record<string, Route>> = {
     return json({ names: namesFor(platform, codes) });
   },
   "/api/pictures": ({ body }) => picturesInline(body),
+  [SOUND_PATH]: ({ body }) => soundInline((body as { path?: unknown } | null)?.path),
+  [CONTENTS_PATH]: ({ body }) => contentsFor(body),
   "/api/asks": ({ body }) => {
     const answer = askFromCard(body);
     return answer ? json(answer) : refused(400, "an ask needs a card and some words");
@@ -170,6 +203,11 @@ const writes: Readonly<Record<string, Route>> = {
   [CONNECT_FINISH_PATH]: ({ body }) => {
     const { platform, account } = (body ?? {}) as Partial<ConnectStart>;
     return isPlatform(platform) && finishConnect(platform, account ?? "") ? json({ going: true }) : refused(404, "log has no such account");
+  },
+  [CONNECT_CLOSE_PATH]: async ({ body }) => {
+    const { runAppTool } = await import("../../../mcp/apps/browserView/index.ts");
+    const answer = await runAppTool("browserViewDone", { account: (body as Partial<ConnectStart> | null)?.account, close: true }, true);
+    return answer.isError ? refused(409, "Only a browser you opened yourself can be closed here.") : json(answer.structuredContent);
   },
   [CONNECT_INPUT_PATH]: async ({ body }) => {
     const { account, generation, revision, event } = (body ?? {}) as Record<string, unknown>;

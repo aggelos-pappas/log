@@ -52,6 +52,7 @@ export interface KitRecipeDeps {
   find: (words: string, most: number) => LogMapItem[] | Promise<LogMapItem[]>;
   relate: (prompt: string) => Promise<ConnectedContext[]>;
   room: (account: string, room: string) => KitRoomName | null;
+  logo?: (thread: PersonThread) => { name: string; picture: string } | null;
   notice: (eventId: string) => KitNotice | null;
   now: () => number;
 }

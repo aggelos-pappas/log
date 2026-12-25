@@ -1,3 +1,4 @@
+import type { ContentPart } from '../../media/content/types'
 import type { MessageAttachment } from '../catchUp/types'
 
 export interface InboxThread {
@@ -31,6 +32,7 @@ export interface InboxMessage {
   replyTo?: string
   serverId?: string
   attachments?: MessageAttachment[]
+  content?: ContentPart[]
 }
 
 export type SeenThreads = Record<string, string>

@@ -10,6 +10,8 @@ log runs your social accounts from the terminal or from your AI agent. It works 
 
 Then read [Using log well](usingLog.md).
 
+To see new messages as cards in a corner of your screen, add [the desktop app](desktop.md).
+
 Or skip the install: a team that picks a plan in the console gets log on an always-on machine of its own ([hosted workspaces](hostedWorkspaces.md)).
 
 ## Use cases

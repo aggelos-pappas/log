@@ -1,59 +1,73 @@
 import { api } from "../../../../memory/map/app/api.ts";
 import { noticeOffer, offerOf } from "../../../../memory/map/app/asks/offers.ts";
 import { gatherShown, loadAround } from "../../../../memory/map/app/cards/index.ts";
-import { imageUrl } from "../../../../memory/map/app/cards/imageUrl.ts";
+import { pictureHere } from "../../../../memory/map/app/cards/imageUrl.ts";
 import { ageText } from "../../../../memory/map/app/cards/talk.ts";
 import { readConnect } from "../../../../memory/map/app/connect/index.ts";
-import { standingLine, whyWords } from "../../../../memory/map/app/connect/words.ts";
-import { PLATFORM_BRANDS } from "../../../../memory/map/app/platformBrands.ts";
-import { firstLetter } from "../../../../memory/map/app/words/codes.ts";
+import { browserUse, liveTitle, standingLine, whyWords } from "../../../../memory/map/app/connect/words.ts";
+import { lineOf } from "../../../../memory/map/app/elements/index.ts";
+import type { SentWords } from "../../../../memory/map/app/elements/types.ts";
+import { initialsOf, tintOf } from "../../../../memory/map/app/words/initials.ts";
 import { plainWords } from "../../../../memory/map/app/words/plain.ts";
+import { appFace, appIcon, brandOf } from "./appFace.ts";
 import type { MapStart, OpenedCard, Shown } from "../../../../memory/map/app/apiTypes.ts";
-import type { ChatSent, MapCard } from "../../../../memory/map/app/cards/types.ts";
+import { roomTitle, roomWords } from "../../../../memory/map/app/cards/sentTypes.ts";
+import type { CardRoom } from "../../../../memory/map/app/cards/sentTypes.ts";
+import type { CardServer, MapCard } from "../../../../memory/map/app/cards/types.ts";
 import { CONNECT_FINISH_PATH } from "../../../../memory/map/app/connect/types.ts";
 import type { ConnectStart } from "../../../../memory/map/app/connect/types.ts";
 import type { MapAnswer } from "../../../../memory/map/app/mapView/types.ts";
 import type { NotificationScreen } from "../../../../memory/map/app/screens/types.ts";
 import type { KitCard, KitPart } from "../../kitCards/types.ts";
-import type { CondensedBadge, CondensedFace, CondensedLine, CondensedWords } from "../../widgetKit/condensed/types.ts";
+import type { CondensedFace, CondensedLine, CondensedWords } from "../../widgetKit/condensed/types.ts";
 
 export interface Preview {
   words: CondensedWords;
   settling: boolean;
+  live?: boolean;
 }
 
 const youSaid = "You";
 const mostApps = 3;
-const sentWords: Readonly<Record<Exclude<ChatSent, "text">, string>> = { post: "Sent a post", picture: "Sent a picture", video: "Sent a video", gif: "Sent a GIF", voiceNote: "Sent a voice note", file: "Sent a file" };
-const brandOf = (platform: string) => PLATFORM_BRANDS.find((one) => one.platform === platform);
+const useWords = { signIn: "The sign-in page is open. Press to carry on there.", yours: "Its browser is open. Press to use it.", needsYou: "Its browser needs you. Press to open the page.", working: "log is using its browser. Press to watch." } as const;
 const labelOf = (platform: string): string => brandOf(platform)?.label ?? platform;
 const said = (text: string | null | undefined): string => plainWords(text ?? "").replace(/\s+/g, " ").trim();
+const quietSent = "Sent something";
+function sentLine(sent: SentWords, otherwise = quietSent): CondensedLine {
+  const { text, marks } = lineOf(sent);
+  const words = said(text);
+  return { text: words || (marks.length ? "" : otherwise), marks: marks.map((mark) => ({ ...mark, words: said(mark.words) })) };
+}
 const unmarked = (markdown: string): string => said(markdown.replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/^\s{0,3}(?:#{1,6}|>|[-*+])\s+/gm, "").replace(/(\*\*|__|\*|`)(.+?)\1/g, "$2"));
 const counted = (count: number, one: string, many = `${one}s`): string => `${count.toLocaleString("en")} ${count === 1 ? one : many}`;
 
-function appIcon(platform: string): CondensedBadge | null {
-  const brand = brandOf(platform);
-  return brand ? { background: brand.background, viewBox: brand.icon.viewBox, path: brand.icon.path } : null;
-}
+const pictureOf = (picture: string | null | undefined): Pick<CondensedFace, "picture" | "load"> => (picture ? { picture, load: () => pictureHere(picture) } : {});
+const faceOf = (platform: string, name: string, picture: string | null | undefined, square = false): CondensedFace => ({ letter: initialsOf(name), tint: tintOf(name), ...pictureOf(picture), square, badge: appIcon(platform) });
 
-const appFace = (platform: string): CondensedFace | null => (appIcon(platform) ? { app: appIcon(platform) } : null);
-const faceOf = (platform: string, name: string, picture: string | null | undefined, square = false): CondensedFace => ({ letter: firstLetter(name), picture: picture ? imageUrl(picture) : null, square, badge: appIcon(platform) });
+const roomLine = (room: CardRoom): string => [room.server, roomWords(room)].filter(Boolean).join(" \u00b7 ");
+
+function roomFace(platform: string, room: CardRoom, server: CardServer | null): CondensedFace {
+  if (server) return faceOf(platform, server.name, server.iconUrl, true);
+  return room.faces.length ? { faces: room.faces.map(({ name, pictureUrl }) => faceOf(platform, name, pictureUrl)), badge: appIcon(platform) } : faceOf(platform, room.name, null);
+}
 
 function cardWords(card: MapCard): CondensedWords {
   const { platform } = card;
   switch (card.type) {
     case "chatMessage": {
-      const text = card.sent === "text" ? said(card.text) : sentWords[card.sent];
-      return { title: card.sender.name, where: [card.server?.name, card.where].filter(Boolean).join(" \u00b7 "), age: ageText(card.at), lines: [{ text }], face: faceOf(platform, card.sender.name, card.sender.pictureUrl) };
+      const line = sentLine(card);
+      if (card.room) return { title: card.room.name, where: roomLine(card.room), group: true, age: ageText(card.at), lines: [{ who: card.sender.name, ...line }], face: roomFace(platform, card.room, card.server) };
+      return { title: card.sender.name, where: card.where, age: ageText(card.at), lines: [line], face: faceOf(platform, card.sender.name, card.sender.pictureUrl) };
     }
     case "talk": {
-      const lines = card.lines.slice(-2).map((line): CondensedLine => ({ who: line.mine ? youSaid : line.who === card.title ? null : line.who, text: said(line.text) || (line.imageUrl ? sentWords.picture : "Sent something") }));
+      const lines = card.lines.slice(-2).map((line): CondensedLine => ({ who: line.mine ? youSaid : line.who === card.title ? null : line.who, ...sentLine(line) }));
+      if (card.room) return { title: card.title, where: roomLine(card.room), group: true, age: ageText(card.at), lines, face: roomFace(platform, card.room, card.server) };
       const name = card.server?.name ?? card.title.replace(/^You(?: and|,) /, "");
       return { title: card.title, where: card.server?.name ?? null, age: ageText(card.at), lines, face: faceOf(platform, name, card.server ? card.server.iconUrl : card.pictureUrl, Boolean(card.server)) };
     }
     case "personContext": {
       const { name, handle, pictureUrl } = card.person;
-      const lines = card.said ? [{ text: said(card.said.text) }] : card.facts.slice(0, 2).map((fact) => ({ who: fact.label, text: said(fact.value) }));
+      const lines = card.said ? [sentLine(card.said)] : card.facts.slice(0, 2).map((fact) => ({ who: fact.label, text: said(fact.value) }));
       return { title: name, where: card.how ?? (handle ? `@${handle}` : null), age: ageText(card.said?.at ?? card.at), lines: lines.length ? lines : [{ text: `On ${labelOf(platform)}` }], face: faceOf(platform, name, pictureUrl) };
     }
     case "rows": {
@@ -92,8 +106,8 @@ function partLines(part: KitPart): CondensedLine[] {
 
 function kitFace({ head: { lead }, item }: KitCard): CondensedFace | null {
   if (lead?.kind === "person") return faceOf(lead.platform ?? item?.platform ?? "", lead.name, lead.picture);
-  if (lead?.kind === "app") return appFace(lead.platform);
-  if (lead?.kind === "picture") return { picture: imageUrl(lead.src), square: true };
+  if (lead?.kind === "app") return lead.place ? faceOf(lead.platform, lead.place.name, lead.place.picture, true) : appFace(lead.platform);
+  if (lead?.kind === "picture") return { ...pictureOf(lead.src), square: true };
   if (item?.person) return faceOf(item.platform ?? "", item.person.name, item.person.picture);
   return item?.platform ? appFace(item.platform) : null;
 }
@@ -116,14 +130,14 @@ async function shownWords({ title, cards }: Shown): Promise<CondensedWords> {
   const first = words[0]!;
   if (words.length === 1) return first;
   if (first.title === title) return { ...first, more: counted(cards.length, "card") };
-  return { title, lines: words.slice(0, 2).map((one) => ({ who: one.title, text: one.lines[0]?.text ?? one.where ?? "" })), more: counted(cards.length, "card"), face: words.find((one) => one.face)?.face };
+  return { title, lines: words.slice(0, 2).map((one) => ({ who: one.title, text: one.lines[0]?.text ?? one.where ?? "", marks: one.lines[0]?.marks })), more: counted(cards.length, "card"), face: words.find((one) => one.face)?.face };
 }
 
-async function connectWords({ platform, account }: ConnectStart): Promise<Preview> {
+async function connectWords({ platform, account, opening }: ConnectStart): Promise<Preview> {
   const view = await readConnect(platform, account);
-  const settling = Boolean(view.browser || view.step);
-  const text = settling ? "The sign-in page is open. Press to carry on there." : whyWords(view);
-  return { settling, words: { title: view.label, where: standingLine(view), lines: [{ text }], face: appFace(view.platform) } };
+  const settling = Boolean(view.browser || view.step || (opening && Date.now() < opening));
+  const text = view.browser ? useWords[browserUse(view.browser)] : settling ? `Opening ${view.label}'s page\u2026` : whyWords(view);
+  return { settling, live: Boolean(view.browser), words: { title: view.browser ? liveTitle(view) : view.label, where: standingLine(view), lines: [{ text }], face: appFace(view.platform) } };
 }
 
 export async function settleConnect({ platform, account }: ConnectStart): Promise<void> {
@@ -140,7 +154,8 @@ async function screenWords(asked: string): Promise<CondensedWords> {
   const { example } = screen;
   const { title } = noticeOffer(screen, example).about;
   const name = title.slice(0, Math.max(0, title.length - screen.kind.label.length - 2)) || "Someone";
-  return { title: name, where: screen.kind.label, age: ageText(example.at), lines: [{ text: said(example.said?.text ?? example.target?.text) || about }], more: screen.count > 1 ? `${counted(screen.count, "notification")} like this` : null, face: faceOf(platform, name, example.people[0]?.pictureUrl) };
+  const { room } = screen;
+  return { title: name, where: room ? `${screen.kind.label} in ${roomTitle(room)}` : screen.kind.label, group: Boolean(room), age: ageText(example.at), lines: [screen.said || screen.target ? sentLine((screen.said ?? screen.target)!, about) : { text: said(example.said?.text ?? example.target?.text) || about }], more: screen.count > 1 ? `${counted(screen.count, "notification")} like this` : null, face: faceOf(platform, name, example.people[0]?.pictureUrl) };
 }
 
 async function mapWords({ find }: MapStart): Promise<CondensedWords> {

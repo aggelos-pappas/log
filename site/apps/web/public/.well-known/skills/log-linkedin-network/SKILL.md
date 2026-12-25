@@ -30,7 +30,7 @@ Say: **"go on docs/useCases/linkedin/network.md"**, with who to invite or whose 
 | 2 | Pick who to invite with the owner, and dry run it | `linkedinConnect` { account, profile } | the dry run names the person and the pace left today |
 | 3 | Invite one person | `linkedinConnectLive` { account, profile, approvedBy: "<owner>", confirmLive: true } | LinkedIn sets the invitation to Pending |
 | 4 | List the inbox | `linkedinInbox` { account } | the 20 newest conversations, who wrote last and when |
-| 5 | Read one conversation | `linkedinMessages` { account, with } or { account, conversation } | every message in it, attachments and voice messages marked |
+| 5 | Read one conversation | `linkedinMessages` { account, with } or { account, conversation } | every message in it, attachments and voice messages marked; they are kept in log.db, so cards and search have them |
 | 6 | Answer them, when asked: show the owner the draft first | `linkedinMessage` { account, with, text }, then `linkedinMessageLive` { account, with, text, approvedBy: "<owner>", confirmLive: true } | LinkedIn names a new message with each line's text |
 | 7 | Tell the owner what came back | the reply to the owner | who was invited, or what they said, with times |
 

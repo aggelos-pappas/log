@@ -9,7 +9,7 @@ from typing import Any
 from urllib.parse import quote
 
 from linkedinApi.share import ORIGIN, Composer, ShareRefused
-from platformKit import media
+from platformKit import content, media
 
 VOYAGER = f"{ORIGIN}/voyager/api"
 GRAPHQL = f"{VOYAGER}/voyagerMessagingGraphQL/graphql"
@@ -78,15 +78,18 @@ def attachment_of(content: Any) -> dict[str, Any] | None:
 
 
 def message_of(element: dict[str, Any], mailbox: str) -> dict[str, Any]:
+    sent = content.told(content.linkedin(element))
     sender = element.get("sender") or {}
     attachments = [a for a in (attachment_of(c) for c in element.get("renderContent") or []) if a]
     return {
         "at": when_of(element.get("deliveredAt")),
         "from": person_of(sender)["name"],
+        "fromId": person_of(sender)["profileId"],
         "fromMe": str(sender.get("hostIdentityUrn") or "") == mailbox,
         "text": media.text_with_audio(text_of(element.get("body")) or str(element.get("renderContentFallbackText") or ""), attachments),
         "attachments": attachments,
         "messageUrn": str(element.get("entityUrn") or ""),
+        **({"content": sent} if sent else {}),
     }
 
 

@@ -148,14 +148,14 @@ export class WebglGlassRenderer {
     this.copyMaterial.uniforms.clear.value = 1;
   }
 
-  render(backdrop: THREE.WebGLRenderTarget, width: number, height: number, dpr: number): void {
+  render(backdrop: THREE.WebGLRenderTarget, width: number, height: number, dpr: number, draws: (container: Container) => boolean = () => true): void {
     this.ping.setSize(width, height);
     this.pong.setSize(width, height);
     const halfWidth = Math.max(1, Math.ceil(width / 2));
     const halfHeight = Math.max(1, Math.ceil(height / 2));
     this.blurA.setSize(halfWidth, halfHeight);
     this.blurB.setSize(halfWidth, halfHeight);
-    const containers = flattenSceneLayers(this.scene).filter((layer) => layer.child instanceof Container);
+    const containers = flattenSceneLayers(this.scene).filter((layer) => layer.child instanceof Container && draws(layer.child));
     let current: THREE.WebGLRenderTarget = backdrop;
     for (const layer of containers) {
       const container = layer.child as Container;

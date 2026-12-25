@@ -38,6 +38,8 @@ export type StateScope =
   | 'relateOwnerMove'
   | 'pushQuiet'
   | 'harnessOff'
+  | 'desktopCards'
+  | 'noFace'
   | 'inboxIgnore'
   | 'discordAway'
   | 'inboxLabels'

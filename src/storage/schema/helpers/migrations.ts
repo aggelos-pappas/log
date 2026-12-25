@@ -531,6 +531,13 @@ export const MIGRATIONS: readonly Migration[] = [
       handle.exec('CREATE TABLE IF NOT EXISTS serverProfiles (platform TEXT NOT NULL, serverId TEXT NOT NULL, name TEXT, iconUrl TEXT, iconHash TEXT REFERENCES blobs (hash), fetchedAt TEXT NOT NULL, PRIMARY KEY (platform, serverId)) WITHOUT ROWID')
     },
   },
+  {
+    version: 40,
+    name: 'oneToOneChats',
+    apply(handle) {
+      if (repairChatGroups(handle) && ringState(handle)) rebuildRingsIn(handle)
+    },
+  },
 ]
 
 export const SCHEMA_VERSION = MIGRATIONS[MIGRATIONS.length - 1].version

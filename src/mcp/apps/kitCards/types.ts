@@ -34,9 +34,14 @@ export interface KitMark {
   icon?: string;
 }
 
+export interface KitPlaceLogo {
+  name: string;
+  picture: string;
+}
+
 export type KitLead =
   | { kind: "person"; name: string; platform?: string; picture?: string; icon?: string }
-  | { kind: "app"; platform: string; icon?: string; more?: KitMark[] }
+  | { kind: "app"; platform: string; icon?: string; more?: KitMark[]; place?: KitPlaceLogo }
   | { kind: "glyph"; glyph: KitGlyph }
   | { kind: "picture"; src: string }
   | { kind: "hint"; hint: string }

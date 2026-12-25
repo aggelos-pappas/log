@@ -150,8 +150,9 @@ tail -f ~/.logCli/mcp/$(date -u +%F).log
 When an account's browser needs a person (a sign-in page), the agent calls
 `browserView { account }`. Every host that draws MCP Apps views (Claude on the
 web and Desktop, ChatGPT, Cursor, VS Code, Goose, MCPJam) renders
-`ui://log/browserView` inline: the account's live page streamed from the
-browser, its address and state, and a Done button. The person clicks and types
+log's own sign-in card inline, the same one `showAround` with connect draws: the
+account's live page streamed from the browser, its address and state, and one
+button for whatever comes next. The person clicks and types
 in it without leaving the chat, only while the page asks for sign-in. log lists
 the view to every client, whether or not it declares the
 `io.modelcontextprotocol/ui` extension (claude.ai draws views without
@@ -170,10 +171,8 @@ frame (about 20 frames a second measured through the tool-call path). Remote
 runtimes with voxl use voxl's own stream. The view stops pulling when it is
 hidden or done.
 
-**Theme.** Every colour in the view comes from the host's style variables
-(`--color-background-primary`, `--color-text-primary`, and so on), with light
-and dark defaults that follow the host's theme (`hostContext.theme`, its
-updates, `window.openai.theme`) and otherwise the system's.
+**Theme.** The card is log's own glass, light or dark with the host's theme
+(`hostContext.theme`), on the host's own background.
 
 **In Hermes Desktop**, which doesn't draw MCP Apps yet, `browserView`'s answer
 tells the agent to put `::logbrowser{account="<accountName>"}` on its own line:

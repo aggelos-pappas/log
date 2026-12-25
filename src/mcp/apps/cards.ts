@@ -1,5 +1,5 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
-import { BROWSER_VIEW_DESCRIPTION, browserViewCsp, readBrowserViewResource } from "./browserView/client.ts";
+import { BROWSER_VIEW_DESCRIPTION } from "./browserView/client.ts";
 import { BROWSER_VIEW_TOOL, BROWSER_VIEW_URI, MCP_APP_MIME_TYPE } from "./browserView/types.ts";
 import { logIcons } from "./icon.ts";
 import { appToolMeta } from "./meta.ts";
@@ -15,7 +15,7 @@ import { logMapUri } from "./logMap/helpers/buildId.ts";
 import { kitDist } from "./logMap/helpers/kitServer.ts";
 import { KIT_CARDS_TOOL } from "./kitCards/types.ts";
 import { aroundCsp, readAroundResource } from "./mapCards/client.ts";
-import { aroundUri } from "./mapCards/helpers/buildId.ts";
+import { aroundUri, browserPageUri } from "./mapCards/helpers/buildId.ts";
 import { AROUND_DESCRIPTION, AROUND_TOOL, AROUND_URI } from "./mapCards/types.ts";
 
 export const VIEW_META_KEY = REPORT_VIEW_META_KEY;
@@ -47,7 +47,12 @@ const mapPage = kitDist() ? { uri: logMapUri(), description: LOG_MAP_DESCRIPTION
 
 export const CARDS: AppCard[] = [
   {
-    uri: BROWSER_VIEW_URI,
+    ...aroundPage,
+    uri: browserPageUri(),
+    read: async () => {
+      const page = await aroundPage.read();
+      return { ...page, contents: page.contents.map((content) => ({ ...content, uri: browserPageUri() })) };
+    },
     name: "Live browser",
     description: BROWSER_VIEW_DESCRIPTION,
     tools: [BROWSER_VIEW_TOOL, SIGN_IN_TOOL],
@@ -56,8 +61,6 @@ export const CARDS: AppCard[] = [
     invoking: "Opening the live browser",
     invoked: "Live browser",
     uiOnly: false,
-    csp: () => browserViewCsp(),
-    read: () => readBrowserViewResource() as Promise<CardResource>,
   },
   {
     uri: REPORT_URI,
@@ -142,7 +145,7 @@ export function cardOfTool(name: string): AppCard | null {
 export function cardOfUri(uri: string): AppCard | null {
   const exact = CARDS.find((card) => card.uri === uri);
   if (exact) return exact;
-  const base = [LOG_MAP_URI, AROUND_URI].find((one) => uri.startsWith(`${one}/`));
+  const base = [LOG_MAP_URI, AROUND_URI, BROWSER_VIEW_URI].find((one) => uri === one || uri.startsWith(`${one}/`));
   return base ? (CARDS.find((card) => card.uri.startsWith(`${base}/`)) ?? cardOfTool(LOG_MAP_TOOL)) : null;
 }
 

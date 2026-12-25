@@ -1,18 +1,18 @@
-import { pictureAddress } from "../api.ts";
+import { pictureAddress, pictureReady } from "../api.ts";
 
-const proxiedHosts = new Set(["pbs.twimg.com", "abs.twimg.com", "video.twimg.com", "cdn.discordapp.com"]);
+const proxiedHosts = new Set(["pbs.twimg.com", "abs.twimg.com", "video.twimg.com", "cdn.discordapp.com", "media.discordapp.net"]);
 
-export function imageUrl(url: string): string {
-  if (url.startsWith("/avatar/")) return pictureAddress(`/api${url}`);
-  if (url.startsWith("/api/")) return pictureAddress(url);
+function readFrom(url: string): string {
+  if (url.startsWith("/avatar/")) return `/api${url}`;
+  if (url.startsWith("/api/")) return url;
   try {
     const parsed = new URL(url, location.href);
-    return parsed.protocol === "https:" && proxiedHosts.has(parsed.hostname) ? pictureAddress(`/api/image?url=${encodeURIComponent(parsed.href)}`) : url;
+    return parsed.protocol === "https:" && proxiedHosts.has(parsed.hostname) ? `/api/image?url=${encodeURIComponent(parsed.href)}` : url;
   } catch {
     return url;
   }
 }
 
-export function cssUrl(url: string): string {
-  return `url("${imageUrl(url).replace(/"/g, "%22")}")`;
-}
+export const imageUrl = (url: string): string => pictureAddress(readFrom(url));
+
+export const pictureHere = (url: string): Promise<string | null> => pictureReady(readFrom(url));

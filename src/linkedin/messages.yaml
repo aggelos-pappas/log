@@ -1,0 +1,70 @@
+# Every type of message this platform has, and what each one is read as. Format: docs/platforms/messagesYaml.md.
+# bun run check:messageTypes reads every example with log's own reader, so this file can't say something the code doesn't do.
+platform: linkedin
+reads: all
+source: "https://github.com/mautrix/linkedin/blob/main/pkg/linkedingo/messages.go"
+lists:
+  - {file: "src/linkedin/messageTypeNames.txt", match: "^(?!source|read)([\\w.]+)$"}
+types:
+  body:
+    example: {body: {text: "See you at ten"}}
+    shown: []
+  file:
+    example: {body: {text: ""}, renderContent: [{file: {name: "notes.pdf", mediaType: "application/pdf", byteSize: 4096}}]}
+    shown: [{kind: "file", name: "notes.pdf", mimeType: "application/pdf", size: 4096}]
+  audio:
+    example: {body: {text: ""}, renderContent: [{audio: {duration: 7000}}]}
+    shown: [{kind: "voiceNote", durationMs: 7000}]
+  vectorImage:
+    example: {body: {text: ""}, renderContent: [{vectorImage: {artifacts: [{width: 200, height: 150}, {width: 800, height: 600}]}}]}
+    shown: [{kind: "picture", width: 800, height: 600}]
+  video:
+    example: {body: {text: ""}, renderContent: [{video: {duration: 12500, progressiveStreams: [{width: 1280, height: 720}]}}]}
+    shown: [{kind: "video", durationMs: 12500, width: 1280, height: 720}]
+  externalMedia:
+    example: {body: {text: ""}, renderContent: [{externalMedia: {title: "Waving", media: {originalWidth: 320, originalHeight: 240}}}]}
+    shown: [{kind: "gif", text: "Waving", width: 320, height: 240}]
+  forwardedMessageContent:
+    example: {body: {text: ""}, renderContent: [{forwardedMessageContent: {forwardedBody: {text: "The original"}, originalSender: {participantType: {member: {firstName: {text: "Sam"}, lastName: {text: "Example"}}}}}}]}
+    shown: [{kind: "forward", by: "Sam Example", text: "The original"}]
+  repliedMessageContent:
+    example: {body: {text: "Yes, that one"}, renderContent: [{repliedMessageContent: {originalMessage: {body: {text: "This one?"}}}}]}
+    shown: []
+  callMessageContent:
+    example: {body: {text: ""}, renderContent: [{callMessageContent: {callStatus: "MISSED"}}]}
+    shown: [{kind: "call", change: "missed"}]
+  videoMeeting:
+    example: {body: {text: ""}, renderContent: [{videoMeeting: {videoMeeting: {entityUrn: "urn:li:example:1"}}}]}
+    shown: [{kind: "call", sort: "video", change: "planned"}]
+  hostUrnData:
+    example: {body: {text: ""}, renderContent: [{hostUrnData: {type: "FEED_UPDATE", hostUrn: "urn:li:activity:100"}}]}
+    shown: [{kind: "post", sort: "post", url: "https://www.linkedin.com/feed/update/urn:li:activity:100/", site: "LinkedIn"}]
+  awayMessage:
+    example: {body: {text: ""}, renderContent: [{awayMessage: {text: {text: "Back on Monday"}}}]}
+    shown: [{kind: "event", sort: "awayMessage", text: "Back on Monday"}]
+  unavailableContent:
+    example: {body: {text: ""}, renderContent: [{unavailableContent: {unavailableReason: {text: "This post was removed"}}}]}
+    shown: [{kind: "unreadable", text: "This post was removed"}]
+  body.EDITED:
+    example: {messageBodyRenderFormat: "EDITED", body: {text: "See you at eleven"}}
+    shown: [{kind: "event", sort: "edited", text: "Edited"}]
+  body.RECALLED:
+    example: {messageBodyRenderFormat: "RECALLED", body: {text: ""}}
+    shown: [{kind: "unreadable", text: "This message was deleted"}]
+  body.SYSTEM:
+    example: {messageBodyRenderFormat: "SYSTEM", body: {text: "Sam named the group Weekend"}}
+    shown: [{kind: "event", sort: "system", text: "Sam named the group Weekend"}]
+notMessages:
+  body.DEFAULT: "how LinkedIn marks an ordinary message, which is body above"
+order:
+  from: openSource
+  source: "https://github.com/mautrix/linkedin/tree/5f7b5dc027d53326e9158fade7da886e85a7017f. log's reads already follow the request steps; it has no live connection yet"
+  steps:
+    - {via: page, call: "GET the feed with the session", does: "gives the session's token"}
+    - {via: request, call: "GET /voyager/api/me", does: "says who is signed in"}
+    - {via: request, call: "GET messengerConversations, by sync token", does: "the chats, or only the ones that changed"}
+    - {via: request, call: "GET messengerMessages for one chat", does: "its messages"}
+    - {via: connect, call: "GET the realtime connect address with rc=1", does: "LinkedIn's live connection: one event stream held open, not a websocket"}
+    - {via: request, call: "POST sendHeartbeat right after it opens, then every 60 seconds with the same session id", does: "keeps the stream open"}
+    - {via: live, call: "decorated events", does: "new messages, reactions, typing and read marks as they happen"}
+    - {via: request, call: "GET messengerConversations by sync token, after a dropped stream", does: "picks up what was missed"}

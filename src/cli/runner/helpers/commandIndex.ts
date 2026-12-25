@@ -83,6 +83,7 @@ export const COMMAND_INDEX: CommandIndexEntry[] = [
   { name: "chats", platform: "any", module: "src/cli/capabilities/index.ts", exportName: "chatsCommand" },
   { name: "messages", platform: "any", module: "src/cli/capabilities/index.ts", exportName: "messagesCommand", longRunning: true },
   { name: "watchers", platform: "any", module: "src/cli/watchers/index.ts", exportName: "watchersCommand" },
+  { name: "desktop", platform: "any", module: "src/cli/desktop/index.ts", exportName: "desktopCommand" },
   { name: "voiceNotes", platform: "any", module: "src/cli/capabilities/index.ts", exportName: "voiceNotesCommand" },
   { name: "clone", platform: "any", module: "src/cli/clone/index.ts", exportName: "cloneCommand" },
   { name: "transcribe", platform: "any", module: "src/cli/transcribe/index.ts", exportName: "transcribeCommand" },

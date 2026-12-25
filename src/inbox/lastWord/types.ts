@@ -8,6 +8,8 @@ export const REACTION = /^\(reacted ([^)]*)\)$/
 
 export const NOT_SAID = /^\((read|could not open|encrypted X Chat message)|^> \*/
 
+export const HAPPENED = /^> \*/
+
 export interface LastWordMessage {
   conversationId: string
   seq: number

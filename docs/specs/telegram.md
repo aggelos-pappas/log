@@ -110,6 +110,16 @@ Checked by: code
 
 Checked by: code
 
+## Pictures on the cards
+
+### REQ-TELEGRAM-16: A sent picture is drawn live and never saved
+
+A photo, or the still of a video, sticker or file, is fetched from Telegram only when a card draws it. `livePicture` in `src/media/livePicture/client.ts` gathers the pictures a card asks for into one governed read (the engine's `pictures` action, at most 12 pictures), and keeps them in memory for up to 30 minutes and 16 MB. Nothing is written to disk or log.db, apart from the file's name and type on new messages. A refusal, a rate limit or a dead session stops picture reads for that account until log's server starts again. When no picture comes back, the card says what was sent in plain words ("Sent a picture"), never Telegram's own type name.
+
+Discord, Instagram and X pictures go the same way: see REQ-DESKTOP-09 in [desktop.md](desktop.md). A profile picture log has none of is fetched the same way by the engine's `faces` action and is kept: see REQ-DESKTOP-06.
+
+Checked by: code
+
 ## Related
 
 - Up: [All specs](README.md)

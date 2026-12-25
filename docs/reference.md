@@ -116,7 +116,7 @@ flowchart LR
   anyB --> b_fiverr
   anyB --> b_telegram
   anyB --> b_gmail
-  anyN["Any platform, no browser: launch, setup, console, credentials, adsPower, localAccount, accounts, repl, proxy, errors, graph, capture, router, runs, storage, version, update, models, relate, people, network, timing, tool, inbox, harness, appHost, media, browsers, browser, report, job, voice, search, index, facts, memory, runtime, memelord, treg, balance, governor, sessions, chats, messages, watchers, voiceNotes, clone, transcribe, new, platform, saidBy"]
+  anyN["Any platform, no browser: launch, setup, console, credentials, adsPower, localAccount, accounts, repl, proxy, errors, graph, capture, router, runs, storage, version, update, models, relate, people, network, timing, tool, inbox, harness, appHost, media, browsers, browser, report, job, voice, search, index, facts, memory, runtime, memelord, treg, balance, governor, sessions, chats, messages, watchers, desktop, voiceNotes, clone, transcribe, new, platform, saidBy"]
   anyN -.-> accounts
   newP["log new platform name: one more platform, wired whole (rule 83)"] -.-> accounts
   drivers --> api
@@ -155,7 +155,7 @@ Source: [`docs/diagrams/browsers.mmd`](diagrams/browsers.mmd).
 
 - **The account's browser, through the driver:** `facebook host`, `inspect`, `flow`, `<platform> warmup`, `facebook join`, `facebook read`, `facebook poll`, `facebook check`, `reddit read`, `discord read`, `slack read`, `telegram read`, `gmail read`. They run on whichever browser the account uses: whatever `socialAccounts.browserDriver` names (Camoufox, AdsPower, Brave, Camouwolf), else AdsPower when it has a linked profile (`socialAccounts.adsPowerProfileId`), else `LOG_BROWSER_DRIVER`, else Camoufox.
 - **Camoufox only, not on the driver yet:** `facebook doctor`, `facebook connect`, `facebook profile`, `facebook scan`, `facebook status`, `facebook watch`, `facebook publish`, `facebook campaign`, `discord watch`, `linkedin connect`, `slack watch`, `instagram watch`, `instagram profile`, `telegram watch`, `gmail watch`. They launch Camoufox themselves (facebook-camofox-client's worker, or the publish, connect and profile sessions), so on an AdsPower account they don't open its AdsPower profile. Moving one onto the driver is moving it into `OPENER_ACTIONS` (`src/browser/run`).
-- **No browser:** `launch`, `setup`, `console`, `credentials`, `facebook listings`, `facebook listing`, `facebook accounts`, `facebook account`, `adsPower`, `localAccount`, `accounts`, `facebook lifecycle`, `facebook preflight`, `repl`, `proxy`, `facebook conversations`, `facebook conversation`, `facebook messenger`, `errors`, `graph`, `capture`, `router`, `runs`, `storage`, `version`, `update`, `models`, `relate`, `people`, `network`, `timing`, `tool`, `inbox`, `harness`, `appHost`, `media`, `browsers`, `browser`, `report`, `job`, `twitter session`, `twitter follows`, `twitter dms`, `twitter chat`, `twitter cookies`, `voice`, `search`, `index`, `facts`, `memory`, `runtime`, `memelord`, `treg`, `balance`, `governor`, `sessions`, `chats`, `messages`, `watchers`, `voiceNotes`, `clone`, `transcribe`, `twitter followers`, `twitter posts`, `twitter own`, `twitter notifications`, `twitter reply`, `twitter quote`, `twitter post`, `twitter like`, `twitter list`, `twitter repost`, `twitter delete`, `twitter follow`, `twitter dm`, `twitter react`, `twitter queue`, `new`, `platform`, `reddit session`, `reddit post`, `reddit reply`, `reddit vote`, `discord session`, `discord secrets`, `discord chats`, `discord servers`, `discord channels`, `discord away`, `discord room`, `discord posts`, `discord search`, `discord send`, `discord delete`, `discord friend`, `discord react`, `discord voice`, `linkedin session`, `linkedin cookies`, `linkedin post`, `linkedin delete`, `linkedin suggestions`, `linkedin like`, `linkedin repost`, `linkedin message`, `linkedin inbox`, `linkedin posts`, `linkedin messages`, `slack session`, `slack workspaces`, `slack chats`, `slack send`, `slack cookies`, `slack react`, `slack voice`, `instagram session`, `instagram dms`, `instagram send`, `instagram post`, `instagram comment`, `instagram react`, `instagram voice`, `twitter voice`, `tiktok session`, `saidBy`, `tiktok stats`, `tiktok post`, `tiktok delete`, `tiktok search`, `tiktok scrape`, `youtube session`, `youtube post`, `youtube delete`, `youtube cookies`, `fiverr session`, `telegram session`, `telegram chats`, `telegram group`, `telegram api`, `telegram send`, `gmail session`, `gmail list`, `gmail send`, `gmail reply`, `gmail change`.
+- **No browser:** `launch`, `setup`, `console`, `credentials`, `facebook listings`, `facebook listing`, `facebook accounts`, `facebook account`, `adsPower`, `localAccount`, `accounts`, `facebook lifecycle`, `facebook preflight`, `repl`, `proxy`, `facebook conversations`, `facebook conversation`, `facebook messenger`, `errors`, `graph`, `capture`, `router`, `runs`, `storage`, `version`, `update`, `models`, `relate`, `people`, `network`, `timing`, `tool`, `inbox`, `harness`, `appHost`, `media`, `browsers`, `browser`, `report`, `job`, `twitter session`, `twitter follows`, `twitter dms`, `twitter chat`, `twitter cookies`, `voice`, `search`, `index`, `facts`, `memory`, `runtime`, `memelord`, `treg`, `balance`, `governor`, `sessions`, `chats`, `messages`, `watchers`, `desktop`, `voiceNotes`, `clone`, `transcribe`, `twitter followers`, `twitter posts`, `twitter own`, `twitter notifications`, `twitter reply`, `twitter quote`, `twitter post`, `twitter like`, `twitter list`, `twitter repost`, `twitter delete`, `twitter follow`, `twitter dm`, `twitter react`, `twitter queue`, `new`, `platform`, `reddit session`, `reddit post`, `reddit reply`, `reddit vote`, `discord session`, `discord secrets`, `discord chats`, `discord servers`, `discord channels`, `discord away`, `discord room`, `discord posts`, `discord search`, `discord send`, `discord delete`, `discord friend`, `discord react`, `discord voice`, `linkedin session`, `linkedin cookies`, `linkedin post`, `linkedin delete`, `linkedin suggestions`, `linkedin like`, `linkedin repost`, `linkedin message`, `linkedin inbox`, `linkedin posts`, `linkedin messages`, `slack session`, `slack workspaces`, `slack chats`, `slack send`, `slack cookies`, `slack react`, `slack voice`, `instagram session`, `instagram dms`, `instagram send`, `instagram post`, `instagram comment`, `instagram react`, `instagram voice`, `twitter voice`, `tiktok session`, `saidBy`, `tiktok stats`, `tiktok post`, `tiktok delete`, `tiktok search`, `tiktok scrape`, `youtube session`, `youtube post`, `youtube delete`, `youtube cookies`, `fiverr session`, `telegram session`, `telegram chats`, `telegram group`, `telegram api`, `telegram send`, `gmail session`, `gmail list`, `gmail send`, `gmail reply`, `gmail change`.
 
 Each browser's capabilities, built or not: [`docs/browsers.md`](browsers.md) (generated, `bun run check:browsers`). AdsPower's setup: [`docs/adsPower.md`](adsPower.md).
 
@@ -304,9 +304,9 @@ flowchart LR
   agent["Agent (Claude Code, Codex)"]
   owner["the owner, in a terminal"]
   shell["Bash / PowerShell / Monitor"]
-  mcp["MCP server log: 384 command tools + saved flows"]
+  mcp["MCP server log: 390 command tools + saved flows"]
   bin["bin/log.ts"]
-  runCli["runCli: 173 commands (COMMANDS)"]
+  runCli["runCli: 174 commands (COMMANDS)"]
   live[("~/.logCli/mcp/day.log: the live log")]
   engine{"commandEngine: DIRECT_ROUTES"}
   direct["Direct-API engine: fbk, twikit, reverseChud, endcord, openLinkedinApi, gabrielSlack, instagrapi, shared inspect browser, bundled omkarcloud/tiktok-scraper, tiktokApi (curl_cffi, TikTok Studio calls), youtubeApi (curl_cffi, YouTube Studio calls), youtubeApi (curl_cffi) for the session check, then the youtubeDelete browser flow, youtubeApi (curl_cffi) for the session check, then the youtubePublish browser flow, no client vendored yet, telegramClient, telegramClient (Telegram Web A schema), working (workingGmail, a Python port) (vendor/), the account's saved session, a governor per account"]
@@ -439,6 +439,7 @@ Every command also takes `--proxyMs <ms>` (this run's proxy speed limit, rule 33
 | [`log chats`](#log-chats) | List an account's chats on its own platform, the platform taken from the account | any (none) | `--account <account>` `[--space <space>]` `[--limit <integer 1..>]` `[--platform <facebook|twitter|reddit|discord|linkedin|slack|instagram|tiktok|youtube|fiverr|telegram|gmail>]` `[--json]` | none | none | `chatsList` | PreToolUse, PostToolUse · PostToolUse | no | 89, 154, 160, 163, 30, 38, 39, 40, 41 |
 | [`log messages`](#log-messages) | Read one chat's messages on the account's own platform, the platform taken from the account; Listen to an account's messages for a set time as its platform pushes them, through the account's one watcher, the platform taken from the account; Send a message as the account on its own platform, the platform taken from the account; a dry run unless live; React to one message as the account on its own platform, the platform taken from the account; a dry run unless live | any (none) | `--account <account>` `[--chat <chat>]` `[--space <space>]` `[--limit <integer 1..>]` `[--platform <facebook|twitter|reddit|discord|linkedin|slack|instagram|tiktok|youtube|fiverr|telegram|gmail>]` `[--json]` `[--seconds <integer 5..3600>]` `--text <text>` `[--asOne]` `[--brief]` `[--overGate]` `[--approvedBy <approvedBy>]` `[--live]` `--message <message>` `--emoji <emoji>` | none | none | `messagesRead`, `messagesWatch`, `messagesSend`, `messagesSendLive`, `messagesReact`, `messagesReactLive` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 8, 89, 109, 133, 137, 154, 160, 163, 30, 38, 39, 40, 41 |
 | [`log watchers`](#log-watchers) | Each account's one watcher: its state, starting the ones that aren't running and stopping them, from any harness | any (none) | `[--platform <facebook|twitter|reddit|discord|linkedin|slack|instagram|tiktok|youtube|fiverr|telegram|gmail>]` `[--account <a>]` `[--json]` | none | none | `watchersStatus`, `watchersStart`, `watchersStop` | PreToolUse, PostToolUse · PostToolUse | no | 94, 105, 123, 163, 30, 38, 39, 40, 41 |
+| [`log desktop`](#log-desktop) | Open log's desktop app: notification cards stacked in a corner of the screen, with a sound | any (none) | `[--json]` `[--undo]` | none | none | `desktopStart`, `desktopStop`, `desktopStatus`, `desktopMute`, `desktopInstall`, `desktopBuild` | PreToolUse, PostToolUse · PostToolUse | no | 30, 47, 163, 179, 30, 38, 39, 40, 41 |
 | [`log voiceNotes`](#log-voicenotes) | Send a voice note in the owner's cloned voice as the account on its own platform, the platform taken from the account; a dry run unless live | any (none) | `--account <account>` `--chat <chat>` `--text <text>` `[--space <space>]` `[--approvedBy <approvedBy>]` `[--platform <facebook|twitter|reddit|discord|linkedin|slack|instagram|tiktok|youtube|fiverr|telegram|gmail>]` `[--live]` `[--json]` | none | none | `voiceNotesSend`, `voiceNotesSendLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 109, 133, 137, 142, 163, 30, 38, 39, 40, 41 |
 | [`log clone`](#log-clone) | the owner's voice, cloned once per provider (Inworld or Fish Audio) from their own voice notes, and words said in it to a local file | any (none) | `[--provider <inworld|fishAudio>]` `[--from <file,…>]` `[--apply]` `[--replace]` `[--json]` `--text <text>` `[--model <model>]` `[--format <mp3|wav>]` | none | none | `cloneVoice`, `cloneVoiceLive`, `cloneSpeak` | PreToolUse, PostToolUse · PostToolUse | no | 39, 41, 94, 163, 142, 30, 38, 39, 40, 41 |
 | [`log transcribe`](#log-transcribe) | Transcribe every voice note in the saved X and Discord conversations with AssemblyAI, written into the conversation store for search, voice and SubQ | any (none) | `[--platform <twitter|discord>]` `[--account <a>]` `[--list]` `[--noIndex]` `[--json]` `[--approve]` `[--retryFailed]` | none | none | `transcribe`, `transcribeFile`, `transcribeCatchUp` | PreToolUse, PostToolUse · PostToolUse | no | 26, 41, 89, 94, 105, 163, 138, 30, 38, 39, 40, 41 |
@@ -626,6 +627,7 @@ flowchart TB
     c_chats["chats"]
     c_messages["messages"]
     c_watchers["watchers"]
+    c_desktop["desktop"]
     c_voiceNotes["voiceNotes"]
     c_clone["clone"]
     c_transcribe["transcribe"]
@@ -949,6 +951,8 @@ flowchart TB
   c_messages --> live
   cli --> c_watchers
   mcp --> c_watchers
+  cli --> c_desktop
+  mcp --> c_desktop
   cli --> c_voiceNotes
   mcp --> c_voiceNotes
   cli --> c_clone
@@ -2257,6 +2261,20 @@ log watchers stop [--platform <p>] [--account <a>] [--json]
 Each signed-in account on a platform with a push watcher has one watcher process, the one owner of its socket (rule 105). Its state is one machine: starting, catchingUp, live, reconnecting, and at its end stopped, signInNeeded, coolingDown or failed; a second watcher for the same account is refused as busy. status reads each watcher's state from log.db. start starts every signed-in account's watcher that isn't running, cooling down or held, the same start the inbox hook and the runtime make, and lifts the hold on the accounts it names. stop ends the named watchers and holds them, so nothing starts them again until start names them. A platform with no push watcher answers capabilityMissing. Messages a watcher hears are read with log inbox pending.
 ```
 
+#### log desktop
+
+Open log's desktop app: notification cards stacked in a corner of the screen, with a sound MCP tools: `desktopStart`, `desktopStop`, `desktopStatus`, `desktopMute`, `desktopInstall`, `desktopBuild`, one per form, with named fields.
+
+```text
+log desktop start [--json]
+log desktop stop [--json]
+log desktop status [--json]
+log desktop mute <chat> [--undo] [--json]
+log desktop install [--json]
+log desktop build [--json]
+start opens log's desktop app: new messages, mentions, likes and follows stack up as cards in a corner of the screen as they land, with a sound. The little pill beside them holds the settings. stop closes it. mute keeps one chat off the cards, by its chat id, and --undo brings it back; log still reads and keeps that chat. install opens the installer, and builds one first when there is none. build makes a new installer for this computer, Windows or macOS, with Rust.
+```
+
 #### log voiceNotes
 
 Send a voice note in the owner's cloned voice as the account on its own platform, the platform taken from the account; a dry run unless live MCP tools: `voiceNotesSend`, `voiceNotesSendLive`, one per form, with named fields.
@@ -2479,6 +2497,7 @@ What log can do and read on each platform, from its schema.yaml: account actions
 log platform schema [<platform>] [--thing <name>] [--json]
 What log can do and read on a platform, from its src/<platform>/schema.yaml: facebook, twitter, reddit, discord, linkedin, slack, instagram, tiktok, youtube, fiverr, telegram, gmail.
 An account action is one of log's own tools: it acts as a connected account and needs that account's session cookies. A public read needs no account: it goes through treg and is paid from the treg balance.
+For one platform it also lists every type of message it has and the kind a card draws each as, from src/<platform>/messages.yaml.
 Without a platform it lists every platform. --thing shows one thing (user, post, video…), on one platform or on every platform that has it, with its fields and the treg providers that return them. Reading it calls nothing and spends nothing.
 ```
 
@@ -2799,7 +2818,7 @@ List the account's newest LinkedIn conversations, on the direct-API engine MCP t
 ```text
 log linkedin inbox --account <accountName> [--json]
 Lists the account's 20 newest LinkedIn conversations (its primary inbox), on the direct-API engine (no browser): the feed, the account's own profile (/voyager/api/me, for its mailbox), then messengerConversations, the call LinkedIn's messaging page makes, recorded from a real visit. Each conversation names the people in it, its unread count and its last message.
-Reads only: nothing is sent, and nothing is marked seen or read.
+Reads only: nothing is sent, and nothing is marked seen or read. Each last message is kept in log.db.
 ```
 
 #### log linkedin posts
@@ -2820,7 +2839,7 @@ Read one LinkedIn conversation in full, on the direct-API engine MCP tools: `lin
 ```text
 log linkedin messages --account <accountName> (--with <name|profileId|publicId> | --conversation <urn>) [--json]
 Reads one LinkedIn conversation in full, on the direct-API engine (no browser): the inbox as log linkedin inbox reads it, then messengerMessages for the conversation, the call LinkedIn's messaging page makes when one is opened. --with picks the conversation among the 20 newest by the other person's name, profile id or public id; --conversation takes its urn from log linkedin inbox --json.
-Reads only: nothing is sent, and nothing is marked seen or read. Someone not in the 20 newest is refused (conversationNotFound), two matches too (conversationAmbiguous).
+Reads only: nothing is sent, and nothing is marked seen or read. The messages are kept in log.db, so cards, search and the map can show them. Someone not in the 20 newest is refused (conversationNotFound), two matches too (conversationAmbiguous).
 ```
 
 #### log slack session

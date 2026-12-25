@@ -1,5 +1,5 @@
 import type { AskOffer } from "../asks/types.ts";
-import type { ConnectStanding, ConnectView } from "./types.ts";
+import type { ConnectBrowser, ConnectStanding, ConnectView } from "./types.ts";
 
 export const standingWords: Readonly<Record<ConnectStanding, string>> = { signedIn: "Signed in", signedOut: "Signed out", stopped: "Stopped", unknown: "Not checked yet" };
 export const standingTone: Readonly<Record<ConnectStanding, string>> = { signedIn: "good", signedOut: "bad", stopped: "bad", unknown: "" };
@@ -7,6 +7,16 @@ export const standingTone: Readonly<Record<ConnectStanding, string>> = { signedI
 export function standingLine({ account, standing }: Pick<ConnectView, "account" | "standing">): string {
   return [account, standing ? standingWords[standing] : "Not connected"].filter(Boolean).join(" · ");
 }
+
+export type BrowserUse = "signIn" | "yours" | "needsYou" | "working";
+
+export function browserUse({ signIn, ownerDriven, canInteract, phase }: ConnectBrowser): BrowserUse {
+  if (signIn) return "signIn";
+  if (ownerDriven) return "yours";
+  return canInteract || phase === "needsAttention" ? "needsYou" : "working";
+}
+
+export const liveTitle = ({ label, browser }: Pick<ConnectView, "label" | "browser">): string => (browser && browserUse(browser) !== "signIn" ? `${label} browser` : `Sign in to ${label}`);
 
 export function whyWords({ label, account, standing, said }: ConnectView): string {
   if (said) return said;
@@ -17,5 +27,5 @@ export function whyWords({ label, account, standing, said }: ConnectView): strin
 }
 
 export function connectOffer(view: ConnectView): AskOffer {
-  return { about: { card: `connect:${view.platform}`, title: `Sign in to ${view.label}`, platform: view.platform, person: null, chatId: null, text: standingLine(view) }, buttons: [], placeholder: "", replyIn: null };
+  return { about: { card: `connect:${view.platform}`, title: liveTitle(view), platform: view.platform, person: null, chatId: null, text: standingLine(view) }, buttons: [], placeholder: "", replyIn: null };
 }

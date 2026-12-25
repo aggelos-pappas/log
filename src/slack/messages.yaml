@@ -1,0 +1,166 @@
+# Every type of message this platform has, and what each one is read as. Format: docs/platforms/messagesYaml.md.
+# bun run check:messageTypes reads every example with log's own reader, so this file can't say something the code doesn't do.
+platform: slack
+reads: all
+source: "https://docs.slack.dev/reference/events/message"
+lists:
+  - {file: "vendor/gabrielSlack/gabriel/client/client.py", after: "KNOWN_MESSAGE_SUBTYPES", match: "\"(\\w+)\""}
+types:
+  text:
+    example: {text: "See you at ten"}
+    shown: []
+  files.picture:
+    example: {files: [{name: "plan.png", mimetype: "image/png", size: 2048, original_w: 800, original_h: 600}]}
+    shown: [{kind: "picture", name: "plan.png", mimeType: "image/png", size: 2048, width: 800, height: 600}]
+  files.video:
+    example: {files: [{name: "demo.mp4", mimetype: "video/mp4", size: 4096, duration_ms: 12500}]}
+    shown: [{kind: "video", name: "demo.mp4", mimeType: "video/mp4", size: 4096, durationMs: 12500}]
+  files.voiceNote:
+    example: {files: [{name: "audio_message.m4a", subtype: "slack_audio", mimetype: "audio/mp4", size: 4096, duration_ms: 7000}]}
+    shown: [{kind: "voiceNote", name: "audio_message.m4a", mimeType: "audio/mp4", size: 4096, durationMs: 7000}]
+  files.audio:
+    example: {files: [{name: "song.mp3", mimetype: "audio/mpeg", size: 4096}]}
+    shown: [{kind: "audio", name: "song.mp3", mimeType: "audio/mpeg", size: 4096}]
+  files.file:
+    example: {files: [{name: "notes.pdf", mimetype: "application/pdf", size: 4096}]}
+    shown: [{kind: "file", name: "notes.pdf", mimeType: "application/pdf", size: 4096}]
+  attachments:
+    example: {attachments: [{title: "A post", title_link: "https://example.com/post", text: "What it says", service_name: "Example"}]}
+    shown: [{kind: "link", url: "https://example.com/post", title: "A post", text: "What it says", site: "Example"}]
+  blocks.image:
+    example: {blocks: [{type: "image", image_url: "https://example.com/plan.png", alt_text: "The plan", title: {text: "Plan"}}]}
+    shown: [{kind: "picture", name: "Plan", text: "The plan", url: "https://example.com/plan.png"}]
+  blocks.video:
+    example: {blocks: [{type: "video", title_url: "https://example.com/demo", title: {text: "Demo"}, description: {text: "How it works"}, provider_name: "Example"}]}
+    shown: [{kind: "link", url: "https://example.com/demo", title: "Demo", text: "How it works", site: "Example"}]
+  blocks.call:
+    example: {blocks: [{type: "call", call: {v1: {date_start: 1767261600}}}]}
+    shown: [{kind: "call", change: "started"}]
+  huddle_thread:
+    example: {subtype: "huddle_thread", room: {date_start: 1767261600, date_end: 1767261720, has_ended: true}}
+    shown: [{kind: "call", sort: "huddle", change: "ended", durationMs: 120000}]
+  message_changed:
+    example: {subtype: "message_changed", message: {text: "See you at eleven"}}
+    shown: [{kind: "event", sort: "edited", text: "Edited"}]
+  me_message:
+    example: {subtype: "me_message", text: "See you at ten"}
+    shown: []
+  bot_message:
+    example: {subtype: "bot_message", text: "See you at ten"}
+    shown: []
+  file_share:
+    example: {subtype: "file_share", text: "See you at ten"}
+    shown: []
+  file_comment:
+    example: {subtype: "file_comment", text: "See you at ten"}
+    shown: []
+  thread_broadcast:
+    example: {subtype: "thread_broadcast", text: "See you at ten"}
+    shown: []
+  reply_broadcast:
+    example: {subtype: "reply_broadcast", text: "See you at ten"}
+    shown: []
+  assistant_app_thread:
+    example: {subtype: "assistant_app_thread", text: "See you at ten"}
+    shown: []
+  slackbot_response:
+    example: {subtype: "slackbot_response", text: "See you at ten"}
+    shown: []
+  channel_join:
+    example: {subtype: "channel_join"}
+    shown: [{kind: "event", sort: "channel_join", text: "Joined the channel"}]
+  group_join:
+    example: {subtype: "group_join"}
+    shown: [{kind: "event", sort: "group_join", text: "Joined the channel"}]
+  channel_leave:
+    example: {subtype: "channel_leave"}
+    shown: [{kind: "event", sort: "channel_leave", text: "Left the channel"}]
+  group_leave:
+    example: {subtype: "group_leave"}
+    shown: [{kind: "event", sort: "group_leave", text: "Left the channel"}]
+  channel_topic:
+    example: {subtype: "channel_topic", topic: "Weekend plans"}
+    shown: [{kind: "event", sort: "channel_topic", text: "Changed the topic to “Weekend plans”"}]
+  group_topic:
+    example: {subtype: "group_topic", topic: "Weekend plans"}
+    shown: [{kind: "event", sort: "group_topic", text: "Changed the topic to “Weekend plans”"}]
+  channel_purpose:
+    example: {subtype: "channel_purpose", purpose: "Weekend plans"}
+    shown: [{kind: "event", sort: "channel_purpose", text: "Changed the description to “Weekend plans”"}]
+  group_purpose:
+    example: {subtype: "group_purpose", purpose: "Weekend plans"}
+    shown: [{kind: "event", sort: "group_purpose", text: "Changed the description to “Weekend plans”"}]
+  channel_name:
+    example: {subtype: "channel_name", name: "Weekend plans"}
+    shown: [{kind: "event", sort: "channel_name", text: "Renamed the channel to “Weekend plans”"}]
+  group_name:
+    example: {subtype: "group_name", name: "Weekend plans"}
+    shown: [{kind: "event", sort: "group_name", text: "Renamed the channel to “Weekend plans”"}]
+  channel_archive:
+    example: {subtype: "channel_archive"}
+    shown: [{kind: "event", sort: "channel_archive", text: "Archived the channel"}]
+  group_archive:
+    example: {subtype: "group_archive"}
+    shown: [{kind: "event", sort: "group_archive", text: "Archived the channel"}]
+  channel_unarchive:
+    example: {subtype: "channel_unarchive"}
+    shown: [{kind: "event", sort: "channel_unarchive", text: "Reopened the channel"}]
+  group_unarchive:
+    example: {subtype: "group_unarchive"}
+    shown: [{kind: "event", sort: "group_unarchive", text: "Reopened the channel"}]
+  channel_convert_to_private:
+    example: {subtype: "channel_convert_to_private"}
+    shown: [{kind: "event", sort: "channel_convert_to_private", text: "Made the channel private"}]
+  channel_convert_to_public:
+    example: {subtype: "channel_convert_to_public"}
+    shown: [{kind: "event", sort: "channel_convert_to_public", text: "Made the channel public"}]
+  channel_posting_permissions:
+    example: {subtype: "channel_posting_permissions"}
+    shown: [{kind: "event", sort: "channel_posting_permissions", text: "Changed who can post in the channel"}]
+  channel_canvas_updated:
+    example: {subtype: "channel_canvas_updated"}
+    shown: [{kind: "event", sort: "channel_canvas_updated", text: "Changed the channel's canvas"}]
+  pinned_item:
+    example: {subtype: "pinned_item"}
+    shown: [{kind: "event", sort: "pinned_item", text: "Pinned a message"}]
+  unpinned_item:
+    example: {subtype: "unpinned_item"}
+    shown: [{kind: "event", sort: "unpinned_item", text: "Unpinned a message"}]
+  reminder_add:
+    example: {subtype: "reminder_add"}
+    shown: [{kind: "event", sort: "reminder_add", text: "Set a reminder"}]
+  bot_add:
+    example: {subtype: "bot_add"}
+    shown: [{kind: "event", sort: "bot_add", text: "Added an app to the channel"}]
+  bot_remove:
+    example: {subtype: "bot_remove"}
+    shown: [{kind: "event", sort: "bot_remove", text: "Removed an app from the channel"}]
+  bot_enable:
+    example: {subtype: "bot_enable"}
+    shown: [{kind: "event", sort: "bot_enable", text: "Turned an app on"}]
+  bot_disable:
+    example: {subtype: "bot_disable"}
+    shown: [{kind: "event", sort: "bot_disable", text: "Turned an app off"}]
+  sh_room_created:
+    example: {subtype: "sh_room_created"}
+    shown: [{kind: "event", sort: "sh_room_created", text: "Started a huddle"}]
+  joiner_notification:
+    example: {subtype: "joiner_notification"}
+    shown: [{kind: "event", sort: "joiner_notification", text: "Joined the workspace"}]
+  document_mention:
+    example: {subtype: "document_mention"}
+    shown: [{kind: "event", sort: "document_mention", text: "Mentioned someone in a canvas"}]
+  file_mention:
+    example: {subtype: "file_mention"}
+    shown: [{kind: "event", sort: "file_mention", text: "Mentioned a file"}]
+  message_deleted:
+    example: {subtype: "message_deleted"}
+    shown: [{kind: "event", sort: "message_deleted", text: "Deleted a message"}]
+  ekm_access_denied:
+    example: {subtype: "ekm_access_denied"}
+    shown: [{kind: "unreadable", text: "Hidden by the workspace's own encryption keys"}]
+  tombstone:
+    example: {subtype: "tombstone"}
+    shown: [{kind: "unreadable", text: "This message was deleted"}]
+notMessages:
+  message_replied: "a notice that a thread got a reply; the reply comes as its own message"

@@ -1,0 +1,21 @@
+source: https://github.com/ricardo-duarte-av/matrix-redditchat-bridge/tree/f7c3a5ca03caa28f97fd5e1d36d2037ab732f10e
+read: 2026-12-24
+
+com.reddit.chat.type
+com.reddit.hidden_chat
+com.reddit.invite_spam_status
+com.reddit.profile
+com.reddit.review_close
+com.reddit.review_open
+m.audio
+m.emote
+m.file
+m.image
+m.notice
+m.reaction
+m.room.avatar
+m.room.member
+m.room.name
+m.room.topic
+m.text
+m.video

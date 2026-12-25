@@ -18,7 +18,7 @@ for p in (str(ROOT), str(VENDOR / "twikit"), str(VENDOR / "fbk" / "src")):
     if p not in sys.path:
         sys.path.insert(0, p)
 
-from platformKit import media as media_kit
+from platformKit import content, media as media_kit
 from platformKit import reactions
 from platformKit import timing
 from logHome import log_home
@@ -26,7 +26,7 @@ import secretStore
 from identity import accountRoute as _route
 
 SECRET_KEYS = ("auth_token", "ct0", "twid", "kdt", "att", "password", "cookie")
-READS = ("ping", "follows", "inbox", "followers", "userPosts", "notifications", "postEngagers", "webClient", "xchatContacts", "xchatUnlock", "xchatWatch", "lists", "ownActivity")
+READS = ("ping", "follows", "inbox", "followers", "userPosts", "notifications", "postEngagers", "webClient", "xchatContacts", "xchatUnlock", "xchatWatch", "lists", "ownActivity", "pictures", "faces")
 WRITES = ("reply", "quote", "like", "repost", "delete", "dm", "follow", "post", "react", "listCreate", "listAdd", "xchatVoice")
 ACTIONS = READS + WRITES
 
@@ -722,10 +722,15 @@ def thread_of(conversation: dict[str, Any], messages: list[dict[str, Any]], user
 
 
 def xchat_message(m: dict[str, Any], me: str, handles: dict[str, str]) -> dict[str, Any]:
+    from twitterApi import inboxSync
+
+    m = inboxSync.named(m, me, handles)
     sender = str(m.get("sender_id") or "")
     text = m.get("text") if m.get("text") is not None else f"(could not open: {m.get('error') or 'no key'})"
     extra = media_line(m)
     out = {"id": str(m.get("event_id") or ""), "conversationId": str(m.get("conversation_id") or ""), "time": iso_of(m.get("time_ms")), "senderId": sender, "recipientId": None, "text": f"{text} {extra}".strip() if extra else text, "fromMe": sender == me, "from": handles.get(sender)}
+    if sent := content.x_chat(m):
+        out["content"] = content.told(sent)
     if m.get("media"):
         out["media"] = [{**{k: a.get(k) for k in ("type", "filename", "path", "error") if a.get(k)}, "audio": media_kit.is_audio({"name": a.get("filename"), "type": "audio/" if str(a.get("type") or "").lower() == "audio" else a.get("type")})} for a in m["media"]]
     return out
@@ -848,7 +853,7 @@ def reopen_held(client: Any, state: dict[str, Any]) -> dict[str, Any]:
             continue
         inboxSync.add_messages(conv, said)
         for m in said:
-            if m.get("text") is not None:
+            if m.get("text") is not None and inboxSync.said_by_them(m):
                 inboxSync.mark_last(conv, m.get("time_ms"), m.get("sender_id"))
         out["opened"] += sum(1 for m in said if m.get("text") is not None)
         out["conversations"].append(cid)
@@ -873,7 +878,7 @@ async def reopen_kept(client: Any, spec: dict[str, Any], state: dict[str, Any]) 
         said = [m for m in got["messages"].get(cid) or [] if m.get("text") is not None]
         inboxSync.add_messages(conv, said)
         opened += len(said)
-        for m in said:
+        for m in [one for one in said if inboxSync.said_by_them(one)]:
             inboxSync.mark_last(conv, m.get("time_ms"), m.get("sender_id"))
     return {"opened": opened, "conversations": list(due)}
 
@@ -922,7 +927,7 @@ async def reopen_unopened(client: Any, spec: dict[str, Any], state: dict[str, An
                 raise
             continue
         before = sum(1 for m in conv["messages"] if m.get("text") is None and inboxSync.shown(m))
-        inboxSync.add_messages(conv, [{k: m.get(k) for k in ("event_id", "sender_id", "time_ms", "text", "conversation_id", "kind", "error", "original_b64") if m.get(k) is not None} | {"conversation_id": cid} for m in page["messages"]])
+        inboxSync.add_messages(conv, [{k: m.get(k) for k in (*inboxSync.KEPT, "original_b64") if m.get(k) is not None} | {"conversation_id": cid} | inboxSync.sent_along(m) for m in page["messages"]])
         errors = {str(m.get("event_id")): m.get("error") for m in page["messages"] if m.get("error")}
         for m in conv["messages"]:
             if str(m.get("event_id")) in ids and inboxSync.unopened(m):
@@ -1108,7 +1113,12 @@ def conversations_of(threads: list[dict[str, Any]], pool: dict[str, Any], opened
     return out
 
 
+NEW_PEOPLE_PER_READ = 10
+
+
 async def xchat_conversation(client: Any, cookies: dict[str, str], spec: dict[str, Any], conversation_id: str, limit: int) -> dict[str, Any]:
+    from twitterApi import inboxSync
+
     me = own_user_id(cookies) or ""
     if not spec.get("pinPath"):
         return {"ok": False, "code": "xchatPinMissing", "detail": "this is an X Chat conversation and its text is encrypted: save the account's X Chat PIN with `log twitter chat pin --account <a>` (a masked prompt, kept in Twenty)", "loginState": "loggedIn"}
@@ -1118,16 +1128,17 @@ async def xchat_conversation(client: Any, cookies: dict[str, str], spec: dict[st
         return {"ok": False, "code": "xchatLocked", "detail": f"X Chat didn't unlock with the saved PIN: {redact(e, cookies)[:200]}", "loginState": "loggedIn"}
     stored = stored_xchat(spec, conversation_id)
     unopened = [str(m.get("event_id")) for m in stored if m.get("text") is None and m.get("event_id") and inboxSync_shown(m)][-5:]
-    unfetched = [str(m.get("event_id")) for m in stored if m.get("event_id") and not m.get("media") and MEDIA_TEXT.search(m.get("text") or "")][-3:]
+    unfetched = [str(m.get("event_id")) for m in stored if m.get("event_id") and (not m.get("media") and MEDIA_TEXT.search(m.get("text") or "") or not m.get("content") and CARD_TEXT in (m.get("text") or ""))][-3:]
     asked = [str(i) for i in spec.get("mediaEvents") or [] if str(i).isdigit()][:MEDIA_EVENTS_PER_READ]
     reopen = list(dict.fromkeys(unopened + unfetched + asked))
     page = await client.get_xchat_conversation(conversation_id, older_pages=max(0, min(int(spec.get("olderPages") if spec.get("olderPages") is not None else 5), 10)), reopen=reopen)
     handles: dict[str, str | None] = dict(stored_handles(spec, conversation_id))
     senders = [str(m.get("sender_id") or "") for m in page["messages"] + stored]
-    for user_id in dict.fromkeys([p for p in conversation_id.split(":") if p.isdigit()] + [u for u in senders if u.isdigit()]):
+    for user_id in dict.fromkeys([p for p in conversation_id.split(":") if p.isdigit()] + [u for u in senders if u.isdigit()] + [u for m in page["messages"] for u in inboxSync.people_of(m)][:NEW_PEOPLE_PER_READ]):
         if user_id != me:
             await handle_of(client, user_id, handles)
     remember_handles(spec, conversation_id, handles)
+    page["messages"] = [inboxSync.named(m, me, handles) for m in page["messages"]]
     fetched = {str(m.get("event_id") or ""): m for m in page["messages"]}
     await save_xchat_media(client, spec, conversation_id, page["messages"], set(asked))
     keep_opened(spec, conversation_id, page["messages"])
@@ -1137,8 +1148,6 @@ async def xchat_conversation(client: Any, cookies: dict[str, str], spec: dict[st
         if key and (key not in fetched or (fetched[key].get("text") is None and m.get("text") is not None)):
             fetched[key] = m
     merged = sorted(fetched.values(), key=lambda m: int(m.get("time_ms") or 0))
-    from twitterApi import inboxSync
-
     shown = [m for m in merged if inboxSync.shown(m)]
     messages = [xchat_message(m, me, handles) for m in shown if m.get("text") is not None or m.get("media")][-limit:]
     unnamed = {u: HANDLE_ERRORS.get(u, "no screen_name in X's answer") for u in dict.fromkeys(m["senderId"] for m in messages) if u and u != me and not handles.get(u)}
@@ -1147,6 +1156,7 @@ async def xchat_conversation(client: Any, cookies: dict[str, str], spec: dict[st
 
 MEDIA_PER_READ = 8
 MEDIA_EVENTS_PER_READ = 9
+CARD_TEXT = "(a card)"
 MEDIA_TEXT = re.compile(r"\((image|gif|video|audio|media|file)[:)]")
 
 
@@ -1179,6 +1189,89 @@ async def save_xchat_media(client: Any, spec: dict[str, Any], conversation_id: s
         attachment["path"] = str(path)
 
 
+PICTURES_PER_RUN = 12
+PICTURE_BYTES = 12 * 1024 * 1024
+PICTURE_KINDS = ("image", "gif", "video")
+
+
+def pictured_attachment(messages: list[dict[str, Any]], event_id: str, n: int = 0) -> tuple[dict[str, Any], dict[str, Any]] | None:
+    for m in messages:
+        if str(m.get("event_id") or "") != event_id or not m.get("key_version"):
+            continue
+        files = [one for one in m.get("media") or [] if one.get("type") in PICTURE_KINDS]
+        a = files[n] if n < len(files) else {}
+        if a.get("type") in PICTURE_KINDS and a.get("media_hash_key") and int(a.get("filesize_bytes") or 0) <= PICTURE_BYTES:
+            return m, a
+    return None
+
+
+FACES_PER_RUN = 6
+
+
+async def faces(client: Any, cookies: dict[str, str], spec: dict[str, Any]) -> dict[str, Any]:
+    from twikit.errors import NotFound, UserNotFound, UserUnavailable
+
+    out: list[dict[str, Any]] = []
+    people = [str(one.get("user") or "") for one in spec.get("messages") or [] if isinstance(one, dict)]
+    for turn, user_id in enumerate([one for one in dict.fromkeys(people) if one.isdigit()][:FACES_PER_RUN]):
+        if turn:
+            await asyncio.sleep(random.uniform(*READ_SPACING_SECONDS))
+        try:
+            user = await client.get_user_by_id(user_id)
+        except (NotFound, UserNotFound, UserUnavailable):
+            out.append({"userId": user_id})
+            continue
+        url = str(getattr(user, "profile_image_url", None) or "")
+        drawn = url.startswith("https://") and not getattr(user, "default_profile_image", False)
+        out.append({"userId": user_id, **({"pictureUrl": url.replace("_normal.", "_200x200.")} if drawn else {})})
+    return {"ok": True, "loginState": "loggedIn", "faces": out}
+
+
+async def pictures(client: Any, cookies: dict[str, str], spec: dict[str, Any]) -> dict[str, Any]:
+    import base64
+
+    from twikit.errors import TooManyRequests
+
+    if not spec.get("pinPath"):
+        return {"ok": False, "code": "xchatPinMissing", "detail": "X Chat pictures are encrypted and no PIN is saved", "loginState": "loggedIn"}
+    chats: dict[str, list[tuple[str, int]]] = {}
+    for one in (spec.get("messages") or [])[:PICTURES_PER_RUN]:
+        chat, event_id = str(one.get("chat") or ""), str(one.get("id") or "")
+        if is_xchat_id(chat) and event_id.isdigit():
+            chats.setdefault(chat, []).append((event_id, int(one.get("n") or 0)))
+    if not chats:
+        return {"ok": True, "loginState": "loggedIn", "pictures": []}
+    try:
+        await xchat_read_keys(client, spec)
+    except Exception as e:
+        return {"ok": False, "code": "xchatLocked", "detail": f"X Chat didn't unlock with the saved PIN: {redact(e, cookies)[:200]}", "loginState": "loggedIn"}
+    out: list[dict[str, Any]] = []
+    contents: list[dict[str, Any]] = []
+    held = 0
+    for chat, wanted in chats.items():
+        page = await client.get_xchat_conversation(chat, older_pages=0, reopen=[event_id for event_id, _ in wanted])
+        known = page["messages"] + stored_xchat(spec, chat)
+        contents.extend({"chat": chat, "id": event_id, "content": content.told(content.x_chat(m))} for event_id in {event_id for event_id, _ in wanted} if (m := next((m for m in page["messages"] if str(m.get("event_id") or "") == event_id and m.get("text") is not None), None)))
+        for event_id, n in wanted:
+            found = pictured_attachment(known, event_id, n)
+            if not found:
+                continue
+            m, attachment = found
+            try:
+                data = await client.get_xchat_media(chat, attachment["media_hash_key"], m["key_version"], **({"sealed": attachment["sealed"]} if attachment.get("sealed") else {}))
+            except TooManyRequests:
+                raise
+            except Exception as e:
+                if "status: 429" in str(e):
+                    raise TooManyRequests(str(e)) from e
+                continue
+            held += len(data)
+            if held > PICTURE_BYTES:
+                return {"ok": True, "loginState": "loggedIn", "pictures": out, "contents": contents}
+            out.append({"chat": chat, "id": event_id, "n": n, "pictureData": base64.b64encode(data).decode("ascii")})
+    return {"ok": True, "loginState": "loggedIn", "pictures": out, "contents": contents}
+
+
 def media_line(m: dict[str, Any]) -> str:
     saved = [f"({a.get('type') or 'media'} saved: {a['path']})" for a in m.get("media") or [] if a.get("path")]
     failed = [f"({a.get('type') or 'media'} not downloaded: {a['error']})" for a in m.get("media") or [] if a.get("error") and not a.get("path")]
@@ -1201,7 +1294,7 @@ def keep_opened(spec: dict[str, Any], conversation_id: str, messages: list[dict[
     conv = (state or {}).get("xchat", {}).get(conversation_id)
     if conv is None:
         return
-    inboxSync.add_messages(conv, [{k: m.get(k) for k in ("event_id", "sender_id", "time_ms", "text", "conversation_id", "kind", "error", "media", "key_version") if m.get(k) is not None} | {"conversation_id": conversation_id} for m in messages])
+    inboxSync.add_messages(conv, [{k: m.get(k) for k in inboxSync.KEPT if m.get(k) is not None} | {"conversation_id": conversation_id} | inboxSync.sent_along(m) for m in messages])
     inboxSync.write_state(path, state)
 
 
@@ -1895,16 +1988,18 @@ async def xchat_stream(client: Any, cookies: dict[str, str], spec: dict[str, Any
         nonlocal messages
         sender = str(event.get("sender_id") or "")
         messages += 1
-        if sender and not handles.get(sender):
+        if any(one != me and not handles.get(one) for one in (sender, *inboxSync.people_of(event)) if one):
             handles.update({u: h for u, h in stored_handles(spec, str(event.get("conversation_id"))).items() if h})
         handle = await handle_of(client, sender, handles) if sender != me else None
-        if handle:
-            remember_handles(spec, str(event.get("conversation_id")), {sender: handle})
+        named_now = {one: await handle_of(client, one, handles) for one in inboxSync.people_of(event)[:NEW_PEOPLE_PER_READ] if one != me}
+        found = {one: h for one, h in {sender: handle, **named_now}.items() if one and h}
+        if found:
+            remember_handles(spec, str(event.get("conversation_id")), found)
         if unlocked() and event.get("media"):
             await save_xchat_media(client, spec, str(event.get("conversation_id")), [event])
         if unlocked() and event.get("text") is not None:
             inboxSync.push_message(sync_path(spec), me, event, handle)
-        live_line({"type": "message", **xchat_message(event, me, {sender: handle or ""}), "box": "xchat", "encrypted": not unlocked(), **({"openedLate": late} if late else {})})
+        live_line({"type": "message", **xchat_message(event, me, {**named_now, sender: handle or ""}), "box": "xchat", "encrypted": not unlocked(), **({"openedLate": late} if late else {})})
 
     def hold(event: dict[str, Any], state: str, error: str) -> None:
         key = str(event.get("event_id") or event["original_b64"][:40])
@@ -1974,7 +2069,7 @@ async def xchat_stream(client: Any, cookies: dict[str, str], spec: dict[str, Any
 XCHAT_REOPEN_AFTER = (5, 30, 120, 600, 1800)
 XCHAT_REOPEN_TICK = 5
 XCHAT_UNLOCK_AFTER = (60, 600, 3600)
-XCHAT_SILENT_KINDS = ("MarkRead", "ReactionRemoved")
+XCHAT_SILENT_KINDS = ("MarkRead", "ReactionRemoved", "Quiet")
 
 
 def stored_unopened(spec: dict[str, Any]) -> dict[str, dict[str, Any]]:
@@ -2377,6 +2472,10 @@ async def act(client: Any, cookies: dict[str, str], spec: dict[str, Any], govern
         except Exception as e:
             return {"ok": False, "code": "xchatLocked", "detail": f"X Chat didn't unlock with that PIN: {redact(e, cookies)[:200]}", "loginState": "loggedIn"}
         return {"ok": True, "loginState": "loggedIn", "userId": own_user_id(cookies)}
+    if action == "pictures":
+        return await pictures(client, cookies, spec)
+    if action == "faces":
+        return await faces(client, cookies, spec)
     if action == "xchatWatch":
         return await xchat_watch(client, cookies, spec, governor)
     if action == "inbox":

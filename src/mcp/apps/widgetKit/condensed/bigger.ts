@@ -38,7 +38,7 @@ export function biggerView(app: HostApp, card: Condensed): BiggerView {
       if (now && !was) owed = card.small();
       if (!now && was) {
         owed = false;
-        card.fold();
+        card.fold(true);
       }
       was = now;
       if (!owed || !card.ready()) return;

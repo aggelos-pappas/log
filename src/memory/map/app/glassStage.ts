@@ -2,8 +2,8 @@ import type { Scene } from "@liquid-dom/core";
 import { currentTheme, paintBackdrop } from "./look/backdrop.ts";
 import { clearPlane, clearedOutput, groundParts } from "./look/clearGround.ts";
 import { lightPlane } from "./look/lightPlane.ts";
-import { roomFolded } from "./hostRoom.ts";
-import { PlacedCards } from "./placedCards.ts";
+import { roomFolded, roomHosted } from "./hostRoom.ts";
+import { glassKept, PlacedCards } from "./placedCards.ts";
 import { askedStart } from "./start.ts";
 
 const ground = askedStart().ground ?? null;
@@ -120,6 +120,15 @@ async function startWebGl(canvas: HTMLCanvasElement, glassScene: Scene, frame: (
   const markDirty = () => { sinceChange = 0; };
   const unsubscribe = glassScene._subscribe(markDirty);
   canvas.addEventListener("paint", markDirty);
+  const draw = () => {
+    if (stageRests()) return;
+    renderer.getDrawingBufferSize(size);
+    backdrop.setSize(size.x, size.y);
+    renderer.setRenderTarget(backdrop);
+    renderer.render(scene, camera);
+    glassRenderer.render(backdrop, size.x, size.y, renderer.getPixelRatio(), (one) => !roomHosted() || glassKept.has(one));
+    if (film) filmGrab(canvas);
+  };
   const resize = () => {
     renderer.setSize(canvas.clientWidth, canvas.clientHeight, false);
     picture.width = Math.max(1, Math.round(canvas.clientWidth * renderer.getPixelRatio()));
@@ -132,6 +141,7 @@ async function startWebGl(canvas: HTMLCanvasElement, glassScene: Scene, frame: (
     light.fit(camera);
     markDirty();
     resized();
+    draw();
   };
   const observer = new ResizeObserver(resize);
   observer.observe(canvas);
@@ -144,13 +154,7 @@ async function startWebGl(canvas: HTMLCanvasElement, glassScene: Scene, frame: (
     sinceChange += 1;
     ticks += 1;
     if (!film && sinceChange > 45 && ticks % 15 !== 0) return;
-    renderer.getDrawingBufferSize(size);
-    if (stageRests()) return;
-    backdrop.setSize(size.x, size.y);
-    renderer.setRenderTarget(backdrop);
-    renderer.render(scene, camera);
-    glassRenderer.render(backdrop, size.x, size.y, renderer.getPixelRatio());
-    if (film) filmGrab(canvas);
+    draw();
   });
   return () => {
     renderer.setAnimationLoop(null);
@@ -296,7 +300,7 @@ function copyOnlyChanged(canvas: HTMLCanvasElement): () => void {
 }
 
 export async function startGlassStage(canvas: HTMLCanvasElement, glassScene: Scene, frame: () => void, resized: () => void): Promise<() => void> {
-  const useWebGpu = await webGpuAvailable();
+  const useWebGpu = !roomHosted() && (await webGpuAvailable());
   const stop = await (useWebGpu ? startWebGpu(canvas, glassScene, frame, resized) : startWebGl(canvas, glassScene, frame, resized));
   document.documentElement.dataset.mapRenderer = useWebGpu ? "webgpu" : "webgl";
   return stop;

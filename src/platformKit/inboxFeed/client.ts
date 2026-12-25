@@ -5,17 +5,18 @@ import { addPending } from '../../inbox/watch/index'
 import type { InboxMessage } from '../../inbox/watch/index'
 import { positionsOf, recordPosition } from '../../inbox/store/index'
 import type { GapRow } from '../../inbox/store/index'
+import { carried } from '../../media/content/read'
 import type { FeedEvent, FeedStored } from './types'
 
 export function feedMessageOf(platform: string, account: string, event: FeedEvent, now: Date): InboxMessage {
-  const message = { platform, account, conversationId: String(event.chat), with: String(event.from ?? '?'), text: String(event.text ?? ''), at: String(event.at), box: 'dm', seenAt: now.toISOString(), ...(event.id ? { id: String(event.id) } : {}), ...(event.fromId ? { senderId: String(event.fromId) } : {}), ...(event.title ? { chatName: event.title } : {}), ...(event.attachments?.length ? { attachments: event.attachments } : {}) }
+  const message = { platform, account, conversationId: String(event.chat), with: String(event.from ?? '?'), text: String(event.text ?? ''), at: String(event.at), box: 'dm', seenAt: now.toISOString(), ...(event.id ? { id: String(event.id) } : {}), ...(event.fromId ? { senderId: String(event.fromId) } : {}), ...(event.title ? { chatName: event.title } : {}), ...(event.attachments?.length ? { attachments: event.attachments } : {}), ...carried(event.content) }
   return message as InboxMessage
 }
 
 export function storeFeedEvent(platform: string, account: string, event: FeedEvent, now: Date, source: 'live' | 'catchUp' = 'live'): FeedStored {
   if (event.type !== 'message' || !event.chat || !event.at) return 'skipped'
   if (event.fromMe || event.quiet) {
-    storeRead(platform, account, event.chat, 'dm', { id: event.id, at: event.at, from: event.fromMe ? 'me' : event.from ?? '?', fromId: event.fromId ?? null, fromMe: event.fromMe === true, bot: event.bot === true && !event.fromMe, text: event.text ?? '', chatName: event.title ?? null, ...(event.attachments?.length ? { attachments: event.attachments } : {}) } as Parameters<typeof storeRead>[4], now, event.fromMe ? source : 'backfill')
+    storeRead(platform, account, event.chat, 'dm', { id: event.id, at: event.at, from: event.fromMe ? 'me' : event.from ?? '?', fromId: event.fromId ?? null, fromMe: event.fromMe === true, bot: event.bot === true && !event.fromMe, text: event.text ?? '', chatName: event.title ?? null, ...(event.attachments?.length ? { attachments: event.attachments } : {}), content: event.content } as Parameters<typeof storeRead>[4], now, event.fromMe ? source : 'backfill')
     return event.fromMe ? 'own' : 'kept'
   }
   addPending([feedMessageOf(platform, account, event, now)])

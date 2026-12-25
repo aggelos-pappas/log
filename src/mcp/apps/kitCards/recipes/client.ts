@@ -77,12 +77,17 @@ export function waitingLines(thread: PersonThread): LogMapLine[] {
   return thread.lines.slice(lastMine + 1).filter((line) => !line.mine);
 }
 
+function sentPictures(lines: readonly LogMapLine[]): Card[] {
+  const pictures = lines.flatMap((line) => line.picture ?? []);
+  return pictures.length ? [{ kind: "pictures", pictures }] : [];
+}
+
 const lead = (thread: PersonThread): Card => ({ kind: "person", name: thread.person, platform: thread.platform });
 const idOf = (kind: string, name: string): string => `${kind}:${nameKey(name).replace(/[^a-z0-9._-]+/g, "-")}`;
 
 const selfOf = (thread: PersonThread, context: ConnectedContext | null, name: string): string[] => [thread.person, name, context?.person.name ?? "", context?.person.handle ?? ""];
 
-export function groupWaitingCard(recipe: KitRecipe, thread: PersonThread, now: number): Card {
+export function groupWaitingCard(recipe: KitRecipe, thread: PersonThread, now: number, place: { name: string; picture: string } | null = null): Card {
   const waiting = waitingLines(thread);
   const shown = (waiting.length ? waiting : thread.lines.filter((line) => !line.mine).slice(-1)).slice(-KIT_RECIPE_LIMITS.groupLines);
   const last = msOf(thread.lines[thread.lines.length - 1]?.at ?? null);
@@ -90,8 +95,8 @@ export function groupWaitingCard(recipe: KitRecipe, thread: PersonThread, now: n
   return {
     id: idOf("waiting", `${thread.platform}-${thread.conversationId}`),
     family: recipe.draft ? "draft" : "action",
-    head: { title: waiting.length ? `${waiting.length} new in ${thread.person}` : thread.person, subtitle: [thread.app, waiting.length ? ago(last, now) : "you wrote last"], lead: { kind: "app", platform: thread.platform } },
-    parts: [...(rows.length ? [{ kind: "rows", inline: true, rows }] : []), ...(recipe.draft ? [{ kind: "draft", to: thread.person, text: recipe.draft }] : [])],
+    head: { title: waiting.length ? `${waiting.length} new in ${thread.person}` : thread.person, subtitle: [thread.app, place ? "Server channel" : "Group chat", waiting.length ? ago(last, now) : "you wrote last"], lead: { kind: "app", platform: thread.platform, ...(place ? { place } : {}) } },
+    parts: [...(rows.length ? [{ kind: "rows", inline: true, rows }] : []), ...sentPictures(shown), ...(recipe.draft ? [{ kind: "draft", to: thread.person, text: recipe.draft }] : [])],
     buttons: recipe.draft
       ? [{ label: "Send", tone: "primary", ask: `Send this reply in ${thread.person} on ${thread.app}` }, { label: "Discard", tone: "secondary", ask: `Drop the reply in ${thread.person}` }]
       : [{ label: "Draft a reply", tone: "primary", ask: `Draft a reply in ${thread.person} on ${thread.app}. ${draftSteps(thread)}` }, { label: "Open the chat", tone: "secondary", ask: `Open ${thread.person} on ${thread.app}` }],
@@ -107,6 +112,7 @@ export function waitingCard(recipe: KitRecipe, thread: PersonThread, context: Co
   const app = thread.app;
   const parts: Card[] = [
     ...(said.length ? [{ kind: "quote", text: cut(said.map((line) => flat(line.text)).join(" "), KIT_RECIPE_LIMITS.quote), name: thread.person, platform: thread.platform }] : []),
+    ...sentPictures(said),
     ...(rooms ? [{ kind: "text", markdown: rooms }] : []),
     ...(recipe.draft ? [{ kind: "draft", to: thread.person, text: recipe.draft }] : []),
   ];
@@ -347,7 +353,7 @@ export async function recipeCards(from: unknown, deps: KitRecipeDeps): Promise<K
       continue;
     }
     if (thread.group) {
-      if (recipe.kind === "waiting") add(recipe, thread, groupWaitingCard(recipe, thread, now));
+      if (recipe.kind === "waiting") add(recipe, thread, groupWaitingCard(recipe, thread, now, deps.logo?.(thread) ?? null));
       else dropped.push({ path, why: `${thread.person} is a group chat; person needs one person's chat` });
       continue;
     }

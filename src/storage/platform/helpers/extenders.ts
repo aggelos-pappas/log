@@ -63,7 +63,7 @@ export const twitterExtender = makeExtender({
 
 export const discordExtender = makeExtender({
   platform: 'discord',
-  chatKind: (e) => (textOf(e.payload.serverId) ?? textOf(e.payload.guildId) ? 'channel' : e.box === 'group' ? 'group' : 'dm'),
+  chatKind: (e) => (textOf(e.payload.serverId) ?? textOf(e.payload.guildId) ?? (e.box === 'channel' ? e.box : null) ? 'channel' : e.box === 'group' ? 'group' : 'dm'),
   kindFromMembers: true,
   serverIdOf: (e) => textOf(e.payload.serverId) ?? textOf(e.payload.guildId),
 })
@@ -95,7 +95,7 @@ export const facebookExtender = makeExtender({
 
 export const linkedinExtender = makeExtender({
   platform: 'linkedin',
-  chatKind: () => 'dm',
+  chatKind: (e) => (e.box === 'group' ? 'group' : 'dm'),
   kindFromMembers: true,
 })
 

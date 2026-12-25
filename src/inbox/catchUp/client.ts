@@ -1,6 +1,7 @@
 import type { PlatformAccount, PlatformEngineRun, PlatformEngineSpec } from '../../platformKit/session/index'
 import { addToPayload, adoptUnkeyed, afterGap, appendEvent, behindOf, db, eventIdOf, positionsOf, recordPosition } from '../store/index'
 import { markAutomatedIdentity } from '../../storage/platform/index'
+import { carried } from '../../media/content/read'
 import { BACKFILL_SCOPE } from '../dbRead/types'
 import type { GapRow } from '../store/index'
 import { BEHIND_WAIT_MS, READ_GAP_MS } from './types'
@@ -21,7 +22,7 @@ export function storeRead(platform: string, account: string, chat: string, box: 
   const row = { platform, account, conversationId: chat, with: String(m.from ?? '?'), text: String(m.text), at: m.at, box, seenAt: now.toISOString(), ...(id ? { id: String(id) } : {}), ...(senderId ? { senderId: String(senderId) } : {}), ...(senderId && m.fromPicture ? { senderPicture: String(m.fromPicture) } : {}), ...(m.chatName ? { chatName: m.chatName } : {}) }
   const attachments = m.attachments ? { attachments: m.attachments } : {}
   if (id && adoptUnkeyed({ platform, account, conversationId: chat, at: m.at, text: String(m.text), id: String(id) }, attachments)) return false
-  const added = !!appendEvent({ platform, account, conversationId: chat, type: m.fromMe ? 'ownMessage' : 'message', with: row.with, text: row.text, box, payload: { ...row, id, ...attachments }, sourceAt: m.at, receivedAt: m.fromMe ? m.at : now.toISOString(), eventId: eventIdOf(row), source })
+  const added = !!appendEvent({ platform, account, conversationId: chat, type: m.fromMe ? 'ownMessage' : 'message', with: row.with, text: row.text, box, payload: { ...row, id, ...attachments, ...carried(m.content) }, sourceAt: m.at, receivedAt: m.fromMe ? m.at : now.toISOString(), eventId: eventIdOf(row), source })
   if (!added && m.attachments) addToPayload(eventIdOf(row), { id, ...attachments })
   return added
 }

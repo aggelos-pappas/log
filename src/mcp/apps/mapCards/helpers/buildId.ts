@@ -2,6 +2,7 @@ import { readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildIdOf } from "../../logMap/helpers/buildId.ts";
+import { BROWSER_VIEW_URI } from "../../browserView/types.ts";
 import { AROUND_URI } from "../types.ts";
 
 const folders = ["..", "../../widgetKit", "../../browserView/widget", "../../../../memory/map/app"].map((path) => fileURLToPath(new URL(path, import.meta.url)));
@@ -21,7 +22,10 @@ function partsOf(folder: string): string[] {
 
 let remembered: string | null = null;
 
-export function aroundUri(): string {
-  remembered ??= `${AROUND_URI}/${buildIdOf(folders.flatMap(partsOf))}`;
+function buildNow(): string {
+  remembered ??= buildIdOf(folders.flatMap(partsOf));
   return remembered;
 }
+
+export const aroundUri = (): string => `${AROUND_URI}/${buildNow()}`;
+export const browserPageUri = (): string => `${BROWSER_VIEW_URI}/${buildNow()}`;
