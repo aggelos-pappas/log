@@ -189,8 +189,9 @@ export async function runReport(input: unknown, ui: boolean, given: Partial<Repo
   const payload = { ...head, compiled: compiled.compiled, data };
   if (ui && !host.hermes) return { content: [{ type: "text", text: `The view "${spec.title}" is shown to the person. It already carries the data, so reply with what it means in a sentence or two, not the numbers again.` }], structuredContent: { ...head, shown: true, rows: rowCounts(data) }, _meta: { [REPORT_VIEW_META_KEY]: payload } };
   let text: string;
-  if (blocksText && !spec.code) text = blocksText;
-  else if (reads[0] && !spec.code) text = reportText({ ...head, blocks: sourceBlocks(reads[0].source, reads[0].read) });
+  if (spec.code) text = callerViewText(head, blocksText, reads);
+  else if (blocksText) text = blocksText;
+  else if (reads[0]) text = reportText({ ...head, blocks: sourceBlocks(reads[0].source, reads[0].read) });
   else {
     try {
       text = view.viewText(compiled.compiled, data, spec.title, spec.subtitle);
@@ -198,10 +199,17 @@ export async function runReport(input: unknown, ui: boolean, given: Partial<Repo
       return refused("reportFieldInvalid", [`code: it compiled but broke while drawing: ${error instanceof Error ? error.message : String(error)}`]);
     }
   }
-  const drawn = hermesDrawn(view, compiled.compiled, data, head, text, host);
+  const drawn = spec.code ? null : hermesDrawn(view, compiled.compiled, data, head, text, host);
   return { content: [{ type: "text", text: drawn ? `${text}\n\n${hermesViewNote(drawn)}` : text }], structuredContent: drawn ? { ...payload, hermesView: drawn } : payload };
 }
 
+
+export const CALLER_VIEW_NOTE = "This view's own code draws only in a host that shows views; here is its data.";
+
+function callerViewText(head: { title: string; subtitle?: string }, blocksText: string | null, reads: { source: ReportDataSource; read: unknown }[]): string {
+  const parts = [blocksText, ...reads.map((r) => reportText({ ...head, blocks: sourceBlocks(r.source, r.read) }))].filter((part): part is string => Boolean(part));
+  return [parts.length ? parts.join("\n\n") : `# ${head.title}`, CALLER_VIEW_NOTE].join("\n\n");
+}
 
 export const REPORT_RESOURCE_DESCRIPTION = "A view the agent built for the question: stats, charts, tables and people, drawn from log's data";
 

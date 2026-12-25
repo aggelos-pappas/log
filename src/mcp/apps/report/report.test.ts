@@ -5,7 +5,7 @@ import { marketplaceFixture } from "../../../accounts/store/index.ts";
 import { createLogMcpServer } from "../../server/index.ts";
 import { MCP_APP_MIME_TYPE, UI_EXTENSION_ID } from "../browserView/index.ts";
 import { bar, sparkline } from "./helpers/text.ts";
-import { checkReport, readReportResource, REPORT_URI, reportInputSchema, reportText, runReport } from "./index.ts";
+import { CALLER_VIEW_NOTE, checkReport, readReportResource, REPORT_URI, reportInputSchema, reportText, runReport } from "./index.ts";
 import type { ReportSpec } from "./index.ts";
 import type { SendersReport } from "../../../inbox/senders/index.ts";
 import { LOADS_EVERY_TOOL_MS } from "../../../../scripts/tests/timeouts.ts";
@@ -126,14 +126,27 @@ describe("generative views", () => {
     expect((answer.content as { text: string }[])[0].text).toContain("**People** 2");
   });
 
-  test("a view the model writes is compiled, and hosts without widgets get it as text", async () => {
+  test("a view the model writes is compiled but never run on the server: hosts without widgets get its data as text", async () => {
     const code = `import { Page, Stat, Table, fmt } from "log";\nexport default function App({ data, title }) {\n  return <Page title={title}><Stat label="People" value={fmt(data.dms.people)} /><Table rows={data.dms.senders} columns={[{ key: "name", title: "Person" }, { key: "count", title: "Messages" }]} /></Page>;\n}`;
     const answer = await runReport({ title: "Mine", code, data: { dms: { source: "twitterDmsBySender" } } }, false, { readSenders: () => FAKE });
     expect(answer.isError).toBeUndefined();
     const text = (answer.content as { text: string }[])[0].text;
     expect(text).toContain("# Mine");
     expect(text).toContain("People");
-    expect(text).toContain("| Fake One | 9 |");
+    expect(text).toContain("Fake One");
+    expect(text).toContain("9 msgs");
+    expect(text).toContain(CALLER_VIEW_NOTE);
+  });
+
+  test("model code can't reach the server's globals: it is not executed outside a host that shows views", async () => {
+    const probe = "export default function App() { globalThis.__logViewRan = typeof Bun + typeof process; return null }";
+    const answer = await runReport({ title: "Probe", code: probe }, false);
+    expect(answer.isError).toBeUndefined();
+    expect((globalThis as { __logViewRan?: string }).__logViewRan).toBeUndefined();
+    expect((answer.content as { text: string }[])[0].text).toContain(CALLER_VIEW_NOTE);
+    const hermes = await runReport({ title: "Probe", code: probe }, false, {}, { hermes: true });
+    expect((globalThis as { __logViewRan?: string }).__logViewRan).toBeUndefined();
+    expect((hermes.structuredContent as { hermesView?: string }).hermesView).toBeUndefined();
   });
 
   test("broken code, outside imports and a view with nothing to show are refused with the fix", async () => {
@@ -142,7 +155,7 @@ describe("generative views", () => {
     const outside = await runReport({ title: "x", code: 'import x from "node:fs";\nexport default function App() { return null }' }, false);
     expect((outside.content as { text: string }[])[0].text).toContain('imports only from "log" and "react"');
     const crash = await runReport({ title: "x", code: "export default function App({ data }) { return data.nope.length }" }, false);
-    expect((crash.content as { text: string }[])[0].text).toContain("broke while drawing");
+    expect((crash.content as { text: string }[])[0].text).not.toContain("broke while drawing");
     expect((await runReport({ title: "Empty" }, false)).isError).toBe(true);
   });
 });
