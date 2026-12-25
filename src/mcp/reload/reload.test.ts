@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { ReloadProxy } from "./index.ts";
+import { isModernMessage } from "../stateless/index.ts";
 import type { ChildEvents, ReloadChild, ReloadState } from "./index.ts";
 
 interface FakeChild extends ReloadChild {
@@ -14,14 +15,18 @@ function rig() {
   const logs: string[] = [];
   const states: ReloadState[] = [];
   let stamp = 100;
+  let root = "/first";
+  const roots: string[] = [];
   let jobs: string[] = [];
   const proxy = new ReloadProxy({
-    startChild: (events) => {
+    startChild: (events, from) => {
+      roots.push(from);
       const child: FakeChild = { pid: 1000 + children.length, lines: [], events, dead: false, write: (line) => child.lines.push(line), kill: () => (child.dead = true) };
       children.push(child);
       return child;
     },
     stamp: () => stamp,
+    root: () => root,
     jobsRunning: () => jobs,
     toClient: (line) => client.push(line),
     log: (line) => logs.push(line),
@@ -35,7 +40,9 @@ function rig() {
     client,
     logs,
     states,
+    roots,
     setStamp: (n: number) => (stamp = n),
+    setRoot: (to: string) => (root = to),
     setJobs: (j: string[]) => (jobs = j),
     init: () => {
       proxy.fromClient(JSON.stringify({ jsonrpc: "2.0", id: 0, method: "initialize", params: { protocolVersion: "2025-06-18", clientInfo: { name: "claude-code" } } }));
@@ -45,6 +52,8 @@ function rig() {
   };
 }
 
+const META = { "io.modelcontextprotocol/protocolVersion": "2026-07-28", "io.modelcontextprotocol/clientCapabilities": {} };
+const modern = (id: number, method = "tools/call") => JSON.stringify({ jsonrpc: "2.0", id, method, params: { name: "timing", _meta: META } });
 const call = (id: number) => JSON.stringify({ jsonrpc: "2.0", id, method: "tools/call", params: { name: "timing", arguments: {} } });
 const answer = (id: number | string) => JSON.stringify({ jsonrpc: "2.0", id, result: { content: [] } });
 
@@ -76,6 +85,47 @@ describe("reload proxy", () => {
     expect(r.client).toContain(JSON.stringify({ jsonrpc: "2.0", method: "notifications/tools/list_changed" }));
     expect(r.client.some((l) => l.includes(String(replay.id)))).toBe(false);
     expect(r.states.at(-1)).toMatchObject({ childPid: r.children[1].pid, childStamp: 200, reloads: 1, waitingOn: null });
+  });
+
+  test("a client that never says initialize still moves to new code, with nothing sent to it that it didn't ask for", () => {
+    const r = rig();
+    r.proxy.fromClient(modern(0, "server/discover"));
+    r.children[0].events.onLine(answer(0));
+    r.setStamp(200);
+    r.proxy.tick();
+    expect(r.children).toHaveLength(2);
+    const probe = JSON.parse(r.children[1].lines[0]);
+    expect(probe.method).toBe("server/discover");
+    expect(isModernMessage(probe)).toBe(true);
+    r.proxy.fromClient(modern(1));
+    expect(r.children[0].dead).toBe(false);
+    r.children[1].events.onLine(answer(probe.id));
+    expect(r.children[0].dead).toBe(true);
+    expect(r.children[1].lines).toEqual([JSON.stringify(probe), modern(1)]);
+    expect(r.client).toEqual([answer(0)]);
+    r.children[1].events.onLine(answer(1));
+    expect(r.client).toEqual([answer(0), answer(1)]);
+  });
+
+  test("a crash under such a client answers its call and starts the server again", () => {
+    const r = rig();
+    r.proxy.fromClient(modern(1));
+    r.children[0].events.onExit(1);
+    expect(JSON.parse(r.client.at(-1)!)).toMatchObject({ id: 1, error: { code: -32603 } });
+    expect(JSON.parse(r.children[1].lines[0]).method).toBe("server/discover");
+    r.proxy.fromClient(modern(2));
+    r.children[1].events.onLine(answer(JSON.parse(r.children[1].lines[0]).id));
+    expect(r.children[1].lines.at(-1)).toBe(modern(2));
+  });
+
+  test("a client that asks with discover and then says initialize is served as the older kind", () => {
+    const r = rig();
+    r.proxy.fromClient(modern(9, "server/discover"));
+    r.children[0].events.onLine(answer(9));
+    r.init();
+    r.setStamp(200);
+    r.proxy.tick();
+    expect(JSON.parse(r.children[1].lines[0]).method).toBe("initialize");
   });
 
   test("a reload waits for a call in flight", () => {
@@ -158,5 +208,47 @@ describe("reload proxy", () => {
     r.children[0].events.onExit(null);
     expect(r.children).toHaveLength(2);
     expect(r.logs.some((l) => l.includes("starting it again"))).toBe(false);
+  });
+
+  test("a switch to another folder swaps the server even when that folder's files are older, and says the tools changed", () => {
+    const r = rig();
+    r.init();
+    r.setRoot("/second");
+    r.setStamp(50);
+    r.proxy.fromClient(call(6));
+    expect(r.roots).toEqual(["/first", "/second"]);
+    r.children[1].events.onLine(answer("logMcpReload-2"));
+    expect(r.children[0].dead).toBe(true);
+    expect(r.children[1].lines.at(-1)).toBe(call(6));
+    expect(r.states.at(-1)?.childRoot).toBe("/second");
+    r.proxy.tick();
+    expect(r.children).toHaveLength(2);
+  });
+
+  test("a folder whose server doesn't start leaves the old one serving, and isn't tried again until something changes", () => {
+    const r = rig();
+    r.init();
+    r.setRoot("/broken");
+    r.proxy.tick();
+    r.children[1].events.onExit(1);
+    r.proxy.fromClient(call(7));
+    expect(r.children[0].lines.at(-1)).toBe(call(7));
+    r.children[0].events.onLine(answer(7));
+    r.proxy.tick();
+    expect(r.children).toHaveLength(2);
+    r.setRoot("/third");
+    r.proxy.tick();
+    expect(r.roots).toEqual(["/first", "/broken", "/third"]);
+  });
+
+  test("the old server dying mid-switch doesn't start a second new one", () => {
+    const r = rig();
+    r.init();
+    r.setRoot("/second");
+    r.proxy.fromClient(call(8));
+    r.children[0].events.onExit(1);
+    expect(r.children).toHaveLength(2);
+    r.children[1].events.onLine(answer("logMcpReload-2"));
+    expect(r.children[1].lines.at(-1)).toBe(call(8));
   });
 });

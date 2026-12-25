@@ -122,7 +122,7 @@ export function pushCommandOf(reader: string, host: string, repo: string): strin
 
 export function rearmText(state: PushState, reader: string, host: string, repo: string): string {
   const why = state === 'never' ? 'this session has no push watch yet, so @log mentions and new messages wait for your next prompt' : state === 'rearming' ? 'this session\'s push watch ended on schedule before the harness cap' : 'this session\'s push watch stopped, so @log mentions and new messages are not reaching it'
-  return `>>> PUSH WATCH ${state.toUpperCase()}: ${why}. Start it now, before anything else, and again whenever it ends: Monitor { description: "log push into this session (@log mentions and new messages)", timeout_ms: ${PUSH_MONITOR_TIMEOUT_MS}, command: "${pushCommandOf(reader, host, repo)}" }`
+  return `>>> PUSH WATCH ${state.toUpperCase()}: ${why}. Start it now, before anything else, and again whenever it ends:\n  Monitor { description: "log push into this session (@log mentions and new messages)", timeout_ms: ${PUSH_MONITOR_TIMEOUT_MS}, command: "${pushCommandOf(reader, host, repo)}" }`
 }
 
 export function pushNoteOf(event: string, raw: string, host: string, repo: string, now: number = Date.now(), handle: Database = db()): string {

@@ -1,6 +1,7 @@
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { makeScratch, sweepScratch } from './scratch'
 
 const envLocal = join(import.meta.dir, '..', '..', '.env.local')
 if (!process.env.LOG_PYTHON && existsSync(envLocal)) {
@@ -8,7 +9,8 @@ if (!process.env.LOG_PYTHON && existsSync(envLocal)) {
   if (line) process.env.LOG_PYTHON = line.slice('LOG_PYTHON='.length).trim().replace(/^["']|["']$/g, '')
 }
 
-const scratch = mkdtempSync(join(tmpdir(), 'logCliTestRuns'))
+sweepScratch(tmpdir())
+const scratch = makeScratch(tmpdir())
 process.env.TMPDIR = scratch
 process.env.TEMP = scratch
 process.env.TMP = scratch
@@ -28,6 +30,9 @@ process.env.LOG_UPDATE_STATE ??= join(scratch, 'update.json')
 process.env.LOG_UPDATE_RESUME ??= join(scratch, 'resume.json')
 delete process.env.LOG_ADSPOWER_HOMES
 process.env.LOG_FBK_STATE = mkdtempSync(join(tmpdir(), "logFbkState"));
+process.env.LOG_CLAUDE_DESKTOP_DIR = join(scratch, 'claudeDesktop')
+process.env.LOG_HERMES_DIR = join(scratch, 'hermes')
+process.env.LOG_OPENCODE_DIR = join(scratch, 'opencode')
 process.env.LOG_MCP_STAMP_FILE ??= join(scratch, 'mcpServer.json')
 process.env.LOG_MCP_RELOAD_FILE ??= join(scratch, 'mcpReload.json')
 process.env.LOG_TWITTER_STATE ??= join(scratch, "twitterState")

@@ -47,7 +47,7 @@ export function signInActorsOf(wiring: SignInWiring, route: SignInRoute): SignIn
     recheck: (account) => checked(account, wiring.callTool),
     async open(account) {
       if (!(await gone(account))) return;
-      const why = refused(await wiring.callTool("inspectStart", { account: account.name, url: signInUrlOf(account.platform), detach: true, goal: SIGN_IN_GOAL, window: streamedWindow(), waitMs: 50000 }));
+      const why = refused(await wiring.callTool("inspectStart", { account: account.name, url: signInUrlOf(account.platform), detach: true, noIdleMouse: true, ownerSignsIn: true, goal: SIGN_IN_GOAL, window: streamedWindow(), waitMs: 50000 }));
       if (why) throw new Error(`browserOperationRefused: ${why}`);
     },
     async waitForOwner(account, finish) {

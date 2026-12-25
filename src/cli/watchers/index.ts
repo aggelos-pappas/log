@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { killTree, processAlive, releaseWatcher } from "../../inbox/watch/index.ts";
 import { capabilityMissing, capabilityOf } from "../../platformKit/capability/index.ts";
-import { holdWatcher, isWatcherPlatform, liftWatcherHold, recordWatcherEnd, signedInAccounts, superviseLocalWatchers, watcherHeld, watcherKey, watcherRows, WATCHER_PLATFORMS } from "../../platformKit/watcher/index.ts";
+import { holdWatcher, isWatcherPlatform, liftWatcherHold, recordWatcherEnd, restartWaits, signedInAccounts, superviseLocalWatchers, watcherHeld, watcherKey, watcherRows, WATCHER_PLATFORMS } from "../../platformKit/watcher/index.ts";
 import type { WatcherPlatform, WatcherRow, WatcherSupervision } from "../../platformKit/watcher/index.ts";
 import { isPlatform, JSON_FLAG, parseArgs, parserSpecOf, PLATFORM_LABELS, PLATFORMS, refuse, refuseInput } from "../runner/helpers/index.ts";
 import type { Command, CommandInput, CommandResult, FlagSpec } from "../runner/types.ts";
@@ -26,14 +26,14 @@ export const WATCHERS_INPUT: CommandInput = {
 
 export const watchersDeps: {
   repo: () => string;
-  supervise: (filter: { platform?: WatcherPlatform; account?: string }) => WatcherSupervision;
+  supervise: (filter: { platform?: WatcherPlatform; account?: string }, asked: boolean) => WatcherSupervision;
   rows: (filter: { platform?: string; account?: string }) => WatcherRow[];
   accounts: (platform: WatcherPlatform) => string[];
   alive: (pid: number) => boolean;
   kill: (pid: number) => void;
 } = {
   repo: () => join(import.meta.dir, "..", "..", ".."),
-  supervise: (filter) => superviseLocalWatchers(watchersDeps.repo(), filter),
+  supervise: (filter, asked) => superviseLocalWatchers(watchersDeps.repo(), filter, asked),
   rows: (filter) => watcherRows(filter),
   accounts: signedInAccounts,
   alive: processAlive,
@@ -43,7 +43,7 @@ export const watchersDeps: {
 const SUBS = ["status", "start", "stop"] as const;
 
 function rowLine(row: WatcherRow & { held: boolean }): string {
-  const running = row.pid ? `pid ${row.pid}, since ${row.startedAt}, ${row.subscribers} subscriber(s)` : `last heard ${row.heartbeat ?? "never"}${row.code ? `, ${row.code}` : ""}`;
+  const running = row.pid ? `pid ${row.pid}, ${row.code ? `no heartbeat since ${row.heartbeat}, ${row.code}` : `since ${row.startedAt}, ${row.subscribers} subscriber(s)`}` : `last heard ${row.heartbeat ?? "never"}${row.code ? `, ${row.code}` : ""}`;
   return `  ${PLATFORM_LABELS[row.platform as WatcherPlatform] ?? row.platform} ${row.account}: ${row.state} (${running})${row.held ? ", held by the owner" : ""}`;
 }
 
@@ -87,14 +87,16 @@ export const watchersCommand: Command = {
     if (account && !named.length) return refuse(`watchers ${verb}`, "accountNotFound", `no signed-in account ${account}${platform ? ` on ${PLATFORM_LABELS[platform as WatcherPlatform]}` : ""} with a push watcher`);
     if (verb === "start") {
       const lifted = named.filter((a) => liftWatcherHold(a.platform, a.account)).map((a) => watcherKey(a.platform, a.account));
-      const done = platforms.map((p) => watchersDeps.supervise({ platform: p, ...(account ? { account } : {}) }));
+      const done = platforms.map((p) => watchersDeps.supervise({ platform: p, ...(account ? { account } : {}) }, !!(platform || account)));
       const started = done.flatMap((d) => d.started);
       const replaced = done.flatMap((d) => [...d.replaced, ...d.stale]);
       const running = statusRows(platforms, account).filter((r) => r.pid && !started.includes(watcherKey(r.platform, r.account))).map((r) => watcherKey(r.platform, r.account));
-      if (json) return { code: 0, stdout: JSON.stringify({ started, running, replaced, lifted }, null, 2) };
+      const waiting = named.filter((a) => restartWaits(a.platform, a.account)).map((a) => watcherKey(a.platform, a.account)).filter((k) => !started.includes(k) && !running.includes(k));
+      if (json) return { code: 0, stdout: JSON.stringify({ started, running, waiting, replaced, lifted }, null, 2) };
       context.err(`watchers start: ${named.length} signed-in account(s) with a push watcher`);
-      return { code: 0, stdout: [`log watchers start: started ${started.length ? started.join(", ") : "none"}; already running ${running.length ? running.join(", ") : "none"}${replaced.length ? `; replaced ${replaced.join(", ")}` : ""}${lifted.length ? `; hold lifted on ${lifted.join(", ")}` : ""}.`].join("\n") };
+      return { code: 0, stdout: [`log watchers start: started ${started.length ? started.join(", ") : "none"}; already running ${running.length ? running.join(", ") : "none"}${waiting.length ? `; waiting before the next try after a failure or a refusal ${waiting.join(", ")} (name it to start it now)` : ""}${replaced.length ? `; replaced ${replaced.join(", ")}` : ""}${lifted.length ? `; hold lifted on ${lifted.join(", ")}` : ""}.`].join("\n") };
     }
+    for (const a of named) holdWatcher(a.platform, a.account, "owner");
     const stopped: string[] = [];
     const inProcess: string[] = [];
     for (const row of statusRows(platforms, account)) {
@@ -108,7 +110,6 @@ export const watchersCommand: Command = {
       recordWatcherEnd(row.platform, row.account, "stopped", "stoppedByOwner", row.pid);
       stopped.push(watcherKey(row.platform, row.account));
     }
-    for (const a of named) holdWatcher(a.platform, a.account, "owner");
     const held = named.map((a) => watcherKey(a.platform, a.account));
     if (json) return { code: 0, stdout: JSON.stringify({ stopped, held, inProcess }, null, 2) };
     return { code: 0, stdout: `log watchers stop: stopped ${stopped.length ? stopped.join(", ") : "none"}; held ${held.length ? held.join(", ") : "none"} until log watchers start names them${inProcess.length ? `; ${inProcess.join(", ")} runs inside this process and ends after its seconds` : ""}.` };

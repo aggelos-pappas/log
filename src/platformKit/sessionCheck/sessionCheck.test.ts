@@ -47,8 +47,10 @@ describe("nextStepOf", () => {
     expect(next?.cli).toBe("log sessions signIn --account fakeGuild --platform discord");
     expect(next?.says).toContain("https://discord.com/login");
   });
-  test("X signs in again from its cookie prompt", () => {
-    expect(nextStepOf(twitter, "signInNeeded")?.cli).toBe("log sessions signIn --account fakeBird --platform twitter --route cookies");
+  test("X signs in again in its own browser, with its cookie prompt as the other way", () => {
+    const next = nextStepOf(twitter, "signInNeeded");
+    expect(next?.cli).toBe("log sessions signIn --account fakeBird --platform twitter");
+    expect(next?.alternative?.cli).toBe("log sessions signIn --account fakeBird --platform twitter --route cookies");
   });
   test("signed in needs nothing", () => {
     expect(nextStepOf(discord, "signedIn")).toBeNull();
@@ -106,7 +108,7 @@ describe("checkSessions", () => {
 });
 
 describe("sign-in route per platform", () => {
-  test("linkedin and slack open the browser first, with cookies as the other way", () => {
+  test("linkedin, slack and x open the browser first, with cookies as the other way", () => {
     const linkedin = nextStepOf({ name: "fakeLink", platform: "linkedin" }, "signInNeeded");
     expect(linkedin?.tool?.name).toBe("sessionsSignIn");
     expect(linkedin?.alternative?.cli).toBe("log sessions signIn --account fakeLink --platform linkedin --route cookies");
@@ -118,11 +120,6 @@ describe("sign-in route per platform", () => {
       expect(next?.tool?.name).toBe("sessionsSignIn");
       expect(next?.alternative).toBeNull();
     }
-  });
-  test("x has no browser yet, so it is cookies", () => {
-    const next = nextStepOf({ name: "fakeBird", platform: "twitter" }, "signInNeeded");
-    expect(next?.tool).toBeNull();
-    expect(next?.cli).toBe("log sessions signIn --account fakeBird --platform twitter --route cookies");
   });
 });
 

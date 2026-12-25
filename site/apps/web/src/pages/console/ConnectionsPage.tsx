@@ -152,12 +152,11 @@ export function ConnectionsPage() {
     const status = accountStopped ? nativeLabels[account.status]! : account.state === 'restricted' ? 'Restricted' : account.state === 'checkpoint' ? 'Checkpoint' : needsAttention ? 'Needs attention' : pending ? 'Checking…' : cooldown ? 'Cooling down' : stopped ? 'Check stopped' : nativeLabels[account.status] ? nativeLabels[account.status]! : browserCheckRequired ? 'Browser check required' : browserVerified ? 'Signed in' : account.state === 'loggedIn' ? 'Signed in' : account.state === 'loggedOut' ? 'Signed out' : 'Not checked'
     const tone = needsAttention || accountStopped ? 'error' : status === 'Cooling down' ? 'warning' : stopped || (!browserCheckRequired && account.state === 'loggedOut') ? 'error' : !browserCheckRequired && (account.state === 'loggedIn' || browserVerified) && !pending ? 'active' : 'neutral'
     const reviewBrowserCheck = account.platform === 'facebook'
-    const hasBrowser = account.platform !== 'twitter'
     const checkNote = status === 'Cooling down' && launch?.retryAt ? `Available at ${new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZoneName: 'short' }).format(new Date(launch.retryAt))}` : !browserCheckRequired && account.lastCheck?.state === 'unknown' ? 'The last check got no answer' : null
     return {
       governor: account.governor, id: account.id, name: account.name, subtitle: platform?.label ?? account.platform, status, tone,
       icon: <FontAwesomeIcon icon={platform?.icon ?? faPlug} className="size-7" />,
-      browser: hasBrowser ? { value: account.browser, options: browserOptions, disabled: !running || pickingId !== null, onChange: (browser: string) => void pickBrowser(account.id, browser), onMove: (browser: string) => void moveBrowser(account.id, browser) } : undefined,
+      browser: { value: account.browser, options: browserOptions, disabled: !running || pickingId !== null, onChange: (browser: string) => void pickBrowser(account.id, browser), onMove: (browser: string) => void moveBrowser(account.id, browser) },
       homeCountry: account.homeCountry, proxyProvider: account.proxyProvider, checkedAt: browserVerified ? account.lastCheck!.checkedAt : account.checkedAt, checkNote,
       search: `${account.name} ${platform?.label ?? account.platform} ${status}`,
       action: {
@@ -167,7 +166,7 @@ export function ConnectionsPage() {
         reason: account.status === 'deactivated' ? 'This account is deactivated' : stopped || needsAttention ? 'Resolve the recorded stop in Log before checking again' : pending ? 'A status check is running' : checkingId ? 'Another account check is running' : 'Check the saved session through Log',
         pending, onClick: () => { if (reviewBrowserCheck) openBrowserCheck(account.id); else void checkStatus(account.id) },
       },
-      browserAction: hasBrowser && !reviewBrowserCheck ? {
+      browserAction: !reviewBrowserCheck ? {
         kind: 'browserCheck', label: 'Browser check', accessibleLabel: `Browser check for ${account.name} on ${platform?.label ?? account.platform}`,
         disabled: accountStopped, reason: accountStopped ? 'Resolve the recorded stop in Log before opening its browser' : 'Open the account’s own browser and sign in there',
         pending: false, onClick: () => openBrowserCheck(account.id),

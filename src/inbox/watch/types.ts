@@ -25,6 +25,7 @@ export interface InboxMessage {
   box: string
   seenAt: string
   workspace?: string
+  chatName?: string | null
   id?: string
   senderId?: string
   replyTo?: string

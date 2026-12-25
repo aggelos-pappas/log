@@ -1,3 +1,4 @@
+import { WATCHER_PLATFORMS } from "../../platformKit/watcher/types.ts";
 import { claimChat, liveClaims, readActions, releaseChat } from "../../inbox/claims/index.ts";
 import { behindOf, resumeGap } from "../../inbox/store/index.ts";
 import type { ActionRecord, ChatClaim } from "../../inbox/claims/index.ts";
@@ -52,7 +53,7 @@ export const INBOX_USAGE = [
   "Only the session that claims a chat acts on it (rule 133). Every message the push channels bring in has an event id (shown in >>> NEW MESSAGE). claim takes the chat for this session for 10 minutes before you draft or send; a second session is refused (chatClaimedElsewhere). Every send claims the chat itself and releases it once it is sent, interrupted or failed, so two sessions never answer the same chat. A claim held by a session that ended frees itself. resume is the owner's go-ahead after a refused catch-up (rule 94): the account's gap opens again and its owner catches up through its own session within 30 s; only when the owner says so. claims lists who holds what; actions logs every claim, refusal, send and release, to see what was already done in a chat. quiet holds the live push for n minutes. waiting is who wrote last on every platform, read from log.db and nothing else: each chat's messages in time order (not the order stored), one person's chats judged together (an X user's old DM and X Chat), a message mirrored into the other side counted once as whoever sent it first, reactions, read markers and call notices never counted as the last word. It lists the people waiting on a reply, then apart the ones who reacted to your last message (a follow-up), newest first unless --oldest.",
 ].join("\n");
 
-const PLATFORM: FlagSpec = { name: "platform", kind: "enum", values: ["twitter", "discord", "slack", "instagram", "telegram"], required: true, description: "The platform: twitter, discord, slack, instagram or telegram" };
+const PLATFORM: FlagSpec = { name: "platform", kind: "enum", values: [...WATCHER_PLATFORMS], required: true, description: "The platform: twitter, discord, slack, instagram, telegram or gmail" };
 const ACCOUNT: FlagSpec = { name: "account", kind: "string", required: true, description: "The account's accountName" };
 const CHAT: FlagSpec = { name: "chat", kind: "string", required: true, description: "The chat: its conversation id (an X user id or pair, a Discord channel, a Slack chat, an Instagram thread) or the person's handle" };
 
@@ -62,10 +63,10 @@ export const INBOX_INPUT: CommandInput = {
     { words: ["release"], effect: "write", summary: "Release this session's claim on a chat when it is done with it", positionals: [], flags: [PLATFORM, ACCOUNT, CHAT, JSON_FLAG] },
     { words: ["resume"], effect: "write", summary: "The owner's go-ahead after a refused catch-up: the account catches up again through its own session (rule 94), only when the owner says so", positionals: [], flags: [PLATFORM, ACCOUNT, { name: "by", kind: "string", required: true, description: "Who said to resume: the owner" }, JSON_FLAG] },
     {
-      words: ["waiting"], summary: "Who I owe a reply on every platform at once (X, Discord, Telegram, Instagram, Slack): my unanswered money asks (3+ days, oldest first, gated follow-up), then who asked me or named me in a group, who wrote last, group talk, bots and links. --platform only when the owner names one",
+      words: ["waiting"], summary: "Who I owe a reply on every platform at once (X, Discord, Telegram, Instagram, Slack, Gmail): my unanswered money asks (3+ days, oldest first, gated follow-up), then who asked me or named me in a group, who wrote last, group talk, bots and links. --platform only when the owner names one",
       positionals: [],
       flags: [
-        { name: "platform", kind: "enum", values: ["twitter", "discord", "slack", "instagram", "telegram"], description: "Only this platform: twitter, discord, slack, instagram or telegram. Leave it out unless the owner asks for one platform's list: who he owes is every platform" },
+        { name: "platform", kind: "enum", values: [...WATCHER_PLATFORMS], description: "Only this platform: twitter, discord, slack, instagram, telegram or gmail. Leave it out unless the owner asks for one platform's list: who he owes is every platform" },
         { name: "account", kind: "string", description: "Only this account" },
         { name: "limit", kind: "integer", min: 1, max: 1000, description: "How many per list, default 50, at most 1000" },
         { name: "tail", kind: "integer", min: 0, max: 60, description: "Each chat's last n messages" },
@@ -96,7 +97,7 @@ export const INBOX_INPUT: CommandInput = {
       words: ["ignore"], effect: "write", summary: "Stop pushing a server or a chat to the owner; its messages are still stored, only the alerts stop. --undo lifts it",
       positionals: [],
       flags: [
-        { name: "platform", kind: "enum", values: ["twitter", "discord", "slack", "instagram", "telegram"], required: true, description: "The platform" },
+        { name: "platform", kind: "enum", values: [...WATCHER_PLATFORMS], required: true, description: "The platform" },
         { name: "server", kind: "string", description: "A Discord server or Slack workspace id: every channel in it goes quiet, DMs still come" },
         { name: "chat", kind: "string", description: "One chat or channel id" },
         { name: "by", kind: "string", required: true, description: "The owner" },
@@ -112,7 +113,7 @@ export const INBOX_INPUT: CommandInput = {
         { name: "label", kind: "enum", values: [...LABELS], description: "Only this label" },
         { name: "who", kind: "string", description: "Only this who" },
         { name: "where", kind: "string", description: "Only this stage" },
-        { name: "platform", kind: "enum", values: ["twitter", "discord", "slack", "instagram", "telegram"], description: "Only this platform" },
+        { name: "platform", kind: "enum", values: [...WATCHER_PLATFORMS], description: "Only this platform" },
         { name: "account", kind: "string", description: "Only this account" },
         { name: "limit", kind: "integer", min: 1, max: 1000, description: "At most this many, newest first (default 40)" },
         JSON_FLAG,
@@ -122,7 +123,7 @@ export const INBOX_INPUT: CommandInput = {
       words: ["label"], effect: "write", summary: "Set the label on one person's dm by hand, over what log.db says; --undo goes back to the worked out label",
       positionals: [],
       flags: [
-        { name: "platform", kind: "enum", values: ["twitter", "discord", "slack", "instagram", "telegram"], required: true, description: "The platform" },
+        { name: "platform", kind: "enum", values: [...WATCHER_PLATFORMS], required: true, description: "The platform" },
         { name: "account", kind: "string", required: true, description: "The owner's account on it" },
         { name: "chat", kind: "string", description: "The dm's conversation id (log inbox labels shows it)" },
         { name: "as", kind: "enum", values: [...LABELS], description: "The old label" },
@@ -137,7 +138,7 @@ export const INBOX_INPUT: CommandInput = {
       words: ["label", "queue"], effect: "read", summary: "Chats to label first: the least sure, across platforms",
       positionals: [],
       flags: [
-        { name: "platform", kind: "enum", values: ["twitter", "discord", "slack", "instagram", "telegram"], description: "Only this platform" },
+        { name: "platform", kind: "enum", values: [...WATCHER_PLATFORMS], description: "Only this platform" },
         { name: "account", kind: "string", description: "Only this account" },
         { name: "limit", kind: "integer", min: 1, max: 200, description: "How many, default 35" },
         JSON_FLAG,
@@ -147,7 +148,7 @@ export const INBOX_INPUT: CommandInput = {
       words: ["label", "teach"], effect: "write", summary: "SubQ labels unlabelled chats once; a dry run with its cost unless --apply",
       positionals: [],
       flags: [
-        { name: "platform", kind: "enum", values: ["twitter", "discord", "slack", "instagram", "telegram"], description: "Only this platform" },
+        { name: "platform", kind: "enum", values: [...WATCHER_PLATFORMS], description: "Only this platform" },
         { name: "account", kind: "string", description: "Only this account" },
         { name: "limit", kind: "integer", min: 1, max: 5000, description: "At most this many chats" },
         { name: "apply", kind: "boolean", description: "Call SubQ (paid) and store its labels" },
@@ -159,7 +160,7 @@ export const INBOX_INPUT: CommandInput = {
       words: ["outcomes"], effect: "read", summary: "Reply rates of log's sends vs the owner's, matched by person and stage",
       positionals: [],
       flags: [
-        { name: "platform", kind: "enum", values: ["twitter", "discord", "slack", "instagram", "telegram"], description: "Only this platform" },
+        { name: "platform", kind: "enum", values: [...WATCHER_PLATFORMS], description: "Only this platform" },
         { name: "account", kind: "string", description: "Only this account" },
         { name: "feelings", kind: "boolean", description: "Score warmth too" },
         JSON_FLAG,
@@ -180,7 +181,7 @@ export const INBOX_INPUT: CommandInput = {
   ],
 };
 
-const PLATFORMS = ["twitter", "discord", "slack", "instagram", "telegram"];
+const PLATFORMS: readonly string[] = WATCHER_PLATFORMS;
 
 export const outcomeDeps: { agentSends: () => AgentSend[]; feelings: () => FeelingReader & { stop?: () => void } } = {
   agentSends: () => agentSends(hermesStateDb()),

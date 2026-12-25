@@ -1,7 +1,7 @@
 import { SLOT_STATUSES } from '../../agencyListing/types'
 import { homeOf, localClock } from '../../../../platformKit/home/index'
 import type { AgencyListing } from '../../agencyListing/types'
-import { checkRunnable, toFacebookCookies } from '../../../../platformKit/socialAccount/helpers/index'
+import { checkFacebookRunnable, toFacebookCookies } from '../../../../platformKit/socialAccount/helpers/index'
 import type { FacebookAccount } from '../../../../platformKit/socialAccount/types'
 
 export interface PickContext {
@@ -13,7 +13,7 @@ export interface PickContext {
 
 export function ineligibleReason(account: FacebookAccount, ad: AgencyListing, context: PickContext): string | null {
   if (context.exclude.has(account.id)) return 'excluded'
-  const runnable = checkRunnable(account, 'run')
+  const runnable = checkFacebookRunnable(account, 'run')
   if (!runnable.ok) return runnable.code
   if (toFacebookCookies(account.cookies).length === 0) return 'neverConnected'
   if (account.homeCountry !== ad.locationCountry) return `in ${account.homeCountry}, the listing is ${ad.locationCountry}`

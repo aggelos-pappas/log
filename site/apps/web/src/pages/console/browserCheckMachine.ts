@@ -40,9 +40,10 @@ export const browserCheckMachine = setup({
   },
   guards: {
     wantsClose: ({ context }) => context.closeRequested,
+    signedInAndClosed: ({ context }) => context.view?.phase === 'verified' && !context.view.generation,
     viewerChanged: ({ context, event }) => !context.pending && event.type === 'OBSERVED' && event.view.generation !== context.view?.generation,
     phaseIs: ({ context }, params: { phase: BrowserPhase }) => context.view?.phase === params.phase && (phaseStates[params.phase] !== 'session' || Boolean(context.view.generation)),
-    sessionEnded: ({ context, event }) => !context.pending && event.type === 'OBSERVED' && !sessionPhases.includes(event.view.phase),
+    sessionEnded: ({ context, event }) => !context.pending && event.type === 'OBSERVED' && (!sessionPhases.includes(event.view.phase) || (event.view.phase === 'verified' && !event.view.generation)),
     hasFailureView: ({ context }) => Boolean(context.view),
     viewerUnavailable: ({ context }) => context.view?.phase === 'viewerUnavailable',
     notPending: ({ context }) => !context.pending,
@@ -78,7 +79,7 @@ export const browserCheckMachine = setup({
   on: { CLOSE: [{ guard: ({ context }) => !context.opened && !context.pending, target: '.closed', actions: 'requestClose' }, { guard: 'notPending', target: '.closing', actions: 'requestClose' }, { actions: 'requestClose' }] },
   states: {
     connecting: { entry: ['clear', 'attempt'], invoke: { src: 'request', input: ({ context }) => ({ context, operation: 'status' }), onDone: { target: 'route', actions: 'accept' }, onError: { target: 'reconnecting', actions: 'fail' } } },
-    route: { always: [{ guard: 'wantsClose', target: 'closing' }, { guard: 'canLink', target: 'linking' }, { guard: 'canOpen', target: 'opening' }, ...Object.entries(phaseStates).map(([phase, target]) => ({ guard: { type: 'phaseIs' as const, params: { phase: phase as BrowserPhase } }, target })), { target: 'uncertain' }] },
+    route: { always: [{ guard: 'signedInAndClosed', target: 'completed' }, { guard: 'wantsClose', target: 'closing' }, { guard: 'canLink', target: 'linking' }, { guard: 'canOpen', target: 'opening' }, ...Object.entries(phaseStates).map(([phase, target]) => ({ guard: { type: 'phaseIs' as const, params: { phase: phase as BrowserPhase } }, target })), { target: 'uncertain' }] },
     reconnecting: { always: { guard: ({ context }) => context.attempts >= 5, target: 'disconnected' }, after: { 2000: 'connecting' } },
     unavailable: { always: { guard: ({ context }) => context.view?.phase === 'viewerUnavailable' && context.attempts >= 5, target: 'disconnected' }, after: { 2000: { guard: 'viewerUnavailable', target: 'connecting' } }, on: { RECONNECT: 'connecting' } },
     opening: { entry: ['begin', 'open'], exit: 'settle', invoke: { src: 'request', input: ({ context }) => ({ context, operation: 'open' }), onDone: { target: 'route', actions: 'accept' }, onError: { target: 'failure', actions: 'fail' } } },

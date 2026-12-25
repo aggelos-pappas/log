@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CAMEL = /^[a-z][a-zA-Z0-9]*$/;
 const TS_FILE = /^([a-z][a-zA-Z0-9]*)(\.test)?\.ts$/;
+const DOWNLOADED = 'src/memory/map/app/reference/code';
 const violations = [];
 const rel = (path) => relative(root, path).split(sep).join('/');
 
@@ -12,6 +13,7 @@ function walk(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.name === 'node_modules') continue;
     const path = join(dir, entry.name);
+    if (rel(path) === DOWNLOADED) continue;
     if (entry.isDirectory()) {
       if (!CAMEL.test(entry.name)) violations.push(`${rel(path)}: directory name must be camelCase.`);
       if (entry.name === 'helpers') checkHelpers(path);
@@ -58,7 +60,7 @@ function checkLiterals(dir) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);
     if (entry.isDirectory()) {
-      if (entry.name !== 'node_modules' && entry.name !== '__pycache__') checkLiterals(path);
+      if (entry.name !== 'node_modules' && entry.name !== '__pycache__' && rel(path) !== DOWNLOADED) checkLiterals(path);
       continue;
     }
     if (!/\.(ts|mjs|py)$/.test(entry.name)) continue;

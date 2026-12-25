@@ -7,6 +7,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from platformKit import media
+
 PEER_KEY = re.compile(r"^(user|chat|channel):\d+$")
 INVITE = re.compile(r"(?:t\.me/(?:\+|joinchat/)|^\+)([A-Za-z0-9_-]{8,})")
 USERNAME = re.compile(r"^(?:@|https?://t\.me/|t\.me/)([A-Za-z][A-Za-z0-9_]{3,31})/?$")
@@ -62,7 +64,52 @@ def chat_row(key: str, users: dict[int, Any], chats: dict[int, Any]) -> dict[str
     return row
 
 
+def voice_of(message: dict[str, Any]) -> dict[str, Any] | None:
+    found = message.get("media") or {}
+    document = found.get("document") if found.get("_") == "messageMediaDocument" else None
+    if not isinstance(document, dict) or document.get("_") != "document":
+        return None
+    voice = any(a.get("_") == "documentAttributeAudio" and a.get("voice") for a in document.get("attributes") or [] if isinstance(a, dict))
+    return document if voice else None
+
+
+def voice_attachment(message_id: Any, document: dict[str, Any]) -> dict[str, Any]:
+    seconds = next((a.get("duration") for a in document.get("attributes") or [] if a.get("_") == "documentAttributeAudio"), None)
+    return {"name": f"voice_{message_id}.ogg", "type": str(document.get("mime_type") or "audio/ogg"), **({"duration": seconds} if seconds else {})}
+
+
+class VoiceKeeper:
+    def __init__(self, client: Any, spec: dict[str, Any]) -> None:
+        self.client, self.spec, self.refused = client, spec, ""
+
+    def keep(self, chat: str, message_id: Any, document: dict[str, Any]) -> dict[str, Any]:
+        plain = voice_attachment(message_id, document)
+        path = media.audio_path(self.spec, chat, str(message_id), plain["name"])
+        if path.is_file() and path.stat().st_size:
+            return {**plain, "path": str(path)}
+        if self.refused:
+            return {**plain, "error": self.refused}
+        if int(document.get("size") or 0) > media.VISUAL_MAX_BYTES:
+            return {**plain, "error": f"the voice note is over the {media.VISUAL_MAX_BYTES // 1024 // 1024} MB kept"}
+        location = {"_": "inputDocumentFileLocation", "id": document["id"], "access_hash": document["access_hash"], "file_reference": document["file_reference"], "thumb_size": ""}
+        try:
+            data = self.client.download(location, int(document["dc_id"]))
+        except (Exception, SystemExit) as error:
+            said = f"Telegram didn't give the voice note: {str(error)[:160]}"
+            if "FLOOD" in str(error).upper():
+                self.refused = said
+            return {**plain, "error": said}
+        if not data:
+            return {**plain, "error": "the voice note came back empty"}
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(data)
+        return {**plain, "path": str(path)}
+
+
 def text_of(message: dict[str, Any]) -> str:
+    voice = voice_of(message)
+    if voice:
+        return media.text_with_audio(message.get("message"), [voice_attachment(message.get("id"), voice)])
     if message.get("message"):
         return message["message"]
     if message.get("media"):
@@ -185,7 +232,7 @@ def find_chat(client: Any, said: str) -> dict[str, Any]:
     raise ChatRefused("chatAmbiguous", f"{len(found)} chats match \"{said}\": give its id", [{"id": r["id"], "kind": r["kind"], "title": r["title"]} for r in found[:12]])
 
 
-def history(client: Any, key: str, limit: int, offset_id: int = 0) -> list[dict[str, Any]]:
+def history(client: Any, key: str, limit: int, offset_id: int = 0, keeper: VoiceKeeper | None = None) -> list[dict[str, Any]]:
     result = client.call({"_": "messages.getHistory", "peer": client.input_peer(key), "offset_id": offset_id, "offset_date": 0, "add_offset": 0, "limit": min(limit, PAGE), "max_id": 0, "min_id": 0, "hash": 0})
     client.remember_peers(result.get("users", []), result.get("chats", []))
     users = {u["id"]: u for u in result.get("users", [])}
@@ -196,7 +243,9 @@ def history(client: Any, key: str, limit: int, offset_id: int = 0) -> list[dict[
             continue
         sender_key = peer_key(m["from_id"]) if m.get("from_id") else peer_key(m["peer_id"])
         sender = "me" if m.get("out") else chat_row(sender_key, users, chats)["title"]
-        out.append({"id": str(m["id"]), "at": iso(m.get("date")), "from": sender, "fromId": sender_key, "fromMe": bool(m.get("out")), "text": text_of(m), "replyTo": (m.get("reply_to") or {}).get("reply_to_msg_id"), "media": (m.get("media") or {}).get("_"), "action": (m.get("action") or {}).get("_")})
+        voice = voice_of(m)
+        heard = {"attachments": [keeper.keep(key, m["id"], voice) if keeper else voice_attachment(m["id"], voice)]} if voice else {}
+        out.append({"id": str(m["id"]), "at": iso(m.get("date")), "from": sender, "fromId": sender_key, "fromMe": bool(m.get("out")), "text": text_of(m), "replyTo": (m.get("reply_to") or {}).get("reply_to_msg_id"), "media": (m.get("media") or {}).get("_"), "action": (m.get("action") or {}).get("_"), **heard})
     return out
 
 

@@ -231,7 +231,7 @@ describe("the hosted tool lists agree with the tools' own metadata", () => {
   const source = readFileSync(join(import.meta.dir, "..", "..", "..", "python", "controlService", "tools.py"), "utf8");
   const listOf = (name: string): string[] => [...(new RegExp(`${name} = frozenset\\(\\{([^}]*)\\}`).exec(source)?.[1] ?? "").matchAll(/"(\w+)"/g)].map((m) => m[1]);
   const tools = commandTools(COMMANDS);
-  const HOSTED_OWN = new Set(["accountsList", "toolManifest", "getGuide", "report", "uiResourcesList", "uiResourceRead", "logSearch", "logGet", "logCall", "browserView", "reportData", "sessionsSignIn"]);
+  const HOSTED_OWN = new Set(["accountsList", "toolManifest", "getGuide", "report", "uiResourcesList", "uiResourceRead", "logSearch", "logGet", "logCall", "browserView", "reportData", "sessionsSignIn", "suggestReplies"]);
 
   test("every hosted read tool is a read, a catalog tool or a hosted operation, and never a Live tool", () => {
     const read = listOf("READ_TOOLS");

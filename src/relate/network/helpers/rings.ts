@@ -122,7 +122,7 @@ export function ringsFromMessage(handle: Database, facts: MessageFacts, seq: num
 }
 
 export function markRingsThrough(handle: Database, seq: number, atMs: number | null): void {
-  handle.query('UPDATE networkRingState SET throughSeq = MAX(throughSeq, ?), lastAtMs = COALESCE(?, lastAtMs) WHERE id = 1').run(seq, atMs)
+  handle.query('UPDATE networkRingState SET throughSeq = MAX(throughSeq, ?), lastAtMs = COALESCE(MAX(lastAtMs, ?), lastAtMs, ?) WHERE id = 1').run(seq, atMs, atMs)
 }
 
 export function rebuildRingsIn(handle: Database, now: Date = new Date()): RingState {

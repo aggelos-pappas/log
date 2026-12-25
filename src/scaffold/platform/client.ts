@@ -2,9 +2,10 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { addImport, addToArray, addToInterface, addToObject, addToReturnedObject, arrayHasText, hasImport, interfaceHasMember, objectHasKey, returnedObjectHasKey } from "./helpers/index.ts";
 import { consoleEdits } from "./helpers/index.ts";
-import { accountIndex, cliIndex, cliTest, platformDoc, pythonEngine, schemaYaml, sessionClient, sessionIndex, specDoc, specIndex } from "./helpers/index.ts";
+import { accountIndex, bornGaps, cliIndex, cliTest, platformDoc, pythonEngine, schemaYaml, sessionClient, sessionIndex, specDoc, specIndex } from "./helpers/index.ts";
 import type { NewPlatformOptions, PlannedEdit, PlannedFile, PlatformNames, PlatformPlan } from "./types.ts";
 import { NEW_PLATFORM_RULE } from "./types.ts";
+import { BORN_WITHOUT } from "./helpers/index.ts";
 import { loadPlatformSchema } from "../../platformKit/schema/index.ts";
 
 export const PLATFORM_NAME = /^[a-z][a-zA-Z0-9]*$/;
@@ -21,6 +22,7 @@ const FILES = {
   extenders: "src/storage/platform/helpers/extenders.ts",
   sessionShapes: "src/platformKit/signIn/helpers/sessionShapes.ts",
   platformWords: "src/surface/scorecard/helpers/platformWords.ts",
+  gaps: "src/platformKit/firstClass/helpers/gaps.ts",
 } as const;
 
 export function namesOf(options: NewPlatformOptions): PlatformNames {
@@ -85,10 +87,13 @@ export function planNewPlatform(root: string, options: NewPlatformOptions): Plat
     { path: FILES.platforms, what: `PLATFORM_SITES gains ${n.name} (${n.hosts.join(", ")}, proxy ${n.proxy}, ${n.browser ? "the account's browser" : "no browser"})`, apply: (s) => addToObject(s, "PLATFORM_SITES", n.name, `{ accountPlatform: ${JSON.stringify(n.accountPlatform)}, domain: ${JSON.stringify(n.cookieDomain)}, hosts: [${n.hosts.map((h) => JSON.stringify(h)).join(", ")}], home: ${JSON.stringify(n.home)}, proxy: ${JSON.stringify(n.proxy)}, browser: ${n.browser} }`), landed: (s) => objectHasKey(s, "PLATFORM_SITES", n.name) },
     { path: FILES.runner, what: `imports ${n.name}SessionCommand`, apply: (s) => addImport(s, `../${n.name}/index.ts`, `${n.name}SessionCommand`), landed: (s) => hasImport(s, `../${n.name}/index.ts`, `${n.name}SessionCommand`) },
     { path: FILES.runnerCore, what: `imports run${n.pascal}Engine`, apply: (s) => addImport(s, `../../${n.name}/account/session/index.ts`, `run${n.pascal}Engine`), landed: (s) => hasImport(s, `../../${n.name}/account/session/index.ts`, `run${n.pascal}Engine`) },
+    { path: FILES.runnerCore, what: `imports run${n.pascal}EngineLive, for its live watch`, apply: (s) => addImport(s, `../../${n.name}/account/session/index.ts`, `run${n.pascal}EngineLive`), landed: (s) => hasImport(s, `../../${n.name}/account/session/index.ts`, `run${n.pascal}EngineLive`) },
     { path: FILES.runner, what: `COMMANDS gains ${n.name}SessionCommand`, apply: (s) => addToArray(s, "COMMANDS", `${n.name}SessionCommand`), landed: (s) => arrayHasText(s, "COMMANDS", `${n.name}SessionCommand`) },
     { path: FILES.runnerCore, what: `createContext wires context.${n.seam}`, apply: (s) => addToReturnedObject(s, "createContext", n.seam, `overrides.${n.seam} ?? run${n.pascal}Engine`), landed: (s) => returnedObjectHasKey(s, "createContext", n.seam) },
+    { path: FILES.runnerCore, what: `createContext wires context.${n.seam}Live`, apply: (s) => addToReturnedObject(s, "createContext", `${n.seam}Live`, `overrides.${n.seam}Live ?? run${n.pascal}EngineLive`), landed: (s) => returnedObjectHasKey(s, "createContext", `${n.seam}Live`) },
     { path: FILES.commandIndex, what: `COMMAND_INDEX gains ${n.name} session, loaded only when run`, apply: (s) => addToArray(s, "COMMAND_INDEX", indexEntry), landed: (s) => arrayHasText(s, "COMMAND_INDEX", indexEntry) },
     { path: FILES.context, what: `CommandContext gains ${n.seam}`, apply: (s) => addToInterface(s, "CommandContext", n.seam, `${n.seam}?: (account: ${contextType}.PlatformAccount, spec: ${contextType}.PlatformEngineSpec) => ${contextType}.PlatformEngineRun;`), landed: (s) => interfaceHasMember(s, "CommandContext", n.seam) },
+    { path: FILES.context, what: `CommandContext gains ${n.seam}Live`, apply: (s) => addToInterface(s, "CommandContext", `${n.seam}Live`, `${n.seam}Live?: (account: ${contextType}.PlatformAccount, spec: ${contextType}.PlatformEngineSpec, onLive: (event: Record<string, unknown>) => void) => Promise<${contextType}.PlatformEngineRun>;`), landed: (s) => interfaceHasMember(s, "CommandContext", `${n.seam}Live`) },
     { path: FILES.routes, what: `DIRECT_ROUTES gains ${n.sessionKey}`, apply: (s) => addToObject(s, "DIRECT_ROUTES", n.sessionKey, `{ platform: '${n.name}', library: '${n.libraryText}', only: true, surface: 'account', method: 'ping', when: 'session check', seam: '${n.seam}' }`), landed: (s) => objectHasKey(s, "DIRECT_ROUTES", n.sessionKey) },
     { path: FILES.rules, what: `COMMAND_RULES gains ${n.sessionKey}`, apply: (s) => addToObject(s, "SOURCE_COMMAND_RULES", n.sessionKey, `[13, 63, 64, 73, ${NEW_PLATFORM_RULE}]`), landed: (s) => objectHasKey(s, "SOURCE_COMMAND_RULES", n.sessionKey) },
     { path: FILES.extenders, what: `EXTENDERS gains ${n.name}, writing its events into the shared tables (#97)`, apply: (s) => addToObject(s, "EXTENDERS", n.name, `makeExtender({ platform: '${n.name}', chatKind: () => 'dm' })`), landed: (s) => objectHasKey(s, "EXTENDERS", n.name) },
@@ -97,8 +102,9 @@ export function planNewPlatform(root: string, options: NewPlatformOptions): Plat
     { path: FILES.platformWords, what: `WORDS gains ${n.name}`, apply: (s) => addToObject(s, "WORDS", n.name, `[/\\b${n.name.toLowerCase()}\\b/i]`), landed: (s) => objectHasKey(s, "WORDS", n.name) },
     { path: FILES.guides, what: `GUIDE_TOPICS gains ${n.name}`, apply: (s) => addToObject(s, "GUIDE_TOPICS", n.name, `{ about: ${JSON.stringify(`A ${n.label} account's session`)}, commands: ["${n.name}:session"], skills: [] }`), landed: (s) => objectHasKey(s, "GUIDE_TOPICS", n.name) },
   ];
+  edits.push({ path: FILES.gaps, what: `FIRST_CLASS_GAPS gains ${n.name}, every piece it still lacks listed from its first commit`, apply: (s) => addToObject(s, "FIRST_CLASS_GAPS", n.name, bornGaps()), landed: (s) => objectHasKey(s, "FIRST_CLASS_GAPS", n.name) });
   edits.push(...consoleEdits(root, n));
-  const notes: string[] = [];
+  const notes: string[] = [`${n.label} starts with ${BORN_WITHOUT.length} pieces missing, each listed in docs/platforms/firstClass.md after bun run docs:build with what it causes and how to build it. Take each one out of FIRST_CLASS_GAPS as it is built.`];
   if (!n.library) notes.push(`No client is vendored: python/${n.name}Api/engine.py answers engineNotBuilt until one is (--library vendor/<folder>).`);
   notes.push(`src/${n.name}/schema.yaml lists its session check only: add each new tool to its actions, and when treg has the platform, name it in TREG_PLATFORM_NAMES (src/platformKit/schema/types.ts) and run bun scripts/schema/fromTreg.ts.`);
   return { names: n, files, edits, notes };

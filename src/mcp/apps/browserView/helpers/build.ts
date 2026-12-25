@@ -1,6 +1,10 @@
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { BROWSER_BRANDS } from "../../../../browser/driver/brands.ts";
+import { PLATFORM_BRANDS } from "../../../../memory/map/app/platformBrands.ts";
+import { logMark } from "../../icon.ts";
+import { condensedCss, condensedHtml, condensedStart } from "../../widgetKit/condensed/page.ts";
+import type { CondensedBadge } from "../../widgetKit/condensed/types.ts";
 import { FRAME_STYLE_ID } from "../widget/viewStyle.ts";
 import { widgetStyle } from "./style.ts";
 
@@ -41,10 +45,14 @@ export function browserLogos(): Record<string, string> {
   return logos;
 }
 
+function platformIcons(): Record<string, CondensedBadge & { label: string }> {
+  return Object.fromEntries(PLATFORM_BRANDS.map(({ platform, label, background, icon }) => [platform, { label, background, ...icon }]));
+}
+
 export function widgetPage(script: string): string {
   const safe = script.replace(/<\/script/gi, "<\\/script");
   const logos = JSON.stringify(browserLogos()).replace(/</g, "\\u003c");
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Live browser</title><style id="${FRAME_STYLE_ID}">${fontFaces()}${widgetStyle}</style></head><body><main id="app"></main><script type="application/json" id="browserLogos">${logos}</script><script type="module">${safe}</script></body></html>`;
+  return `<!doctype html><html lang="en" ${condensedStart("flow")}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Live browser</title><style id="${FRAME_STYLE_ID}">${fontFaces()}${widgetStyle}${condensedCss}</style></head><body>${condensedHtml(logMark())}<main id="app"></main><script type="application/json" id="browserLogos">${logos}</script><script type="application/json" id="platformIcons">${JSON.stringify(platformIcons()).replace(/</g, "\\u003c")}</script><script type="module">${safe}</script></body></html>`;
 }
 
 export function widgetHtml(): Promise<string> {

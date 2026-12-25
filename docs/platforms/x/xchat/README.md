@@ -105,7 +105,19 @@ The saved PIN was never the problem. On xAccount 242 of 1,964 stored X Chat mess
 - **It opened, but wasn't text.** 180 had no error at all: reactions, edits, photos, shared posts and read markers, where only `content.text` was read. chat-xdk tags each with `content_type`: a reaction is now `(reacted 🔥)`, an edit `(edited) …`, a photo `(image: name.jpg)`, a shared post or link its URL, and a read marker is hidden. Jash's "could not decrypt" was an edit of his message before it.
 - **Group ids went to the old DM path.** `--conversation g…` has no `:`, so it was read as a legacy DM and came back empty. `is_xchat_id` routes `g<digits>` to X Chat.
 
-Messages held from before the fix are opened again when their chat is read (`--with`, `--conversation`: up to 5, one `GetConversationPageQuery` each from just past the message), and by the inbox read itself, up to 3 conversations a sync, each message retried once a day (`reopen_unopened`). The older-page read also takes the key version from chat-xdk (`_xchat_versions`) when the event's Thrift doesn't give it.
+Messages held from before the fix are opened again when their chat is read (`--with`, `--conversation`: up to 5, one `GetConversationPageQuery` each from just past the message), and by the inbox read itself, up to 3 conversations a sync, each message retried once a day for 7 days (`reopen_unopened`), then named `neverOpens` with why. The older-page read also takes the key version from chat-xdk (`_xchat_versions`) when the event's Thrift doesn't give it.
+
+## Live messages that failed after a catch-up (2026-12-22)
+
+824 pushed messages on one account waited for a key, and 804 of them landed after a catch-up had closed, not during it. The live watch and the catch-up share one client. Each catch-up unlocked again and put a new, empty chat-xdk `Chat` in the client, while the client still believed its signing keys were set. chat-xdk then dropped every key change as unverified, so the watch's next message failed with "Available versions: []" until another read happened to load that chat. A message opened later was older than the next gap, so the catch-up skipped it and the inbox never got it.
+
+```
+live push -> client's Chat (keys held) -> opens
+catch-up  -> unlock -> NEW empty Chat replaces it
+live push -> no key, no signers -> waitingForKey -> opened hours later -> older than the gap -> not in the inbox
+```
+
+Now an unlock keeps the chat already open, signing keys only add up, every opened conversation key is used, and a message that still can't open keeps its encrypted source, a named state and a bounded number of tries ([REQ-XCHAT-16 to 18](../../../specs/xChat.md)). `python/twitterApi/test_xchatKeys.py` runs each case on the real chat-xdk with made-up people and keys; `python/twitterApi/xchatMessageModel` checks the message's states in TLA+.
 
 ## Media: photos, gifs, videos and files
 

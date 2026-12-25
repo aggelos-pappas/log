@@ -45,6 +45,11 @@ export interface TwitterLikeCard {
   embed?: XPost | null;
 }
 
+export interface CardServer {
+  name: string;
+  iconUrl: string | null;
+}
+
 export type ChatSent = "text" | "post" | "picture" | "video" | "gif" | "voiceNote" | "file";
 
 export interface ChatMessageCard {
@@ -54,6 +59,8 @@ export interface ChatMessageCard {
   account: string;
   chatKind: "group" | "dm" | "channel";
   at: string | null;
+  chatId: string | null;
+  server: CardServer | null;
   sender: { name: string; pictureUrl: string | null; isYou: boolean };
   where: string | null;
   text: string;
@@ -70,12 +77,14 @@ export interface PersonContextCard {
   person: { name: string; handle: string | null; pictureUrl: string | null; waitingOnYou: boolean };
   ownerPictureUrl: string | null;
   how: string | null;
+  talked: { theirs: number; ours: number; lastAt: string | null } | null;
   facts: { label: string; value: string; by: "owner" | "them" }[];
   said: { text: string; at: string | null } | null;
   rooms: PersonRoom[];
 }
 
 export interface PersonRoom {
+  chatId: string;
   name: string;
   server: string | null;
   serverIconUrl: string | null;
@@ -83,7 +92,50 @@ export interface PersonRoom {
   members: { name: string; pictureUrl: string | null }[];
 }
 
-export type MapCard = TwitterLikeCard | ChatMessageCard | PersonContextCard;
+export interface TalkLine {
+  who: string;
+  person: string | null;
+  pictureUrl: string | null;
+  mine: boolean;
+  text: string;
+  link: string | null;
+  imageUrl: string | null;
+  at: string | null;
+}
+
+export interface TalkCard {
+  type: "talk";
+  platform: Platform;
+  id: string;
+  chatId: string;
+  at: string | null;
+  title: string;
+  about: string | null;
+  server: CardServer | null;
+  pictureUrl: string | null;
+  lines: TalkLine[];
+}
+
+export interface CardRow {
+  label: string;
+  text: string;
+  platform: Platform;
+  person: string | null;
+  pictureUrl: string | null;
+  at: string | null;
+}
+
+export interface RowsCard {
+  type: "rows";
+  look: "words" | "people";
+  platform: Platform;
+  id: string;
+  at: string | null;
+  title: string;
+  rows: CardRow[];
+}
+
+export type MapCard = TwitterLikeCard | ChatMessageCard | PersonContextCard | TalkCard | RowsCard;
 
 export interface CardsAnswer {
   cards: MapCard[];

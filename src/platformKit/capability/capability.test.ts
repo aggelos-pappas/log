@@ -81,7 +81,7 @@ describe("canonical inputs become each platform's own flags", () => {
     expect(argvFor(read, "discord", { account: "fakeGuild", chat: "general", space: "fakeServer" })).toMatchObject({ ok: false, code: "inputUnsupported" });
     expect(argvFor(chats, "discord", { account: "fakeGuild", limit: 3 })).toMatchObject({ ok: false, code: "inputUnsupported" });
     const missing = argvFor(chats, "reddit", { account: "fakeRedditor" });
-    expect(missing).toMatchObject({ ok: false, code: "capabilityMissing", platformsWithIt: ["facebook", "twitter", "discord", "slack", "instagram", "gmail"] });
+    expect(missing).toMatchObject({ ok: false, code: "capabilityMissing", platformsWithIt: ["facebook", "twitter", "discord", "slack", "instagram", "telegram", "gmail"] });
   });
 
   test("a brief over the gate goes through on the platforms whose send takes it, and is inputUnsupported elsewhere", () => {

@@ -25,6 +25,11 @@ export const platformScaffold = {
     'src/browser/adsPower/helpers/profileRequest.ts',
   ],
   anchors: {
+    'REQ-PLATFORM-15': [
+      { kind: 'symbol', file: TEMPLATES, name: 'bornGaps' },
+      { kind: 'symbol', file: TEMPLATES, name: 'BORN_WITHOUT' },
+      { kind: 'uses', file: SCAFFOLD, name: 'bornGaps' },
+    ],
     'REQ-PLATFORM-14': [
       { kind: 'symbol', file: TEMPLATES, name: 'specDoc' },
       { kind: 'symbol', file: TEMPLATES, name: 'specIndex' },
@@ -67,7 +72,7 @@ export const platformScaffold = {
       { kind: 'symbol', file: PLATFORMS, name: 'PlatformSite' },
       { kind: 'symbol', file: PLATFORMS, name: 'PLATFORM_SITES' },
       { kind: 'value', file: PLATFORMS, name: 'PLATFORM_SITES', path: ['facebook', 'proxy'], equals: 'required' },
-      { kind: 'value', file: PLATFORMS, name: 'PLATFORM_SITES', path: ['twitter', 'browser'], equals: false },
+      { kind: 'value', file: PLATFORMS, name: 'PLATFORM_SITES', path: ['twitter', 'browser'], equals: true },
       { kind: 'value', file: PLATFORMS, name: 'PLATFORM_SITES', path: ['reddit', 'proxy'], equals: 'none' },
     ],
     'REQ-PLATFORM-11': [
@@ -76,7 +81,7 @@ export const platformScaffold = {
       { kind: 'symbol', file: 'src/browser/inspect/helpers/parseInspectAction.ts', name: 'newPlatformHost' },
       { kind: 'symbol', file: 'src/cli/inspect/index.ts', name: 'makePlatformFor' },
     ],
-    'REQ-PLATFORM-12': [{ kind: 'symbol', file: 'src/platformKit/socialAccount/helpers/checkRunnable.ts', name: 'checkRunnable' }],
+    'REQ-PLATFORM-12': [{ kind: 'symbol', file: 'src/platformKit/socialAccount/helpers/checkRunnable.ts', name: 'checkRunnable' }, { kind: 'symbol', file: 'src/platformKit/socialAccount/helpers/checkRunnable.ts', name: 'checkFacebookRunnable' }],
     'REQ-PLATFORM-13': [
       { kind: 'symbol', file: 'src/browser/adsPower/helpers/planSync.ts', name: 'planSync' },
       { kind: 'symbol', file: 'src/browser/adsPower/helpers/profileRequest.ts', name: 'profileRequest' },
@@ -95,6 +100,7 @@ export const platformScaffold = {
     'REQ-PLATFORM-12': noul('For an account that is not FACEBOOK, does checkRunnable refuse it when its site has no browser path, and return ok with a direct connection and no proxy server when its site proxy is none, while a FACEBOOK account still needs a proxy and a homeCountry?'),
     'REQ-PLATFORM-13': noul('Does planSync skip the homes check and the home locale check for an account whose site proxy is none, and does profileRequest use the US home (en-US) when such an account has no home?'),
     'REQ-PLATFORM-14': noul('Does planNewPlatform add docs/specs/<name>.md from specDoc and src/specs/<name>/index.ts from specIndex to the files it writes, and does specIndex give every requirement in specDoc anchors on symbols or strings in the session client, the cli command, PLATFORMS and DIRECT_ROUTES that the plan writes or edits, with a rubric for each and MET assertions?'),
+    'REQ-PLATFORM-15': noul('Does planNewPlatform add a FIRST_CLASS_GAPS entry from bornGaps naming every piece but the session check, does platformDoc list the same pieces with their build steps, and does the plan wire the live engine seam into createContext and CommandContext?'),
     unspecifiedBehavior: noul('Does the code write files or edits for a new platform, overwrite an existing one, change the account store, or open a browser for a platform outside PLATFORM_SITES, by a route the specification does not describe?'),
   },
   assertions: {
@@ -110,6 +116,7 @@ export const platformScaffold = {
     'REQ-PLATFORM-12': MET,
     'REQ-PLATFORM-13': MET,
     'REQ-PLATFORM-14': MET,
+    'REQ-PLATFORM-15': MET,
     unspecifiedBehavior: NOT_VIOLATED,
   },
 }

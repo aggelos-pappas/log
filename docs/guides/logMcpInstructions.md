@@ -147,7 +147,7 @@ Each tool's description names its guide. Load it with `getGuide({ topic })` befo
 | `youtube` | A YouTube account's session, its cookies, and posting or deleting a video through YouTube Studio |
 | `fiverr` | A Fiverr account's session |
 | `telegram` | A Telegram account: its session, its chats, reading a chat, the live watch, sending, a group's info, leaving or joining a group, and any Telegram Web A method through the account's governor |
-| `gmail` | A Gmail account: its session, listing and searching its emails, reading a conversation with its files, sending and answering emails or saving them as drafts, and marking, archiving, trashing or taking one out of Spam |
+| `gmail` | A Gmail account: its session, listing and searching its emails, reading a conversation with its files, the live watch, sending and answering emails or saving them as drafts, and marking, archiving, trashing or taking one out of Spam |
 
 ## How a run reports back
 

@@ -26,6 +26,10 @@ VIEW_TOOLS = {"browserView", "sessionsSignIn"}
 SIGN_IN_TOOL = "sessionsSignIn"
 SIGN_IN_INPUT_KEY = "signIn"
 PENDING_FIELD = "inputRequired"
+ANSWER_FIELD = "mcpAnswer"
+UNSETTLED = {"dispatched", "accepted", "running"}
+LATE = "timed out: the workspace is still working on it"
+MAY_NOT_DRAW = "This chat did not say that it draws log's cards. If the person sees no card here, tell them what it says in your own words."
 VIEW_META_KEY = "log/view"
 SIGN_IN_SERVER_ARGUMENTS = {"urlElicitation", "elicitation"}
 
@@ -54,6 +58,17 @@ def tool_text(result) -> str:
     else:
         text = json.dumps(result, ensure_ascii=False, indent=2)
     return text[:MAX_TEXT]
+
+
+def drawn_answer(view, ui: bool) -> dict | None:
+    result = view.result if isinstance(view.result, dict) else {}
+    carried = result.get(ANSWER_FIELD)
+    if not isinstance(carried, dict) or not isinstance(carried.get("content"), list):
+        return None
+    answer = {key: carried[key] for key in ("content", "structuredContent", "_meta") if carried.get(key) is not None}
+    if not ui and "_meta" in answer:
+        answer["content"] = [*answer["content"], {"type": "text", "text": MAY_NOT_DRAW}]
+    return answer
 
 
 def ui_capable(capabilities) -> bool:
@@ -143,8 +158,10 @@ def mcp_router(settings: Settings, engine: Engine, dispatcher: Dispatcher) -> AP
         except ApiError as error:
             return {"isError": True, "content": [{"type": "text", "text": f"{error.code}: {error.safeMessage or 'refused'}"}]}
         if view.state != "succeeded":
-            code = (view.error or {}).get("code") if isinstance(view.error, dict) else None
-            return {"isError": True, "content": [{"type": "text", "text": f"{code or view.state}"}], "structuredContent": {"error": code or view.state}}
+            error = view.error if isinstance(view.error, dict) else {}
+            code = error.get("code") or view.state
+            said = LATE if view.state in UNSETTLED else error.get("message") or code
+            return {"isError": True, "content": [{"type": "text", "text": str(said)}], "structuredContent": {"error": code}}
         result = view.result if isinstance(view.result, dict) else {}
         return {"content": [{"type": "text", "text": name}], "structuredContent": result}
 
@@ -157,6 +174,8 @@ def mcp_router(settings: Settings, engine: Engine, dispatcher: Dispatcher) -> AP
             return await call_app_tool(actor, name, arguments)
         if not dispatcher.knows(actor.teamId, name):
             await list_tools(actor)
+        if name == SIGN_IN_TOOL and extra is None:
+            ui = True
         if name == "report":
             arguments = {**arguments, "ui": True, **({} if ui else {"markdown": True})}
         elif name in UI_ARGUMENT_TOOLS:
@@ -169,8 +188,11 @@ def mcp_router(settings: Settings, engine: Engine, dispatcher: Dispatcher) -> AP
             return {"isError": True, "content": [{"type": "text", "text": f"{error.code}: {error.safeMessage or 'refused'}"}]}
         if view.state != "succeeded":
             detail = (view.error or {}).get("message") if isinstance(view.error, dict) else None
-            text = tool_text(view.result) if view.result else (detail or f"the operation is {view.state}; ask again later with the same request")
+            text = tool_text(view.result) if view.result and not (isinstance(view.result, dict) and detail and "stdout" not in view.result) else (detail or f"the operation is {view.state}; ask again later with the same request")
             return {"isError": True, "content": [{"type": "text", "text": f"{view.state}: {text}"}]}
+        drawn = drawn_answer(view, ui)
+        if drawn:
+            return drawn
         if name == "getGuide" and isinstance(view.result, dict) and isinstance(view.result.get("text"), str):
             return {"content": [{"type": "text", "text": view.result["text"]}]}
         if name == "report" and isinstance(view.result, dict):
@@ -243,6 +265,7 @@ def mcp_router(settings: Settings, engine: Engine, dispatcher: Dispatcher) -> AP
             expect = {"tool": name, "digest": arguments_digest({key: value for key, value in arguments.items() if key != "playHandle"}), "principal": principal(actor), "key": SIGN_IN_INPUT_KEY}
             asked = url_elicitation_capable(caller["capabilities"]) and not ui
             action = answered_action(settings.sessionSecret, caller, expect) if asked else None
+            ui = not asked
             extra = {"urlElicitation": asked, **({"elicitation": action} if action else {})}
         answer = await call_tool(actor, {"name": name, "arguments": arguments}, ui, extra)
         pending = answer.pop(PENDING_FIELD, None)

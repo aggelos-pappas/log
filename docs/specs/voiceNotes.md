@@ -4,7 +4,7 @@ title: "Voice notes"
 
 # Voice notes
 
-Every voice note on X and Discord, sent to the owner or by him, is transcribed with AssemblyAI and written into the conversation store, so search, the voice gate and SubQ see what was said. Rules 26, 41, 88, 89, 94, 105, 106 and 126.
+Every voice note on X, Discord, Slack, Instagram and Telegram, sent to the owner or by him, is transcribed with AssemblyAI by the one background describer and written into its message in log.db, so search, the voice gate and SubQ see what was said. Rules 26, 41, 88, 89, 94, 105, 106 and 126.
 
 ## AssemblyAI
 
@@ -28,7 +28,7 @@ Checked by: code and SubQ
 
 ### REQ-TRANSCRIBE-04: A file is transcribed once
 
-Each transcript is kept by the sha256 of its file in the `transcripts` table of `log.db` (its whole answer in `body`), with which message it belongs to in `transcriptLinks`. A file whose hash is kept is answered from there and never sent to AssemblyAI again. The old `~/.logCli/transcripts` files are imported once (`importTranscriptFiles`).
+Each transcript is kept by the sha256 of its file in the `transcripts` table of `log.db` (its whole answer in `body`), with which message it belongs to in `transcriptLinks`. A file whose hash is kept is answered from there and never sent to AssemblyAI again. While a file is being transcribed, its hash is claimed (`voiceNoteClaims`), so a second process waits for the words instead of paying again. The claim keeps AssemblyAI's job id, and a claim whose process ended, or that went 5 minutes without a beat, is taken over with that job. Only a stop between AssemblyAI's answer and the id being kept can cost a second job. The old `~/.logCli/transcripts` files are imported once (`importTranscriptFiles`).
 
 Checked by: code and SubQ
 
@@ -91,5 +91,43 @@ Checked by: code and SubQ
 ### REQ-TRANSCRIBE-13: A new platform keeps its attachments from the start
 
 `log new platform` writes a message shape into the new engine that keeps each message's attachments and marks audio with the shared detector, and `check:platforms` refuses any platform engine that answers with messages but doesn't import the shared detector or keep attachments.
+
+Checked by: code and SubQ
+
+## The background queue
+
+### REQ-TRANSCRIBE-14: Every message still showing a marker is the queue
+
+The media describer runs the voice note queue beside its pictures (`runVoiceQueue`), and goes on when the vision model doesn't load. Its queue is every message in log.db whose text still has an `(audio: <name>)` marker, sent or received, on every platform, newest first, up to 4 at once. Nothing has to ask for it, and a restart finds the same messages again. Each note goes through one XState machine (`voiceNoteMachine`): looking, transcribing, saving, then done or a named state.
+
+Checked by: code and SubQ
+
+### REQ-TRANSCRIBE-15: The words go into the message, and search reads the chat again
+
+The words replace the marker through a `messageEdited` event in the same transaction that asks the index pass to read the chat again (`refreshInIndex`). The pass refreshes search and the owner's voice pairs for that chat, never the facts stage.
+
+Checked by: code and SubQ
+
+### REQ-TRANSCRIBE-16: A failed note has a name and a limit
+
+A note that fails is `retryLater` after 1 minute, 5 minutes, 30 minutes and 2 hours, then `failed` after 5 tries with a `voiceNoteFailed` alert. A try is counted before the call, so a note that stops the process can't loop. A refusal that would meet every note (no key, HTTP 401, 402, 403 or 429) pauses the queue for 30 minutes, gives the try back, alerts `transcriptionPaused` once and then tests one note. A note without its audio is `waitingForFile` and uses up no try.
+
+Checked by: code and SubQ
+
+### REQ-TRANSCRIBE-17: Older notes are never paid for without a yes
+
+A note received after the queue first ran, and sent at most 7 days before that, is transcribed on its own. An older one is `heldForApproval` until the owner approves the cost with `log transcribe catchUp --approve`; without it that command only shows how many there are and what they would cost. Words already paid for are written into older messages at once.
+
+Checked by: code and SubQ
+
+### REQ-TRANSCRIBE-18: A stopped or stuck queue says so
+
+The watcher keeper and the inbox hook check the queue every 5 minutes (`checkVoiceQueue`). They raise `voiceNotesStuck`, at most once an hour, when the describer isn't running, runs without working on voice notes, or leaves a note waiting over 15 minutes. A describer that ended by an error is told as `describerCrashed` when it is started again. `log media status` shows each platform's notes by state.
+
+Checked by: code and SubQ
+
+### REQ-TRANSCRIBE-19: Every live watch keeps the audio
+
+The Discord, Slack, Instagram and X watches, and Telegram's watch, read and catch-up, save the audio of a voice note through the account's own session, for the owner's own notes too. A Telegram voice note carries the `(audio: <name>)` marker instead of `[messageMediaDocument]`.
 
 Checked by: code and SubQ

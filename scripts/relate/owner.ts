@@ -44,7 +44,7 @@ const nameTopics = async () => {
 setTimeout(() => void nameTopics(), MEMORY_TOPICS_LIMITS.firstBuildMs)
 setInterval(() => void nameTopics(), MEMORY_TOPICS_LIMITS.rebuildMs)
 const bots = botBackfillStream(handle, { log, sources: () => defaultBotSources({ handle }) })
-const outcome = await runGraphOwner({ dbPath: defaultDbPath(), log, stopped: () => stopped, facts: factStream(handle, { log }), pass: indexStream(handle, { log }), bots, codeStamp: () => codeStamp(repo), routes })
+const outcome = await runGraphOwner({ dbPath: defaultDbPath(), log, stopped: () => stopped, facts: factStream(handle, { log }), pass: indexStream(handle, { log }), bots, codeStamp: () => codeStamp(repo), root: repo, routes })
 console.log(`${stamp()} graph owner: ${outcome.ok ? `stopped (${outcome.reason}) after ${outcome.batches} batches` : `${outcome.code}: ${outcome.reason}`}`)
 if (outcome.ok && outcome.reason === 'new code') console.log(`${stamp()} graph owner: started pid ${startGraphOwner(repo, defaultDbPath())} on the new code`)
 process.exit(outcome.ok ? 0 : outcome.code === 'graphOwnerRunning' ? 3 : 1)

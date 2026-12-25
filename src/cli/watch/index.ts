@@ -8,7 +8,7 @@ import { homeOf } from "../../platformKit/home/index.ts";
 import { recordAccountIssue } from "../../facebook/marketplace/replacement/index.ts";
 import { settleInBackground } from "../../rea/capture/index.ts";
 import { createInspector, formatTraceLine } from "../../observability/trace/index.ts";
-import { keepNewDevice, keepSession, openAccount } from "../live/index.ts";
+import { keepNewDevice, keepSession, openFacebookAccount } from "../live/index.ts";
 import { renderLoss } from "../live/helpers/index.ts";
 import { FACEBOOK_ACCOUNT_FLAG } from "../live/index.ts";
 import { JSON_FLAG, numberOf, parseArgs, parserSpecOf, refuseError, refuseInput } from "../runner/helpers/index.ts";
@@ -60,7 +60,7 @@ export const watchCommand: Command = {
     if (!Number.isInteger(checks) || checks < 0) return { code: 1, error: "inputInvalid", stderr: `log facebook watch: --checks must be 0 (forever) or more` };
     if (interval !== undefined && !(interval > 0)) return { code: 1, error: "inputInvalid", stderr: `log facebook watch: --interval must be minutes above 0` };
 
-    const opened = await openAccount(context, "watch", WATCH_USAGE, parsed.flags["account"], "run");
+    const opened = await openFacebookAccount(context, "watch", WATCH_USAGE, parsed.flags["account"], "run");
     if (!("run" in opened)) return opened;
     const { account, run } = opened;
 

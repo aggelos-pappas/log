@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { homedir } from "node:os";
 import { join, resolve } from "node:path";
-import { CLAUDE_DESKTOP_BACKUPS_KEPT, CLAUDE_DESKTOP_SERVER, claudeDesktopDeps, claudeDesktopServer, installClaudeDesktop, mainCheckout, pruneClaudeDesktopBackups, setupClaudeDesktopStep } from "./helpers/index.ts";
+import { hermesHome } from "../../agentHooks/hermes/index.ts";
+import { opencodeConfigDir } from "../../agentHooks/opencode/index.ts";
+import { CLAUDE_DESKTOP_BACKUPS_KEPT, CLAUDE_DESKTOP_SERVER, claudeDesktopDeps, claudeDesktopDirs, claudeDesktopServer, installClaudeDesktop, mainCheckout, pruneClaudeDesktopBackups, setupClaudeDesktopStep } from "./helpers/index.ts";
 
 const original = { ...claudeDesktopDeps };
 afterEach(() => Object.assign(claudeDesktopDeps, original));
@@ -74,6 +77,7 @@ describe("log setup puts the live browser card's server in Claude desktop's own 
     claudeDesktopDeps.exists = (path) => path === join(main, "bin", "logMcp.ts") || path === join(worktree, "bin", "logMcp.ts");
     claudeDesktopDeps.checkout = () => worktree;
     claudeDesktopDeps.runtime = () => "C:/bun.exe";
+    claudeDesktopDeps.installed = () => null;
     expect(mainCheckout(worktree)).toBe(main);
     expect(claudeDesktopServer()).toEqual({ command: "C:/bun.exe", args: [join(main, "bin", "logMcp.ts")] });
     expect(mainCheckout(main)).toBe(main);
@@ -86,9 +90,33 @@ describe("log setup puts the live browser card's server in Claude desktop's own 
     claudeDesktopDeps.exists = (path) => path === join(worktree, "bin", "logMcp.ts");
     claudeDesktopDeps.checkout = () => worktree;
     claudeDesktopDeps.runtime = () => "C:/bun.exe";
+    claudeDesktopDeps.installed = () => null;
     expect(claudeDesktopServer()?.args).toEqual([join(worktree, "bin", "logMcp.ts")]);
     claudeDesktopDeps.exists = () => false;
     expect(claudeDesktopServer()).toBeNull();
+  });
+
+  test("setup run from any other copy of log points Claude desktop at the installed one, and at the copy only when none is installed", () => {
+    const installed = join("C:", "repos", "log");
+    const copy = join("C:", "Temp", "work");
+    claudeDesktopDeps.read = () => null;
+    claudeDesktopDeps.exists = (path) => path === join(installed, "bin", "logMcp.ts") || path === join(copy, "bin", "logMcp.ts");
+    claudeDesktopDeps.checkout = () => copy;
+    claudeDesktopDeps.runtime = () => "C:/bun.exe";
+    claudeDesktopDeps.installed = () => installed;
+    expect(claudeDesktopServer()?.args).toEqual([join(installed, "bin", "logMcp.ts")]);
+    claudeDesktopDeps.installed = () => null;
+    expect(claudeDesktopServer()?.args).toEqual([join(copy, "bin", "logMcp.ts")]);
+  });
+
+  test("a test run never sees the real settings of Claude, Hermes or OpenCode", () => {
+    expect(claudeDesktopDirs()).toEqual([]);
+    claudeDesktopDeps.exists = () => true;
+    expect(claudeDesktopDirs()).toEqual([process.env.LOG_CLAUDE_DESKTOP_DIR!]);
+    for (const dir of [...claudeDesktopDirs(), hermesHome(), opencodeConfigDir()]) {
+      expect(dir.startsWith(process.env.TMPDIR!)).toBe(true);
+      expect([join(homedir(), ".hermes"), join(homedir(), ".config", "opencode")]).not.toContain(dir);
+    }
   });
 
   test("only the newest few of setup's own backups are kept, and hand-made copies are never removed", () => {

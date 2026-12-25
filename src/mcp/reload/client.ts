@@ -5,8 +5,11 @@ import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { appendLiveLine, liveLogDir } from "../../observability/liveLog/index.ts";
 import { codeStampWatcher } from "../freshness/index.ts";
+import { recordMcpProcess } from "../processes/index.ts";
+import { isModernMessage } from "../stateless/index.ts";
+import { rootFollower } from "../../release/installed/index.ts";
 import { listJobs, statusOf } from "../jobs/index.ts";
-import { callName, cancelledId, idKey, initialized, isRequest, isResponse, parseMessage, replayedInitialize, restartedMidCall, toolsChanged } from "./helpers/index.ts";
+import { callName, cancelledId, discoverProbe, idKey, initialized, isRequest, isResponse, parseMessage, replayedInitialize, restartedMidCall, toolsChanged } from "./helpers/index.ts";
 import { recordShapedError } from "./helpers/selfHeal.ts";
 import { CHECK_EVERY_MS, CRASH_WINDOW_MS, INIT_TIMEOUT_MS, MAX_CRASHES, RELOAD_WAIT_MS } from "./types.ts";
 import type { ChildEvents, ReloadChild, ReloadDeps, ReloadState, RpcId, RpcMessage } from "./types.ts";
@@ -16,6 +19,7 @@ interface Slot {
   child: ReloadChild;
   generation: number;
   stamp: number;
+  root: string;
 }
 
 interface Swap {
@@ -23,6 +27,7 @@ interface Swap {
   replayId: string;
   timer: ReturnType<typeof setTimeout> | null;
   reason: string;
+  legacy: boolean;
 }
 
 export class ReloadProxy {
@@ -30,16 +35,17 @@ export class ReloadProxy {
   private swap: Swap | null = null;
   private generation = 0;
   private initialize: RpcMessage | null = null;
+  private modern = false;
   private pending = new Map<string, { id: RpcId; what: string; since: number }>();
   private queue: string[] = [];
   private crashes: number[] = [];
   private killed = new Set<number>();
   private retired: Slot[] = [];
-  private failedStamp = 0;
+  private failedCode: string | null = null;
   private state: ReloadState;
 
   constructor(private deps: ReloadDeps) {
-    this.state = { proxyPid: process.pid, childPid: 0, childStamp: 0, startedAt: new Date(deps.now()).toISOString(), reloads: 0, lastReloadAt: null, waitingOn: null, lastError: null };
+    this.state = { proxyPid: process.pid, childPid: 0, childStamp: 0, childRoot: "", startedAt: new Date(deps.now()).toISOString(), reloads: 0, lastReloadAt: null, waitingOn: null, lastError: null };
   }
 
   start(): void {
@@ -49,9 +55,18 @@ export class ReloadProxy {
 
   private launch(): Slot {
     const generation = ++this.generation;
+    const root = this.root();
     const stamp = this.deps.stamp();
-    const child = this.deps.startChild(this.events(generation));
-    return { child, generation, stamp };
+    const child = this.deps.startChild(this.events(generation), root);
+    return { child, generation, stamp, root };
+  }
+
+  private root(): string {
+    return this.deps.root?.() ?? "";
+  }
+
+  private code(): string {
+    return `${this.root()}|${this.deps.stamp()}`;
   }
 
   private events(generation: number): ChildEvents {
@@ -59,13 +74,14 @@ export class ReloadProxy {
   }
 
   private save(): void {
-    this.state = { ...this.state, childPid: this.current?.child.pid ?? 0, childStamp: this.current?.stamp ?? 0 };
+    this.state = { ...this.state, childPid: this.current?.child.pid ?? 0, childStamp: this.current?.stamp ?? 0, childRoot: this.current?.root ?? "" };
     this.deps.record(this.state);
   }
 
   fromClient(line: string): void {
     const message = parseMessage(line);
     if (message?.method === "initialize" && isRequest(message)) this.initialize = message;
+    else if (isModernMessage(message)) this.modern = true;
     if (!this.swap && !this.current) {
       if (message && isRequest(message)) this.deps.toClient(restartedMidCall(message.id, this.state.lastError ?? "the server isn't running"));
       return;
@@ -118,11 +134,16 @@ export class ReloadProxy {
     const now = this.deps.now();
     this.crashes = [...this.crashes.filter((at) => now - at < CRASH_WINDOW_MS), now];
     this.current = null;
+    if (this.swap) {
+      this.deps.log(`log MCP server ${why} while the new one was starting; the new one takes over`);
+      this.save();
+      return;
+    }
     if (this.crashes.length > MAX_CRASHES) {
       this.state.lastError = `the log MCP server crashed ${this.crashes.length} times in a minute (last: ${why}); the proxy stays up and starts it again on the next code change`;
       recordShapedError({ code: "mcpServerCrashed", message: this.state.lastError, at: new Date(now).toISOString() });
       this.deps.log(this.state.lastError);
-      this.failedStamp = this.deps.stamp();
+      this.failedCode = this.code();
       this.save();
       return;
     }
@@ -131,9 +152,9 @@ export class ReloadProxy {
   }
 
   reloadDue(): boolean {
-    if (!this.current || this.swap || !this.initialize) return false;
-    const stamp = this.deps.stamp();
-    if (stamp <= this.current.stamp || stamp === this.failedStamp) return false;
+    if (!this.current || this.swap || !(this.initialize || this.modern)) return false;
+    const moved = this.root() !== this.current.root;
+    if ((!moved && this.deps.stamp() <= this.current.stamp) || this.code() === this.failedCode) return false;
     const now = this.deps.now();
     for (const held of [...this.pending.values()].filter((p) => now - p.since >= RELOAD_WAIT_MS)) {
       this.deps.toClient(restartedMidCall(held.id, `the code changed while it ran; the server is reloading`));
@@ -148,7 +169,7 @@ export class ReloadProxy {
 
   tick(): void {
     this.sweepRetired();
-    if (!this.current && !this.swap && this.deps.stamp() !== this.failedStamp) {
+    if (!this.current && !this.swap && this.code() !== this.failedCode) {
       this.reload("a crash, now the code changed");
       return;
     }
@@ -157,29 +178,29 @@ export class ReloadProxy {
 
   private reload(reason: string): void {
     const slot = this.launch();
-    if (!this.initialize) {
-      this.adopt(slot, reason);
+    if (!this.initialize && !this.modern) {
+      this.adopt(slot, reason, false);
       return;
     }
     const replayId = `logMcpReload-${slot.generation}`;
-    const timer = setTimeout(() => this.failSwap(`the new server didn't answer initialize in ${INIT_TIMEOUT_MS / 1000} s`), INIT_TIMEOUT_MS);
-    this.swap = { slot, replayId, timer, reason };
-    slot.child.write(replayedInitialize(this.initialize, replayId));
+    const timer = setTimeout(() => this.failSwap(`the new server didn't answer in ${INIT_TIMEOUT_MS / 1000} s`), INIT_TIMEOUT_MS);
+    this.swap = { slot, replayId, timer, reason, legacy: this.initialize !== null };
+    slot.child.write(this.initialize ? replayedInitialize(this.initialize, replayId) : discoverProbe(replayId));
   }
 
   private finishSwap(answer: RpcMessage): void {
     const swap = this.swap!;
     if (swap.timer) clearTimeout(swap.timer);
     if (answer.error) {
-      this.failSwap(`the new server refused initialize: ${JSON.stringify(answer.error).slice(0, 200)}`);
+      this.failSwap(`the new server refused its first message: ${JSON.stringify(answer.error).slice(0, 200)}`);
       return;
     }
-    swap.slot.child.write(initialized());
+    if (swap.legacy) swap.slot.child.write(initialized());
     this.swap = null;
-    this.adopt(swap.slot, swap.reason);
+    this.adopt(swap.slot, swap.reason, swap.legacy);
   }
 
-  private adopt(slot: Slot, reason: string): void {
+  private adopt(slot: Slot, reason: string, legacy: boolean): void {
     const old = this.current;
     if (old) {
       const jobs = this.deps.jobsRunning(old.child.pid);
@@ -199,7 +220,7 @@ export class ReloadProxy {
       this.state.waitingOn = null;
       this.state.lastError = null;
       this.deps.log(`log MCP server reloaded (${reason}): pid ${slot.child.pid} runs the code from ${new Date(slot.stamp).toISOString()}`);
-      this.deps.toClient(toolsChanged());
+      if (legacy) this.deps.toClient(toolsChanged());
       this.recordReload(reason, old?.child.pid ?? 0, slot.child.pid);
     }
     this.save();
@@ -213,7 +234,7 @@ export class ReloadProxy {
     this.swap = null;
     this.killed.add(swap.slot.generation);
     swap.slot.child.kill();
-    this.failedStamp = swap.slot.stamp;
+    this.failedCode = `${swap.slot.root}|${swap.slot.stamp}`;
     this.state.lastError = `the new code didn't start (${why}), so the server stays on the code it had; it tries again on the next change`;
     recordShapedError({ code: "mcpReloadFailed", message: why, at: new Date(this.deps.now()).toISOString() });
     this.deps.log(this.state.lastError);
@@ -289,9 +310,13 @@ function spawnServerChild(root: string, events: ChildEvents): ReloadChild {
 export function runReloadProxy(root: string): void {
   const dir = liveLogDir();
   const file = reloadStateFile();
-  const stamps = codeStampWatcher(root);
+  const follower = rootFollower(root);
+  let stamps = codeStampWatcher(root);
+  let recorded = root;
+  const startedAt = new Date().toISOString();
   const proxy = new ReloadProxy({
-    startChild: (events) => spawnServerChild(root, events),
+    startChild: (events, from) => spawnServerChild(from, events),
+    root: () => follower.current(),
     stamp: () => stamps.current(),
     jobsRunning: (pid) => listJobs().filter((job) => job.pid === pid && statusOf(job) === "running").map((job) => `job ${job.id} (${job.tool})`),
     toClient: (line) => process.stdout.write(`${line}\n`),
@@ -300,6 +325,10 @@ export function runReloadProxy(root: string): void {
       appendLiveLine(dir, "mcp", "err", line);
     },
     record: (state) => {
+      if (state.childRoot && state.childRoot !== recorded) {
+        recorded = state.childRoot;
+        recordMcpProcess({ pid: process.pid, parentPid: process.ppid ?? null, role: "proxy", root: recorded, startedAt });
+      }
       try {
         putState("mcpReload", file, state);
       } catch {
@@ -317,6 +346,10 @@ export function runReloadProxy(root: string): void {
   const timer = setInterval(() => {
     if (checking) return;
     checking = true;
+    if (follower.refresh()) {
+      stamps.close();
+      stamps = codeStampWatcher(follower.current());
+    }
     void stamps.refreshAsync().finally(() => {
       checking = false;
       proxy.tick();

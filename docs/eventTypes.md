@@ -12,21 +12,22 @@ Done by says who did what the event records. For your own account's messages and
 | `accountIdentified` | Account identified | log, from other events | log | The account number of one of your own accounts. |
 | `attachmentsSeen` | Attachment observed | log, from other events | log | The files or pictures attached to a message. |
 | `badge` | Unread counts changed | twitter | log | X's own unread counts for notifications and messages changed. |
-| `closed` | Connection closed | discord, telegram | log | The live connection to Discord closed or dropped. |
+| `closed` | Connection closed | discord, telegram, gmail | log | The live connection to Discord closed or dropped. |
 | `conversationSeen` | Conversation observed | log, from other events | log | A chat was read, with its folder and who is in it. |
 | `hello` | Connection confirmed | slack | log | Slack confirmed the live connection is up. |
 | `identityLearned` | Identity observed | log, from other events | log | Which username and display name go with an account number. |
 | `identityLinked` | Account linked to a person | log, from other events | log | An account was marked as belonging to a person. |
 | `identityNotLinked` | Accounts marked as different people | log, from other events | log | Two accounts were marked as definitely not the same person. |
 | `identityUnlinked` | Account unlinked from a person | log, from other events | log | An account was taken off a person. |
-| `message` | Message received | twitter, discord, slack, instagram, telegram | Someone else | A message someone sent to one of your accounts. |
+| `message` | Message received | twitter, discord, slack, instagram, telegram, gmail | Someone else | A message someone sent to one of your accounts. |
 | `messageEdited` | Message edited | log, from other events | log | A message's text changed since log last saved it. |
 | `notification` | Notification | twitter | Someone else | A new X notification arrived, such as a like, reply or follow. |
+| `notificationSeen` | Notification filed | log, from other events | Someone else | Something someone did on X that log read from the notifications list later, not as it happened. |
 | `notificationsRefused` | Notifications refused | twitter | log | X refused to give the list of new notifications. |
-| `open` | Connection opened | discord, telegram | log | The live connection to Discord opened. |
+| `open` | Connection opened | discord, telegram, gmail | log | The live connection to Discord opened. |
 | `ownActivity` | Your account's activity | twitter | Your account: you by hand, or log when log sent it | Something your own X account did, such as a post, reply or like. |
 | `ownActivityRefused` | Activity check refused | twitter | log | X refused the check of your own account's recent activity. |
-| `ownMessage` | Message sent | twitter, discord, slack, instagram, telegram | Your account: you by hand, or log when log sent it | A message your account sent, live or found when catching up on a chat. |
+| `ownMessage` | Message sent | twitter, discord, slack, instagram, telegram, gmail | Your account: you by hand, or log when log sent it | A message your account sent, live or found when catching up on a chat. |
 | `personDescribed` | Person described | log, from other events | log | A written description of a person was saved. |
 | `personFactRecorded` | Fact recorded | log, from other events | log | A fact about a person was saved. |
 | `personHated` | Added to the avoid list | log, from other events | log | A person was added to the avoid list, with a reason. |
@@ -37,13 +38,13 @@ Done by says who did what the event records. For your own account's messages and
 | `profileSeen` | Profile observed | log, from other events | log | Someone's profile details, such as their bio or follower count. |
 | `reconnect_url` | Reconnect address | slack | log | Slack handed over a fresh address to reconnect with later. |
 | `relayJoined` | Session attached | log, internal | log | A session attached to the account's live feed; sent to that session only, never stored. |
-| `socket` | Live connection changed | twitter | log | X's live DM connection changed state, for example it locked or dropped. |
+| `socket` | Live connection changed | twitter, instagram | log | The live connection to X or Instagram changed state, for example it dropped or opened again. |
 | `unopened` | Encrypted DM not open yet | twitter | log | An encrypted X DM couldn't be read yet: it is waiting, was opened later, or was given up on. |
 | `voiceCall` | Voice call | log, internal | Someone else | A Discord call rang, ran or ended in a chat. |
 | `voiceHeard` | Heard in voice room | log, internal | Someone else | Someone spoke in the voice room: how long, and the saved recording. |
 | `voiceRoom` | Voice room | log, internal | log | The account joined, left or changed state in a Discord voice room. |
 | `voiceSaid` | Said in voice room | log, internal | Someone else | The words someone said in the voice room, written out as text. |
-| `watching` | Watching started | twitter, discord, slack, instagram, telegram | log | The live watcher started listening to this account. |
+| `watching` | Watching started | twitter, discord, slack, instagram, telegram, gmail | log | The live watcher started listening to this account. |
 
 ## Related
 

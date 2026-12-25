@@ -16,7 +16,7 @@ const cardCss = `${satoshiFaces}
 .appCard{position:relative;display:flex;align-items:center;gap:10px;padding:18px 28px 18px 22px;border-radius:${cardRadius}px;font-family:${satoshiStack};pointer-events:auto;cursor:pointer}
 .appLogo{position:relative;flex:none;width:28px;height:28px;border-radius:9px;background:var(--brand)!important;display:grid;place-items:center;box-shadow:0 3px 8px var(--brandGlow)}
 .appLogo svg{width:17px;height:17px;fill:#fff}
-.appName{font-size:22px;line-height:28px;font-weight:700;letter-spacing:-.01em;color:#fff;white-space:nowrap}
+.appName{font-size:22px;line-height:28px;font-weight:700;letter-spacing:-.01em;color:var(--ink);white-space:nowrap}
 .appBadge{position:absolute!important;top:-8px;right:-8px;min-width:24px;height:24px;padding:0 6px;box-sizing:border-box;border-radius:8px;background:${badgeRed};color:#fff;font-size:13px;font-weight:700;line-height:24px;text-align:center;box-shadow:none;text-shadow:none}
 .appBadge[hidden]{display:none}`;
 
@@ -24,6 +24,7 @@ export interface AppCard {
   brand: PlatformBrand;
   element: HTMLElement;
   setCount: (count: number) => void;
+  setSignedOut: (out: boolean) => void;
 }
 
 export function badgeText(count: number): string {
@@ -48,11 +49,22 @@ export function mountAppCard(parent: HTMLElement, brand: PlatformBrand, count: n
   parent.append(element);
 
   const badge = element.querySelector<HTMLElement>(".appBadge")!;
-  const setCount = (next: number) => {
-    badge.hidden = next < 1;
-    badge.textContent = badgeText(next);
+  let waiting = count;
+  let signedOut = false;
+  const paint = () => {
+    badge.hidden = !signedOut && waiting < 1;
+    badge.textContent = signedOut ? "!" : badgeText(waiting);
+    badge.title = signedOut ? `${brand.label} is signed out` : "";
   };
-  setCount(count);
+  const setCount = (next: number) => {
+    waiting = next;
+    paint();
+  };
+  const setSignedOut = (out: boolean) => {
+    signedOut = out;
+    paint();
+  };
+  paint();
 
-  return { brand, element, setCount };
+  return { brand, element, setCount, setSignedOut };
 }

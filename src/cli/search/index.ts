@@ -9,6 +9,7 @@ import type { Command, CommandContext, CommandInput } from "../runner/types.ts";
 import { openTwitterAccount } from "../twitter/helpers/account.ts";
 import { graphPriorFor } from "../../relate/graph/index.ts";
 import { chatIdOf } from "../../storage/platform/helpers/ids.ts";
+import { behindLines, behindNow } from "./helpers/index.ts";
 
 export const SEARCH_USAGE = [
   "Usage: log search \"<query>\" [--limit <n>] [--fusion <rrf|bayes>] [--platform <p>] [--account <a>] [--with <handle>] [--after <YYYY-MM-DD>] [--kind <k>] [--server <s>] [--channel <c>] [--full] [--json]",
@@ -202,6 +203,8 @@ export const searchCommand: Command = {
         const done = `search: ${built.rebuilt ? "indexed" : "index holds"} ${built.chunks} chunks from ${all.length} conversations${changed} in ${((performance.now() - started) / 1000).toFixed(1)} s`;
         return { code: 0, stdout: json ? JSON.stringify({ accounts: lines, ...built }, null, 2) : [...lines, done].join("\n") };
       }
+      const named = (flag: string) => (typeof parsed.flags[flag] === "string" ? (parsed.flags[flag] as string) : undefined);
+      const behind = sub === "bench" ? [] : behindNow({ platform: named("platform"), account: named("account") });
       const index = await openIndex(embedder);
       try {
         if (sub === "bench") {
@@ -234,9 +237,9 @@ export const searchCommand: Command = {
         const priorOf = graph ? { people: graph.people.map((p) => `${p.platform} ${p.handle ?? p.key}`), behind: graph.behind } : null;
         const full = parsed.flags["full"] === true;
         const senders = sendersOfHits(hits);
-        if (json) return { code: 0, stdout: JSON.stringify({ query, ms, fusion, relationship: priorOf, hits: hits.map((h, i) => ({ ...h, ...(full ? {} : { chunk: compactChunk(h.chunk, query) }), senders: senders[i] })) }, null, full ? 2 : undefined) };
+        if (json) return { code: 0, stdout: JSON.stringify({ query, ms, fusion, relationship: priorOf, behind, hits: hits.map((h, i) => ({ ...h, ...(full ? {} : { chunk: compactChunk(h.chunk, query) }), senders: senders[i] })) }, null, full ? 2 : undefined) };
         const how = fusion === "bayes" ? `keyword + meaning, Dempster-Shafer${priorOf ? `, relationship retriever from ${priorOf.people.join(", ")}` : ", no one named so the relationship retriever abstains"}` : "keyword + meaning, RRF";
-        return { code: 0, stdout: [`log search "${query}": ${hits.length} hit${hits.length === 1 ? "" : "s"} in ${ms.toFixed(1)} ms (${how})`, ...hits.map((h, i) => hitLine(h, query, full, senders[i]))].join("\n") };
+        return { code: 0, stdout: [`log search "${query}": ${hits.length} hit${hits.length === 1 ? "" : "s"} in ${ms.toFixed(1)} ms (${how})`, ...behindLines(behind), ...hits.map((h, i) => hitLine(h, query, full, senders[i]))].join("\n") };
       } finally {
         await index.close();
       }

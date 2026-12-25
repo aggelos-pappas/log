@@ -9,11 +9,14 @@ const MACHINE = 'src/twitter/notification/unroll/machine.ts'
 const UNROLL = 'src/twitter/notification/unroll/client.ts'
 const UNROLL_TYPES = 'src/twitter/notification/unroll/types.ts'
 const COMMAND = 'src/cli/twitter/helpers/notifications.ts'
+const SEEN = 'src/twitter/notification/seen/client.ts'
+const SEEN_TYPES = 'src/twitter/notification/seen/types.ts'
+const DERIVED = 'src/storage/platform/helpers/derivedEvents.ts'
 
 export const xNotifications = {
   description: "An X account's notifications kept one row per person per thing, with each post's whole likers and reposters lists unrolled into the same rows by one state machine",
   specPath: 'docs/specs/xNotifications.md',
-  codePaths: [ENGINE, STORE, TWIKIT, FEED, 'src/twitter/notification/feed/types.ts', MACHINE, UNROLL, UNROLL_TYPES, COMMAND],
+  codePaths: [ENGINE, STORE, TWIKIT, FEED, 'src/twitter/notification/feed/types.ts', MACHINE, UNROLL, UNROLL_TYPES, COMMAND, SEEN, SEEN_TYPES],
   anchors: {
     'REQ-XNOTIFICATIONS-01': [
       { kind: 'value', file: STORE, name: 'PAGE_SIZE', equals: 40 },
@@ -57,6 +60,12 @@ export const xNotifications = {
       { kind: 'symbol', file: UNROLL, name: 'unrollReportOf' },
       { kind: 'symbol', file: FEED, name: 'engagerSummaryOf' },
     ],
+    'REQ-XNOTIFICATIONS-07': [
+      { kind: 'symbol', file: SEEN, name: 'keepSeenNotifications' },
+      { kind: 'symbol', file: SEEN, name: 'seenAtOf' },
+      { kind: 'value', file: SEEN_TYPES, name: 'SEEN_BATCH', equals: 25 },
+      { kind: 'symbol', file: DERIVED, name: 'notificationSeenEvent' },
+    ],
   },
   rubrics: {
     'REQ-XNOTIFICATIONS-01': noul('Does sync_notifications read the newest pages until a page adds fewer rows than it holds, then with full page back from the stored bottomCursor, writing the store after every page and calling pace between pages; does rows_of make one row per user per target under kind:userId:postId with source notification and skip the account itself; and does the engine notifications action answer rateLimited on TooManyRequests and governorBlocked on GovernorBlockedError with the kept row count?'),
@@ -65,6 +74,7 @@ export const xNotifications = {
     'REQ-XNOTIFICATIONS-04': noul('Does unroll_engagers write the store after every page with the cursor, done, pages, seen, added and syncedAt for that post and kind; mark done when a page has no users, no next_cursor or the same cursor; resume from the held cursor when the held progress is not done; and start again from an empty progress when it is done?'),
     'REQ-XNOTIFICATIONS-05': noul('Does notificationUnrollMachine use setup with named guards and actions, invoke syncFeed, choosePosts, readLikers and readReposters each with an onError that goes to crashed, send a refused answer from any of them to the final state stopped without invoking again, stop with the page cap when pagesLeft is below one, and end in the final states done, stopped or crashed; and does choosePosts put the post from the input first with both kinds wanted and add unrollCandidatesOf only when everyPost is set?'),
     'REQ-XNOTIFICATIONS-06': noul('Does notificationsCommand run runNotificationUnroll for every read that is not --stored, pass --full as everyPost, print engagerLine for each unrolled post or the --post post with from notifications, added by unrolling and the total, print a line saying the unroll stopped before the end when it did, exit 1 when an answer was refused, and put unroll and engagerPosts in the --json answer?'),
+    'REQ-XNOTIFICATIONS-07': noul('Does keepSeenNotifications append one notificationSeen event for each stored row with no interactions row, leave out the accounts the owner runs, use the time the list was read when the row has none, pass a handle, name, follower count or bio only when none is stored, add nothing on a second run, and make no platform call?'),
     unspecifiedBehavior: noul('Is there a path where the unroll opens a second X session or client, retries after a refused answer, counts one person twice for the same post and kind, or drops rows the store already held, that the specification does not describe?'),
   },
   assertions: {
@@ -74,6 +84,7 @@ export const xNotifications = {
     'REQ-XNOTIFICATIONS-04': MET,
     'REQ-XNOTIFICATIONS-05': MET,
     'REQ-XNOTIFICATIONS-06': MET,
+    'REQ-XNOTIFICATIONS-07': MET,
     unspecifiedBehavior: NOT_VIOLATED,
   },
 }

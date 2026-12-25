@@ -43,6 +43,10 @@ It builds X Chat's `chat_xdk` for Linux from `vendor/chatXdk` (with juicebox-sdk
 
 `Dockerfile.dockerignore` keeps every `.env` file, key file and private folder out of the image. Add any new private path there as well as to `.gitignore`.
 
+## Signing in on a hosted machine
+
+A person can sign an account in from the console or from the sign-in card in their AI chat. Both open the account's own browser on the team's machine, show its page as pictures and pass clicks and typing back. This needs a browser in the machine's image, a control service that lists `showAroundRead`, and a log on the machine that has it too.
+
 ## Checked live
 
 On 2026-12-16 a local control service behind a temporary tunnel made a hosted workspace for a paid test team: the Fly machine started in 20 s, paired 3 s after boot, its bridge connected 4 s later, and the console's connections and usage pages answered through it in about 0.3 s. A signed `past_due` webhook stopped the machine, `active` started it and it reconnected without pairing again, and revoking it deleted the Fly app.

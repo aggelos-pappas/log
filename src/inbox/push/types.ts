@@ -10,6 +10,12 @@ export const PUSH_LABEL_WAIT_MS = 250
 
 export const PUSH_QUIET_MAX_MINUTES = 720
 
+export const PUSH_LINE_CHARS = 480
+
+export const PUSH_ALERT_CHARS = 2800
+
+export const PUSH_ALERT_GAP_MS = 400
+
 export interface PushQuiet {
   until: string
   by: string
@@ -28,7 +34,7 @@ export interface PushBatch {
   context: string
 }
 
-export type PendingReader = (reader: string) => { messages: readonly unknown[]; alerts: readonly string[]; mentions?: readonly unknown[]; text: string | null }
+export type PendingReader = (reader: string) => { messages: readonly unknown[]; alerts: readonly string[]; mentions?: readonly unknown[]; asks?: readonly unknown[]; text: string | null }
 
 export type InboxMark = () => string
 

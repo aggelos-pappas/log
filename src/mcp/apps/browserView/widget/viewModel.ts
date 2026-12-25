@@ -55,6 +55,15 @@ export const MOVED_TITLE = "Live view moved to the latest message";
 export const MOVED_NOTE = "A newer view of this account's browser is open, so this one stopped to keep the newer one fast.";
 export const SHOW_HERE = "Show it here";
 
+export const CAPTCHA_LABEL = "Answer the check in the page, then carry on signing in";
+export const SIGNED_IN_LABEL = "Signed in";
+
+export function signInStatus(view: { signIn?: string | null; pageState?: string | null; generation: string | null } | null, signedIn: boolean): { label: string; note: string } | null {
+  if (signedIn) return { label: SIGNED_IN_LABEL, note: view?.generation ? "The browser is saving its session and closing." : "The browser has closed. log checks the account next." };
+  if (view?.signIn === "open" && view.pageState === "captchaShown") return { label: CAPTCHA_LABEL, note: "Your clicks and keys go straight to this account's browser." };
+  return null;
+}
+
 export const STOPPED_PREFIX = "The live view stopped: ";
 
 export function errorLabel(code: string): string {

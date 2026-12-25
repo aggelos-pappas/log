@@ -9,7 +9,11 @@ import { threadOpenGraph } from "../../../memory/map/helpers/threadOpenGraph.ts"
 import { threadMedia } from "../../../memory/map/helpers/threadMedia.ts";
 import type { ThreadLink } from "../../../memory/map/helpers/threadLinks.ts";
 import { kitMapOf, kitThreadOf } from "../../../memory/map/helpers/kitShape.ts";
-import { dressedCards, KIT_CARDS_DEPS, rememberedCardDeps } from "../kitCards/client.ts";
+import { dressedCards, KIT_CARDS_DEPS, rememberedCardDeps, runKitCards } from "../kitCards/client.ts";
+import type { KitRecipePlace } from "../kitCards/recipes/index.ts";
+import { KIT_CARDS_LIMITS } from "../kitCards/types.ts";
+import { drawnAround, drawnStart, withRepliesAsk } from "../mapCards/client.ts";
+import { searchItemsOf } from "./helpers/search.ts";
 import { wayCards } from "../kitCards/recipes/index.ts";
 import type { RouteCards } from "../../../memory/map/index.ts";
 import type { KitCard } from "../kitCards/types.ts";
@@ -34,11 +38,12 @@ import { MCP_APP_MIME_TYPE } from "../browserView/types.ts";
 import type { AppCsp } from "../meta.ts";
 import { appResourceMeta } from "../meta.ts";
 import { REPORT_VIEW_META_KEY } from "../report/types.ts";
+import type { MapStart } from "../../../memory/map/app/apiTypes.ts";
 import { readBlobBytes } from "../../../storage/platform/index.ts";
 import { KIT_LOOKS, kitDist, kitMapUrl, kitOrigin, kitThreadUrl, serveKit, kitWidgetFiles, withPicturesInline } from "./helpers/index.ts";
 import { logMapUri } from "./helpers/buildId.ts";
 import type { KitFeed } from "./helpers/index.ts";
-import { LOG_MAP_DESCRIPTION, LOG_MAP_KEEP_MS, LOG_MAP_MAX_DATA_GZ, LOG_MAP_WARM_MS, LOG_MAP_KIT_ENV, LOG_MAP_OUTPUT_SCHEMA, LOG_MAP_TOOL } from "./types.ts";
+import { LOG_MAP_DESCRIPTION, LOG_MAP_KEEP_MS, LOG_MAP_MAX_DATA_GZ, LOG_MAP_WARM_MS, LOG_MAP_OUTPUT_SCHEMA, LOG_MAP_TOOL } from "./types.ts";
 
 export interface LogMapServer {
   logMapHtml: () => Promise<string>;
@@ -104,7 +109,7 @@ export const plainAsk = (ask: LogMapAskIn): LogMapAsk => ({ query: ask.query, ..
 
 export async function sharedLogMap(ask: LogMapAskIn): Promise<LogMap> {
   const plain = plainAsk(ask);
-  const reply = await ownerRequest<LogMap>(db(), "logMap", plain);
+  const reply = plain.from ? null : await ownerRequest<LogMap>(db(), "logMap", plain);
   return reply?.ok ? reply.value : logMapOf(db(), plain);
 }
 
@@ -170,7 +175,7 @@ export function logMapTool(): LogMapToolDefinition {
       "Pass person (and platform to pick one app) to open that person's chat instead of the map: the conversation as a thread with suggestions to pick. What the owner picks there comes to you as their next message; nothing is sent to the person.",
       "Every answer is two things together: the map (where things are) and a normalized context list in structuredContent.context and the text, for the chat to show beside it: one shape ({kind: person | room | fact | message | opportunity, title, text, who, where, platform, at, how, introducers, source}) for every platform and source. Pass search for every conversation about something: the hits are drawn and listed.",
       "Every map carries the Relate graph's context for the people on it: the steps of each relationship with the messages behind them, the rooms you share, who could introduce you and their current facts with the line each came from. Pass from relationships with person, to, room, server or a read-only cypher query to draw that subgraph instead (or nothing, for the whole network by state).",
-      `It reads log.db only and sends nothing; the map stays open and picks up new memories itself. It is drawn by the map kit on this computer (${LOG_MAP_KIT_ENV} names its folder); without it, and on hosts that can't draw, the regions come back as text.`,
+      `It reads log.db only and sends nothing; the map stays open and picks up new memories itself. It is drawn by log's own map app; on hosts that can't draw, the regions come back as text.`,
       'Example: {"find":"invoice"}, {"query":"invoice"}, {"person":"Sam","platform":"discord"}, {"from":"relationships","room":"Agent Builders"} or {"from":"relationships","cypher":"MATCH p = (i:Identity)-[:SAID]->(r:Room) RETURN p LIMIT 10"}',
       guideLine("ui"),
       rulesLine(LOG_MAP_TOOL),
@@ -292,6 +297,42 @@ async function enrichLinks(links: ThreadLink[]): Promise<void> {
   }
 }
 
+const SHOWN_AROUND = "They are drawn in the chat with what's around them. Say what stands out in a sentence or two; send nothing to anyone unless the owner asks.";
+const SHOWN_CARDS = "These are drawn in the chat as cards. Say what stands out in a sentence or two, not the cards again.";
+const CONTEXT_HEADINGS: Readonly<Record<string, string>> = { person: "People", room: "Rooms", fact: "What log knows", message: "What was said", opportunity: "Worth picking up", memory: "Memories" };
+
+async function drawnRows(text: string, summary: Record<string, unknown>, title: string, cards: Record<string, unknown>[], places: Record<string, KitRecipePlace> = {}): Promise<CallToolResult | null> {
+  if (!cards.length) return null;
+  const drawn = await runKitCards({ title, cards: cards.slice(0, KIT_CARDS_LIMITS.cards) }, true, KIT_CARDS_DEPS, places);
+  if (!drawn._meta) return null;
+  const { start } = drawn._meta[REPORT_VIEW_META_KEY] as { start?: MapStart };
+  const told = `${text}\n${SHOWN_CARDS}`;
+  return { content: [{ type: "text", text: start ? await withRepliesAsk(told, start) : told }], structuredContent: { ...summary, drawn: true, view: drawn.structuredContent?.view }, _meta: drawn._meta };
+}
+
+function contextCards(about: string, context: readonly ContextItem[]): Record<string, unknown>[] {
+  return Object.entries(CONTEXT_HEADINGS).flatMap(([kind, heading]) => {
+    const rows = context.filter((item) => item.kind === kind).slice(0, KIT_CARDS_LIMITS.rows).map((item) => ({ title: item.title, detail: item.text, ...(item.who ? { lead: { kind: "person", name: item.who, ...(item.platform ? { platform: item.platform } : {}) } } : {}) }));
+    return rows.length ? [{ id: `context:${kind}`, family: "note", head: { title: heading, subtitle: [about] }, parts: [{ kind: "rows", rows }] }] : [];
+  });
+}
+
+function itemCards(items: readonly LogMapItem[], stored: KitRecipePlace["stored"]): { cards: Record<string, unknown>[]; places: Record<string, KitRecipePlace> } {
+  const places: Record<string, KitRecipePlace> = {};
+  const seen = new Set<string>();
+  const cards = items.flatMap((item) => {
+    const place = item.chat ? { platform: item.chat.platform, conversationId: item.chat.conversationId, stored } : null;
+    const key = place ? `${place.platform}:${place.conversationId}` : item.id;
+    if (seen.has(key) || seen.size >= KIT_CARDS_LIMITS.cards) return [];
+    seen.add(key);
+    if (place) places[item.id] = place;
+    const who = item.person ? { kind: "person", name: item.person, ...(place ? { platform: place.platform } : {}) } : place ? { kind: "app", platform: place.platform } : null;
+    const rows = item.lines.map((each) => ({ title: each.mine ? "You" : (each.who ?? item.person ?? "Someone"), detail: each.text }));
+    return [{ id: item.id, family: "note", head: { title: item.title, subtitle: [item.app], ...(who ? { lead: who } : {}) }, parts: [rows.length ? { kind: "rows", rows } : { kind: "text", markdown: item.preview || item.body }] }];
+  });
+  return { cards, places };
+}
+
 async function runPersonThread(person: string, platform: string | null, ui: boolean, deps: LogMapDeps, previews: boolean, inlineJson: boolean): Promise<CallToolResult> {
   const thread = deps.thread({ person, platform });
   if (!thread) return { content: [{ type: "text", text: `log holds no chat with "${person}"${platform ? ` on ${platform}` : ""}. Try their handle, or leave platform out.` }], structuredContent: { drawn: false, error: "noChatWithPerson" }, isError: true };
@@ -301,7 +342,11 @@ async function runPersonThread(person: string, platform: string | null, ui: bool
   const dist = ui ? deps.kit() : null;
   const context = await contextFor(deps, null, [thread.person], contexts, null);
   const listed = contextText(context);
-  if (!dist) return { content: [{ type: "text", text: `${threadText(thread)}${listed ? `\n\n${listed}` : ""}` }], structuredContent: { ...summary, context, drawn: false } };
+  const told = `${threadText(thread)}${listed ? `\n\n${listed}` : ""}`;
+  if (!dist) {
+    const drawn = ui ? ((await drawnAround(`${told}\n${SHOWN_AROUND}`, { ...summary, context }, { person, platform: platform ?? undefined })) ?? (await drawnAround(`${told}\n${SHOWN_AROUND}`, { ...summary, context }, { chat: `${thread.platform}:${thread.conversationId}` }))) : null;
+    return drawn ?? { content: [{ type: "text", text: told }], structuredContent: { ...summary, context, drawn: false } };
+  }
   const origin = deps.serve(dist, feedOf(deps));
   const url = kitThreadUrl(origin, { person: thread.person, platform: thread.platform }, thread.rev);
   const kit = kitThreadOf(thread, KIT_LOOKS);
@@ -344,7 +389,13 @@ export async function runRelationships(given: Record<string, unknown>, ui: boole
   const context = await contextFor(deps, null, ask.person ? [ask.person] : ask.to ? [ask.to] : [], [{ about: aboutOf(ask), block: answer.block }], null);
   const summary = { ...logMapSummary(map, "topics"), relate: answer.block.summary ?? "", throughSeq: answer.throughSeq, context };
   const dist = ui && map.items.length ? deps.kit() : null;
-  if (!dist) return { content: [{ type: "text", text: `${answer.text}\n\n${contextText(context)}` }], structuredContent: { ...summary, drawn: false } };
+  if (!dist) {
+    const told = `${answer.text}\n\n${contextText(context)}`;
+    const who = ask.to ?? ask.person;
+    const around = ui && who ? await drawnAround(`${told}\n${SHOWN_AROUND}`, summary, { person: who, platform: ask.platform }) : null;
+    const drawn = around ?? (ui ? await drawnRows(told, summary, `Around ${aboutOf(ask)}`, contextCards(aboutOf(ask), context)) : null);
+    return drawn ?? { content: [{ type: "text", text: told }], structuredContent: { ...summary, drawn: false } };
+  }
   mapAsk = { query: JSON.stringify(ask), limit: null, from: "relationships" };
   const routes = ask.to ? await routesOf([ask.to]) : [];
   const kit = routes.length ? onlyRoutes(withRouteCards(withContextCards(kitMapOf(map, KIT_LOOKS), context), routes)) : kitMapOf(map, KIT_LOOKS);
@@ -433,7 +484,14 @@ export async function runLogMap(input: unknown, ui: boolean, deps: LogMapDeps = 
   const listed = contextText(context);
   const dist = ui && map.counts.shown > 0 ? deps.kit() : null;
   const routes = dist && (find || searched) ? await routesOf([...new Set([find ?? searched ?? "", ...contexts.filter((each) => each.block.view === "person").map((each) => each.about)].filter(Boolean))]) : [];
-  if (!dist) return { content: [{ type: "text", text: `${logMapText(found ?? map, grouping)}${relateLine(contexts)}${listed ? `\n\n${listed}` : ""}` }], structuredContent: { ...summary, drawn: false } };
+  if (!dist) {
+    const told = `${logMapText(found ?? map, grouping)}${relateLine(contexts)}${listed ? `\n\n${listed}` : ""}`;
+    const plain = { content: [{ type: "text" as const, text: told }], structuredContent: { ...summary, drawn: false } };
+    if (!ui || !map.counts.shown) return plain;
+    const shown = from === "waiting" ? itemCards(map.items, "chat") : hits?.hits.length ? itemCards(searchItemsOf(hits), null) : null;
+    if (shown) return (await drawnRows(told, summary, from === "waiting" ? "Chats waiting on a reply" : `Said about "${searched}"`, shown.cards, shown.places)) ?? plain;
+    return drawnStart(`${told}\nThe log map is open in the chat${find ?? query ? ` on what matches "${find ?? query}"` : ""}. Say what stands out in a sentence or two, not the cards again.`, summary, { map: true, find: find ?? query, group: grouping });
+  }
   mapAsk = { query, find, limit, from };
   const matched = find && found ? new Set(found.items.map((item) => item.id)) : null;
   const previews = given.previews === true && Boolean(find || query);

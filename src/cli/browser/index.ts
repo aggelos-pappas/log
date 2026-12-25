@@ -88,6 +88,8 @@ const REMOTE: Record<ViewerView["phase"], string> = {
 
 const DRIVEN = "The owner opened this browser to watch and drive it: his clicks, scrolls and keys in the live view reach every page, each one a recorded step. The agent never types into it; wait for him, then call browserView again before carrying on.";
 
+const SIGNED_IN = "The person has signed in: the browser is saving its session and closing itself. Finish with sessionsSignIn { account, done: true }, which checks the account through its platform.";
+
 function localText(view: ViewerView, platform: string): string {
   if (view.phase === "signInRequired") return `The ${platform} sign-in is open in this account's browser on this machine. The person signs in in the live view shown in the chat (or its window, when it has one); their clicks and keys reach the page, each one a recorded step (any page when the owner opened it to drive, else only while it asks for sign-in). Then call browserView again to check before carrying on.`;
   if (view.canInteract && view.phase === "ready") return DRIVEN;
@@ -97,6 +99,7 @@ function localText(view: ViewerView, platform: string): string {
 
 export function browserViewText(view: ViewerView, location: BrowserViewLocation = browserViewLocation(), platform = platformNameOf(view.account)): string {
   const head = `${view.account}: ${view.phase}${view.pageState ? ` (page state ${view.pageState})` : ""}${view.address ? ` on ${view.address}` : ""}`;
+  if (view.signIn === "signedIn") return [head, SIGNED_IN].join("\n");
   if (location === "local") return [head, localText(view, platform)].join("\n");
   return [head, view.canInteract && view.phase === "ready" ? DRIVEN : REMOTE[view.phase], ...(view.needsHuman ? ["Without an inline view (a host without MCP Apps), sessionsSignIn answers with a console link that works once, for ten minutes, for the person who asked; the console's Connections page shows the same live browser."] : [])].join("\n");
 }

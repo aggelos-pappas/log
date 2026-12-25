@@ -7,6 +7,7 @@ import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { COMMANDS } from "../../cli/runner/index.ts";
 import { marketplaceFixture } from "../../accounts/store/index.ts";
 import { isAppTool } from "../apps/index.ts";
+import { AROUND_READ_TOOL } from "../apps/mapCards/types.ts";
 import { AGENTS_MD, AGENTS_URI, citedRules, COMMAND_RULES, createLogMcpServer, DEVELOPER_RULES, GUIDES_DIR, MAX_RESULT_CHARS, RULES_REVIEWED_THROUGH, SERVER_INSTRUCTIONS } from "./index.ts";
 import { LOADS_EVERY_TOOL_MS, SCANS_REPO_MS } from "../../../scripts/tests/timeouts.ts";
 
@@ -51,8 +52,8 @@ describe("AGENTS.md in the MCP server", () => {
   test("every tool's description ends with its rules and points back to AGENTS.md", async () => {
     const client = await connected();
     const { tools } = await client.listTools();
-    for (const tool of tools.filter((t) => t.name !== "getGuide" && !isAppTool(t.name))) expect((tool.description ?? "").split("\n").at(-1)).toMatch(/^AGENTS\.md \(log:\/\/agents\): rules [\d, ]+\.$/);
-    for (const tool of tools.filter((t) => t.name !== "getGuide" && !isAppTool(t.name))) {
+    for (const tool of tools.filter((t) => t.name !== "getGuide" && t.name !== AROUND_READ_TOOL && !isAppTool(t.name))) expect((tool.description ?? "").split("\n").at(-1)).toMatch(/^AGENTS\.md \(log:\/\/agents\): rules [\d, ]+\.$/);
+    for (const tool of tools.filter((t) => t.name !== "getGuide" && t.name !== AROUND_READ_TOOL && !isAppTool(t.name))) {
       const cited = ((tool.description ?? "").split("\n").at(-1) ?? "").replace(/^.*rules /, "").replace(/\.$/, "").split(", ");
       expect(new Set(cited).size).toBe(cited.length);
       if (!["newPlatform", "newPlatformLive"].includes(tool.name)) expect(cited.filter((n) => DEVELOPER_RULES.has(Number(n)))).toEqual([]);
@@ -105,7 +106,7 @@ describe("watching a long call live over MCP (rule 26)", () => {
     const client = await connected();
     const { tools } = await client.listTools();
     expect(tools[0].name).toBe("getGuide");
-    for (const tool of tools.filter((t) => t.name !== "getGuide" && !isAppTool(t.name))) {
+    for (const tool of tools.filter((t) => t.name !== "getGuide" && t.name !== AROUND_READ_TOOL && !isAppTool(t.name))) {
       const topic = /getGuide\(\{ topic: "(\w+)" \}\)/.exec((tool.description ?? "").split("\n").at(-2) ?? "")?.[1];
       expect(topic).toBeDefined();
       expect(existsSync(join(GUIDES_DIR, `${topic}.md`))).toBe(true);

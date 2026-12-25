@@ -14,10 +14,12 @@ import { SPEC_ORDER, specDomains, specsIndex, specSummary } from "../../src/spec
 import { REPORT_DESCRIPTION, REPORT_TOOL, reportTool, viewTool } from "../../src/mcp/apps/index.ts";
 import { blocksTools } from "../../src/mcp/apps/blocks/client.ts";
 import { logMapTool } from "../../src/mcp/apps/logMap/client.ts";
+import { aroundTool } from "../../src/mcp/apps/mapCards/client.ts";
 import { kitCardsTool } from "../../src/mcp/apps/kitCards/client.ts";
 import { withCardAsks } from "../../src/mcp/apps/cards.ts";
 import { DESKTOP_BUNDLES, desktopBundle } from "../hermes/desktopBundles.ts";
 import { toolFactsOf } from "../../src/useCases/router/client.ts";
+import { firstClassMarkdown } from "../../src/platformKit/firstClass/index.ts";
 import { eventTypeProblems, eventTypesMarkdown } from "../../src/inbox/eventTypes/index.ts";
 
 const SERVER_TOOLS: Record<string, { name: string; title: string; description: string }> = { [REPORT_TOOL]: reportTool() };
@@ -170,7 +172,7 @@ put("docs/specs/README.md", specsIndex(specDomains(root).filter((d) => existsSyn
 const reportDef = reportTool();
 const reportFlags = Object.keys((reportDef.inputSchema as { properties?: Record<string, unknown> }).properties ?? {});
 const cardExtra: Record<string, { title: string; flags: string[]; required: string[] }> = { [reportDef.name]: { title: `${reportDef.title}: ${REPORT_DESCRIPTION.split(". ")[0]}`, flags: reportFlags, required: (reportDef.inputSchema as { required?: string[] }).required ?? [] } };
-for (const tool of [...blocksTools(), logMapTool(), kitCardsTool(), viewTool()]) cardExtra[tool.name] = { title: `${tool.title}: ${tool.description.split("\n")[0].split(". ")[0]}`, flags: Object.keys((tool.inputSchema as { properties?: Record<string, unknown> }).properties ?? {}), required: (tool.inputSchema as { required?: string[] }).required ?? [] };
+for (const tool of [...blocksTools(), logMapTool(), kitCardsTool(), aroundTool(), viewTool()]) cardExtra[tool.name] = { title: `${tool.title}: ${tool.description.split("\n")[0].split(". ")[0]}`, flags: Object.keys((tool.inputSchema as { properties?: Record<string, unknown> }).properties ?? {}), required: (tool.inputSchema as { required?: string[] }).required ?? [] };
 put("src/useCases/router/fixtures/tools.json", `[\n${withCardAsks(toolFactsOf(commandTools(COMMANDS), isPlatform), cardExtra).map((f) => JSON.stringify(f)).join(",\n")}\n]\n`);
 
 put(HOSTED_INSTRUCTIONS_FILE, `${serverInstructions("hosted")}\n`);
@@ -184,6 +186,7 @@ const fromDocs = (section: string) =>
   section.replace(/\]\((?!https?:|#|\/|\.\.\/)([^)\s]+)\)/g, (_, target: string) => `](${target.startsWith("docs/") ? target.slice(5) : `../${target}`})`);
 problems.push(...eventTypeProblems());
 if (!eventTypeProblems().length) put("docs/eventTypes.md", eventTypesMarkdown());
+put("docs/platforms/firstClass.md", firstClassMarkdown());
 put("docs/reference.md", withSurface(reference, fromDocs(renderSurface(entries, flows, all))));
 
 const filesUnder = (dir: string): string[] =>

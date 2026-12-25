@@ -14,16 +14,11 @@ interface HoverState extends GlassLook {
 }
 
 const hoverThickness = 1.6;
-const hoverSpecularOpacity = 0.4;
+const hoverSpecularOpacity = 0.1;
 const hoverSpecularStrength = 0.8;
-const hoverTint = 0.12;
-const pressThickness = 0.7;
-const pressDisplacement = 1.35;
 const lightSwing = 0.6;
 
 const enterTransition = spring({ stiffness: 260, damping: 22 });
-const pressTransition = spring({ stiffness: 600, damping: 30 });
-const releaseTransition = spring({ stiffness: 320, damping: 14 });
 const leaveTransition = spring({ stiffness: 220, damping: 24 });
 const lightTransition = spring({ stiffness: 180, damping: 22 });
 
@@ -46,12 +41,8 @@ function hovered(rest: GlassLook): GlassLook {
     specularOpacity: Math.min(1, rest.specularOpacity + hoverSpecularOpacity),
     specularStrength: rest.specularStrength + hoverSpecularStrength,
     displacementFactor: rest.displacementFactor,
-    tintAlpha: rest.tintAlpha + hoverTint,
+    tintAlpha: rest.tintAlpha,
   };
-}
-
-function pressed(rest: GlassLook): GlassLook {
-  return { ...hovered(rest), thickness: rest.thickness * pressThickness, displacementFactor: rest.displacementFactor * pressDisplacement };
 }
 
 export function makeHoverable(element: HTMLElement, group: Group, scene: Scene, base: Container, options: ConstructorParameters<typeof Container>[0], source: HTMLElement = element, lifted: () => void = () => undefined): () => void {
@@ -89,7 +80,7 @@ export function makeHoverable(element: HTMLElement, group: Group, scene: Scene, 
       live.add(sync);
       lifted();
     }
-    manager.animate(state!, holding ? pressed(lookOf(base)) : hovered(lookOf(base)), holding ? pressTransition : enterTransition);
+    manager.animate(state!, hovered(lookOf(base)), enterTransition);
   };
 
   const aim = (event: PointerEvent) => {
@@ -127,8 +118,7 @@ export function makeHoverable(element: HTMLElement, group: Group, scene: Scene, 
     if (!holding) return;
     holding = false;
     if (!state) return;
-    if (inside) manager.animate(state, hovered(lookOf(base)), releaseTransition);
-    else leave();
+    if (!inside) leave();
   };
 
   source.addEventListener("pointerenter", enter);

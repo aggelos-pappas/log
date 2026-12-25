@@ -1,8 +1,15 @@
 import type { PlatformNames } from "../types.ts";
+import { PIECE_IDS, PIECES } from "../../../platformKit/firstClass/types.ts";
+
+export const BORN_WITHOUT = PIECE_IDS.filter((id) => id !== "session");
+
+export function bornGaps(): string {
+  return `{\n${BORN_WITHOUT.map((id) => `    ${id}: { status: 'missing', why: 'not built yet' },`).join("\n")}\n  }`;
+}
 
 export function sessionClient(n: PlatformNames): string {
   return `import { join } from 'node:path'
-import { findPlatformAccount, platformGate, recordPlatformSession, runPlatformEngine } from '../../../platformKit/session/index'
+import { findPlatformAccount, platformGate, recordPlatformSession, runPlatformEngine, runPlatformEngineLive } from '../../../platformKit/session/index'
 import type { PlatformAccount, PlatformEngineRun, PlatformEngineSpec, PlatformGate, PlatformShape } from '../../../platformKit/session/index'
 import type { AccountStore } from '../../../accounts/store/index'
 
@@ -26,6 +33,10 @@ export function ${n.name}Gate(account: PlatformAccount): PlatformGate {
 
 export function run${n.pascal}Engine(account: PlatformAccount, spec: PlatformEngineSpec): PlatformEngineRun {
   return runPlatformEngine(${n.constant}_PLATFORM, account, spec)
+}
+
+export function run${n.pascal}EngineLive(account: PlatformAccount, spec: PlatformEngineSpec, onLive: (event: Record<string, unknown>) => void): Promise<PlatformEngineRun> {
+  return runPlatformEngineLive(${n.constant}_PLATFORM, account, spec, onLive)
 }
 
 export function record${n.pascal}Session(store: AccountStore, account: PlatformAccount, run: PlatformEngineRun, now: Date): Promise<string[]> {
@@ -220,6 +231,14 @@ Made by \`log new platform ${n.name}\`. ${n.label} is a platform of its own: eve
 1. Vendor ${n.label}'s client under \`vendor/<library>\` and set \`LIBRARY\` in \`python/${n.name}Api/engine.py\`. Its one curl_cffi session takes \`impersonate=browserIdentity.curl_target(\"${n.name}\")\` and \`headers=browserIdentity.headers(\"${n.name}\")\` from \`python/identity/browserIdentity.py\`, never a target or user agent of its own (\`bun run check:oneIdentity\`).
 2. Fill in \`ping\` there: call ${n.label} with the account's cookies and answer \`loginState\` from ${n.label}'s own answer.
 3. Add each family as an action in the engine, a command in \`src/cli/${n.name}\` and its rules in \`COMMAND_RULES\`, with a \`…Live\` flag for anything that acts on ${n.label}.
+
+## Making it first class
+
+X is the platform log does everything for. ${n.label} starts without the pieces below, each listed in \`FIRST_CLASS_GAPS\` and in [First-class platforms](../firstClass.md) with what the owner notices because of it. Build them in this order, and take each one out of the list as it lands: \`bun run check:firstClass\` fails when the list and the code disagree.
+
+${BORN_WITHOUT.map((id, i) => `${i + 1}. **${PIECES[id].title}** (\`${id}\`). ${PIECES[id].build}`).join("\n")}
+
+The live watch is the piece everything else leans on. Its \`message\` events carry \`chat\`, \`id\`, \`at\`, \`from\`, \`fromId\`, \`fromMe\`, \`text\`, \`title\` and \`attachments\`; \`quiet\` keeps one in log.db without waking anyone, and \`bot\` marks an automated sender. \`python/gmailApi/engine.py\` is the example to copy where there is no push connection, \`python/telegramApi/watch.py\` where there is one.
 `;
 }
 
@@ -277,6 +296,14 @@ Checked by: code and SubQ
 ${n.name} is in PLATFORMS and PLATFORM_SITES, its session command is in COMMANDS, and its session route is in DIRECT_ROUTES.
 
 Checked by: code and SubQ
+
+## What it still lacks
+
+### REQ-${id}-05: Every missing piece is listed until it is built
+
+What ${n.label} lacks next to X is in FIRST_CLASS_GAPS, each piece with its reason. A piece leaves the list only when the code has it, and the spec gains a requirement for it in the same change (rule 117).
+
+Checked by: code and \`check:firstClass\`
 `;
 }
 
@@ -289,11 +316,12 @@ const SESSION = 'src/${n.name}/account/session/client.ts'
 const COMMAND = 'src/cli/${n.name}/index.ts'
 const PLATFORMS = 'src/cli/runner/helpers/platforms.ts'
 const ROUTES = 'src/directApi/engine/client.ts'
+const GAPS = 'src/platformKit/firstClass/helpers/gaps.ts'
 
 export const ${n.name} = {
   description: '${n.label}: the account session, its engine, its own answer recorded, and its wiring',
   specPath: 'docs/specs/${n.name}.md',
-  codePaths: [SESSION, COMMAND, PLATFORMS, ROUTES],
+  codePaths: [SESSION, COMMAND, PLATFORMS, ROUTES, GAPS],
   anchors: {
     'REQ-${id}-01': [
       { kind: 'symbol', file: SESSION, name: '${n.constant}_PLATFORM' },
@@ -313,12 +341,17 @@ export const ${n.name} = {
       { kind: 'string', file: PLATFORMS, includes: '${n.name}' },
       { kind: 'string', file: ROUTES, includes: '${n.name}' },
     ],
+    'REQ-${id}-05': [
+      { kind: 'symbol', file: GAPS, name: 'FIRST_CLASS_GAPS' },
+      { kind: 'string', file: SESSION, includes: '${n.name}' },
+    ],
   },
   rubrics: {
     'REQ-${id}-01': noul('Does find${n.pascal}Account find the account through findPlatformAccount with ${n.constant}_PLATFORM, whose accountPlatform is ${n.accountPlatform}, and does ${n.name}Gate check it with platformGate before the engine runs?'),
     'REQ-${id}-02': noul('Does run${n.pascal}Engine run the account through runPlatformEngine with ${n.constant}_PLATFORM, whose engine is python/${n.name}Api/engine.py?'),
     'REQ-${id}-03': noul('Does the ${n.name} session check command send nothing to ${n.label} beyond the check, and record the answer ${n.label} gave through record${n.pascal}Session, which merges refreshed cookies for ${n.constant}_COOKIE_DOMAIN back into the row?'),
     'REQ-${id}-04': noul('Is ${n.name} listed in PLATFORMS and PLATFORM_SITES, and does DIRECT_ROUTES have a ${n.sessionKey} route for platform ${n.name}?'),
+    'REQ-${id}-05': noul('Does FIRST_CLASS_GAPS have an entry for ${n.name} that names each piece it lacks with a reason?'),
     unspecifiedBehavior: noul('Does the ${n.label} code call ${n.label} outside the engine and its governor, or record anything but the answer ${n.label} gave, by a route the specification does not describe?'),
   },
   assertions: {
@@ -326,6 +359,7 @@ export const ${n.name} = {
     'REQ-${id}-02': MET,
     'REQ-${id}-03': MET,
     'REQ-${id}-04': MET,
+    'REQ-${id}-05': MET,
     unspecifiedBehavior: NOT_VIOLATED,
   },
 }

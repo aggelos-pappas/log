@@ -51,6 +51,10 @@ export interface TwitterEngineSpec {
   mediaOnly?: boolean
 }
 
+export type XChatOpenState = 'waitingForKey' | 'waitingForUnlock' | 'waitingForRetry' | 'neverOpens'
+
+export type XChatOpenFailure = 'keyNeverShared' | 'locked' | 'damaged' | 'signatureRefused' | 'unreadable' | 'sourceGone'
+
 export interface TwitterInboxSync {
   mode: 'full' | 'delta'
   newEvents: number
@@ -65,6 +69,8 @@ export interface TwitterInboxSync {
   requestsError?: string
   unopenedMessages?: number
   unopenedChats?: number
+  unopenedStates?: Partial<Record<XChatOpenState, number>>
+  neverOpensWhy?: Partial<Record<XChatOpenFailure, number>>
   xchatFinished?: boolean
   since?: string
   seconds: number

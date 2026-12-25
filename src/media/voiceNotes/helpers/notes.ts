@@ -23,8 +23,8 @@ export function xchatMediaPath(stateRoot: string, account: string, conversationI
   return join(stateRoot, account, 'media', safe(conversationId, /[^0-9A-Za-z_-]/g), `${stem}${suffix}`)
 }
 
-export function discordMediaPath(stateRoot: string, account: string, channelId: string, messageId: string, name: string): string {
-  return join(stateRoot, account, 'media', safe(channelId, /[^0-9A-Za-z_-]/g), `${messageId}_${safe(name, /[^0-9A-Za-z._-]/g).slice(-80)}`)
+export function keptAudioPath(stateRoot: string, account: string, conversationId: string, messageId: string, name: string): string {
+  return join(stateRoot, account, 'media', safe(conversationId, /[^0-9A-Za-z_-]/g), `${safe(messageId, /[^0-9A-Za-z._-]/g)}_${safe(name, /[^0-9A-Za-z._-]/g).slice(-80)}`)
 }
 
 export function xchatStoredMedia(stateRoot: string, account: string): Map<string, XchatMedia[]> {
@@ -59,7 +59,7 @@ export function discordStoredNotes(conversations: readonly Conversation[], state
   for (const c of conversations.filter((c) => c.platform === 'discord')) {
     for (const m of c.messages) {
       for (const name of audioNamesIn(m.text)) {
-        const path = discordMediaPath(stateRoot, c.account, c.conversationId, m.id, name)
+        const path = keptAudioPath(stateRoot, c.account, c.conversationId, m.id, name)
         notes.push({ platform: 'discord', account: c.account, conversationId: c.conversationId, messageId: m.id, from: m.from, fromMe: m.fromMe, at: m.at, name, path: existsSync(path) ? path : null })
       }
     }

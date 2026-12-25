@@ -5,7 +5,8 @@ import { randomBytes } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import type { Connection } from '@relate/relate'
 import { defaultDbPath, openDatabase } from '../../storage/schema/index'
-import { claimState, deleteState } from '../../storage/state/index'
+import { claimState, deleteState, getState, putState } from '../../storage/state/index'
+import { installedRoot, sameFolder } from '../../release/installed/index'
 import { killTree, processAlive, processStartedAt, sameProcess } from '../../inbox/watch/index'
 import { applyBatch, buildFileAsync, contextFrom, contextsFrom, countsFrom, countsOf, eventsThrough, fenceStore, graphDir, needsFullBuild, offsetWithPointer, openStoreRetry, pointerFor, pointerOf, priorFrom, prune, putPointer, readOnlyRows, workspaceOf } from '../graph/client'
 import { askOf } from '../graph/helpers/store'
@@ -13,8 +14,8 @@ import { machineFrom } from '../machine/client'
 import type { MachineAsk } from '../machine/client'
 import type { BuiltFile, GraphPointer, GraphStore, StoreOffset } from '../graph/types'
 import { beatGraphOwner, claimGraphOwner, GraphOwnerFenced, ownerAlive, ownerRequest, ownerRowOf, releaseGraphOwner } from './helpers/index'
-import { OWNER_BATCH_EVENTS, OWNER_BATCH_MS, OWNER_STAMP_MS, OWNER_FAILURES_BEFORE_REBUILD, OWNER_HEARTBEAT_MS, OWNER_START_BACKOFF_MS, OWNER_STOP_WAIT_MS } from './types'
-import type { EnsureOutcome, OwnerOptions, OwnerOutcome, OwnerReply, OwnerRow, OwnerStatus } from './types'
+import { OWNER_BATCH_EVENTS, OWNER_BATCH_MS, OWNER_STAMP_MS, OWNER_FAILURES_BEFORE_REBUILD, OWNER_HEARTBEAT_MS, OWNER_MOVE_EVERY_MS, OWNER_START_BACKOFF_MS, OWNER_STOP_WAIT_MS } from './types'
+import type { EnsureOutcome, MoveOutcome, OwnerOptions, OwnerOutcome, OwnerReply, OwnerRow, OwnerStatus } from './types'
 
 interface Deferred {
   done: (p: GraphPointer) => void
@@ -48,6 +49,7 @@ export async function runGraphOwner(options: OwnerOptions): Promise<OwnerOutcome
   const generation = claim.generation
   const token = randomBytes(16).toString('hex')
   const startedAt = new Date().toISOString()
+  if (options.root) putState('relateOwnerCode', workspaceOf(dbPath), { pid, root: options.root }, Date.now(), handle)
   let status = 'starting'
   let port = 0
   let stopping = false
@@ -340,4 +342,32 @@ export async function stopGraphOwner(dbPath: string = defaultDbPath(), sleep: (m
   if (processAlive(row.pid) && sameProcess(row.pidStartedAt, processStartedAt(row.pid))) killTree(row.pid)
   releaseGraphOwner(handle, row.generation, row.pid)
   return { stopped: true, pid: row.pid, how: 'it did not answer, so its process was stopped' }
+}
+
+export interface MoveDeps {
+  installed?: () => string | null
+  stop?: (dbPath: string) => Promise<{ stopped: boolean }>
+  start?: (repo: string, dbPath: string) => number | null
+  env?: Record<string, string | undefined>
+  now?: number
+}
+
+export async function moveGraphOwner(repo: string, dbPath: string = defaultDbPath(), deps: MoveDeps = {}): Promise<MoveOutcome> {
+  if ((deps.env ?? process.env).LOG_GRAPH_OWNER === 'off') return 'notInstalled'
+  if (!isInstalledCheckout(repo) || !sameFolder(repo, (deps.installed ?? installedRoot)())) return 'notInstalled'
+  const handle = openDatabase(dbPath)
+  const now = deps.now ?? Date.now()
+  const row = graphOwnerAlive(dbPath, handle, now)
+  if (!row || row.status !== 'streaming') return 'nothingToMove'
+  const key = workspaceOf(dbPath)
+  const code = getState<{ pid: number; root: string }>('relateOwnerCode', key, {}, handle)?.body
+  if (code?.pid === row.pid && sameFolder(code.root, repo)) return 'nothingToMove'
+  if (!claimState('relateOwnerMove', key, { by: process.pid }, OWNER_MOVE_EVERY_MS, now, handle)) return 'waiting'
+  if (!claimState('relateOwnerStart', key, { by: process.pid }, OWNER_START_BACKOFF_MS, now, handle)) return 'waiting'
+  await (deps.stop ?? stopGraphOwner)(dbPath)
+  if (graphOwnerAlive(dbPath, handle)) return 'stillHeld'
+  const pid = (deps.start ?? startGraphOwner)(repo, dbPath)
+  if (pid !== null && processAlive(pid)) return 'moved'
+  deleteState('relateOwnerStart', key, handle)
+  return 'stillHeld'
 }

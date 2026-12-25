@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
+import { SCANS_REPO_MS } from "../../../scripts/tests/timeouts.ts";
 
 const root = join(import.meta.dir, "..", "..", "..");
 
@@ -33,7 +34,7 @@ describe("background processes never open a console window", () => {
       }
     }
     expect(open).toEqual([]);
-  });
+  }, SCANS_REPO_MS);
 
   test("the session hosts start with a hidden console, never a detached one", () => {
     for (const host of ["python/twitterApi/host.py", "python/instagramApi/host.py"]) {

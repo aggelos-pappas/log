@@ -587,7 +587,7 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4f {
   let shadowOpacity = clamp(shadowMask * globals.shadowColor.a * containerOpacity, 0.0, 1.0);
   let color = mix(sceneColor.rgb, globals.shadowColor.rgb, shadowOpacity);
 
-  return vec4f(color, sceneColor.a);
+  return vec4f(color, mix(sceneColor.a, 1.0, shadowOpacity));
 }
 `
 
@@ -861,7 +861,8 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4f {
     color = color + whiteSpecular;
   }
 
-  return vec4f(mix(background, color, containerOpacity), 1.0);
+  let backgroundAlpha = textureSampleLevel(backgroundTextureSharp, backgroundSampler, in.uv, 0.0).a;
+  return vec4f(mix(background, color, containerOpacity), mix(backgroundAlpha, 1.0, fillMask * containerOpacity));
 }
 `
 
@@ -946,6 +947,6 @@ fn fragmentMain(in: VertexOutput) -> @location(0) vec4f {
 
   let htmlColor = textureSampleLevel(htmlTexture, compositeSampler, localPos * params.canvas.zw, 0.0);
   let htmlAlpha = htmlColor.a * clamp(params.opacity.x, 0.0, 1.0);
-  return vec4f(mix(sceneColor.rgb, htmlColor.rgb, htmlAlpha), 1.0);
+  return vec4f(mix(sceneColor.rgb, htmlColor.rgb, htmlAlpha), mix(sceneColor.a, 1.0, htmlAlpha));
 }
 `

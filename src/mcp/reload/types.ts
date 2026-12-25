@@ -21,8 +21,9 @@ export interface ChildEvents {
 }
 
 export interface ReloadDeps {
-  startChild: (events: ChildEvents) => ReloadChild;
+  startChild: (events: ChildEvents, root: string) => ReloadChild;
   stamp: () => number;
+  root?: () => string;
   jobsRunning: (pid: number) => string[];
   toClient: (line: string) => void;
   log: (line: string) => void;
@@ -34,6 +35,7 @@ export interface ReloadState {
   proxyPid: number;
   childPid: number;
   childStamp: number;
+  childRoot: string;
   startedAt: string;
   reloads: number;
   lastReloadAt: string | null;

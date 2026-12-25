@@ -1,6 +1,7 @@
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { BROWSER_VIEW_DESCRIPTION, browserViewCsp, readBrowserViewResource } from "./browserView/client.ts";
 import { BROWSER_VIEW_TOOL, BROWSER_VIEW_URI, MCP_APP_MIME_TYPE } from "./browserView/types.ts";
+import { logIcons } from "./icon.ts";
 import { appToolMeta } from "./meta.ts";
 import type { AntigravityEntrypoint, AppCsp } from "./meta.ts";
 import { readReportResource, REPORT_RESOURCE_DESCRIPTION } from "./report/client.ts";
@@ -11,7 +12,11 @@ import { BLOCKS_DESCRIPTION, BLOCKS_TOOL, BLOCKS_URI, OVERVIEW_TOOL } from "./bl
 import { logMapCsp, readLogMapResource } from "./logMap/client.ts";
 import { LOG_MAP_DESCRIPTION, LOG_MAP_TOOL, LOG_MAP_URI } from "./logMap/types.ts";
 import { logMapUri } from "./logMap/helpers/buildId.ts";
+import { kitDist } from "./logMap/helpers/kitServer.ts";
 import { KIT_CARDS_TOOL } from "./kitCards/types.ts";
+import { aroundCsp, readAroundResource } from "./mapCards/client.ts";
+import { aroundUri } from "./mapCards/helpers/buildId.ts";
+import { AROUND_DESCRIPTION, AROUND_TOOL, AROUND_URI } from "./mapCards/types.ts";
 
 export const VIEW_META_KEY = REPORT_VIEW_META_KEY;
 export const CARD_MAX_PRIMARY_ACTIONS = 1;
@@ -36,6 +41,9 @@ export interface AppCard {
   csp: () => AppCsp;
   read: () => Promise<CardResource>;
 }
+
+const aroundPage = { uri: aroundUri(), description: AROUND_DESCRIPTION, csp: () => aroundCsp(), read: () => readAroundResource() as Promise<CardResource> };
+const mapPage = kitDist() ? { uri: logMapUri(), description: LOG_MAP_DESCRIPTION, csp: () => logMapCsp(), read: () => readLogMapResource() as Promise<CardResource> } : aroundPage;
 
 export const CARDS: AppCard[] = [
   {
@@ -84,9 +92,8 @@ export const CARDS: AppCard[] = [
     read: () => readBlocksResource() as Promise<CardResource>,
   },
   {
-    uri: logMapUri(),
+    ...mapPage,
     name: "log Map",
-    description: LOG_MAP_DESCRIPTION,
     tools: [LOG_MAP_TOOL],
     asks: "Show the log map in the chat: everything log remembers (notes, facts about people, pictures and files) as regions to zoom into, grouped by topics, time, apps or people, with a card for each item.",
     prompts: ["show me my log map", "open the log map by people", "show what log remembers as a map", "show where I am with grace_ships on the map", "draw the people in Agent Builders on the map", "search the log map for the hackathon"],
@@ -99,21 +106,32 @@ export const CARDS: AppCard[] = [
         { type: "global", title: "log Map" },
       ],
     },
-    csp: () => logMapCsp(),
-    read: () => readLogMapResource() as Promise<CardResource>,
   },
   {
-    uri: logMapUri(),
+    ...mapPage,
     name: "log Map",
-    description: LOG_MAP_DESCRIPTION,
     tools: [KIT_CARDS_TOOL, REPORT_TOOL],
     asks: "Draw cards in the chat for the owner to read and answer: a drafted message to approve, a question with answers, something proposed, or a job that is running, each with a head, a body and buttons.",
     prompts: ["show me the draft as a card", "ask me that as a card with choices", "show the reply to approve as a card", "show the running job as a card"],
     invoking: "Drawing the cards",
     invoked: "Cards drawn",
     uiOnly: true,
-    csp: () => logMapCsp(),
-    read: () => readLogMapResource() as Promise<CardResource>,
+  },
+  {
+    ...aroundPage,
+    name: "Around",
+    tools: [AROUND_TOOL],
+    asks: "Show a person, a chat or an app's notifications as cards to click, type in and answer from, with everything around them from every platform: what was said, where the two of you are, who is connected to them across platforms, who could introduce you, shared people and rooms.",
+    prompts: ["show me what's around this person", "open everything around sam on discord", "show my x mentions as cards I can answer", "show who is connected to them across platforms", "show the newest telegram notifications as cards"],
+    invoking: "Gathering what's around them",
+    invoked: "Cards drawn",
+    uiOnly: true,
+    entrypoints: {
+      [AROUND_TOOL]: [
+        { type: "aux_pane", title: "log cards" },
+        { type: "global", title: "log cards" },
+      ],
+    },
   },
 ];
 
@@ -124,14 +142,15 @@ export function cardOfTool(name: string): AppCard | null {
 export function cardOfUri(uri: string): AppCard | null {
   const exact = CARDS.find((card) => card.uri === uri);
   if (exact) return exact;
-  return uri.startsWith(`${LOG_MAP_URI}/`) ? (CARDS.find((card) => card.uri.startsWith(`${LOG_MAP_URI}/`)) ?? null) : null;
+  const base = [LOG_MAP_URI, AROUND_URI].find((one) => uri.startsWith(`${one}/`));
+  return base ? (CARDS.find((card) => card.uri.startsWith(`${base}/`)) ?? cardOfTool(LOG_MAP_TOOL)) : null;
 }
 
 export function withCard<T extends { name: string; _meta?: Record<string, unknown> }>(tool: T, capable = true): T {
   const card = cardOfTool(tool.name);
   if (!card || (card.uiOnly && !capable)) return tool;
   const entrypoints = card.entrypoints?.[tool.name];
-  return { ...tool, _meta: { ...(tool._meta ?? {}), ...appToolMeta(card.uri, { invoking: card.invoking, invoked: card.invoked, ...(entrypoints ? { entrypoints } : {}) }) } };
+  return { ...tool, icons: logIcons(), _meta: { ...(tool._meta ?? {}), ...appToolMeta(card.uri, { invoking: card.invoking, invoked: card.invoked, ...(entrypoints ? { entrypoints } : {}) }) } };
 }
 
 export function cardResources(capable: boolean) {
@@ -140,7 +159,9 @@ export function cardResources(capable: boolean) {
 
 export async function readCard(uri: string): Promise<CardResource | null> {
   const card = cardOfUri(uri);
-  return card ? card.read() : null;
+  if (!card) return null;
+  const page = await card.read();
+  return { ...page, contents: page.contents.map((content) => ({ ...content, uri })) };
 }
 
 export function cardResult(text: string, summary: Record<string, unknown>, view: Record<string, unknown>): CallToolResult {

@@ -4,7 +4,7 @@ import type { GroupRef } from "../../facebook/group/join/index.ts";
 import type { Group } from "../../facebook/group/join/index.ts";
 import { parseWorkerRequest, recordsOf, scrollsFor, WORKER_DEFAULT_LIMIT, workerCodeOf } from "../../facebook/group/read/index.ts";
 import type { WorkerAnswer, WorkerRecord } from "../../facebook/group/read/index.ts";
-import { checkRunnable, findAccount } from "../../platformKit/socialAccount/index.ts";
+import { checkFacebookRunnable, findAccount } from "../../platformKit/socialAccount/index.ts";
 import type { FacebookAccount } from "../../platformKit/socialAccount/index.ts";
 import { AccountStoreError } from "../../accounts/store/index.ts";
 import { readInBrowser } from "../read/index.ts";
@@ -61,7 +61,7 @@ async function pollRequest(context: CommandContext, text: string): Promise<Comma
       for (const row of ordered) {
         if (!row.socialAccountId) continue;
         const candidate = await findAccount(context.accounts, row.socialAccountId);
-        if (checkRunnable(candidate, "run").ok && readCurrentInspect(undefined, candidate.accountName)) {
+        if (checkFacebookRunnable(candidate, "run").ok && readCurrentInspect(undefined, candidate.accountName)) {
           account = candidate;
           break;
         }
@@ -96,7 +96,7 @@ export async function runPoll(context: CommandContext, argv: string[]): Promise<
     const ref = parseGroupRef(parsed.group);
     if (!ref.ok) return refuse("poll", "groupRefInvalid", ref.error);
     const account = await findAccount(context.accounts, parsed.account);
-    const check = checkRunnable(account, "run");
+    const check = checkFacebookRunnable(account, "run");
     if (!check.ok) return refuse("poll", check.code, check.detail);
     const group = await ensureGroup(context.accounts, account.id, ref.group);
     const now = () => (context.now?.() ?? new Date()).getTime();

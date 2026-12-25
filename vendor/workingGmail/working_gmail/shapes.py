@@ -26,6 +26,9 @@ TAG = re.compile(r"<[^>]+>")
 EMAIL = re.compile(r'[^\s@<>,;"()\[\]]+@[^\s@<>,;"()\[\].]+(?:\.[^\s@<>,;"()\[\].]+)+')
 
 
+TABS = {"^smartlabel_personal": "primary", "^smartlabel_promo": "promotions", "^smartlabel_social": "social", "^smartlabel_notification": "updates", "^smartlabel_group": "forums"}
+
+
 def now_ms() -> int:
     return int(time.time() * 1000)
 
@@ -144,6 +147,10 @@ def files_of(value: Any, *path: int) -> list[dict[str, Any]]:
     ]
 
 
+def tabs_of(labels: Any) -> list[str]:
+    return sorted(TABS[label] for label in labels if label in TABS)
+
+
 def listed_thread(entry: Any) -> dict[str, Any]:
     messages = items(entry, 0, 4)
     if not isinstance(at(entry, 0, 3), str):
@@ -161,6 +168,7 @@ def listed_thread(entry: Any) -> dict[str, Any]:
         "starred": "^t" in labels,
         "spam": "^s" in labels,
         "draft": "^r" in labels,
+        "tabs": tabs_of(labels),
         "files": sum(1 for m in messages for f in items(m, 11) if at(f, 0, 0) == 1),
     }
 
@@ -197,6 +205,8 @@ def thread_detail(answer: Any, thread: str) -> dict[str, Any]:
                 "unread": "^u" in labels,
                 "draft": "^r" in labels,
                 "spam": "^s" in labels,
+                "trash": "^k" in labels,
+                "tabs": tabs_of(labels),
                 "header": at(detail, 7),
                 "attachments": files_of(detail, 13),
             }

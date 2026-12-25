@@ -11,7 +11,7 @@ import { cursorOf, groupReadMachine, readStateOf, saveRead } from "../../faceboo
 import type { GroupReadOutput, ReadStepInput, ReadStepReply, SavedRead } from "../../facebook/group/read/index.ts";
 import type { ErrorCode } from "../../errors/catalog/index.ts";
 import { homeOf } from "../../platformKit/home/index.ts";
-import { checkRunnable, findAccount } from "../../platformKit/socialAccount/index.ts";
+import { checkFacebookRunnable, findAccount } from "../../platformKit/socialAccount/index.ts";
 import type { FacebookAccount } from "../../platformKit/socialAccount/index.ts";
 import { createInspector, formatTraceLine } from "../../observability/trace/index.ts";
 import type { AccountStore } from "../../accounts/store/index.ts";
@@ -223,7 +223,7 @@ async function runReadMembers(context: CommandContext, parsed: ReadMembersArgs):
   const ref = parseGroupRef(parsed.group ?? "");
   if (!ref.ok) return refuse("read", "groupRefInvalid", ref.error);
   const account = await findAccount(context.accounts, parsed.account ?? "");
-  const check = checkRunnable(account, "run");
+  const check = checkFacebookRunnable(account, "run");
   if (!check.ok) return refuse("read", check.code, check.detail);
   const home = homeOf(account);
   if (!home.ok) return refuse("read", home.code, home.detail);
@@ -253,7 +253,7 @@ export async function runRead(context: CommandContext, argv: string[]): Promise<
     if (!ref.ok) return refuse("read", "groupRefInvalid", ref.error);
     const account = await findAccount(context.accounts, parsed.account);
     if (parsed.show) {
-      const check = checkRunnable(account, "check");
+      const check = checkFacebookRunnable(account, "check");
       if (!check.ok) return refuse("read", check.code, check.detail);
       const group = await ensureGroup(context.accounts, account.id, ref.group);
       const shown = await renderSaved(context.accounts, group.id, group.name ?? ref.group.key);
@@ -278,7 +278,7 @@ export async function runRead(context: CommandContext, argv: string[]): Promise<
       }
     }
 
-    const check = checkRunnable(account, "run");
+    const check = checkFacebookRunnable(account, "run");
     if (!check.ok) return refuse("read", check.code, check.detail);
     const group = await ensureGroup(context.accounts, account.id, ref.group);
 

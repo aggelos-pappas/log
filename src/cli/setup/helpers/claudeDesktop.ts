@@ -1,6 +1,7 @@
 import { copyFileSync, existsSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve } from "node:path";
+import { installedRoot } from "../../../release/installed/index.ts";
 import type { SetupStep } from "./plan.ts";
 
 export const CLAUDE_DESKTOP_SERVER = "logView";
@@ -50,6 +51,7 @@ export const claudeDesktopDeps = {
     } catch {}
   },
   checkout: (): string => resolve(import.meta.dir, "..", "..", "..", ".."),
+  installed: (): string | null => installedRoot(),
   runtime: (): string => process.execPath,
   server: (): { command: string; args: string[] } | null => claudeDesktopServer(),
 };
@@ -68,7 +70,8 @@ export function mainCheckout(root: string): string {
 
 export function claudeDesktopServer(): { command: string; args: string[] } | null {
   const root = claudeDesktopDeps.checkout();
-  for (const dir of new Set([mainCheckout(root), root])) {
+  const installed = claudeDesktopDeps.installed();
+  for (const dir of new Set([...(installed ? [installed] : []), mainCheckout(root), root])) {
     const script = join(dir, "bin", "logMcp.ts");
     if (claudeDesktopDeps.exists(script)) return { command: claudeDesktopDeps.runtime(), args: [script] };
   }
@@ -82,6 +85,7 @@ export function pruneClaudeDesktopBackups(dir: string): void {
 
 export function claudeDesktopDirs(): string[] {
   const env = claudeDesktopDeps.env();
+  if (env.LOG_CLAUDE_DESKTOP_DIR) return [env.LOG_CLAUDE_DESKTOP_DIR].filter((dir) => claudeDesktopDeps.exists(dir));
   const home = claudeDesktopDeps.home();
   const platform = claudeDesktopDeps.platform();
   const candidates: string[] = [];

@@ -1,9 +1,17 @@
+import { load } from "cheerio";
+import { storedAuthor, storedPost } from "./storedPosts.ts";
 import type { XPost } from "./types.ts";
 
 const syndicationHost = "https://cdn.syndication.twimg.com";
+const embedHost = "https://publish.twitter.com";
+const embedWaitMs = 4000;
+const embedRestMs = 10 * 60 * 1000;
 const postId = /^\d{1,25}$/;
 const held = new Map<string, { at: number; post: XPost | null }>();
 const keepMs = 10 * 60 * 1000;
+const refusals = new Set([401, 403, 429]);
+let refused = false;
+let embedRestsUntil = 0;
 
 export function embedToken(id: string): string {
   return ((Number(id) / 1e15) * Math.PI).toString(36).replace(/(0+|\.)/g, "");
@@ -103,6 +111,8 @@ export async function xPost(id: string): Promise<XPost | null> {
   if (!postId.test(id)) throw new Error("not an X post id");
   const kept = held.get(id);
   if (kept && Date.now() - kept.at < keepMs) return kept.post;
+  const stored = storedPost(id);
+  if (stored) return stored;
   const pending = inFlight.get(id);
   if (pending) return pending;
   const request = fetchPost(id).finally(() => inFlight.delete(id));
@@ -110,11 +120,47 @@ export async function xPost(id: string): Promise<XPost | null> {
   return request;
 }
 
+interface EmbedPost {
+  author_name?: string;
+  author_url?: string;
+  html?: string;
+}
+
+export function postOfEmbed(id: string, raw: EmbedPost): XPost | null {
+  const $ = load(raw.html ?? "");
+  const said = $("blockquote > p").first();
+  said.find("br").replaceWith("\n");
+  const text = said.text().replace(/\s*(?:pic\.(?:twitter|x)\.com\/\w+\s*)+$/, "").trim();
+  const handle = /\/([^/?#]+)\/?$/.exec(raw.author_url ?? "")?.[1] ?? null;
+  if (!text || !handle) return null;
+  const at = Date.parse(`${$("blockquote > a").last().text()} UTC`);
+  const known = storedAuthor(handle);
+  return { id, text, at: Number.isNaN(at) ? null : new Date(at).toISOString(), likes: null, replies: null, author: { name: raw.author_name ?? known?.name ?? handle, handle, pictureUrl: known?.pictureUrl ?? null, verified: known?.verified ?? null }, media: [], quoted: null };
+}
+
+async function embeddedPost(id: string): Promise<XPost | null> {
+  if (Date.now() < embedRestsUntil) return null;
+  const answer = await fetch(`${embedHost}/oembed?${new URLSearchParams({ url: `https://x.com/i/status/${id}`, omit_script: "1", dnt: "true" })}`, { signal: AbortSignal.timeout(embedWaitMs) });
+  if (refusals.has(answer.status) && answer.status !== 403) {
+    embedRestsUntil = Date.now() + embedRestMs;
+    return null;
+  }
+  if (answer.status !== 404 && answer.status !== 403 && !answer.ok) throw new Error(`X's embed address answered ${answer.status}`);
+  const post = answer.ok ? postOfEmbed(id, (await answer.json()) as EmbedPost) : null;
+  held.set(id, { at: Date.now(), post });
+  return post;
+}
+
 async function fetchPost(id: string): Promise<XPost | null> {
+  if (refused) return embeddedPost(id);
   const answer = await fetch(`${syndicationHost}/tweet-result?${new URLSearchParams({ id, lang: "en", token: embedToken(id) })}`);
   if (answer.status === 404) {
     held.set(id, { at: Date.now(), post: null });
     return null;
+  }
+  if (refusals.has(answer.status)) {
+    refused = true;
+    return embeddedPost(id);
   }
   if (!answer.ok) throw new Error(`X's embed data answered ${answer.status}`);
   const raw = (await answer.json()) as SyndicationPost;

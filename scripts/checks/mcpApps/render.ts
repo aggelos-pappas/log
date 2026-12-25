@@ -43,7 +43,13 @@ export function freePort(): number {
 
 const IGNORED = [/favicon/i, /net::ERR_ABORTED/, /Failed to load resource: the server responded with a status of 404/];
 
+const BLANK_TRIES = 4;
+const BLANK_BYTES = 9;
+
 export class Tab {
+  blanks = 0;
+  private windowWidth = 0;
+  private windowHeight = 0;
   readonly trouble: ConsoleTrouble[] = [];
   private id = 0;
   private pending = new Map<number, (answer: Frame) => void>();
@@ -129,6 +135,8 @@ export class Tab {
     await this.send("Runtime.enable");
     await this.send("Log.enable");
     await this.send("Target.setAutoAttach", { autoAttach: true, waitForDebuggerOnStart: false, flatten: true });
+    this.windowWidth = width;
+    this.windowHeight = height;
     await this.send("Emulation.setDeviceMetricsOverride", { width, height, deviceScaleFactor: 1, mobile: false });
     await this.send("Page.navigate", { url });
     await this.waitFor("document.readyState === 'complete'", 20_000);
@@ -178,9 +186,20 @@ export class Tab {
   async screenshot(file: string, height: number): Promise<string> {
     mkdirSync(join(file, ".."), { recursive: true });
     const clip = { x: 0, y: 0, width: 960, height: Math.max(200, Math.ceil(height)), scale: 1 };
-    const frame = await this.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip });
-    const data = String(((frame.result ?? {}) as { data?: string }).data ?? "");
-    await Bun.write(file, Buffer.from(data, "base64"));
+    if (clip.height > this.windowHeight) {
+      this.windowHeight = clip.height;
+      await this.send("Emulation.setDeviceMetricsOverride", { width: this.windowWidth, height: clip.height, deviceScaleFactor: 1, mobile: false });
+      await Bun.sleep(250);
+    }
+    for (let tries = 0; tries < BLANK_TRIES; tries += 1) {
+      const frame = await this.send("Page.captureScreenshot", { format: "png", clip });
+      const picture = Buffer.from(String(((frame.result ?? {}) as { data?: string }).data ?? ""), "base64");
+      await Bun.write(file, picture);
+      if (picture.length > clip.height * BLANK_BYTES) return file;
+      this.blanks += 1;
+      await Bun.sleep(250);
+    }
+    this.trouble.push({ kind: "log", text: `drew nothing in ${BLANK_TRIES} pictures: ${file}` });
     return file;
   }
 
@@ -203,11 +222,15 @@ export class Chrome {
         chromeBinary(),
         "--headless=new",
         "--disable-gpu",
+        "--enable-unsafe-swiftshader",
         "--no-first-run",
         "--no-default-browser-check",
         "--disable-extensions",
         "--hide-scrollbars",
         "--mute-audio",
+        "--disable-background-timer-throttling",
+        "--disable-backgrounding-occluded-windows",
+        "--disable-renderer-backgrounding",
         "--disable-dev-shm-usage",
         `--remote-debugging-port=${port}`,
         `--user-data-dir=${profile}`,
@@ -233,6 +256,15 @@ export class Chrome {
       await Bun.sleep(150);
     }
     throw new Error("mcpApps: Chrome did not open its debugging port");
+  }
+
+  async newWindow(beside: Tab): Promise<Tab> {
+    const opened = await beside.send("Target.createTarget", { url: "about:blank", newWindow: true });
+    const id = String((opened.result ?? {}).targetId ?? "");
+    const targets = (await (await fetch(`http://127.0.0.1:${this.port}/json/list`)).json()) as { id: string; webSocketDebuggerUrl?: string }[];
+    const address = targets.find((target) => target.id === id)?.webSocketDebuggerUrl;
+    if (!address) throw new Error("mcpApps: Chrome opened no second window");
+    return Tab.attach(address);
   }
 
   async tab(): Promise<Tab> {

@@ -1,0 +1,3 @@
+---- MODULE MCWatcherOwnerRecovery ----
+EXTENDS MCWatcherOwner
+====

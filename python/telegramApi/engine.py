@@ -296,7 +296,7 @@ async def chatsAction(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str
 
 def read_chat(spec: dict[str, Any], client: Any) -> dict[str, Any]:
     chat = tg.find_chat(client, str(spec.get("chat") or ""))
-    messages = tg.history(client, chat["id"], limit_of(spec, 30, 100), int(spec.get("offsetId") or 0))
+    messages = tg.history(client, chat["id"], limit_of(spec, 30, 100), int(spec.get("offsetId") or 0), tg.VoiceKeeper(client, spec))
     return {"ok": True, "method": "messages.getHistory", "chat": chat, "messages": messages}
 
 
@@ -415,14 +415,19 @@ def emit_live(event: dict[str, Any]) -> None:
     print(json.dumps({"liveEvent": event}, default=str, ensure_ascii=False), flush=True)
 
 
+def sizes_wanted(spec: dict[str, Any]) -> list[str]:
+    wanted = spec.get("sizesWanted")
+    return [str(key) for key in wanted] if isinstance(wanted, list) else []
+
+
 async def watchAction(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]:
     seconds = float(spec.get("seconds") or 0)
-    return with_client(spec, lambda client: live.watch(client, emit_live, seconds, sys.modules["telegramClient"].TransportError))
+    return with_client(spec, lambda client: live.watch(client, emit_live, seconds, sys.modules["telegramClient"].TransportError, sizes_wanted(spec), tg.VoiceKeeper(client, spec)))
 
 
 async def catchUpAction(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]:
     channels = spec.get("channels") if isinstance(spec.get("channels"), dict) else {}
-    return with_client(spec, lambda client: live.catch_up(client, spec.get("state"), {str(k): str(v) for k, v in channels.items()}))
+    return with_client(spec, lambda client: live.catch_up(client, spec.get("state"), {str(k): str(v) for k, v in channels.items()}, sizes_wanted(spec), tg.VoiceKeeper(client, spec)))
 
 
 async def findAction(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]:

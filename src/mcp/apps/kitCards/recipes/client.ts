@@ -297,7 +297,12 @@ export async function wayCards(name: string, deps: KitRecipeDeps): Promise<Card[
 
 export async function recipeCards(from: unknown, deps: KitRecipeDeps): Promise<KitRecipeCards> {
   const cards: Card[] = [];
+  const places: KitRecipeCards["places"] = {};
   const dropped: { path: string; why: string }[] = [];
+  const add = (recipe: KitRecipe, thread: PersonThread, card: Card): void => {
+    cards.push(card);
+    places[String(card.id)] = { platform: thread.platform, conversationId: thread.conversationId, stored: recipe.draft ? null : recipe.kind === "person" ? "person" : "chat" };
+  };
   const given = Array.isArray(from) ? from.slice(0, KIT_RECIPE_LIMITS.from) : [];
   const now = deps.now();
   const related = new Map<string, Promise<ConnectedContext[]>>();
@@ -342,12 +347,12 @@ export async function recipeCards(from: unknown, deps: KitRecipeDeps): Promise<K
       continue;
     }
     if (thread.group) {
-      if (recipe.kind === "waiting") cards.push(groupWaitingCard(recipe, thread, now));
+      if (recipe.kind === "waiting") add(recipe, thread, groupWaitingCard(recipe, thread, now));
       else dropped.push({ path, why: `${thread.person} is a group chat; person needs one person's chat` });
       continue;
     }
     const context = contextFor(await relateOnce(thread.person), thread, recipe.name);
-    cards.push(recipe.kind === "waiting" ? waitingCard(recipe, thread, context, now, deps.room) : personCard(thread, context, now, deps.room, recipe.name));
+    add(recipe, thread, recipe.kind === "waiting" ? waitingCard(recipe, thread, context, now, deps.room) : personCard(thread, context, now, deps.room, recipe.name));
   }
-  return { cards, dropped };
+  return { cards, places, dropped };
 }

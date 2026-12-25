@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import re
 import sys
 from datetime import datetime, timezone
@@ -15,6 +16,7 @@ for folder in (str(ROOT), str(ROOT.parent / LIBRARY)):
 import secretStore
 from platformKit import engine as kit
 from platformKit import media
+from platformKit import pollWatch
 
 from gmailApi import transport
 from working_gmail import CHANGES, GmailClient, GmailRefused, SignedOut, shapes
@@ -22,6 +24,16 @@ from working_gmail import CHANGES, GmailClient, GmailRefused, SignedOut, shapes
 PLATFORM = "gmail"
 WRITES: tuple[str, ...] = ("send", "reply", "change")
 PERSON = re.compile(r"^\s*(.*?)\s*<([^<>]+)>\s*$")
+
+WATCH_QUERY = "in:inbox OR in:sent"
+WATCH_EVERY_S = 300
+WATCH_REOPEN_MS = 60 * 60 * 1000
+WATCH_THREADS = 50
+WATCH_LOOK_BACK_MS = 10 * 60 * 1000
+WATCH_TEXT_CHARS = 20_000
+CATCH_UP_PAGES = 4
+QUIET_TABS = ("promotions", "social", "forums", "updates")
+AUTOMATED = re.compile(r"(^|[._+-])(no-?reply|do-?not-?reply|donotreply|notifications?|notify|mailer(-daemon)?|postmaster|bounces?|alerts?|newsletters?|receipts?|invoices?|updates?|digest)([._+-]|@|$)", re.I)
 
 Work = Callable[[GmailClient], Awaitable[dict[str, Any]]]
 
@@ -145,7 +157,110 @@ async def change(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any
     return await opened(spec, work)
 
 
-ACTIONS = {"ping": ping, "threads": threads, "read": read, "send": send, "reply": reply, "change": change}
+def state_of(thread: dict[str, Any]) -> tuple[int, int]:
+    return int(thread["time"] or 0), int(thread["messages"] or 0)
+
+
+def automated(address: str) -> bool:
+    return bool(AUTOMATED.search(address.split("@")[0] + "@"))
+
+
+def live_message(detail: dict[str, Any], m: dict[str, Any], me: str, joined: bool) -> dict[str, Any]:
+    names = [{"name": f["name"], "type": f["mime"]} for f in m["attachments"]]
+    mine = m["from"]["email"].lower() == me
+    base = message_of(m["id"], iso(m["time"]), m["from"]["name"] or m["from"]["email"], mine, shapes.html_text(shapes.without_quote(m["html"]))[:WATCH_TEXT_CHARS], names)
+    by_machine = automated(m["from"]["email"])
+    crowd = not joined and any(t in QUIET_TABS for t in m["tabs"])
+    return {**base, "chat": detail["id"], "title": detail["subject"], "fromId": m["from"]["email"].lower(), "bot": by_machine or crowd, "quiet": by_machine or crowd}
+
+
+async def changed(client: GmailClient, since: int, count: Callable[[], None], pages: int = 1, seen: dict[str, tuple[int, int]] | None = None, told: set[str] | None = None) -> dict[str, Any]:
+    me = client.me["email"].lower()
+    seen, told = {} if seen is None else seen, set() if told is None else told
+    floor = since - WATCH_LOOK_BACK_MS
+    found: list[tuple[int, dict[str, Any]]] = []
+    read: dict[str, tuple[int, int]] = {}
+    position, more = since, False
+    for page in range(pages):
+        if page:
+            count()
+        listed = await client.threads(WATCH_QUERY, WATCH_THREADS, page)
+        newer = [t for t in listed["threads"] if int(t["time"] or 0) > floor]
+        for t in newer:
+            if t["id"] in read or seen.get(t["id"]) == state_of(t):
+                continue
+            count()
+            try:
+                detail = await client.thread(t["id"])
+            except LookupError:
+                read[t["id"]] = state_of(t)
+                continue
+            joined = any(m["from"]["email"].lower() == me and not m["draft"] for m in detail["messages"])
+            for m in detail["messages"]:
+                at = int(m["time"] or 0)
+                if at > floor and m["id"] not in told and not m["draft"] and not m["spam"] and not m["trash"]:
+                    found.append((at, live_message(detail, m, me, joined)))
+            read[t["id"]] = state_of(t)
+            position = max(position, int(t["time"] or 0))
+        more = bool(listed["more"]) and len(newer) == len(listed["threads"]) and bool(newer)
+        if not more:
+            break
+    seen.update(read)
+    told.update(m["id"] for _, m in found)
+    return {"messages": [m for _, m in sorted(found, key=lambda pair: pair[0])], "position": position, "more": more}
+
+
+async def watch(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]:
+    count = pollWatch.reader(spec)
+    raw, _ = secretStore.load_session(spec)
+
+    async def work(client: GmailClient) -> dict[str, Any]:
+        opened_at = shapes.now_ms()
+        seen: dict[str, tuple[int, int]] = {}
+        told: set[str] = set()
+
+        async def changes(since: int) -> dict[str, Any]:
+            nonlocal opened_at
+            count()
+            if shapes.now_ms() - opened_at > WATCH_REOPEN_MS:
+                await client.open()
+                opened_at = shapes.now_ms()
+                fresh = transport.refreshed(client.http, raw)
+                if fresh and spec.get("refreshedPath"):
+                    secretStore.write_private(spec["refreshedPath"], json.dumps(fresh))
+                    pollWatch.emit_live({"type": "sessionRefreshed"})
+                count()
+            return await changed(client, since, count, seen=seen, told=told)
+
+        since = int(spec.get("since") or 0) or shapes.now_ms()
+        me = client.me
+        return await pollWatch.watch(changes, (SignedOut, GmailRefused), WATCH_EVERY_S, since, float(spec.get("seconds") or 0), opened={"own": me["email"], "ownName": me["name"], "position": since})
+
+    return await watched(spec, work)
+
+
+async def watched(spec: dict[str, Any], work: Work) -> dict[str, Any]:
+    from governor import GovernorBlockedError
+
+    try:
+        return await opened(spec, work)
+    except GovernorBlockedError as e:
+        return {"ok": False, "code": "governorBlocked", "detail": str(e)}
+
+
+async def catch_up(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]:
+    count = pollWatch.reader(spec)
+
+    async def work(client: GmailClient) -> dict[str, Any]:
+        since = int(spec.get("since") or 0)
+        if not since:
+            return {"messages": [], "position": shapes.now_ms(), "more": False, "hadPosition": False}
+        return {**await changed(client, since, count, CATCH_UP_PAGES), "hadPosition": True}
+
+    return await watched(spec, work)
+
+
+ACTIONS = {"watch": watch, "catchUp": catch_up, "ping": ping, "threads": threads, "read": read, "send": send, "reply": reply, "change": change}
 
 
 if __name__ == "__main__":

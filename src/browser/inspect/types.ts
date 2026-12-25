@@ -31,6 +31,8 @@ export interface InspectSessionConfig {
   browser?: { driver: BrowserDriverName; profileId: string | null }
   window?: 'hidden' | 'visible'
   ownerDriven?: boolean
+  ownerSignsIn?: boolean
+  signInMarks?: { cookies: readonly string[]; storage: { origin: string; keys: readonly string[]; contains: string } | null } | null
 }
 
 export interface CurrentInspect {

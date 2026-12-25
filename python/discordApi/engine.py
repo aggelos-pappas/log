@@ -102,6 +102,13 @@ def open_client(token: str) -> tuple[Any, dict[str, Any] | None]:
         return None, {"ok": False, "code": "platformError", "detail": str(e).splitlines()[0], "loginState": "unknown"}
 
 
+CHAT_CLOSED = ("50001", "10003")
+
+
+def chat_closed(status: int, said: str) -> bool:
+    return status in (403, 404) and any(re.search(rf'"code": ?{code}\b', said) for code in CHAT_CLOSED)
+
+
 def refusal_of(status: int, answer: Any, where: str) -> dict[str, Any]:
     said = (answer.decode("utf-8", "replace") if isinstance(answer, bytes) else str(answer or "")).strip()[:300]
     detail = f"Discord answered {status} to {where}{f': {said}' if said else ''}: the read stopped there, nothing more was read and nothing retried (rule 94)"
@@ -425,24 +432,30 @@ def send_of(token: str, channel: str, text: str, paths: list[str] | None = None,
     return {"ok": True, "loginState": "loggedIn", "event": "sent", "channelId": sent["channel_id"], "messageId": sent["id"], "timestamp": sent["timestamp"], "content": sent["content"]}
 
 
-def history_of(client: Any, channel_id: str, limit: int, pause: float) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
+def history_of(client: Any, channel_id: str, limit: int, pause: float, before: str | None = None, after: str | None = None) -> tuple[list[dict[str, Any]], dict[str, Any] | None]:
     from endcord.message import prepare_messages
 
     out: list[dict[str, Any]] = []
-    before = None
     while len(out) < limit:
-        url = f"/api/v9/channels/{channel_id}/messages?limit={min(100, limit - len(out))}" + (f"&before={before}" if before else "")
+        asked = min(100, limit - len(out))
+        url = f"/api/v9/channels/{channel_id}/messages?limit={asked}" + (f"&after={after}" if after else f"&before={before}" if before else "")
         data, status = client.request("GET", url, None, client.header)
         if not status:
             return out, {"refused": False, "detail": f"channel {channel_id} messages: the network dropped, Discord didn't answer"}
         if status != 200:
+            said = (data.decode("utf-8", "replace") if isinstance(data, bytes) else str(data or "")).strip()[:300]
+            if chat_closed(status, said):
+                return out, {"refused": False, "code": "chatClosed", "detail": f"this account can't read channel {channel_id} any more (Discord answered {status}: {said}): only this chat is closed, so go on with the others"}
             return out, {"refused": True, **refusal_of(status, data, f"channel {channel_id} messages")}
         raw = json.loads(data)
         page = with_avatars(prepare_messages(raw), raw)
-        out.extend(page)
-        if len(page) < 100 or not page:
+        out = page + out if after else out + page
+        if len(page) < asked:
             break
-        before = page[-1]["id"]
+        if after:
+            after = page[0]["id"]
+        else:
+            before = page[-1]["id"]
         time.sleep(pause)
     return out, None
 
@@ -496,19 +509,19 @@ async def export(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any
     return await asyncio.to_thread(export_of, token, int(spec.get("limit") or 200), float(spec.get("pause") or 0.4))
 
 
-def read_of(token: str, channel: str, limit: int, after: str | None, spec: dict[str, Any] | None = None) -> dict[str, Any]:
+def read_of(token: str, channel: str, limit: int, after: str | None, spec: dict[str, Any] | None = None, before: str | None = None) -> dict[str, Any]:
     client, failed = open_client(token)
     if failed:
         return failed
     spec = spec or {}
-    messages, stop = history_of(client, channel, limit, 0.4)
+    messages, stop = history_of(client, channel, limit, 0.4, before, after)
     refused = {k: v for k, v in stop.items() if k != "refused"} if stop and stop["refused"] else None
     if refused and not messages:
         return refused
     if stop and not messages:
-        return {"ok": False, "code": "platformError", "detail": stop["detail"], "loginState": "unknown"}
+        return {"ok": False, "code": stop.get("code") or "platformError", "detail": stop["detail"], "loginState": "loggedIn" if stop.get("code") else "unknown"}
     me = str(client.my_id)
-    picked = [m for m in reversed(messages) if not after or int(m["id"]) > int(after)]
+    picked = list(reversed(messages))
     said = {"httpStatus": refused["httpStatus"], **({"event": refused["event"]} if refused.get("event") else {})} if refused else {}
     return {"ok": True, "loginState": "loggedIn", "channelId": channel, **({"stopped": stop["detail"], **said} if stop else {}), "messages": [read_message(client, spec, channel, m, me) for m in picked]}
 
@@ -552,7 +565,10 @@ async def read(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]:
     if not channel.isdigit():
         return {"ok": False, "code": "sendInvalid", "detail": "read needs a channel id"}
     after = str(spec.get("after") or "").strip() or None
-    return await asyncio.to_thread(read_of, token, channel, int(spec.get("limit") or 20), after, spec)
+    before = str(spec.get("before") or "").strip() or None
+    if before and after:
+        return {"ok": False, "code": "inputInvalid", "detail": "give before or after, not both", "loginState": "unknown"}
+    return await asyncio.to_thread(read_of, token, channel, int(spec.get("limit") or 20), after, spec, before)
 
 
 def live(event: dict[str, Any]) -> None:
@@ -622,7 +638,7 @@ def watched(token: str, seconds: float, spec: dict[str, Any], socket: Any, room:
         attachments = raw_attachments_of(d)
         audio: list[dict[str, Any]] = []
         flags = d.get("flags")
-        if any(is_audio(a, flags) for a in attachments) and str(d.get("user_id")) != me:
+        if any(is_audio(a, flags) for a in attachments):
             rest = rest or open_client(token)[0]
             audio = saved_audio(rest, spec, str(d.get("channel_id")), str(d.get("id")), attachments, flags) if rest else [{**a, "error": "no REST session to fetch it"} for a in attachments if is_audio(a, flags)]
         to_me = not d.get("guild_id") or any(str(u.get("id")) == me for u in (d.get("mentions") or []) if isinstance(u, dict)) or str((d.get("referenced_message") or {}).get("user_id")) == me
@@ -1074,7 +1090,10 @@ def search_of(token: str, spec: dict[str, Any]) -> dict[str, Any]:
     client, failed = open_client(token)
     if failed:
         return failed
-    server = str(spec["server"])
+    chat = str(spec.get("chat") or "")
+    server = str(spec.get("server") or "")
+    base, where = (f"/api/v9/channels/{chat}", f"chat {chat} search") if chat else (f"/api/v9/guilds/{server}", f"server {server} search")
+    searched = {"chatId": chat} if chat else {"serverId": server}
     limit = max(1, min(int(spec.get("limit") or POST_PAGE), 200))
     query = "".join(f"&{key}={quote(str(value))}" for key, value in (("content", spec.get("query")), ("channel_id", spec.get("channel")), ("author_id", spec.get("author"))) if value)
     me = str(client.my_id)
@@ -1083,10 +1102,12 @@ def search_of(token: str, spec: dict[str, Any]) -> dict[str, Any]:
     total = 0
     offset = 0
     while len(found) < limit:
-        body, refused = get_json(client, f"/api/v9/guilds/{server}/messages/search?{query.lstrip('&')}" + (f"&offset={offset}" if offset else ""), f"server {server} search")
+        body, refused = get_json(client, f"{base}/messages/search?{query.lstrip('&')}" + (f"&offset={offset}" if offset else ""), where)
         if refused:
+            if chat and chat_closed(int(refused.get("httpStatus") or 0), str(refused.get("answer") or "")):
+                refused = {**refused, "code": "chatClosed"}
             if found:
-                return {"ok": True, "loginState": "loggedIn", "serverId": server, "total": total, "messages": found, "places": places, "stopped": refused.get("detail")}
+                return {"ok": True, "loginState": "loggedIn", **searched, "total": total, "messages": found, "places": places, "stopped": refused.get("detail")}
             return refused
         total = int(body.get("total_results") or 0)
         for t in body.get("threads") or []:
@@ -1099,7 +1120,7 @@ def search_of(token: str, spec: dict[str, Any]) -> dict[str, Any]:
         if not page or offset >= total:
             break
         time.sleep(SERVER_READ_SPACING)
-    return {"ok": True, "loginState": "loggedIn", "serverId": server, "total": total, "messages": found[:limit], "places": places}
+    return {"ok": True, "loginState": "loggedIn", **searched, "total": total, "messages": found[:limit], "places": places}
 
 
 def with_token(work: Any) -> Any:
@@ -1116,7 +1137,7 @@ members = with_token(lambda token, spec: members_of(token, spec))
 member = with_token(lambda token, spec: member_of(token, spec))
 channels = with_token(lambda token, spec: channels_of(token, str(spec.get("server") or "")) if str(spec.get("server") or "").isdigit() else {"ok": False, "code": "sendInvalid", "detail": "channels needs a server id"})
 posts = with_token(lambda token, spec: posts_of(token, spec) if str(spec.get("channel") or "").isdigit() else {"ok": False, "code": "sendInvalid", "detail": "posts needs a channel id"})
-search = with_token(lambda token, spec: search_of(token, spec) if str(spec.get("server") or "").isdigit() else {"ok": False, "code": "sendInvalid", "detail": "search needs a server id"})
+search = with_token(lambda token, spec: search_of(token, spec) if str(spec.get("server") or spec.get("chat") or "").isdigit() else {"ok": False, "code": "sendInvalid", "detail": "search needs a server or chat id"})
 
 
 def room_of(token: str, spec: dict[str, Any]) -> dict[str, Any]:

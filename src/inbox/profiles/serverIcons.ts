@@ -16,9 +16,20 @@ export function serverIconUrl(platform: string, serverId: string, icon: string |
   return `https://cdn.discordapp.com/icons/${serverId}/${icon}.png?size=128`;
 }
 
-export function serverIconHash(handle: Database, platform: string, serverId: string): string | null {
-  const row = handle.prepare("SELECT iconHash FROM serverProfiles WHERE platform = ? AND serverId = ?").get(platform, serverId) as { iconHash: string | null } | null;
-  return row?.iconHash ?? null;
+const keptIconsStore = "discordServerIcons";
+
+export interface KeptServer {
+  name: string | null;
+  iconHash: string | null;
+}
+
+export function keptServer(handle: Database, platform: string, serverId: string): KeptServer {
+  const profile = handle.prepare("SELECT name, iconHash FROM serverProfiles WHERE platform = ? AND serverId = ?").get(platform, serverId) as KeptServer | null;
+  if (profile?.iconHash) return profile;
+  const kept = handle
+    .prepare("SELECT json_extract(e.body, '$.name') AS name, b.hash AS iconHash FROM engineState e LEFT JOIN blobs b ON b.hash = json_extract(e.body, '$.iconHash') WHERE e.platform = ? AND e.store = ? AND e.part = ? LIMIT 1")
+    .get(platform, keptIconsStore, `icons:${serverId}`) as KeptServer | null;
+  return { name: profile?.name ?? kept?.name ?? null, iconHash: kept?.iconHash ?? null };
 }
 
 export interface ServerSighting {

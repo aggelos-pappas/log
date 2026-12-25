@@ -102,3 +102,29 @@ export function sliceOf(handle: Database, cursor: number, options: SliceOptions 
   })
   return { chats, throughSeq: chats.length ? chats[chats.length - 1].throughSeq : cursor }
 }
+
+export function deferChat(deferred: DeferredChats, chat: PassChat): void {
+  const held = deferred[chat.chatId]
+  const from = chat.lines[0].seq - 1
+  deferred[chat.chatId] = { from: held ? Math.min(held.from, from) : from, through: held ? Math.max(held.through, chat.throughSeq) : chat.throughSeq }
+}
+
+export function settleDeferred(deferred: DeferredChats, chat: PassChat): void {
+  const held = deferred[chat.chatId]
+  if (!held) return
+  if (chat.throughSeq >= held.through) delete deferred[chat.chatId]
+  else deferred[chat.chatId] = { from: chat.throughSeq, through: held.through }
+}
+
+export function deferredChats(handle: Database, deferred: DeferredChats, session: ReadonlySet<string>, limit: number = PASS_SLICE_CHATS): PassChat[] {
+  const chats: PassChat[] = []
+  const owner = handle.prepare('SELECT platform, account FROM chats WHERE chatId = ?')
+  for (const [chatId, span] of Object.entries(deferred)) {
+    if (chats.length >= limit) break
+    const at = owner.get(chatId) as { platform: string; account: string } | null
+    if (!at || !session.has(`${at.platform}:${at.account}`.toLowerCase())) continue
+    const chat = sliceOf(handle, span.from, { chatIds: [chatId], until: span.through }).chats[0]
+    if (chat) chats.push(chat)
+  }
+  return chats
+}

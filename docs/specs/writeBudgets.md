@@ -80,7 +80,13 @@ Checked by: code and SubQ
 
 ### REQ-BUDGET-13: A refusal stops the whole Discord read
 
-When Discord refuses a read (a 429 or any other HTTP answer that isn't 200) while the export for `log search index` reads one conversation, or while the chat list is read, the whole read stops there: no other conversation is read, the answer says which conversation and what Discord answered, and the conversations already read are kept. A 429 pauses the account. A network drop, where Discord gave no answer, isn't a refusal: that conversation is noted and the next is read. Rule 94.
+When Discord refuses a read (a 429 or any other HTTP answer that isn't 200) while the export for `log search index` reads one conversation, or while the chat list is read, the whole read stops there: no other conversation is read, the answer says which conversation and what Discord answered, and the conversations already read are kept. A 429 pauses the account. A network drop, where Discord gave no answer, isn't a refusal: that conversation is noted and the next is read. Nor is `50001 Missing Access` or `10003 Unknown Channel` (`chat_closed`): only that chat is closed to the account, so it answers `chatClosed` and the next is read. Rule 94.
+
+Checked by: code and SubQ
+
+### REQ-BUDGET-14: The X watch leaves half of each hour and day for what the owner starts
+
+The X watch's polls rest once the account has used half its hourly or half its daily requests (`WATCH_SHARE`, `watch_budget_wait`), until the next hour or the next day. So a send or read the owner starts finds room left.
 
 Checked by: code and SubQ
 

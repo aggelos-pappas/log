@@ -1,3 +1,4 @@
+import { enginePython } from '../../config/enginePython/index'
 import { spawn, spawnSync } from 'node:child_process'
 import { closeSync, existsSync, openSync, readFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -51,7 +52,7 @@ export function startReadHost(platform: string, stateRoot: string, account: stri
   try {
     const log = openSync(join(stateRoot, account, 'host.log'), 'a')
     try {
-      const child = spawn(process.env.LOG_PYTHON || 'python', [HOST_SCRIPT, platform, account, stateRoot], { cwd: PYTHON_ROOT, detached: true, stdio: ['ignore', log, log], windowsHide: true, env: process.env })
+      const child = spawn(enginePython(), [HOST_SCRIPT, platform, account, stateRoot], { cwd: PYTHON_ROOT, detached: true, stdio: ['ignore', log, log], windowsHide: true, env: process.env })
       child.unref()
     } finally {
       closeSync(log)

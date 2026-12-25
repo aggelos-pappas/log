@@ -65,10 +65,10 @@ async def saved_audio(core: Any, spec: dict[str, Any], chat: str, ts: str, attac
     return [await file_of(core, spec, chat, ts, a) for a in attachments if media.is_audio(a)]
 
 
-async def saved_visuals(core: Any, spec: dict[str, Any], chat: str, ts: str, attachments: list[dict[str, Any]]) -> list[dict[str, Any]]:
+async def saved_live(core: Any, spec: dict[str, Any], chat: str, ts: str, attachments: list[dict[str, Any]], mine: bool = False) -> list[dict[str, Any]]:
     out = []
     for a in attachments:
-        out.append(await file_of(core, spec, chat, ts, a) if media.is_visual(a) else {k: v for k, v in a.items() if k != "url"})
+        out.append(await file_of(core, spec, chat, ts, a) if media.is_audio(a) or (media.is_visual(a) and not mine) else {k: v for k, v in a.items() if k != "url"})
     return out
 
 
@@ -394,12 +394,12 @@ async def watch(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]
                     row["text"] = media.text_with_audio(text, attachments)
                     if attachments:
                         row["attachments"] = [{k: v for k, v in a.items() if k != "url"} for a in attachments]
-                    visuals = [a for a in attachments if media.is_visual(a)] if not row["fromMe"] else []
+                    wanted = [a for a in attachments if media.is_audio(a) or (media.is_visual(a) and not row["fromMe"])]
                     row["mentionsMe"] = f"<@{session.user_id}>" in text
                     row["threadTs"] = data.get("thread_ts")
                     row["at"] = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(float(data.get("ts") or time.time())))
-                    if visuals or (user and user not in names and not row["fromMe"]):
-                        asyncio.ensure_future(name_then_live(core, names, user, row, spec, str(channel or ""), attachments if visuals else []))
+                    if wanted or (user and user not in names and not row["fromMe"]):
+                        asyncio.ensure_future(name_then_live(core, names, user, row, spec, str(channel or ""), attachments if wanted else []))
                         return
                 live(row)
 
@@ -428,15 +428,16 @@ async def watch(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]
 
 
 async def name_then_live(core: Any, names: dict[str, str], user: str, row: dict[str, Any], spec: dict[str, Any] | None = None, chat: str = "", attachments: list[dict[str, Any]] | None = None) -> None:
-    if user and user not in names:
+    mine = row.get("fromMe") is True
+    if user and user not in names and not mine:
         try:
             names.update(await names_for(core, [user]))
         except Exception:
             pass
-    row["from"] = names.get(user, user)
+    row["from"] = "me" if mine else names.get(user, user)
     if attachments and spec is not None:
         try:
-            row["attachments"] = await saved_visuals(core, spec, chat, str(row.get("ts") or ""), attachments)
+            row["attachments"] = await saved_live(core, spec, chat, str(row.get("ts") or ""), attachments, mine)
         except Exception as e:
             row["attachments"] = [{**{k: v for k, v in a.items() if k != "url"}, "error": str(e)[:200]} for a in attachments]
     live(row)

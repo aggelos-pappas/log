@@ -47,7 +47,7 @@ import { JSON_FLAG, parseArgs, parserSpecOf, refuse, refuseError } from "../../r
 import type { Command, CommandContext, CommandInput, CommandResult, FlagSpec, PositionalSpec } from "../../runner/types.ts";
 import { openTwitterAccount } from "./account.ts";
 import { watermarkLine } from "../../../twitter/copy/watermark/index.ts";
-import { activityOf, contextChangesSince } from "../../../twitter/dm/person/index.ts";
+import { activityOf, contextChangesSince, isXGroup, xChatWho } from "../../../twitter/dm/person/index.ts";
 import type { TwitterNotification } from "../../../twitter/notification/feed/index.ts";
 import { findTwitterAccount } from "../../../twitter/account/session/index.ts";
 
@@ -233,7 +233,8 @@ async function runCommand(context: CommandContext, path: string, flags: Record<s
       log(`#${item.n}: ${caught.refused}`);
       return [caught.refused];
     }
-    const who = { userId: item.userId ?? null, handle: item.handle ?? null };
+    const who = xChatWho(item.userId, item.handle);
+    const group = isXGroup(item.userId);
     const held = chatContextOf("twitter", queue.account, who, since);
     const activity = activityOf(held.activity as unknown as TwitterNotification[], who, since);
     const ownTexts = queue.items.map((queued) => queued.text).filter((text) => text.trim());
@@ -245,7 +246,7 @@ async function runCommand(context: CommandContext, path: string, flags: Record<s
     }
     const changed = [...contextChangesSince(held.messages, activity, since, ownTexts, (text) => sentParts.has(textHashOf(text))), ...ownActivityDeps.changes(queue.account, who, since)];
     if (!changed.length && item.text?.trim()) {
-      const voiced = await gateDeps.gate(context, { platform: "twitter", account: queue.account, to: item.handle ? `@${item.handle.replace(/^@/, "")}` : namedLabel("twitter", queue.account, String(item.userId ?? ""), String(item.userId ?? "")), text: item.text, handle: item.handle ?? null, userId: item.userId ?? null, ...(item.postText?.trim() ? { said: item.postText } : {}), ...(item.action === "voice" ? { spoken: true } : {}), ...((item.action ?? "reply") === "reply" || item.action === "quote" ? { publicReply: true } : {}) });
+      const voiced = await gateDeps.gate(context, { platform: "twitter", account: queue.account, to: group ? String(item.userId) : item.handle ? `@${item.handle.replace(/^@/, "")}` : namedLabel("twitter", queue.account, String(item.userId ?? ""), String(item.userId ?? "")), text: item.text, ...who, ...(item.postText?.trim() ? { said: item.postText } : {}), ...(item.action === "voice" ? { spoken: true } : {}), ...((item.action ?? "reply") === "reply" || item.action === "quote" ? { publicReply: true } : {}) });
       if (!voiced.ok) {
         log(`#${item.n} @${item.handle ?? "?"}: ${voiced.refused}`);
         return voiced.refused.split("\n").slice(1).map((l) => `voice gate: ${l.replace(/^\s*-\s*/, "")}`);
@@ -295,6 +296,7 @@ async function runCommand(context: CommandContext, path: string, flags: Record<s
           const spec = flags["force"] === true ? { ...plan.spec, force: true } : plan.spec;
           if (kind === "like" || item.action !== "dm" || !plan.spec.text || !item.userId) return (await opened.engine(spec)).answer;
           const dmPin = String((await context.accounts.loginSecrets(opened.account.id).catch(() => null))?.messengerPin ?? "");
+          if (isXGroup(item.userId) && !dmPin) return { ok: false, code: "xchatPinMissing", detail: `${opened.account.accountName} has no X Chat PIN saved, so the X Chat group ${item.userId} can't be opened to send` };
           const dmSpec = dmPin ? { ...spec, chatPin: dmPin } : spec;
           const split = dmSplit(plan.spec.text, item.userId, false);
           if (split.parts.length > 1) log(`#${item.n} dm ${splitLine(split)}`);

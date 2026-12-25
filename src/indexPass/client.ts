@@ -11,12 +11,13 @@ import type { FactDecider, Screener } from '../people/facts/types'
 import { SCREEN_MODEL_KEY, SCREEN_SETTING } from '../people/facts/types'
 import { PASS_SETTING, PASS_SLICE_MS } from './types'
 import type { PassChat, PassOptions, PassReport, PassStage, PassTick } from './types'
-import { backlogOf, cursorOf, deferredOf, headOf, saveCursor, saveDeferred, sliceOf } from './helpers/queue'
+import { backlogOf, cursorOf, deferChat, deferredOf, headOf, saveCursor, saveDeferred, sliceOf } from './helpers/queue'
 import { markChatOffset, screenChat } from './helpers/facts'
 import { correctionBook } from './helpers/corrections'
 import { SearchStage, searchPathOf } from './helpers/search'
 import { VoiceStage } from './helpers/voice'
-import { conversationsOf } from './helpers/stream'
+import { VoiceGuard } from './helpers/voiceGuard'
+import { chatConversations, conversationsOf } from './helpers/stream'
 import { signedInAccounts } from './helpers/accounts'
 
 export interface IndexPassOptions extends PassOptions {
@@ -39,7 +40,7 @@ export async function runIndexPass(handle: Database, options: IndexPassOptions =
   const embedder = (options.embedder ?? (() => localEmbedder()))()
   let screener: Screener | null = null
   const search = new SearchStage(embedder, searchPathOf(handle))
-  const voice = new VoiceStage(embedder)
+  const voice = new VoiceGuard(handle, { make: () => new VoiceStage(embedder), read: (chatId) => chatConversations(handle, chatId), log, clock, strict: options.only === 'voice' })
   const stageOn = (stage: PassStage): boolean => !options.only || options.only === stage
   const report: PassReport = { chats: 0, queued: 0, embedded: 0, voiced: 0, screened: 0, decided: 0, ms: [], throughSeq: 0, head: 0, backlog: 0, stages: { search: 0, voice: 0, facts: 0 }, waiting: '' }
   const limit = Math.max(1, options.limit ?? 1_000_000)
@@ -54,9 +55,7 @@ export async function runIndexPass(handle: Database, options: IndexPassOptions =
   let deferredChanged = false
   const signed = (chat: PassChat): boolean => session.has(`${chat.platform}:${chat.account}`.toLowerCase())
   const defer = (chat: PassChat): void => {
-    const held = deferred[chat.chatId]
-    const from = chat.lines[0].seq - 1
-    deferred[chat.chatId] = { from: held ? Math.min(held.from, from) : from, through: held ? Math.max(held.through, chat.throughSeq) : chat.throughSeq }
+    deferChat(deferred, chat)
     deferredChanged = true
     report.waiting = `${chat.platform} ${chat.account} has no signed-in session`
   }
@@ -69,8 +68,7 @@ export async function runIndexPass(handle: Database, options: IndexPassOptions =
       report.embedded += done.embedded
     }
     if (stageOn('voice')) {
-      const done = await voice.add(conversations)
-      report.voiced += done.embedded
+      report.voiced += await voice.add(chat.chatId, conversations)
     }
     if (stageOn('facts') && screenable) {
       screener ??= options.screener ? options.screener() : gliner2Screener(modelDir)
@@ -89,7 +87,7 @@ export async function runIndexPass(handle: Database, options: IndexPassOptions =
   const commit = async (): Promise<void> => {
     book.flush(new Date(clock()))
     if (search.pendingCount()) await search.flush()
-    if (voice.pendingCount()) await voice.flush()
+    await voice.flush()
     if (advanced > cursor || offsets.length || deferredChanged) {
       handle.exec('BEGIN IMMEDIATE')
       try {
@@ -138,7 +136,8 @@ export async function runIndexPass(handle: Database, options: IndexPassOptions =
       if (clock() - started > PASS_SLICE_MS * 90 * 60) break
     }
     await search.flush()
-    await voice.flush()
+    if (stageOn('voice')) report.voiced += await voice.retryMissed()
+    if (voice.problem()) report.waiting = `the voice index stopped (${voice.problem()}); \`log voice index\` rebuilds it`
     report.throughSeq = advanced
     report.backlog = backlogOf(handle, advanced)
     log(`indexpass: ${report.chats} conversation(s), ${report.embedded} chunk(s) embedded, ${report.voiced} voice pair(s), ${report.screened} line(s) screened, ${report.decided} fact(s) added`)

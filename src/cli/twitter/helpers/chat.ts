@@ -6,8 +6,12 @@ import { ownOrAttach } from "../../../inbox/relay/index.ts";
 import { afterGap, appendEvent, eventIdOf, recordPosition } from "../../../inbox/store/index.ts";
 import { enqueueAttachments } from "../../../media/describer/index.ts";
 import { recordTwitterSession } from "../../../twitter/account/session/index.ts";
-import type { XChatLiveEvent } from "../../../twitter/account/session/index.ts";
+import type { TwitterInboxSync, XChatLiveEvent } from "../../../twitter/account/session/index.ts";
+import { notificationStorePath, readNotificationStore } from "../../../twitter/notification/feed/index.ts";
+import { keepSeenNotifications } from "../../../twitter/notification/seen/index.ts";
 import { storeOwnMessageItems } from "../../../twitter/ownActivity/index.ts";
+import { surfaceStored } from "../../../twitter/dm/stored/index.ts";
+import { unopenedLine } from "./dms.ts";
 import type { OwnItem } from "../../../twitter/ownActivity/types.ts";
 import { JSON_FLAG, numberOf, parseArgs, parserSpecOf, refuse, refuseInput } from "../../runner/helpers/index.ts";
 import type { Command, CommandContext, CommandInput, CommandResult } from "../../runner/types.ts";
@@ -128,8 +132,11 @@ export function liveLine(event: XChatLiveEvent): string {
   return `${event.fromMe ? "" : ">>> NEW "}${event.time ?? "?"} ${who}: ${(event.text ?? "").replace(/\s+/g, " ")}`;
 }
 
+type LiveMedia = { filename?: string; type?: string; path?: string; audio?: boolean };
+
 export function inboxMessageOf(account: string, event: XChatLiveEvent, now: Date) {
-  return { platform: "twitter", account, conversationId: event.conversationId ?? "", with: event.from || event.senderId || "?", text: event.text ?? "", at: event.time ?? now.toISOString(), box: "xchat", seenAt: now.toISOString(), ...(event.id ? { id: String(event.id) } : {}), ...(event.senderId ? { senderId: String(event.senderId) } : {}), ...(event.openedLate ? { openedLate: event.openedLate } : {}) };
+  const heard = ((event as unknown as { media?: LiveMedia[] }).media ?? []).filter((m): m is LiveMedia & { filename: string } => Boolean(m.audio && m.filename));
+  return { platform: "twitter", account, conversationId: event.conversationId ?? "", with: event.from || event.senderId || "?", text: event.text ?? "", at: event.time ?? now.toISOString(), box: "xchat", seenAt: now.toISOString(), ...(event.id ? { id: String(event.id) } : {}), ...(event.senderId ? { senderId: String(event.senderId) } : {}), ...(event.openedLate ? { openedLate: event.openedLate } : {}), ...(heard.length ? { attachments: heard.map((m) => ({ name: m.filename, type: "audio/", ...(m.path ? { path: m.path } : {}) })) } : {}) };
 }
 
 async function watchChat(context: CommandContext, argv: string[]): Promise<CommandResult> {
@@ -160,10 +167,11 @@ async function watchChat(context: CommandContext, argv: string[]): Promise<Comma
         emit(event as unknown as Record<string, unknown>);
         if (isChatMessage(event) && !event.fromMe) {
           const inbox = inboxMessageOf(account.accountName, event, context.now?.() ?? new Date());
-          enqueueAttachments(inbox, (((event as unknown as { media?: { filename?: string; type?: string; path?: string }[] }).media) ?? []).map((m) => ({ name: m.filename, type: m.type ?? "", path: m.path ?? null })));
+          enqueueAttachments(inbox, ((event as unknown as { media?: LiveMedia[] }).media ?? []).map((m) => ({ name: m.filename, type: m.type ?? "", path: m.path ?? null })));
           addPending([inbox]);
         }
         if (isChatMessage(event) && event.fromMe) storeOwnMessage(account.accountName, inboxMessageOf(account.accountName, event, context.now?.() ?? new Date()), "live");
+        if (event.type === "watching" || event.type === "notification") keepSeenNotifications(account.accountName, readNotificationStore(notificationStorePath(account.accountName)));
         if (event.type === "ownActivity") storeOwnMessageItems(account.accountName, [event as unknown as OwnItem]);
       });
     },
@@ -188,7 +196,7 @@ type CatchUpMessage = { id?: string; conversationId?: string; senderId?: string;
 
 export async function twitterCatchUp(account: string, engine: Engine, chatPin: string | undefined, fromAt: string, now: Date): Promise<{ appended: number; refused?: string; detail?: string }> {
   const run = await engine({ action: "inbox", limit: 200, export: true, ...(chatPin ? { chatPin } : {}) });
-  const answer = run.answer as { ok?: boolean; code?: string; detail?: string; conversations?: { conversationId: string; box: string; messages: CatchUpMessage[] }[]; sync?: { maxSequenceId?: string; mode?: string } };
+  const answer = run.answer as { ok?: boolean; code?: string; detail?: string; conversations?: { conversationId: string; box: string; messages: CatchUpMessage[] }[]; sync?: TwitterInboxSync };
   if (!answer.ok) return { appended: 0, refused: `${answer.code ?? "refused"}: ${answer.detail ?? ""}` };
   let appended = 0;
   for (const c of answer.conversations ?? []) {
@@ -199,6 +207,9 @@ export async function twitterCatchUp(account: string, engine: Engine, chatPin: s
       if (stored) appended++;
     }
   }
+  const late = surfaceStored(account, now);
+  appended += late.added;
   if (answer.sync?.maxSequenceId) recordPosition("twitter", account, String(answer.sync.maxSequenceId), "", now);
-  return { appended, detail: `X ${answer.sync?.mode ?? "sync"} from sequence ${answer.sync?.maxSequenceId ?? "?"}` };
+  const unopened = answer.sync ? unopenedLine(account, answer.sync) : null;
+  return { appended, detail: [`X ${answer.sync?.mode ?? "sync"} from sequence ${answer.sync?.maxSequenceId ?? "?"}`, late.added || late.repaired ? `${late.added} opened late and added, ${late.repaired} corrected` : null, unopened].filter(Boolean).join("; ") };
 }

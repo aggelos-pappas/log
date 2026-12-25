@@ -18,7 +18,7 @@ import * as marketplaceCheck from "../../../facebook/marketplace/check/index.ts"
 import { homePlace, placeProblem } from "../../../facebook/marketplace/location/index.ts";
 import { runFlowInSession, openInspectSession } from "../../flow/helpers/index.ts";
 import type { OpenSession } from "../../flow/helpers/index.ts";
-import { keepNewDevice, keepSession, openAccount } from "../../live/index.ts";
+import { keepNewDevice, keepSession, openFacebookAccount } from "../../live/index.ts";
 import { settleInBackground } from "../../../rea/capture/client.ts";
 import type { CommandContext } from "../../runner/types.ts";
 
@@ -73,12 +73,12 @@ export function hostActors(context: CommandContext, account: FacebookAccount, br
         const kernel = await ensureProfileKernel(context.adsPower ?? createAdsPowerClient(), account.adsPowerProfileId, log).catch((e: unknown) => ({ ok: false as const, detail: e instanceof Error ? e.message : String(e) }));
         if (!kernel.ok) return error("adsPowerKernelMissing", kernel.detail);
       }
-      let opened = await openAccount(context, "host", "log facebook host start --account <a>", account.accountName, "connect", true, Boolean(options.now));
+      let opened = await openFacebookAccount(context, "host", "log facebook host start --account <a>", account.accountName, "connect", true, Boolean(options.now));
       if (!("run" in opened) && /launchTooSoon/.test(opened.stderr ?? "")) {
         const minutes = Number((opened.stderr ?? "").match(/wait (\d+) min/)?.[1] ?? 10);
         log(`host ${account.accountName}: the last launch was under 10 minutes ago (rule 24): opening in ${minutes} min`);
         await new Promise((r) => setTimeout(r, (minutes * 60 + 15) * 1000));
-        opened = await openAccount(context, "host", "log facebook host start --account <a>", account.accountName, "connect", true, Boolean(options.now));
+        opened = await openFacebookAccount(context, "host", "log facebook host start --account <a>", account.accountName, "connect", true, Boolean(options.now));
       }
       if (!("run" in opened)) return error((opened.stderr ?? "").match(/: (\w+):/)?.[1] ?? "openRefused", opened.stderr);
       browser.run = opened.run;

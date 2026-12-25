@@ -6,7 +6,7 @@ export const CHAT_LIST_FRESH_MS = 6 * 60 * 60 * 1000
 
 export type ReadSource =
   | { from: 'db'; reason: 'backfilled' | 'enoughInDb' }
-  | { from: 'platform'; reason: 'noLiveOwner' | 'notBackfilled' | 'serverChannel' | 'askedFull' | 'mediaNotSaved' | 'catchingUp' }
+  | { from: 'platform'; reason: 'noLiveOwner' | 'notBackfilled' | 'serverChannel' | 'olderWindow' | 'askedFull' | 'mediaNotSaved' | 'catchingUp' }
   | { from: 'refused'; refused: string }
 
 export interface ReadSourceDeps {

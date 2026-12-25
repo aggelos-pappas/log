@@ -225,6 +225,7 @@ const SOURCE_COMMAND_RULES: Readonly<Record<string, number[]>> = {
   gmailSend: [8, 63, 64, 73, 94, 109, 133, 137],
   gmailReply: [8, 63, 64, 73, 94, 109, 133, 137],
   gmailChange: [8, 63, 64, 73, 94],
+  gmailWatch: [13, 26, 63, 64, 73, 83, 94, 105, 123],
 };
 
 const CONSOLIDATED_RULES: Readonly<Record<number, number | null>> = {

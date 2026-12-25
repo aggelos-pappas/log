@@ -3,7 +3,7 @@
 flowchart LR
   accounts["Account store socialAccounts: platform, browserDriver, adsPowerProfileId"]
   pick{"driverNameOf"}
-  gates["Every driver: the proxy gate (Facebook: a proxy in the home country, rule 12. Reddit, Discord, LinkedIn, Slack, Instagram, TikTok, YouTube, Fiverr, Telegram, Gmail: no proxy, rule 84), self-check, HAR, human mouse (rules 17, 22, 32)"]
+  gates["Every driver: the proxy gate (Facebook: a proxy in the home country, rule 12. X, Reddit, Discord, LinkedIn, Slack, Instagram, TikTok, YouTube, Fiverr, Telegram, Gmail: no proxy, rule 84), self-check, HAR, human mouse (rules 17, 22, 32)"]
   session["One Playwright context: python/browser/browserDriver.py"]
   accounts --> pick
   pick -->|"browserDriver camoufox, or nothing set"| d_camoufox["camoufox"]
@@ -17,7 +17,6 @@ flowchart LR
   more["Next browser provider: one more driver (src/browser/name), rule 44"] -.-> gates
   gates --> session
   account["On the account's browser: facebook host, inspect, flow, #lt;platform#gt; warmup, facebook join, facebook read, facebook poll, facebook check, reddit read, discord read, slack read, telegram read, gmail read"]
-  camoufox["Camoufox only, not on the driver yet: facebook doctor, facebook connect, facebook profile, facebook scan, facebook status, facebook watch, facebook publish, facebook campaign, discord watch, linkedin connect, slack watch, instagram watch, instagram profile, telegram watch"]
+  camoufox["Camoufox only, not on the driver yet: facebook doctor, facebook connect, facebook profile, facebook scan, facebook status, facebook watch, facebook publish, facebook campaign, discord watch, linkedin connect, slack watch, instagram watch, instagram profile, telegram watch, gmail watch"]
   session --> account
   camoufox -.->|"launches Camoufox itself"| d_camoufox
-  nobrowser["No browser path: X (direct API only, rule 80)"] -.-x pick

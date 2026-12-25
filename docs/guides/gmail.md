@@ -1,6 +1,6 @@
 # gmail
 
-A Gmail account: its session, listing and searching its emails, reading a conversation with its files, sending and answering emails or saving them as drafts, and marking, archiving, trashing or taking one out of Spam.
+A Gmail account: its session, listing and searching its emails, reading a conversation with its files, the live watch, sending and answering emails or saving them as drafts, and marking, archiving, trashing or taking one out of Spam.
 
 Written by `bun run docs:build` from the code, the skills and AGENTS.md. Not edited by hand: change the command's usage, its skill or the rule, and rebuild.
 
@@ -27,12 +27,14 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 | `gmailReplyLive` | Answer an email conversation, or save the answer as a…, live on Gmail | `log gmail reply --account <accountName> --thread <threadId> --text "<email>" [--all] [--file <path[,path]>] [--draft] [--overGate] [--approvedBy <who>] [--live] [--json]` |
 | `gmailChange` | Mark a conversation read or unread, archive, trash, star it or take… | `log gmail change --account <accountName> --thread <threadId> --to <read\|unread\|archive\|inbox\|trash\|star\|unstar\|notSpam> [--approvedBy <who>] [--live] [--json]` |
 | `gmailChangeLive` | Mark a conversation read or unread, archive, trash…, live on Gmail | `log gmail change --account <accountName> --thread <threadId> --to <read\|unread\|archive\|inbox\|trash\|star\|unstar\|notSpam> [--approvedBy <who>] [--live] [--json]` |
+| `gmailWatch` | Take in a Gmail account's new messages as they arrive, sending nothing | `log gmail watch --account <accountName> [--seconds <s>] [--inbox] [--json]` |
 
 ## The rules these tools fall under
 
 Each by its number and first line. The full text is in AGENTS.md (`log://agents`); the core rules are in full in `getGuide({ topic: "logMcpInstructions" })`.
 
 - **Rule 8.** Platform actions require the user authorization their tool defines.
+- **Rule 26.** Stream progress while work runs, one meaningful line per stage, with the run log retained.
 - **Rule 30.** Complete the authorized task.
 - **Rule 38.** Do not introduce discussions of Meta/Facebook rules, terms, eligibility or account ownership unless The owner raises them.
 - **Rule 39.** Use only the scope, options and intent The owner stated or implied.
@@ -40,7 +42,9 @@ Each by its number and first line. The full text is in AGENTS.md (`log://agents`
 - **Rule 41.** Paid work must stay within the authorized task and spend.
 - **Rule 73.** For an unknown platform state, collate the goal, account/runtime, action, sent requests, answers, timing and page evidence.
 - **Rule 94.** Every platform call goes through Log and its governor, never a scratch client with account tokens/cookies.
+- **Rule 105.** One platform/account owns one continuous engine session and push connection.
 - **Rule 109.** Read the full relevant chat and current private context before drafting or sending.
+- **Rule 123.** Platforms use their existing push/watch path to keep private records current.
 - **Rule 133.** Claim a chat before acting; consult recent actions, preserve claim generation and check it before subsequent message parts.
 - **Rule 137.** Preserve current context-aware voice and AI-artifact gates for messages sent as The owner.
 - **Rule 138.** Media and voice-note context uses the existing private media descriptions and transcripts.

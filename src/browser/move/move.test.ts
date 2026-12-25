@@ -154,10 +154,10 @@ describe('browser move', () => {
   })
 
   test('--all moves one account after another in platform order, skips last', async () => {
-    const rows = [discord({ id: 'd2', accountName: 'b_disc' }), reddit({ id: 'r2', accountName: 'z_red' }), reddit(), { id: 'x1', accountName: 'grace_x', platform: 'TWITTER', adsPowerProfileId: 'k3', browserDriver: '' }]
+    const rows = [discord({ id: 'd2', accountName: 'b_disc' }), reddit({ id: 'r2', accountName: 'z_red' }), reddit(), { id: 'x1', accountName: 'grace_x', platform: 'TWITTER', cookies: { auth_token: 'a', ct0: 'c' }, adsPowerProfileId: 'k3', browserDriver: '' }]
     const { deps, checked } = depsOf(rows)
     const plan = await planMoves(deps, { all: true, to: 'camoufox' })
-    expect(plan.entries.map((e) => e.accountName)).toEqual(['grace_ships', 'z_red', 'b_disc', 'grace_x'])
+    expect(plan.entries.map((e) => e.accountName)).toEqual(['grace_x', 'grace_ships', 'z_red', 'b_disc'])
     await moveAccounts(deps, plan)
     expect(checked).toEqual(['grace_ships', 'z_red', 'b_disc'])
   })

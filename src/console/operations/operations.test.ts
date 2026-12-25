@@ -184,7 +184,9 @@ describe("console operations on the runtime", () => {
     const result = (await runConsoleOperation("accountSignIn", { platform: "discord", method: "browser", account: "fakeGuild" }, { signInActors: signInActors as never, callTool: async () => ({}) })) as Record<string, unknown>;
     expect(result).toMatchObject({ signedIn: false, next: "browserCheck", state: "waitingForOwner", detail: "browserOpened" });
     expect(opened).toEqual(["discord fakeGuild"]);
-    await expect(runConsoleOperation("accountSignIn", { platform: "twitter", method: "browser", account: "fakeBird" }, { signInActors: signInActors as never, callTool: async () => ({}) })).rejects.toThrow("signInRouteUnavailable");
+    const bird = (await runConsoleOperation("accountSignIn", { platform: "twitter", method: "browser", account: "fakeBird" }, { signInActors: signInActors as never, callTool: async () => ({}) })) as Record<string, unknown>;
+    expect(bird).toMatchObject({ signedIn: false, next: "browserCheck", state: "waitingForOwner" });
+    expect(opened).toEqual(["discord fakeGuild", "twitter fakeBird"]);
   });
 
   test("closing the browser of a waiting sign-in finishes it through the same machine: saved from the browser, then checked again", async () => {

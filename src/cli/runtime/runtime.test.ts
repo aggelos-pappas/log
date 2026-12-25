@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { LOG_MAP_URI, REPORT_URI } from "../../mcp/apps/index.ts";
-import { guideOperation, reportOperation, toolManifest, toolRunner, uiResources } from "./index.ts";
+import { REPORT_URI } from "../../mcp/apps/index.ts";
+import { AROUND_READ_TOOL, REPLIES_TOOL } from "../../mcp/apps/mapCards/types.ts";
+import { cardOfTool } from "../../mcp/apps/cards.ts";
+import { MCP_ANSWER_FIELD, guideOperation, reportOperation, toolManifest, toolRunner, uiResources } from "./index.ts";
 import { LOADS_EVERY_TOOL_MS } from "../../../scripts/tests/timeouts.ts";
 
 const SPEC = { title: "Fake report", blocks: [{ type: "barChart", title: "Messages by person", data: [{ label: "Fake One", value: 3 }] }] };
@@ -13,17 +15,20 @@ describe("the hosted relay serves the report widget", () => {
     expect(plainTools.find((tool) => tool.name === "report")?._meta).toBeUndefined();
     const ui = await toolManifest({ names: ["report"], ui: true });
     const report = (ui.result as { tools: { name: string; _meta?: { ui?: { resourceUri?: string } } }[] }).tools.find((tool) => tool.name === "report");
-    expect(report?._meta?.ui?.resourceUri?.startsWith(`${LOG_MAP_URI}/`)).toBe(true);
+    expect(report?._meta?.ui?.resourceUri).toBe(cardOfTool("report")!.uri);
   });
 
   test("the hosted manifest is the stateless registry's reads, every card on, and the app tools", async () => {
-    const manifest = await toolManifest({ all: true, names: ["sessionsSignIn"] });
+    const manifest = await toolManifest({ all: true, names: ["sessionsSignIn", REPLIES_TOOL] });
     const { tools, reads } = manifest.result as { tools: { name: string; annotations?: { readOnlyHint?: boolean }; _meta?: { ui?: { resourceUri?: string } } }[]; reads: string[] };
     const byName = new Map(tools.map((tool) => [tool.name, tool]));
-    expect(byName.get("report")?._meta?.ui?.resourceUri?.startsWith(`${LOG_MAP_URI}/`)).toBe(true);
+    expect(byName.get("report")?._meta?.ui?.resourceUri).toBe(cardOfTool("report")!.uri);
     expect(byName.get("browserView")?._meta?.ui?.resourceUri).toBe("ui://log/browserView");
     expect(byName.get("sessionsSignIn")?._meta?.ui?.resourceUri).toBe("ui://log/browserView");
     expect(byName.has("browserViewStream")).toBe(true);
+    expect(byName.has(AROUND_READ_TOOL)).toBe(true);
+    expect(reads).not.toContain(AROUND_READ_TOOL);
+    expect(byName.has(REPLIES_TOOL)).toBe(true);
     expect(reads).toContain("accountsList");
     expect(reads).toContain("getGuide");
     expect(reads).not.toContain("sessionsSignIn");
@@ -35,8 +40,9 @@ describe("the hosted relay serves the report widget", () => {
 
   test("a report asked for markdown too carries the view and the text table", async () => {
     const both = await reportOperation({ ...SPEC, ui: true, markdown: true });
-    const result = both.result as { text: string; markdown: string; spec: { compiled: string } };
-    expect(result.spec.compiled).toContain("require('log')");
+    const result = both.result as { text: string; markdown: string; spec: { start: unknown }; summary: { shown: boolean } };
+    expect(result.spec.start).toBeTruthy();
+    expect(result.summary.shown).toBe(true);
     expect(result.markdown).toContain("Messages by person");
     expect(result.text).not.toBe(result.markdown);
   }, LOADS_EVERY_TOOL_MS);
@@ -53,7 +59,7 @@ describe("the hosted relay serves the report widget", () => {
     const ui = await reportOperation({ ...SPEC, ui: true });
     expect(ui.state).toBe("succeeded");
     expect((ui.result as { text: string }).text).toContain("Fake report");
-    expect((ui.result as { spec: { compiled: string } | null }).spec?.compiled).toContain("require('log')");
+    expect((ui.result as { spec: { start: unknown } | null }).spec?.start).toBeTruthy();
     const refused = await reportOperation({ title: "t", blocks: [{ type: "pie", data: [] }] });
     expect(refused.state).toBe("failed");
   });
@@ -89,5 +95,31 @@ describe("the hosted runner keeps the play footer and next", () => {
     await run("getGuide", { useCase: "twitter/getTheAction" }, authority);
     const other = await run("twitterDms", { account: "fakeBird" }, { ...authority, actorUserId: "fakeOther" } as typeof authority);
     expect((other.result as Record<string, unknown>).play).toBeUndefined();
+  });
+});
+
+describe("the hosted runner carries a card's whole answer", () => {
+  const authority = { teamId: "fakeTeam", actorUserId: "fakeActor", grantId: null } as unknown as Parameters<ReturnType<typeof toolRunner>>[2];
+  const card = { content: [{ type: "text", text: "Ivy" }], structuredContent: { drawn: true }, _meta: { "log/view": { view: "around", start: { cards: [] } } } };
+
+  test("each tool that draws a card keeps its text, its summary and its view", async () => {
+    const run = toolRunner(async () => card);
+    for (const tool of ["showAround", "showCards", "logMap", "showBlocks", "showView", "logOverview", REPLIES_TOOL]) {
+      const { state, result } = await run(tool, {}, authority);
+      expect([tool, state, result]).toEqual([tool, "succeeded", { stdout: "Ivy", [MCP_ANSWER_FIELD]: card }]);
+    }
+  });
+
+  test("a refused card says why, under its code", async () => {
+    const run = toolRunner(async () => ({ isError: true, content: [{ type: "text", text: "cardFieldInvalid: no cards" }] }));
+    const refused = await run("showCards", {}, authority);
+    expect(refused.error).toEqual({ code: "cardFieldInvalid", message: "cardFieldInvalid: no cards" });
+  });
+
+  test("what the page itself asks for comes back whole, past the size the chat is held to", async () => {
+    const data = "x".repeat(400_000);
+    const run = toolRunner(async (tool) => ({ content: [{ type: "text", text: tool }], structuredContent: tool === AROUND_READ_TOOL ? { gz: data } : { data, revision: "r" } }));
+    expect((await run(AROUND_READ_TOOL, { path: "/start" }, authority)).result).toEqual({ gz: data });
+    expect((await run("browserViewFrame", { account: "fakeGuild" }, authority)).result).toEqual({ data, revision: "r" });
   });
 });

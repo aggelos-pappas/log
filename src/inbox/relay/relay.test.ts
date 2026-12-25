@@ -43,15 +43,14 @@ describe("one owner, every subscriber attached (rule 132)", () => {
 
   test("an owner whose heartbeat went quiet is stopped loudly so the next start becomes the one owner", () => {
     const old = new Date(Date.now() - 120_000).toISOString();
-    db().prepare("INSERT INTO owners (platform, account, pid, hostname, startedAt, heartbeat, status, port, token, subscribers) VALUES ('twitter', 'xAccount', 4242, 'h', ?, ?, 'streaming', 1, 't', 0)").run(old, old);
+    db().prepare("INSERT INTO owners (platform, account, pid, hostname, startedAt, heartbeat, status, port, token, subscribers, pidStartedAt) VALUES ('twitter', 'xAccount', 4242, 'h', ?, ?, 'streaming', 1, 't', 0, ?)").run(old, old, old);
     expect(sessionLive(readSession("twitter", "xAccount"), Date.now(), () => true)).toBe(false);
     const killed: number[] = [];
     const now = Date.now();
-    const sameStart = () => null;
-    expect(replaceHungOwners("twitter", ["xAccount"], now, () => true, (pid) => killed.push(pid), sameStart)).toEqual([]);
-    expect(replaceHungOwners("twitter", ["xAccount"], now + 5_000, () => true, (pid) => killed.push(pid), sameStart)).toEqual([]);
+    expect(replaceHungOwners("twitter", ["xAccount"], now, (pid) => !killed.includes(pid), (pid) => killed.push(pid), () => old)).toEqual([]);
+    expect(replaceHungOwners("twitter", ["xAccount"], now + 5_000, (pid) => !killed.includes(pid), (pid) => killed.push(pid), () => old)).toEqual([]);
     expect(killed).toEqual([]);
-    expect(replaceHungOwners("twitter", ["xAccount"], now + 10_000, () => true, (pid) => killed.push(pid), sameStart)).toEqual(["xAccount"]);
+    expect(replaceHungOwners("twitter", ["xAccount"], now + 10_000, (pid) => !killed.includes(pid), (pid) => killed.push(pid), () => old)).toEqual(["xAccount"]);
     expect(killed).toEqual([4242]);
     expect(takeAlerts("session").join("\n")).toContain("HUNGOWNER twitter xAccount");
   });
@@ -116,6 +115,8 @@ describe("who stopped a catch-up", () => {
     expect(notThePlatform("reading 1156984415931600977: ImportError: DLL load failed while importing win32clipboard: The specified module could not be found.")).toBe(true);
     expect(notThePlatform("reading the inbox: ImportError: cannot import name 'ArgsKwargs' from 'pydantic_core._pydantic_core' (unknown location)")).toBe(true);
     expect(notThePlatform("ModuleNotFoundError: No module named 'curl_cffi'")).toBe(true);
+    expect(notThePlatform("reading the inbox: secretStoreNoCipher: no AES-GCM library is installed in C:/somewhere/python.exe (cryptography or pycryptodome), so sealed secrets cannot be opened from Python")).toBe(true);
+    expect(notThePlatform("secretStoreNoCipher after 429: Too Many Requests")).toBe(false);
   });
 
   test("X Chat unlocking and then timing out is a network failure, not a locked account", () => {

@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { prepareRun } from '../../browser/run/index'
 import { marketplaceFixture } from '../../accounts/store/index'
 import {
+  checkFacebookRunnable,
   checkRunnable,
   findAccount,
   fromStoredEnum,
@@ -53,7 +54,8 @@ describe('checkRunnable: every run asks this first (rule 12)', () => {
     expect(await code('noCountry')).toBe('noHomeCountry')
     expect(await code('banned')).toBe('accountNotUsable')
     expect(await code('unset')).toBe('accountNotUsable')
-    expect(await code('twitterOne')).toBe('accountNotFacebook')
+    expect(await code('twitterOne')).toBe('ok')
+    expect(checkFacebookRunnable(await findAccount(store, 'twitterOne'), 'run')).toMatchObject({ ok: false, code: 'accountNotFacebook' })
     expect(await code('needsLogin')).toBe('accountNotUsable')
     expect(await code('needsLogin', 'connect')).toBe('ok')
     expect(await code('banned', 'check')).toBe('ok')

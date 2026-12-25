@@ -2,7 +2,7 @@
 import { READER_PATTERN } from '../../src/inbox/pending/index'
 import { localEmotions, pipelineLabels, pushLabeller, startTeacher } from '../../src/inbox/pipeline/index'
 import { createDecisionsClient } from '../../src/subq/decisions/index'
-import { pushLoop, startPushLife } from '../../src/inbox/push/index'
+import { PUSH_ALERT_GAP_MS, pushAlerts, pushLoop, startPushLife, type PushBatch } from '../../src/inbox/push/index'
 import { noteSession, notePushEnded, PUSH_LIFE_MS, rearmText } from '../../src/inbox/sessions/index'
 import { join } from 'node:path'
 import { routeWaitingMentions } from '../../src/inbox/mentionRoute/index'
@@ -28,14 +28,21 @@ const beat = async () => {
   noteSession({ reader, harness: host, pid: process.pid, push: true })
   return routeWaitingMentions(reader)
 }
+const say = async (batch: PushBatch) => {
+  for (const [index, alert] of pushAlerts(batch).entries()) {
+    if (index) await Bun.sleep(PUSH_ALERT_GAP_MS)
+    process.stdout.write(`${alert}\n`)
+  }
+}
 const repo = join(import.meta.dir, '..', '..')
 noteSession({ reader, harness: host, pid: process.pid, push: true })
 const life = startPushLife(Number(process.env.LOG_PUSH_LIFE_MS) || PUSH_LIFE_MS[host] || null, (state) => {
   if (state === 'rearming') {
     notePushEnded(reader)
-    process.stdout.write(`${JSON.stringify({ reader, host, count: 0, context: rearmText('rearming', reader, host, repo) })}\n`)
+    void say({ reader, host, count: 0, context: rearmText('rearming', reader, host, repo) }).then(() => process.exit(0))
+    return
   }
   process.exit(0)
 })
 for (const signal of ['SIGINT', 'SIGTERM'] as const) process.on(signal, () => life.send({ type: 'stop' }))
-await pushLoop(reader, host, (batch) => process.stdout.write(`${JSON.stringify(batch)}\n`), { label, beat })
+await pushLoop(reader, host, say, { label, beat })

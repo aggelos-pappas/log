@@ -21,6 +21,8 @@ const awesome = (icon: { icon: [number, number, string[], string, string | strin
   return { viewBox: `0 0 ${width} ${height}`, path: Array.isArray(path) ? path.join(" ") : path };
 };
 
+const lit = (colour: string): string => `linear-gradient(180deg,rgba(255,255,255,.34),rgba(255,255,255,0) 54%,rgba(0,0,0,.2)),${colour}`;
+
 const brands: Readonly<Record<Platform, Omit<PlatformBrand, "platform" | "label">>> = {
   facebook: { background: "#0866FF", glow: "rgba(8,102,255,.35)", icon: simple(siFacebook) },
   twitter: { background: "#000000", glow: "rgba(0,0,0,.35)", icon: simple(siX) },
@@ -36,4 +38,4 @@ const brands: Readonly<Record<Platform, Omit<PlatformBrand, "platform" | "label"
   gmail: { background: "#EA4335", glow: "rgba(234,67,53,.35)", icon: simple(siGmail) },
 };
 
-export const PLATFORM_BRANDS: readonly PlatformBrand[] = PLATFORMS.map((platform) => ({ platform, label: PLATFORM_LABELS[platform], ...brands[platform] }));
+export const PLATFORM_BRANDS: readonly PlatformBrand[] = PLATFORMS.map((platform) => ({ platform, label: PLATFORM_LABELS[platform], ...brands[platform], background: lit(brands[platform].background) }));

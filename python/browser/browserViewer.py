@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 from browser import streamSurface
-from browser.viewerState import CODE_FIELD_SELECTOR, viewer_state
+from browser.viewerState import CAPTCHA_FRAME, CODE_FIELD_SELECTOR, viewer_state
 
 BOUNDARY = "logFrame"
 CAST_QUALITY = 70
@@ -144,6 +144,7 @@ class BrowserViewer:
         self.captureKind = ""
         self.capturedUrl = ""
         self.inputAt = 0.0
+        self.frameAt = 0.0
         self.captureTick = 0.25
         self.captureMoved = 1.0
         self.captureIdle = 5.0
@@ -204,11 +205,11 @@ class BrowserViewer:
 
     async def state(self) -> dict[str, Any]:
         page = self.owner.page
-        signals = await page.evaluate("""(codeSelector) => ({url: location.href, heading: document.querySelector('h1,h2,[role=heading]')?.textContent || '', text: (document.body?.innerText || '').slice(0, 64000), password: [...document.querySelectorAll('input[type=password]')].some(e => e.getBoundingClientRect().height > 0), code: [...document.querySelectorAll(codeSelector)].some(e => e.getBoundingClientRect().height > 0), width: innerWidth, height: innerHeight, historyLength: history.length})""", CODE_FIELD_SELECTOR)
+        signals = await page.evaluate("""([codeSelector, captchaSelector]) => ({url: location.href, heading: document.querySelector('h1,h2,[role=heading]')?.textContent || '', text: (document.body?.innerText || '').slice(0, 64000), password: [...document.querySelectorAll('input[type=password]')].some(e => e.getBoundingClientRect().height > 0), code: [...document.querySelectorAll(codeSelector)].some(e => e.getBoundingClientRect().height > 0), captcha: [...document.querySelectorAll(captchaSelector)].some(e => { const box = e.getBoundingClientRect(); return box.height > 100 && box.width > 100 && getComputedStyle(e).visibility !== 'hidden' }), width: innerWidth, height: innerHeight, historyLength: history.length})""", [CODE_FIELD_SELECTOR, CAPTCHA_FRAME])
         seen = viewer_state(signals)
         state = seen["state"]
         revision = hashlib.sha256(json.dumps([signals["url"], signals["text"], self.owner.index, self.inputRevision, self.owner.recorder.seen()], ensure_ascii=True).encode()).hexdigest()
-        known = {"generation": self.generation, "revision": revision, "state": state, "url": signals["url"], "historyLength": signals["historyLength"], "blocked": seen["blocked"], "inputAllowed": seen["inputAllowed"], "ownerDriven": self.owner.config.get("ownerDriven") is True, "width": signals["width"], "height": signals["height"], "busy": self.agentBusy(), "stream": await streamSurface.surface(self.owner)}
+        known = {"generation": self.generation, "revision": revision, "state": state, "url": signals["url"], "historyLength": signals["historyLength"], "blocked": seen["blocked"], "inputAllowed": seen["inputAllowed"], "ownerDriven": self.owner.config.get("ownerDriven") is True, "signIn": self.signInStage(), "width": signals["width"], "height": signals["height"], "busy": self.agentBusy(), "stream": await streamSurface.surface(self.owner)}
         self.known, self.knownAt = known, time.monotonic()
         return known
 
@@ -227,6 +228,15 @@ class BrowserViewer:
         if self.known is not None and time.monotonic() - self.knownAt < self.knownFor:
             return self.known
         return await asyncio.wait_for(self.state(), 5)
+
+    def signInStage(self) -> str | None:
+        watch = getattr(self.owner, "signInWatch", None)
+        if watch is None:
+            return None
+        return "signedIn" if watch.signedIn else "open"
+
+    def driven(self) -> bool:
+        return self.owner.config.get("ownerDriven") is True or self.signInStage() == "open"
 
     def agentBusy(self) -> bool:
         return self.owner.controlLock.locked() and not self.capturing
@@ -286,7 +296,9 @@ class BrowserViewer:
             raise ValueError("browserStateChanged")
         if self.agentBusy():
             raise ValueError("browserBusy")
-        ownerDriven = self.owner.config.get("ownerDriven") is True
+        ownerDriven = self.driven()
+        if self.signInStage() == "signedIn":
+            raise ValueError("browserInputStopped")
         async with self.inputLock:
             started = time.monotonic()
             if ownerDriven:
@@ -468,6 +480,9 @@ class BrowserViewer:
         data = json.dumps({"ended": reason}).encode()
         return (f"--{BOUNDARY}\r\nContent-Type: application/json\r\nContent-Length: {len(data)}\r\nX-Log-Stream-Ended: {reason}\r\n\r\n").encode() + data + b"\r\n"
 
+    def seenAt(self) -> float:
+        return time.monotonic() if self.streams else self.frameAt
+
     async def request(self, reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
         status, contentType, body, extra = 503, "application/json", b'{"error":"browserUnavailable"}', {}
         streamed = False
@@ -496,6 +511,7 @@ class BrowserViewer:
                 streamed = True
                 await self.stream(reader, writer, opened)
             elif method == "GET" and path == "/frame":
+                self.frameAt = time.monotonic()
                 body, extra = await self.frame(query)
                 contentType = "image/jpeg"
                 status = 200

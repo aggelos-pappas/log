@@ -67,4 +67,4 @@ export const OWN_GOVERNOR_CAP = /governorBlocked: (?:hourly|daily) cap reached/i
 
 export const CHAT_ACCESS_REFUSAL = /Missing Access|Missing Permissions|Unknown Channel|\b(?:50001|10003|50013)\b|\b403\b[^:]*\bchannel\b/i
 
-export const OWN_FAILURE = /xSessionHostError|instagramSessionHostError|NameError|is not defined|Traceback|AttributeError|TypeError|ImportError|ModuleNotFoundError|DLL load failed|cannot import name|No module named/
+export const OWN_FAILURE = /xSessionHostError|instagramSessionHostError|NameError|is not defined|Traceback|AttributeError|TypeError|ImportError|ModuleNotFoundError|DLL load failed|cannot import name|No module named|secretStoreNoCipher|secretStoreLocked/

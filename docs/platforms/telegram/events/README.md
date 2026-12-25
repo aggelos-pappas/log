@@ -33,7 +33,8 @@ So `search`, `waiting`, `saidBy` and the Relate graph see Telegram like every ot
 The watcher keeps two kinds of position in log.db's `positions` table (`src/telegram/inbox/live`):
 
 - scope `''`: the common message box's `{ pts, date }`, from each message that carries a `pts` (DMs and basic groups), or from `open` when nothing was saved yet;
-- scope `channel:<id>`: the newest message id seen in that supergroup or channel.
+- scope `channel:<id>`: the newest message id seen in that supergroup or channel;
+- scope `members:<chat id>`: the group's last known size. Telegram often leaves the size out, and log uses it to tell a small group, whose messages reach you, from a big one.
 
 After a drop or a restart, the catch-up (`telegramCatchUp`) asks Telegram for `updates.getDifference` from the saved `pts` and `date`, following `updates.differenceSlice` until it is done, then reads each channel whose newest message is past its saved id with `messages.getHistory` (`min_id`). `updates.differenceTooLong` is reported, and the channel reads still run.
 

@@ -4,7 +4,7 @@ title: "Specs"
 
 # Specs
 
-What log-cli must do, in order by domain: 63 domains, 732 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
+What log-cli must do, in order by domain: 64 domains, 760 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
 
 ## [Command shape](./commandShape.md)
 
@@ -117,6 +117,7 @@ Whether an account is signed in, and signing it back in, is one capability with 
 - **REQ-SESSIONS-12** The live view's polling writes no hosted journal row
 - **REQ-SESSIONS-13** One live browser view for the console and the chat
 - **REQ-SESSIONS-14** Showing a signed-in account's browser, and saving only what a browser wrote
+- **REQ-SESSIONS-19** A sign-in browser nobody uses closes itself
 - **REQ-SESSIONS-15** The owner drives the browser he opened
 - **REQ-SESSIONS-16** The live view never spins forever on a viewer that stopped answering
 - **REQ-SESSIONS-17** The owner's input is instant and only one view per account runs
@@ -130,6 +131,9 @@ Each signed-in account on a platform with a push channel has one watcher: one pr
 - **REQ-WATCH-03** The watch commands run through it
 - **REQ-WATCH-04** The state is kept in log.db and reconciled
 - **REQ-WATCH-05** One start, called by every harness
+- **REQ-WATCH-08** A watcher that dies comes back
+- **REQ-WATCH-09** A live watcher restarts only for new code that has settled
+- **REQ-WATCH-10** A gap is announced only when it lasts
 - **REQ-WATCH-06** log watchers status, start and stop
 - **REQ-WATCH-07** One reader for what was heard
 
@@ -417,7 +421,7 @@ How log-cli talks to X: directly, with no proxy, through one curl_cffi client pe
 - **REQ-XSESSION-07** The host keeps one client for the account
 - **REQ-XSESSION-08** A second host cannot start
 - **REQ-XSESSION-09** A call that cannot reach the host is refused, never run on its own
-- **REQ-XSESSION-10** The host closes when idle for 30 minutes or when its code changes
+- **REQ-XSESSION-10** The host closes when idle for 30 minutes or for new code
 - **REQ-XSESSION-11** A call to a restarting session waits for the new one
 - **REQ-XSESSION-12** A closing session drops its connections and exits at once
 - **REQ-XSESSION-13** webClient writes X's live operation table
@@ -440,6 +444,7 @@ How many times an account may write on its platform in a day, how the owner can 
 - **REQ-BUDGET-10** A Discord 429 stops the read and is never retried
 - **REQ-BUDGET-11** A 429 on a session check is a throttle, not a session
 - **REQ-BUDGET-13** A refusal stops the whole Discord read
+- **REQ-BUDGET-14** The X watch leaves half of each hour and day for what the owner starts
 - **REQ-BUDGET-12** LinkedIn goes out as curl_cffi impersonating Chrome
 
 ## [X queue](./xQueue.md)
@@ -580,6 +585,9 @@ X Chat is X's encrypted DM inbox, separate from the old DM API. log reads it onl
 - **REQ-XCHAT-13** Everyone in the inbox list is named
 - **REQ-XCHAT-14** A dm X refuses on the old route goes through X Chat, starting the chat when there is none
 - **REQ-XCHAT-15** A dm with a video or picture goes through X Chat as an attachment
+- **REQ-XCHAT-16** A catch-up never takes the live watcher's keys
+- **REQ-XCHAT-17** A message that doesn't open is kept, named and tried within a bound
+- **REQ-XCHAT-18** A message opened late still reaches the inbox
 
 ## [X live](./xLive.md)
 
@@ -604,6 +612,7 @@ Who liked, reposted, replied to, quoted or followed an X account, read through t
 - **REQ-XNOTIFICATIONS-04** Each list's place is kept so a stopped read goes on
 - **REQ-XNOTIFICATIONS-05** One state machine drives the read and stops on a refusal
 - **REQ-XNOTIFICATIONS-06** The command says per post what came from where, and when it stopped early
+- **REQ-XNOTIFICATIONS-07** Every kept row reaches people's context, quietly
 
 ## [Platform scaffold](./platformScaffold.md)
 
@@ -622,6 +631,7 @@ A new platform is made whole with one command, `log new platform <name>` (MCP `n
 - **REQ-PLATFORM-12** A no-proxy platform opens with no proxy
 - **REQ-PLATFORM-13** The AdsPower sync gives every browser platform's accounts a profile
 - **REQ-PLATFORM-14** A new platform is made with its spec and anchors
+- **REQ-PLATFORM-15** A new platform is born with the whole outline
 
 ## [Platform schemas](./platformSchema.md)
 
@@ -652,6 +662,7 @@ Finding context in conversations is a search, never reading every thread. `log s
 - **REQ-SEARCH-08** The bench prints p50, p95 and p99, cold and warm, beside a linear scan
 - **REQ-SEARCH-09** Search fuses keyword, meaning and relationship as evidence
 - **REQ-SEARCH-10** The relationship retriever votes from the Relate graph
+- **REQ-SEARCH-11** Search says when its data is behind
 
 ## [Memory](./memory.md)
 
@@ -759,7 +770,7 @@ log's first extension: Memelord's meme templates, clips and stickers, searched f
 
 ## [Voice notes](./voiceNotes.md)
 
-Every voice note on X and Discord, sent to the owner or by him, is transcribed with AssemblyAI and written into the conversation store, so search, the voice gate and SubQ see what was said. Rules 26, 41, 88, 89, 94, 105, 106 and 126.
+Every voice note on X, Discord, Slack, Instagram and Telegram, sent to the owner or by him, is transcribed with AssemblyAI by the one background describer and written into its message in log.db, so search, the voice gate and SubQ see what was said. Rules 26, 41, 88, 89, 94, 105, 106 and 126.
 
 - **REQ-TRANSCRIBE-01** Upload, ask, poll until done
 - **REQ-TRANSCRIBE-02** No key means no call
@@ -774,6 +785,12 @@ Every voice note on X and Discord, sent to the owner or by him, is transcribed w
 - **REQ-TRANSCRIBE-11** Reads and the inbox transcribe as they go
 - **REQ-TRANSCRIBE-12** Audio is detected once, for every platform
 - **REQ-TRANSCRIBE-13** A new platform keeps its attachments from the start
+- **REQ-TRANSCRIBE-14** Every message still showing a marker is the queue
+- **REQ-TRANSCRIBE-15** The words go into the message, and search reads the chat again
+- **REQ-TRANSCRIBE-16** A failed note has a name and a limit
+- **REQ-TRANSCRIBE-17** Older notes are never paid for without a yes
+- **REQ-TRANSCRIBE-18** A stopped or stuck queue says so
+- **REQ-TRANSCRIBE-19** Every live watch keeps the audio
 
 ## [Media described](./mediaDescriber.md)
 
@@ -832,6 +849,8 @@ The log MCP server picks up new code without restarting Claude Code: a reload pr
 - **REQ-RELOAD-03** A crash or a failed start never leaves the client hanging
 - **REQ-RELOAD-04** Its state is recorded and the hook reads it
 - **REQ-RELOAD-05** A call the client cancels is caught, finished and kept
+- **REQ-RELOAD-06** An open session follows the installed log to another folder
+- **REQ-RELOAD-07** Setup points every app at the installed log
 
 ## [Call timing](./callTiming.md)
 
@@ -886,6 +905,17 @@ log knows its own version, hears about a newer release at most once a day withou
 - **REQ-UPDATE-08** The README lists every release in order, with its models
 - **REQ-UPDATE-09** Every merge to main that passed CI is a nightly, and an install picks its track
 
+## [First-class platforms](./firstClass.md)
+
+X is the platform log does everything for. Every other platform is measured against it, and whatever it lacks is written down with what the owner notices because of it, so a half-built platform is never mistaken for a quiet one. Rules 83, 117 and 123.
+
+- **REQ-FIRSTCLASS-01** Each piece is read from the code, not claimed
+- **REQ-FIRSTCLASS-02** A missing piece is listed with its reason, and a built one is taken off
+- **REQ-FIRSTCLASS-03** The list and its symptoms are one generated page
+- **REQ-FIRSTCLASS-04** Every session starts knowing which platforms are silent
+- **REQ-FIRSTCLASS-05** A live platform can't borrow another's words
+- **REQ-FIRSTCLASS-06** A platform with no push connection gets its watch from shared parts
+
 ## [Fiverr](./fiverr.md)
 
 What `log new platform fiverr` made, and what the platform's code must keep doing as it grows. Rules 83, 117 and 123.
@@ -904,6 +934,9 @@ What `log new platform gmail` made, and what the platform's code must keep doing
 - **REQ-GMAIL-03** Gmail's own answer is what gets recorded
 - **REQ-GMAIL-05** Reading leaves Gmail as it was
 - **REQ-GMAIL-06** Nothing goes out without a yes
+- **REQ-GMAIL-07** New email reaches the owner live
+- **REQ-GMAIL-08** A gap is caught up from the saved position
+- **REQ-GMAIL-09** A conversation read once is answered from log.db
 - **REQ-GMAIL-04** The platform is wired into the CLI and the direct-API routes
 
 ## [Instagram](./instagram.md)

@@ -12,6 +12,7 @@ actions:
   - {tool: gmailSend, kind: account, effect: write}
   - {tool: gmailSendLive, kind: account, effect: write}
   - {tool: gmailSessionCheck, kind: account, effect: read}
+  - {tool: gmailWatch, kind: account, effect: read}
 treg:
   repo: superdesigndev/treg
   commit: fb32dd26e475a584894deedefaf3c345413f91d4

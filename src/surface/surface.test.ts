@@ -63,7 +63,7 @@ describe("diagrams", () => {
     const d = platformsDiagram(catalog(COMMANDS)).mermaid;
     for (const p of PLATFORMS) expect(d).toContain(`p_${p}["${PLATFORM_LABELS[p]} (`);
     for (const lib of ["fbk", "twikit", "reverseChud"]) expect(d).toContain(`e_${lib}["${lib} (vendor/${lib})`);
-    expect(d).toContain("nob_twitter");
+    expect(d).toMatch(/b_twitter\["X's browser path: no proxy/);
     expect(d).toMatch(/b_reddit\["Reddit's browser path: no proxy/);
     expect(d).toMatch(/b_facebook\["Facebook's browser path: its proxy/);
   });

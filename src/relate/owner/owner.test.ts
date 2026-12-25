@@ -9,11 +9,13 @@ import { openDatabase } from '../../storage/schema/index'
 import { DEMO_NOW, DEMO_OWNER, seedDemoWorld } from '../graph/fixtures/demoWorld'
 import * as graphModule from '../graph/index'
 import { applyBatch, buildGraph, countsOf, eventsThrough, expectedCounts, fenceStore, openStoreRetry, pointerOf, projectionOf, queryGraph, readFromFile, readOffset, relateContext } from '../graph/index'
+import { workspaceOf } from '../graph/client'
+import { putState } from '../../storage/state/index'
 import { askOf } from '../graph/helpers/store'
 import { ownerRequest } from './helpers/link'
 import { relateMachine } from '../machine/index'
 import { recordFact } from '../../people/facts/index'
-import { claimGraphOwner, ensureGraphOwner, GraphOwnerFenced, isInstalledCheckout, graphOwnerStatus, ownerRowOf, releaseGraphOwner, runGraphOwner } from './index'
+import { claimGraphOwner, ensureGraphOwner, GraphOwnerFenced, isInstalledCheckout, graphOwnerStatus, moveGraphOwner, ownerRowOf, releaseGraphOwner, runGraphOwner } from './index'
 
 const roots: string[] = []
 const repo = join(import.meta.dir, '..', '..', '..')
@@ -284,6 +286,36 @@ describe('the graph owner: one consumer of log.db events per log.db', () => {
     }
     expect(started).toEqual([dbPath])
     expect(ensureGraphOwner(dirname(dbPath), dbPath, start, {})).toBe('alive')
+  })
+
+  test('the installed code takes the index over from another folder once, and never from itself', async () => {
+    const dbPath = world()
+    const handle = openDatabase(dbPath)
+    const fresh = new Date().toISOString()
+    handle.prepare("INSERT OR REPLACE INTO owners (platform, account, pid, hostname, startedAt, heartbeat, status, generation) VALUES ('relate', 'graph', ?, 'h', ?, ?, 'streaming', 7)").run(process.ppid, fresh, fresh)
+    const calls: string[] = []
+    const home = dirname(dbPath)
+    const stop = async () => {
+      calls.push('stop')
+      handle.prepare("UPDATE owners SET status = 'stopped' WHERE platform = 'relate'").run()
+      return { stopped: true }
+    }
+    const start = () => {
+      calls.push('start')
+      return process.pid
+    }
+    const deps = { installed: () => home, stop, start, env: {} }
+    expect(await moveGraphOwner(home, dbPath, { ...deps, installed: () => repo })).toBe('notInstalled')
+    expect(await moveGraphOwner(home, dbPath, { ...deps, env: { LOG_GRAPH_OWNER: 'off' } })).toBe('notInstalled')
+    expect(calls).toEqual([])
+    expect(await moveGraphOwner(home, dbPath, deps)).toBe('moved')
+    expect(calls).toEqual(['stop', 'start'])
+    expect(await moveGraphOwner(home, dbPath, deps)).toBe('nothingToMove')
+    handle.prepare("UPDATE owners SET status = 'streaming' WHERE platform = 'relate'").run()
+    expect(await moveGraphOwner(home, dbPath, deps)).toBe('waiting')
+    putState('relateOwnerCode', workspaceOf(dbPath), { pid: process.ppid, root: home }, Date.now(), handle)
+    expect(await moveGraphOwner(home, dbPath, deps)).toBe('nothingToMove')
+    expect(calls).toEqual(['stop', 'start'])
   })
 
   test('a launch that gives no live process lets go of the start claim, so the next call tries again', () => {

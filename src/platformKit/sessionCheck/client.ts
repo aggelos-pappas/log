@@ -61,7 +61,7 @@ export function nextStepOf(account: Pick<SessionCheckAccount, "name" | "platform
       return { says: `${cookies?.says.replace(" instead", "") ?? "Sign in again."} Then check again.`, tool: null, cli: cookies?.cli ?? null, alternative: null };
     }
     return {
-      says: `Sign ${account.name} in from its own browser: sessionsSignIn opens it on ${site.home}, the owner signs in themself on the login screen, and the cookies and session are saved from the browser once it shows them signed in. Then the account is checked again.`,
+      says: `Sign ${account.name} in from its own browser. In a chat that draws cards, showAround { platform: "${account.platform}", account: "${account.name}", connect: true } puts the sign-in card there with the live page in it. Anywhere else, sessionsSignIn opens it on ${site.home}, the owner signs in themself on the login screen, and the cookies and session are saved from the browser once it shows them signed in. Then the account is checked again.`,
       tool: { name: "sessionsSignIn", input: { account: account.name, platform: account.platform } },
       cli: `log sessions signIn --account ${account.name} --platform ${account.platform}`,
       alternative: cookies,

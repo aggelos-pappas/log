@@ -79,7 +79,7 @@ export function claimState(scope: StateScope, key: string, body: unknown, graceM
   handle.exec('BEGIN IMMEDIATE')
   try {
     const held = handle.prepare('SELECT updatedAt FROM state WHERE scope = ? AND key = ?').get(scope, key) as { updatedAt: number } | null
-    if (held && now - held.updatedAt < graceMs) {
+    if (held && Math.abs(now - held.updatedAt) < graceMs) {
       handle.exec('COMMIT')
       return false
     }

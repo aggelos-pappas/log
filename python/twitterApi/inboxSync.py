@@ -13,6 +13,64 @@ def shown(m: dict[str, Any]) -> bool:
     return m.get("type", "Message") == "Message" and not (m.get("text") is None and not m.get("error") and m.get("kind") not in (None, "Text"))
 
 
+WAITING_FOR_KEY = "waitingForKey"
+WAITING_FOR_UNLOCK = "waitingForUnlock"
+WAITING_FOR_RETRY = "waitingForRetry"
+NEVER_OPENS = "neverOpens"
+OPEN_TRIES = 7
+TRY_AGAIN_MS = 24 * 3600 * 1000
+
+
+def failure_of(error: Any) -> str:
+    text = str(error or "").lower()
+    if "no matching key" in text:
+        return "keyNeverShared"
+    if text in ("", "no key") or "locked" in text:
+        return "locked"
+    if "corrupt" in text or "invalid key" in text or "decryption failed" in text:
+        return "damaged"
+    if "signature" in text:
+        return "signatureRefused"
+    return "unreadable"
+
+
+def waiting_state(error: Any) -> str:
+    return {"keyNeverShared": WAITING_FOR_KEY, "locked": WAITING_FOR_UNLOCK}.get(failure_of(error), WAITING_FOR_RETRY)
+
+
+def unopened(m: dict[str, Any]) -> bool:
+    return m.get("text") is None and shown(m)
+
+
+def open_state(m: dict[str, Any]) -> str:
+    return NEVER_OPENS if m.get("openState") == NEVER_OPENS else waiting_state(m.get("error"))
+
+
+def tried(m: dict[str, Any], now: int) -> None:
+    m["retriedAt"] = now
+    m["tries"] = int(m.get("tries") or 0) + 1
+    m["openState"] = waiting_state(m.get("error"))
+    if m["tries"] >= OPEN_TRIES and m["openState"] != WAITING_FOR_UNLOCK:
+        m["openState"] = NEVER_OPENS
+        m["why"] = failure_of(m.get("error")) if m.get("original_b64") else "sourceGone"
+
+
+def due(m: dict[str, Any], now: int) -> bool:
+    return unopened(m) and m.get("openState") != NEVER_OPENS and now - int(m.get("retriedAt") or 0) > TRY_AGAIN_MS
+
+
+def keep_progress(held: dict[str, Any], other: dict[str, Any]) -> None:
+    if not held.get("original_b64") and other.get("original_b64"):
+        held["original_b64"] = other["original_b64"]
+        held["error"] = other.get("error") or held.get("error")
+    if int(other.get("tries") or 0) > int(held.get("tries") or 0):
+        for key in ("tries", "openState", "why", "error"):
+            if other.get(key) is not None:
+                held[key] = other[key]
+    if int(other.get("retriedAt") or 0) > int(held.get("retriedAt") or 0):
+        held["retriedAt"] = other["retriedAt"]
+
+
 def empty_state() -> dict[str, Any]:
     return {"version": VERSION, "maxSequenceId": "0", "syncedAt": None, "xchat": {}, "legacy": {"conversations": {}, "users": {}, "messages": [], "boxes": {}}}
 
@@ -88,6 +146,8 @@ def add_messages(conv: dict[str, Any], messages: list[dict[str, Any]]) -> int:
             old = conv["messages"][held[key]]
             if (old.get("text") is None and (m.get("text") is not None or (m.get("kind") and not old.get("kind")))) or (m.get("media") and not old.get("media")):
                 conv["messages"][held[key]] = m
+            elif unopened(old) and unopened(m):
+                keep_progress(old, m)
             continue
         held[key] = len(conv["messages"])
         conv["messages"].append(m)
@@ -144,7 +204,7 @@ def merge_xchat(state: dict[str, Any], me: str, heads: list[dict[str, Any]], ope
             if not cid:
                 continue
             conv = state["xchat"].setdefault(cid, {"participants": [p for p in cid.split(":") if p.isdigit() and p != me], "handles": {}, "lastMs": None, "lastSender": None, "messages": []})
-            added += add_messages(conv, [{**head, "text": None, "error": "no key"}])
+            added += add_messages(conv, [{**head, "text": None, "error": "no key", "openState": WAITING_FOR_UNLOCK}])
             mark_last(conv, head.get("time_ms"), head.get("sender_id"))
     return added
 
@@ -245,7 +305,7 @@ def push_message(path: Path | None, me: str, event: dict[str, Any], handle: str 
     sender = str(event.get("sender_id") or "")
     if handle and sender and sender != me:
         conv["handles"].setdefault(sender, handle)
-    kept = {k: event.get(k) for k in ("event_id", "sender_id", "time_ms", "text", "conversation_id")} | {k: event[k] for k in ("kind", "error") if event.get(k) is not None}
+    kept = {k: event.get(k) for k in ("event_id", "sender_id", "time_ms", "text", "conversation_id")} | {k: event[k] for k in ("kind", "error", "original_b64", "media", "key_version") if event.get(k) is not None and (k != "original_b64" or event.get("text") is None)}
     added = add_messages(conv, [kept])
     if shown(kept):
         mark_last(conv, event.get("time_ms"), sender)

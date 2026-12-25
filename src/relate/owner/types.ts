@@ -90,9 +90,14 @@ export interface OwnerOptions {
   bots?: { tick: () => Promise<unknown>; stop: () => void } | null
   codeStamp?: () => number
   stampMs?: number
+  root?: string
   routes?: Record<string, (body: Record<string, unknown>) => Promise<unknown>>
 }
 
 export type OwnerOutcome = { ok: true; batches: number; reason: string } | { ok: false; code: string; reason: string }
 
 export type EnsureOutcome = 'alive' | 'started' | 'starting' | 'failed' | 'off' | 'notInstalled'
+
+export type MoveOutcome = 'notInstalled' | 'nothingToMove' | 'waiting' | 'moved' | 'stillHeld'
+
+export const OWNER_MOVE_EVERY_MS = 60_000

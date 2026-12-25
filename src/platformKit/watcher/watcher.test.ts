@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { ownOrAttach } from "../../inbox/relay/index.ts";
 import { db, openGap } from "../../inbox/store/index.ts";
 import { claimWatcher } from "../../inbox/watch/index.ts";
-import { holdWatcher, liveRepoOf, reconcileWatchers, recordWatcherEnd, startAccountWatcher, superviseWatchers, watchArgvOf, watchEndOf, watcherHeld, watcherRows, watcherStateOf } from "./index.ts";
+import { endAfterCodeChange, holdWatcher, liveRepoOf, reconcileWatchers, recordWatcherEnd, restartWaits, startAccountWatcher, superviseWatchers, takeWatcherTurn, watchArgvOf, watchEndOf, watcherHeld, watcherRows, watcherStateOf } from "./index.ts";
 import type { SuperviseDeps, WatcherActors, WatcherEnd, WatcherPlatform, WatcherState } from "./index.ts";
 
 beforeEach(() => {
@@ -194,6 +194,21 @@ describe("the watcher's state in log.db", () => {
     expect(watcherStateOf("nonsense")).toBeNull();
   });
 
+  test("a session that closed for new code is restarted at once, a refusal or a crash still waits", () => {
+    const failed = (code: string) => ({ end: "failed" as const, code });
+    for (const code of ["xSessionHostError", "instagramSessionHostError", "engineNoAnswer"]) {
+      expect(endAfterCodeChange(failed(code), 1000, () => 2000)).toEqual({ end: "stopped", code: "codeChanged" });
+      expect(endAfterCodeChange(failed(code), 1000, () => 500)).toEqual(failed(code));
+    }
+    expect(endAfterCodeChange(failed("rateLimited"), 1000, () => 2000)).toEqual(failed("rateLimited"));
+    const cooling = { end: "coolingDown" as const, code: "xSessionHostError" };
+    expect(endAfterCodeChange(cooling, 1000, () => 2000)).toEqual(cooling);
+    recordWatcherEnd("twitter", "fakeBird", "failed", "xSessionHostError", 1);
+    expect(restartWaits("twitter", "fakeBird")).toBe(true);
+    recordWatcherEnd("twitter", "fakeBird", "stopped", "codeChanged", 1);
+    expect(restartWaits("twitter", "fakeBird")).toBe(false);
+  });
+
   test("the end a watcher recorded is what status shows once it is gone", () => {
     expect(claimWatcher("instagram", "fakeTwin", 4545, () => false)).toMatchObject({ ok: true });
     recordWatcherEnd("instagram", "fakeTwin", "coolingDown", "rateLimited", 4545);
@@ -213,6 +228,7 @@ describe("one start for every harness", () => {
       stopStale: () => [],
       ensure: (_platform, accounts, start) => accounts.filter((a) => start(a) !== null),
       held: (platform, account) => watcherHeld(platform, account),
+      takeTurn: (platform) => takeWatcherTurn(platform),
       ...extra,
     };
     return { deps, started };
@@ -224,6 +240,28 @@ describe("one start for every harness", () => {
     const done = superviseWatchers(deps);
     expect(started).toEqual(["twitter/fakeBird", "discord/fakeGuild"]);
     expect(done).toMatchObject({ started: ["twitter/fakeBird", "discord/fakeGuild"], held: ["discord/fakeHeld"] });
+  });
+
+  test("two sessions that notice a stale watcher at once start it once between them", () => {
+    const other = stubSupervise({ slack: ["fakeTwin"] });
+    const mine = stubSupervise({ slack: ["fakeTwin"] }, { stopStale: () => (superviseWatchers(other.deps), ["fakeTwin"]) });
+    superviseWatchers(mine.deps);
+    expect([mine.started, other.started]).toEqual([["slack/fakeTwin"], []]);
+    superviseWatchers(other.deps);
+    expect(other.started).toEqual(["slack/fakeTwin"]);
+  });
+
+  test("a turn is given back when the check fails, and one that ran out isn't taken from whoever has it now", () => {
+    const failing = stubSupervise({ slack: ["fakeTwin"] }, { stopStale: () => { throw new Error("no"); } });
+    expect(() => superviseWatchers(failing.deps)).toThrow("no");
+    const late = takeWatcherTurn("slack")!;
+    db().prepare("UPDATE state SET updatedAt = 0 WHERE scope = 'watcherTurn'").run();
+    const now = takeWatcherTurn("slack")!;
+    late();
+    expect(takeWatcherTurn("slack")).toBeNull();
+    now();
+    expect(takeWatcherTurn("slack")).not.toBeNull();
+    db().prepare("DELETE FROM state WHERE scope = 'watcherTurn'").run();
   });
 
   test("it can be narrowed to one platform or one account", () => {

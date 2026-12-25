@@ -72,6 +72,11 @@ export function checkRunnable(account: FacebookAccount, purpose: RunPurpose): Ru
   return ownProxy(account)
 }
 
+export function checkFacebookRunnable(account: FacebookAccount, purpose: RunPurpose): RunnableCheck {
+  if (account.platform && account.platform !== 'FACEBOOK') return { ok: false, code: 'accountNotFacebook', detail: `${account.accountName} is ${account.platform}: a Facebook command opens only a Facebook account's browser` }
+  return checkRunnable(account, purpose)
+}
+
 function ownProxy(account: FacebookAccount): RunnableCheck {
   const proxy = parseProxyUrl(account.proxy ?? '')
   if (!proxy) return { ok: false, code: 'proxyMalformed', detail: `${account.accountName}: use scheme://user:pass@host:port` }

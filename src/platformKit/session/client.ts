@@ -1,3 +1,4 @@
+import { enginePython } from '../../config/enginePython/index'
 import { identifyAccount, rememberProfiles } from '../../inbox/store/index'
 import { saveProfileAvatars } from '../../inbox/profiles/index'
 import { sessionProfileOf } from '../../storage/platform/index'
@@ -126,7 +127,7 @@ function spawnPlatformEngine(shape: PlatformShape, account: PlatformAccount, req
     if (hosted) return hosted
     writeFileSync(spec, JSON.stringify(body), { mode: 0o600 })
     const limit = engineCallMs(request)
-    const run = spawnSync(process.env.LOG_PYTHON || 'python', [shape.engine, spec], { encoding: 'utf8', windowsHide: true, maxBuffer: 512 * 1024 * 1024, stdio: ['ignore', 'pipe', request.streamProgress ? 'inherit' : 'pipe'], ...(limit ? { timeout: limit, killSignal: 'SIGKILL' as const } : {}) })
+    const run = spawnSync(enginePython(), [shape.engine, spec], { encoding: 'utf8', windowsHide: true, maxBuffer: 512 * 1024 * 1024, stdio: ['ignore', 'pipe', request.streamProgress ? 'inherit' : 'pipe'], ...(limit ? { timeout: limit, killSignal: 'SIGKILL' as const } : {}) })
     const line = (run.stdout || '').trim().split('\n').filter(Boolean).pop() || ''
     let answer: PlatformAnswer
     if (limit && (run.error as NodeJS.ErrnoException | undefined)?.code === 'ETIMEDOUT') return { answer: { ok: false, code: 'engineTimedOut', detail: `${shape.platform}'s ${String(request.action ?? '')} didn't answer within ${Math.round(limit / 1000)} s, so its engine was stopped; nothing was retried, and the next check asks again`, loginState: 'unknown' }, refreshed: null }
@@ -185,7 +186,7 @@ function spawnPlatformEngineLive(shape: PlatformShape, account: PlatformAccount,
   const spec = join(dir, 'spec.json')
   writeFileSync(spec, JSON.stringify({ ...request, account: account.accountName, platform: shape.platform, route: routed.route, browserDriver: driverOrNull(account), stateRoot: platformStateRoot(shape.platform), writesPerDay: writesPerDayOf(shape.platform), ...handoff.spec, refreshedPath, ...(trace ? { trace } : {}) }), { mode: 0o600 })
   return new Promise((resolve) => {
-    const child = spawn(process.env.LOG_PYTHON || 'python', ['-u', shape.engine, spec], { windowsHide: true })
+    const child = spawn(enginePython(), ['-u', shape.engine, spec], { windowsHide: true })
     let buffer = ''
     let last = ''
     let stderr = ''
@@ -199,7 +200,8 @@ function spawnPlatformEngineLive(shape: PlatformShape, account: PlatformAccount,
         if (line) {
           try {
             const parsed = JSON.parse(line) as { liveEvent?: Record<string, unknown> }
-            if (parsed.liveEvent) onLive(parsed.liveEvent)
+            if (parsed.liveEvent?.type === 'sessionRefreshed') onLive({ ...parsed.liveEvent, refreshed: existsSync(refreshedPath) ? JSON.parse(readFileSync(refreshedPath, 'utf8')) : null })
+            else if (parsed.liveEvent) onLive(parsed.liveEvent)
             else last = line
           } catch {
             last = line

@@ -20,7 +20,7 @@ The cards read log's private store only. The dev server opens the workspace `log
 
 ## Card types
 
-All three X like cards share one shape, `TwitterLikeCard`. The server picks the type from the data, and one renderer ([twitterLike.ts](twitterLike.ts)) draws all three in Satoshi. Every profile picture gets the same lit glass edge as the platform logos.
+All three X like cards share one shape, `TwitterLikeCard`. The server picks the type from the data, and one renderer ([twitterLike.ts](twitterLike.ts)) draws all three in Satoshi. Every profile picture has a white ring.
 
 | Field | Type | From the stored rows |
 | --- | --- | --- |
@@ -62,7 +62,17 @@ Several people liked the same post in one notification. Their pictures sit in a 
 
 When the liked item is one of your posts (`post.isReply` is false) and `post.id` is known, the card shows the post itself in place of the grey text line. This works on all three types. A reply's card keeps the text line.
 
-The embed is drawn by the map, not by X's iframe, so it uses the card's own look: Satoshi, the dark glass panel, and the glass edge on the author's picture. Its data is the same data X's embedded post loads. X's embed script (`platform.twitter.com/embed/embed.Tweet.*.js`) reads `GET https://cdn.syndication.twimg.com/tweet-result?id=<id>&lang=en&token=<token>`, where `token` is `((id / 1e15) * π)` written in base 36 with every `0` and `.` removed. The dev server makes that same public request at `/api/x/post?id=<id>` ([xPostServer.ts](xPostServer.ts)), with no account and no cookies. It keeps each answer for 10 minutes.
+The embed is drawn by the map, not by X's iframe, so it uses the card's own look. `/api/x/post?id=<id>` answers it:
+
+1. From log.db first ([storedPosts.ts](storedPosts.ts)): the X notification rows and the stored threads hold most posts that matter here, with their words, author and pictures. Like and reply counts are not stored, so they are left out.
+2. Only when log has no copy, it asks the public address X's own embed uses ([xPostServer.ts](xPostServer.ts)), with no account and no cookies. On 2026-12-23 X answered 403 to every post asked. After one 401, 403 or 429 the server stops asking that address until it is restarted.
+3. Then it asks X's public oEmbed address (`publish.twitter.com/oembed`), which gives the words, the author and the day, but no pictures or counts. The author's picture comes from log.db when log knows them. After a 401 or 429 it rests for ten minutes.
+
+A chat's card (`talk`) shows the first link of a message inside its bubble: the X post, or the page's picture, title and description ([talk.ts](talk.ts)). Only the two newest links with a preview show one, so a chat full of links stays readable; older ones stay plain links. A message that is only the link shows the preview alone. The server starts reading a card's links as soon as the card is asked for ([warmServer.ts](warmServer.ts)).
+
+A page is read by [threadOpenGraph.ts](../../helpers/threadOpenGraph.ts), six at a time: its `og:` tags, else its `<title>` and description. YouTube links go through YouTube's oEmbed address. Sharing parameters (`utm_*`, `usp`, `si`) are dropped, and any other link with a query is not opened, since it may carry a token. A page that needs a sign-in, such as a private repository, has no preview.
+
+Embeds are fetched before a card is drawn ([embeds.ts](embeds.ts)), for up to 1.5 seconds. A chat waits only 0.25 seconds: it is drawn with its words, and a post or link that comes later is put in place on the card (`lateEmbeds`). There are no grey loading bars. What is refused keeps its plain words.
 
 `XPost`, as the route returns it:
 
@@ -77,7 +87,7 @@ The embed is drawn by the map, not by X's iframe, so it uses the card's own look
 | `media` | `CardMedia[]` | `mediaDetails` |
 | `quoted` | `XPost \| null` | `quoted_tweet`, drawn as a smaller post inside |
 
-Up to four media items show as X lays them out: one full width, two side by side, three with the first tall, or a 2×2 grid. Videos and GIFs get a play mark. If the route fails, or X says the post is gone, the card keeps its grey text line.
+Up to four media items show as X lays them out: one full width, two side by side, three with the first tall, or a 2×2 grid. Videos and GIFs get a play mark. If there is no copy of the post, the card keeps its text line.
 
 The X view loads the newest 24 cards across all three types. The grid scrolls when they don't fit, and the glass follows it.
 
@@ -108,7 +118,19 @@ The newest message in a chat, laid out like an iOS notification. It works for an
 
 ## Dragging
 
-Every card on the map can be dragged: the platform cards, the like cards and the chat cards ([drag.ts](../drag.ts)). It starts after 5px of movement, so a click still clicks. The card follows the pointer with pointer capture and tilts up to 7° with its sideways speed. Past the window's edges it pulls back like a rubber band. On release it springs back into its place (stiffness 170, damping 19). Text can't be selected while dragging, and a link under the pointer doesn't open after a drag. The glass shape follows the card, tilt included. Dragging doesn't start on buttons or on a media carousel, which scrolls instead.
+Every card can be dragged ([drag.ts](../drag.ts)). It starts after 5px of movement, so a click still clicks. The point you grabbed stays under the pointer, and the card tilts with its sideways speed. On release it springs back into its place. Dragging doesn't start on buttons or on a media carousel, which scrolls instead.
+
+The glass, the words and the click light move as one piece. Nothing is painted over a card while it is held: the glass only has a faint blue shadow. The hover profile opens after the pointer rests on a name for 240 ms, never while the mouse is down.
+
+## The look
+
+Every part of a card (a quote, a message, a fact, a line about the person) sits in its own small white card: white from 58% at the top to 34% at the bottom, with a 1px edge that fades from white to clear. The glass engine draws no rim of its own at rest, because it would lay an even white outline over that edge.
+
+[look/index.ts](../look/index.ts) holds every colour, for light and dark, as CSS variables. Profile pictures have a 2px white ring and carry the platform's logo as a badge. The click light is drawn behind the glass ([lightPlane.ts](../look/lightPlane.ts)), so the glass bends it.
+
+## Notification cards
+
+[notificationCard.ts](../screens/notificationCard.ts) draws one card for each kind of notification, with a second card holding what log knows about the person. What each field means and where it is stored: [the notifications plan](../../../../../plans/inbox/notifications.md).
 
 ## What X notifications store
 

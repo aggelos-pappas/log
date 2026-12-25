@@ -3,13 +3,14 @@ import { createConnection, createServer } from 'node:net'
 import type { AddressInfo, Socket } from 'node:net'
 import { createHash, randomBytes } from 'node:crypto'
 import { hostname } from 'node:os'
-import { addAlert, claimWatcher, killTree, processAlive, processStartedAt, releaseWatcher, sameProcess, watchHolder } from '../watch/index'
-import { appendEvent, asOwner, behindOf, db, lastEventAt, markGap, markStage, openGap, OwnerFencedError } from '../store/index'
-import { CHAT_ACCESS_REFUSAL, HEARTBEAT_MS, HEARTBEAT_RETRIES, HEARTBEAT_RETRY_MS, MAX_BUFFERED_BYTES, NETWORK_FAILURE, OWN_FAILURE, OWN_GOVERNOR_CAP, PLATFORM_REFUSAL, STALE_CONFIRM_MS, STALE_MS } from './types'
+import { join } from 'node:path'
+import { addAlert, claimWatcher, runsOldCode, heartbeatStale, killTree, processAlive, processStartedAt, releaseWatcher, sameProcess } from '../watch/index'
+import { appendEvent, asOwner, behindOf, checkFence, db, lastEventAt, markGap, markStage, openGap, OwnerFencedError } from '../store/index'
+import { CHAT_ACCESS_REFUSAL, HEARTBEAT_MS, HEARTBEAT_RETRIES, HEARTBEAT_RETRY_MS, MAX_BUFFERED_BYTES, NETWORK_FAILURE, OWN_FAILURE, OWN_GOVERNOR_CAP, PLATFORM_REFUSAL, STALE_CONFIRM_MS } from './types'
 import type { AttachResult, CatchUp, CatchUpRun, Relay, RelaySession, RelayStatus } from './types'
 import { gapCatchUpMachine } from './machine'
 import { createActor } from 'xstate'
-import { recordWatcherEnd, startAccountWatcher, watchEndOf } from '../../platformKit/watcher/client.ts'
+import { endAfterCodeChange, recordWatcherEnd, startAccountWatcher, watchEndOf } from '../../platformKit/watcher/client.ts'
 import type { WatcherEnd, WatcherEvent, WatcherState } from '../../platformKit/watcher/types.ts'
 
 export function readSession(platform: string, account: string): RelaySession | null {
@@ -20,7 +21,7 @@ export function readSession(platform: string, account: string): RelaySession | n
 }
 
 export function sessionLive(session: RelaySession | null, now: number = Date.now(), alive: (pid: number) => boolean = processAlive): boolean {
-  return !!session && alive(session.pid) && now - Date.parse(session.lastHeartbeat) < STALE_MS
+  return !!session && alive(session.pid) && !heartbeatStale(session.lastHeartbeat, now)
 }
 
 export async function openRelay(platform: string, account: string, now: () => Date = () => new Date()): Promise<Relay> {
@@ -132,7 +133,11 @@ export function attachRelay(session: RelaySession, onEvent: (event: Record<strin
   })
 }
 
+const isDetachedWatch = (argv: readonly string[] = process.argv): boolean => argv.includes('watch') && argv.includes('--inbox')
+
 export const RECHECK_GAP_MS = 30_000
+
+const LOG_REPO = join(import.meta.dir, '..', '..', '..')
 
 export type OwnOrAttach<R> = { owner: true; result: R } | { owner: false; attached: AttachResult } | { owner: false; refused: string }
 
@@ -154,13 +159,14 @@ export async function ownOrAttach<R>(platform: string, account: string, options:
   let relay: Relay | null = null
   let current: WatcherState = 'starting'
   let fenced = false
+  const startedAt = Date.now()
   let recheck: ReturnType<typeof setInterval> | null = null
   const catching = catchUpRunner(platform, account, options.catchUp, options.log)
   const catchUpAsOwner = () => asOwner(platform, account, async () => {
     await catching.run()
   }).catch((error: unknown) => {
     if (!(error instanceof OwnerFencedError)) throw error
-    fenced = true
+    lostAccount(error)
   })
   const decode = options.decode ?? socketEventOf
   const watcher = startAccountWatcher<R>(
@@ -170,6 +176,11 @@ export async function ownOrAttach<R>(platform: string, account: string, options:
         relay = await openRelay(platform, account)
         relay.setStatus(current)
         recheck = setInterval(() => {
+          try {
+            asOwner(platform, account, () => checkFence(db(), platform, account))
+          } catch (error) {
+            if (error instanceof OwnerFencedError) lostAccount(error)
+          }
           watcher.send({ type: 'recheck' })
           try {
             sweepUntyped(db())
@@ -187,7 +198,7 @@ export async function ownOrAttach<R>(platform: string, account: string, options:
         releaseWatcher(platform, account)
         recordWatcherEnd(platform, account, end, code)
       },
-      endOf: options.endOf ?? watchEndOf,
+      endOf: (result) => endAfterCodeChange((options.endOf ?? watchEndOf)(result), startedAt, () => (runsOldCode(LOG_REPO, platform, new Date(), 0, 0)(startedAt) ? Infinity : 0)),
       behind: () => needsCatchUp(platform, account),
     },
     {
@@ -209,15 +220,21 @@ export async function ownOrAttach<R>(platform: string, account: string, options:
   if (ran.error !== undefined) throw ran.error
   return { owner: true, result: ran.result as R }
 
+  function lostAccount(error: OwnerFencedError): void {
+    if (fenced) return
+    fenced = true
+    addAlert({ platform, account, kind: 'ownerFenced', detail: error.message })
+    options.log?.(`${platform} ${account}: ${error.message}; it writes nothing more and stops`)
+    if (options.inbox && isDetachedWatch()) process.exit(1)
+  }
+
   function ownerEmit(event: Record<string, unknown>): void {
     if (fenced) return
     try {
       asOwner(platform, account, () => stored(event))
     } catch (error) {
       if (!(error instanceof OwnerFencedError)) throw error
-      fenced = true
-      addAlert({ platform, account, kind: 'ownerFenced', detail: error.message })
-      options.log?.(`${platform} ${account}: ${error.message}; it writes nothing more`)
+      lostAccount(error)
     }
     const change = decode(event)
     if (change) watcher.send(change)
@@ -236,29 +253,39 @@ export async function ownOrAttach<R>(platform: string, account: string, options:
 export function replaceHungOwners(platform: string, accounts: readonly string[], now: number = Date.now(), alive: (pid: number) => boolean = processAlive, kill: (pid: number) => void = killTree, startedOf: (pid: number) => string | null = processStartedAt): string[] {
   const replaced: string[] = []
   for (const account of accounts) {
-    const session = readSession(platform, account)
-    const holder = watchHolder(platform, account, alive)
-    if (!session || !holder || session.pid !== holder) continue
-    const quiet = now - Date.parse(session.lastHeartbeat)
-    if (quiet < STALE_MS) continue
-    const row = db().prepare('SELECT staleSeenAt, pidStartedAt FROM owners WHERE platform = ? AND account = ? AND pid = ?').get(platform, account, holder) as { staleSeenAt: string | null; pidStartedAt: string | null } | null
-    if (!row?.staleSeenAt) {
-      db().prepare('UPDATE owners SET staleSeenAt = ? WHERE platform = ? AND account = ? AND pid = ?').run(new Date(now).toISOString(), platform, account, holder)
+    const row = db().prepare("SELECT pid, heartbeat, pidStartedAt, staleSeenAt FROM owners WHERE platform = ? AND account = ? AND status != 'stopped'").get(platform, account) as { pid: number; heartbeat: string; pidStartedAt: string | null; staleSeenAt: string | null } | null
+    if (!row || !alive(row.pid)) continue
+    if (!heartbeatStale(row.heartbeat, now)) continue
+    const seenFor = row.staleSeenAt ? now - Date.parse(row.staleSeenAt) : -1
+    if (seenFor < 0 || seenFor > STALE_FORGET_MS) {
+      db().prepare('UPDATE owners SET staleSeenAt = ? WHERE platform = ? AND account = ? AND pid = ? AND heartbeat = ?').run(new Date(now).toISOString(), platform, account, row.pid, row.heartbeat)
       continue
     }
-    if (now - Date.parse(row.staleSeenAt) < STALE_CONFIRM_MS) continue
-    db().prepare('DELETE FROM owners WHERE platform = ? AND account = ? AND pid = ?').run(platform, account, holder)
-    if (!sameProcess(row.pidStartedAt, startedOf(holder))) {
-      addAlert({ platform, account, kind: 'ownerPidReused', detail: `the ${platform} owner (pid ${holder}) is gone and its pid now belongs to another process, so nothing was killed and the next start becomes the one owner` })
-      replaced.push(account)
-      continue
+    if (seenFor < STALE_CONFIRM_MS) continue
+    const startedAt = startedOf(row.pid)
+    if (!startedAt) continue
+    const reused = !sameProcess(row.pidStartedAt, startedAt)
+    const still = db().prepare("SELECT 1 FROM owners WHERE platform = ? AND account = ? AND pid = ? AND heartbeat = ? AND status != 'stopped'").get(platform, account, row.pid, row.heartbeat)
+    if (!still) continue
+    if (!reused) {
+      kill(row.pid)
+      if (alive(row.pid)) {
+        db().prepare('UPDATE owners SET staleSeenAt = NULL WHERE platform = ? AND account = ? AND pid = ? AND heartbeat = ?').run(platform, account, row.pid, row.heartbeat)
+        const detail = `the ${platform} owner (pid ${row.pid}) sends no heartbeat and couldn't be stopped, so no second one is started while it runs`
+        if (!db().prepare("SELECT 1 FROM alerts WHERE platform = ? AND account = ? AND kind = 'hungOwnerSurvived' AND detail = ?").get(platform, account, detail)) addAlert({ platform, account, kind: 'hungOwnerSurvived', detail })
+        continue
+      }
     }
-    kill(holder)
-    addAlert({ platform, account, kind: 'hungOwner', detail: `the ${platform} owner (pid ${holder}) sent no heartbeat for ${Math.round(quiet / 1000)} s, two readings apart, so it was stopped and the next start becomes the one owner` })
+    db().prepare("UPDATE owners SET status = 'stopped', port = 0, token = '', subscribers = 0, staleSeenAt = NULL WHERE platform = ? AND account = ? AND pid = ? AND heartbeat = ?").run(platform, account, row.pid, row.heartbeat)
+    addAlert(reused
+      ? { platform, account, kind: 'ownerPidReused', detail: `the ${platform} owner (pid ${row.pid}) is gone and its pid now belongs to another process, so nothing was killed and the next start becomes the one owner` }
+      : { platform, account, kind: 'hungOwner', detail: `the ${platform} owner (pid ${row.pid}) sent no heartbeat since ${row.heartbeat}, two readings apart, so it was stopped and the next start becomes the one owner` })
     replaced.push(account)
   }
   return replaced
 }
+
+export const STALE_FORGET_MS = 10 * 60_000
 
 export const TIMED_TYPES: readonly string[] = ['badge']
 

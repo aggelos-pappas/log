@@ -60,7 +60,7 @@ Checked by: code and SubQ
 
 ### REQ-PLATFORM-10: Each platform's row says what it is
 
-`PLATFORM_SITES` has a row for every platform, with its account platform value (`accountPlatform`), cookie domain, hosts, home page, `proxy` (`required` or `none`) and `browser`. Facebook's proxy is `required` (rule 12, unchanged). X (twitter) has no browser path (rule 80). Reddit's proxy is `none`.
+`PLATFORM_SITES` has a row for every platform, with its account platform value (`accountPlatform`), cookie domain, hosts, home page, `proxy` (`required` or `none`) and `browser`. Facebook's proxy is `required` (rule 12, unchanged). X (twitter) has a browser path, so its owner can sign in on its live page; reads and sends still go through its direct engine. Reddit's proxy is `none`.
 
 Checked by: code (anchors)
 
@@ -72,7 +72,7 @@ Checked by: code and SubQ
 
 ### REQ-PLATFORM-12: A no-proxy platform opens with no proxy
 
-An account on a platform whose proxy is `none` passes the run check with a direct connection and no proxy. An account on a platform with no browser path is refused, since it runs on the direct-API engine only. A Facebook account still needs its proxy in its home country.
+An account on a platform whose proxy is `none` passes the run check with a direct connection and no proxy. An account on a platform with no browser path is refused, since it runs on the direct-API engine only. A Facebook account still needs its proxy in its home country. A Facebook command refuses an account on any other platform (`checkFacebookRunnable`), even one with a browser path.
 
 Checked by: code and SubQ
 
@@ -85,5 +85,11 @@ Checked by: code and SubQ
 ### REQ-PLATFORM-14: A new platform is made with its spec and anchors
 
 `log new platform` also writes the platform's spec, `docs/specs/<name>.md`, and its questions and anchors, `src/specs/<name>/index.ts`. They cover the account's session, the engine, the platform's own answer being recorded, and the wiring. Every anchor points at a symbol or string in the files the command just wrote or edited, so the spec gate proves them by syntax tree from the first commit (rules 117 and 124).
+
+Checked by: code and SubQ
+
+### REQ-PLATFORM-15: A new platform is born with the whole outline
+
+`log new platform` lists every first-class piece but the session check as a gap in `FIRST_CLASS_GAPS`, and writes the same pieces, with how to build each one, into the platform's README, in order. It also wires the engine's live seam (`direct<Name>Live`), so a watch only needs the engine's `watch` and `catchUp` actions and one `platformWatchCommand` call. What is built and what isn't is then checked on every commit ([first-class spec](firstClass.md)).
 
 Checked by: code and SubQ

@@ -4,7 +4,7 @@ title: "Voice notes"
 
 # Voice notes
 
-Every voice note the owner was sent, or sent himself, on X, Discord and Slack is transcribed with [AssemblyAI](https://www.assemblyai.com/docs) and written into the conversation store. `log search`, `voice` and the SubQ matrices then see what was said instead of a bare file name.
+Every voice note the owner was sent, or sent himself, on X, Discord, Slack, Instagram and Telegram is transcribed with [AssemblyAI](https://www.assemblyai.com/docs) and written into the conversation store. `log search`, `voice` and the SubQ matrices then see what was said instead of a bare file name.
 
 ## What it looks like in the store
 
@@ -38,9 +38,39 @@ Any refusal from a platform (a 429, a 401, anything that isn't an answer) stops 
 
 Each file goes up with `POST /v2/upload`, its transcript is asked for with `POST /v2/transcript` (language detected), and it is polled with `GET /v2/transcript/<id>` every 3 s until it is `completed` or `error`, at most 15 minutes. The key is `ASSEMBLYAI_API_KEY` or `ASSEMBLY_AI_KEY`: the environment, `.env.local` in the repo, `~/.buzz/.env.local` or `~/filmcraft/.env.local`. It is never printed. Without it `log transcribe` refuses with `assemblyAiKeyMissing` before it reads anything.
 
-Each transcript is kept once by the sha256 of its file in `~/.logCli/transcripts/<hash>.json`, and `~/.logCli/transcripts/messages.json` ties each message (platform, account, message id, file name) to its file's hash. A file already transcribed is never sent again. Saving a conversation (an export, `twitterDms`, `searchIndex`) writes the kept transcripts back in, so a fresh read never loses them.
+Each transcript is kept once by the sha256 of its file in the `transcripts` table of `log.db`, and `transcriptLinks` ties each message (platform, account, message id, file name) to its file's hash. A file already transcribed is never sent again. Saving a conversation (an export, `twitterDms`, `searchIndex`) writes the kept transcripts back in, so a fresh read never loses them.
+
+## The background queue
+
+```text
+message arrives -> watch saves the audio -> message shows (audio: name)
+                                               |
+             the one media describer looks every 2 s
+                                               |
+  no file yet: waits | older: held for a yes | known sound: free
+                                               |
+                 AssemblyAI -> words kept by the file's hash
+                                               |
+        message text now holds the words -> search reads the chat again
+                                               |
+   fails: 1 min, 5 min, 30 min, 2 h, then "failed" and an alert
+```
+
+The queue is every message that still shows its marker, so nothing has to ask for a transcript and a restart picks up where it stopped. `log media status` shows each platform's notes: queued, being transcribed, tried again later, failed, waiting for their file, or held. New notes are transcribed as they arrive. Notes from before the queue first ran are held until the owner approves their cost:
+
+```bash
+log transcribe catchUp
+```
+
+```bash
+log transcribe catchUp --approve
+```
+
+`--retryFailed` puts the failed ones back. The design is checked by the model in [`src/media/voiceQueue/voiceQueueModel`](../src/media/voiceQueue/voiceQueueModel/VoiceQueue.tla).
 
 ## New voice notes
+
+These places also transcribe as they show a chat, through the same claim on the file, so nothing is paid for twice.
 
 | Where | What happens |
 | --- | --- |

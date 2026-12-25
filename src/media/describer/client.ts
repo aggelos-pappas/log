@@ -6,8 +6,10 @@ import { hashOf } from '../voiceNotes/client'
 import { DEFAULT_TOOLS, frameAt, previewOf, probeOf, sceneCutsOf, sheetOf, soundtrackOf } from './helpers/ffmpeg'
 import { clock, describeWith, spansOf, speechIn, timelineOf } from './helpers/scenes'
 import { transcriptOfHash } from './helpers/speech'
+import { runVoiceQueue } from '../voiceQueue/machine'
+import type { VoiceQueueDeps } from '../voiceQueue/types'
 import type { Tools } from './helpers/ffmpeg'
-import { DESCRIBER_HEARTBEAT_MS, LINE_LIMIT, MEMORY_CEILING_MB, QUEUE_FULL_DETAIL, QUEUE_LIMIT, SCENE_PROMPT, VISUAL_KINDS } from './types'
+import { DESCRIBER_HEARTBEAT_MS, LINE_LIMIT, MEMORY_CEILING_MB, MODEL_RETRY_MS, QUEUE_FULL_DETAIL, QUEUE_LIMIT, SCENE_PROMPT, VISUAL_KINDS } from './types'
 import type { Describer, MediaKind, MediaRow, Scene, Speech, Transcriber } from './types'
 
 const IMAGE = /\.(png|jpe?g|webp|bmp|gif)$/i
@@ -27,7 +29,7 @@ export function enqueueMedia(item: { eventId: string; platform: string; account:
     const waiting = (handle.prepare("SELECT COUNT(*) AS n FROM media WHERE status IN ('pending', 'describing')").get() as { n: number }).n
     const describable = kind !== 'audio' && kind !== 'file' && !!item.path
     const status = !describable ? 'notDescribed' : waiting >= QUEUE_LIMIT ? 'notDescribed' : 'pending'
-    const detail = !item.path ? 'no local copy of the file yet' : kind === 'audio' ? 'audio is transcribed by AssemblyAI (rule 126), not described' : kind === 'file' ? 'not an image or a video' : waiting >= QUEUE_LIMIT ? `${QUEUE_FULL_DETAIL} (${QUEUE_LIMIT} waiting); it is described when the queue has room` : null
+    const detail = !item.path ? 'no local copy of the file yet' : kind === 'audio' ? 'the voice note queue turns it into words' : kind === 'file' ? 'not an image or a video' : waiting >= QUEUE_LIMIT ? `${QUEUE_FULL_DETAIL} (${QUEUE_LIMIT} waiting); it is described when the queue has room` : null
     const audio = kind === 'audio' && item.path && existsSync(item.path) ? readFileSync(item.path) : null
     const result = handle.prepare('INSERT OR IGNORE INTO media (eventId, platform, account, conversationId, kind, name, path, status, detail, createdAt, sha256, sizeBytes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)').run(item.eventId, item.platform, item.account, item.conversationId ?? '', kind, item.name, item.path ?? null, status, detail, now.toISOString(), audio ? hashOf(audio) : null, audio ? audio.length : null)
     if (status === 'notDescribed' && waiting >= QUEUE_LIMIT && describable) addAlertRow({ platform: item.platform, account: item.account, kind: 'mediaQueueFull', detail: `${kind} ${item.name} wasn't queued for a description because ${QUEUE_LIMIT} are already waiting; it shows as not described yet in every context` }, now, handle)
@@ -184,50 +186,114 @@ export function mediaView(key: number | string): { row: MediaRow; line: string; 
   return { row, line: mediaLine(row), image: row.preview ? { data: Buffer.from(row.preview).toString('base64'), mimeType: row.previewMime ?? 'image/jpeg' } : fileImageOf(row) }
 }
 
-export async function runDescriber(options: { load: () => Promise<Describer | Describer[]>; transcriber?: Transcriber | null; tools?: Tools; embed?: (texts: string[]) => Promise<ArrayLike<number>[]>; embedModel?: { model: string; dimensions: number }; log?: (line: string) => void; sleep?: (ms: number) => Promise<void>; stopped?: () => boolean; memoryMb?: () => number; ceilingMb?: number }): Promise<{ ok: true; described: number } | { ok: false; reason: string }> {
+export interface DescriberOptions {
+  load: () => Promise<Describer | Describer[]>
+  transcriber?: Transcriber | null
+  voiceNotes?: VoiceQueueDeps | null
+  tools?: Tools
+  embed?: (texts: string[]) => Promise<ArrayLike<number>[]>
+  embedModel?: { model: string; dimensions: number }
+  log?: (line: string) => void
+  sleep?: (ms: number) => Promise<void>
+  stopped?: () => boolean
+  memoryMb?: () => number
+  ceilingMb?: number
+}
+
+export type DescriberRun = { ok: true; described: number } | { ok: false; reason: string }
+
+const reasonOf = (error: unknown): string => (error instanceof Error ? error.message : String(error))
+
+export async function runDescriber(options: DescriberOptions): Promise<DescriberRun> {
   const log = options.log ?? (() => {})
   const sleep = options.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)))
-  const memory = options.memoryMb ?? (() => process.memoryUsage().rss / 1e6)
-  const ceiling = options.ceilingMb ?? MEMORY_CEILING_MB
   const claim = claimWatcher('model', 'describer')
   if (!claim.ok) return { ok: false, reason: `pid ${claim.holder} is already the one media describer on this machine` }
-  const beat = () => db().prepare("UPDATE owners SET heartbeat = ?, status = 'streaming' WHERE platform = 'model' AND account = 'describer' AND pid = ?").run(new Date().toISOString(), process.pid)
+  let ended = false
+  const beat = () => {
+    try {
+      db().prepare("UPDATE owners SET heartbeat = ?, status = 'streaming' WHERE platform = 'model' AND account = 'describer' AND pid = ?").run(new Date().toISOString(), process.pid)
+    } catch (error) {
+      log(`media describer: a heartbeat wasn't written (${reasonOf(error)})`)
+    }
+  }
   const timer = setInterval(beat, DESCRIBER_HEARTBEAT_MS)
   timer.unref?.()
-  db().prepare("UPDATE media SET status = 'pending' WHERE status = 'describing'").run()
-  let described = 0
+  const voice = options.voiceNotes ? runVoiceQueue({ log, ...options.voiceNotes, stopped: () => ended, sleep: (ms) => new Promise<void>((done) => setTimeout(done, ms).unref?.()) }) : null
+  voice?.catch((error) => log(`voice notes: the queue stopped (${reasonOf(error)})`))
   try {
-    log('media describer: loading the vision model once, kept warm for every item')
-    const loaded = await options.load()
-    const describers = Array.isArray(loaded) ? loaded : [loaded]
-    const understanding: Understanding = { describers, transcriber: options.transcriber ?? null, ...(options.tools ? { tools: options.tools } : {}) }
-    beat()
-    log(`media describer: ${describers.map((d) => d.model).join(', then ')} ready; video sound ${options.transcriber ? `through ${options.transcriber.model}` : 'not transcribed (no transcriber)'}`)
-    while (!options.stopped?.()) {
-      if (memory() > ceiling) {
-        addAlertRow({ platform: 'model', account: 'describer', kind: 'describerMemory', detail: `the media describer used ${Math.round(memory())} MB, over its ${ceiling} MB ceiling, so it stopped; the next session start brings it back` })
-        return { ok: false, reason: `memory over ${ceiling} MB` }
-      }
-      const row = nextMedia()
-      if (!row) {
-        await sleep(1000)
-        continue
-      }
-      try {
-        const labelled = await describeRow(row, understanding, options.embed, options.embedModel)
-        described++
-        log(`media describer: #${row.id} ${row.platform} ${row.name}: ${labelled.slice(0, 160)}`)
-      } catch (error) {
-        const reason = error instanceof Error ? error.message : String(error)
-        db().prepare("UPDATE media SET status = 'failed', detail = ? WHERE id = ?").run(reason.slice(0, 300), row.id)
-        log(`media describer: #${row.id} ${row.name} failed: ${reason}`)
-      }
-    }
-    return { ok: true, described }
+    return await describeQueue(options, { log, sleep, beat })
   } finally {
+    ended = true
+    await voice?.catch(() => 0)
     clearInterval(timer)
     releaseWatcher('model', 'describer')
   }
+}
+
+async function loadedDescribers(options: DescriberOptions, tools: { log: (line: string) => void; sleep: (ms: number) => Promise<void> }): Promise<Describer[] | null> {
+  let told = false
+  while (!options.stopped?.()) {
+    try {
+      tools.log('media describer: loading the vision model once, kept warm for every item')
+      const loaded = await options.load()
+      return Array.isArray(loaded) ? loaded : [loaded]
+    } catch (error) {
+      if (!options.voiceNotes) throw error
+      tools.log(`media describer: the vision model didn't load (${reasonOf(error)}); voice notes go on, and it is tried again in ${MODEL_RETRY_MS / 60_000} min`)
+      if (!told) addAlertRow({ platform: 'model', account: 'describer', kind: 'describerModel', detail: `the vision model didn't load (${reasonOf(error).slice(0, 200)}), so pictures and videos wait without a description; voice notes go on` })
+      told = true
+      const until = Date.now() + MODEL_RETRY_MS
+      while (Date.now() < until && !options.stopped?.()) await tools.sleep(1000)
+    }
+  }
+  return null
+}
+
+async function describeQueue(options: DescriberOptions, tools: { log: (line: string) => void; sleep: (ms: number) => Promise<void>; beat: () => void }): Promise<DescriberRun> {
+  const { log, sleep } = tools
+  const memory = options.memoryMb ?? (() => process.memoryUsage().rss / 1e6)
+  const ceiling = options.ceilingMb ?? MEMORY_CEILING_MB
+  let described = 0
+  const describers = await loadedDescribers(options, tools)
+  if (!describers) return { ok: true, described }
+  const understanding: Understanding = { describers, transcriber: options.transcriber ?? null, ...(options.tools ? { tools: options.tools } : {}) }
+  tools.beat()
+  log(`media describer: ${describers.map((d) => d.model).join(', then ')} ready; video sound ${options.transcriber ? `through ${options.transcriber.model}` : 'not transcribed (no transcriber)'}`)
+  let resumed = false
+  while (!options.stopped?.()) {
+    if (memory() > ceiling) {
+      addAlertRow({ platform: 'model', account: 'describer', kind: 'describerMemory', detail: `the media describer used ${Math.round(memory())} MB, over its ${ceiling} MB ceiling, so it stopped; the next session start brings it back` })
+      return { ok: false, reason: `memory over ${ceiling} MB` }
+    }
+    let row: MediaRow | null = null
+    try {
+      if (!resumed) db().prepare("UPDATE media SET status = 'pending' WHERE status = 'describing'").run()
+      resumed = true
+      row = nextMedia()
+    } catch (error) {
+      log(`media describer: the queue wasn't read and is tried again (${reasonOf(error)})`)
+    }
+    if (!row) {
+      await sleep(1000)
+      continue
+    }
+    try {
+      const labelled = await describeRow(row, understanding, options.embed, options.embedModel)
+      described++
+      log(`media describer: #${row.id} ${row.platform} ${row.name}: ${labelled.slice(0, 160)}`)
+    } catch (error) {
+      const reason = reasonOf(error)
+      log(`media describer: #${row.id} ${row.name} failed: ${reason}`)
+      try {
+        db().prepare("UPDATE media SET status = 'failed', detail = ? WHERE id = ?").run(reason.slice(0, 300), row.id)
+      } catch (problem) {
+        resumed = false
+        log(`media describer: #${row.id} goes back to the queue (${reasonOf(problem)})`)
+      }
+    }
+  }
+  return { ok: true, described }
 }
 
 export function enqueueAttachments(message: { platform: string; account: string; conversationId: string; at: string; text: string; id?: string | null }, attachments: readonly { name?: string; type?: string; path?: string | null }[] | undefined, now: Date = new Date()): MediaRow[] {
