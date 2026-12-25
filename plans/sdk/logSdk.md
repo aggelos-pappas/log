@@ -60,8 +60,10 @@ A send also needs a play loaded first, as it does over MCP: `await log.play("twi
 
 | Error | When |
 | --- | --- |
-| `LogRefusal` | The call was refused, or the command failed. `code` is log's own error code |
-| `LogAnswerLost` | No answer came back: the time ran out, the connection broke or the caller stopped waiting |
+| `LogRefusal` | The call was refused, or the command failed. `code` is log's own error code. An unconfirmed live call is refused here and never sent |
+| `LogAnswerLost` | No usable answer: the time ran out, the connection broke, the caller stopped waiting, or a followed run ended with no result of its own |
+
+These rules are [proven in Lean for every method](actions.md).
 
 ## 2. `sdkMethods` → [`sdkMethods`](../../src/sdk/catalog/client.ts)
 

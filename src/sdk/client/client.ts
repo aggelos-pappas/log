@@ -9,6 +9,8 @@ import type { JobView } from "../../mcp/jobs/types.ts";
 import type { ToolResult } from "../../mcp/server/types.ts";
 import { METHODS } from "./generated/methods.ts";
 import type { ToolName } from "./generated/methods.ts";
+import { requestOf, runStepOf, verdictOf } from "./helpers/index.ts";
+import type { Verdict } from "./helpers/index.ts";
 import { CALL_TIMEOUT_MS, CLIENT_NAME, FOLLOW_WAIT_MS } from "./types.ts";
 import type { CallOptions, FollowOptions, LogAnswer, LogClient, LogConnection } from "./types.ts";
 
@@ -53,14 +55,23 @@ export function answerOf(result: CallToolResult): LogAnswer {
   const images = result.content.flatMap((part) => (part.type === "image" ? [{ data: part.data, mimeType: part.mimeType }] : []));
   const structured = result.structuredContent as Partial<ToolResult> | undefined;
   if (typeof structured?.exit === "number") return withData(structured as ToolResult, text, images);
-  const failed = result.isError === true;
-  const bare: ToolResult = { exit: failed ? 1 : 0, ok: !failed, code: failed ? (REFUSAL_CODE.exec(text)?.[1] ?? "commandFailed") : null, platform: null, capability: null, stdout: failed ? "" : text, stderr: failed ? text : "", log: [], progress: [], browsers: [], next: null, needsOwner: null };
+  const failed = result.isError === true || (structured !== undefined && "ok" in structured && structured.ok !== true);
+  const bare: ToolResult = { exit: failed ? 1 : 0, ok: !failed, code: failed ? (structured?.code ?? REFUSAL_CODE.exec(text)?.[1] ?? "commandFailed") : null, platform: null, capability: null, stdout: failed ? "" : text, stderr: failed ? text : "", log: [], progress: [], browsers: [], next: null, needsOwner: null };
   return withData(bare, text, images);
 }
 
-export function accepted(tool: string, answer: LogAnswer): LogAnswer {
-  if (answer.ok || answer.exit === -1) return answer;
-  throw new LogRefusal(tool, answer.code ?? "commandFailed", answer);
+function verdictFor(answer: Omit<LogAnswer, "data" | "text" | "images">, isError: boolean): Verdict {
+  return verdictOf({ exit: answer.exit, ok: answer.ok === true, isError, hasJob: Boolean(answer.job?.id), code: answer.code ?? "" });
+}
+
+export function accepted(tool: string, answer: LogAnswer, isError: boolean): LogAnswer {
+  const verdict = verdictFor(answer, isError);
+  if (verdict.kind === "refused") throw new LogRefusal(tool, verdict.code, { ...answer, ok: false, exit: answer.exit > 0 ? answer.exit : 1, code: verdict.code });
+  return answer;
+}
+
+function refusedHere(tool: string, code: string, message: string): LogRefusal {
+  return new LogRefusal(tool, code, answerOf({ isError: true, content: [{ type: "text", text: `${code}: ${message}` }] }));
 }
 
 export async function createLog(connection: LogConnection = {}): Promise<LogClient> {
@@ -74,23 +85,38 @@ export async function createLog(connection: LogConnection = {}): Promise<LogClie
     } catch (error) {
       throw new LogAnswerLost(tool, error);
     }
-    return accepted(tool, answerOf(result));
+    return accepted(tool, answerOf(result), result.isError === true);
   };
 
-  const call = (tool: ToolName, input: object = {}, options?: CallOptions) => send(tool, METHODS[tool].json ? { json: true, ...input } : { ...input }, options);
+  const call = async (tool: ToolName, input: object = {}, options?: CallOptions): Promise<LogAnswer> => {
+    if (!Object.hasOwn(METHODS, tool)) throw refusedHere(tool, "toolUnknown", `the SDK has no method for ${tool}`);
+    const { json, confirm } = METHODS[tool];
+    const values = new Map<string, unknown>(Object.entries(input).filter(([, value]) => value !== undefined));
+    const request = requestOf({ tool, json, confirm }, [...values.keys()], values.get("confirmLive") === true);
+    if (request.kind === "unconfirmed") throw refusedHere(request.tool, "liveNotConfirmed", `${request.tool} acts for real. Pass confirmLive: true, only when the owner asked for it. Nothing was sent`);
+    return send(request.tool, Object.fromEntries(request.fields.map((name) => [name, values.has(name) ? values.get(name) : true])), options);
+  };
 
   const finish = async (answer: LogAnswer, options: FollowOptions = {}): Promise<LogAnswer> => {
-    if (answer.exit !== -1 || !answer.job) return answer;
+    accepted("finish", answer, false);
+    if (!answer.job || answer.exit !== -1) return answer;
     const { id } = answer.job;
     let afterLine = answer.job.afterLine;
     for (;;) {
       const status = await call("jobStatus", { jobId: id, afterLine, waitMs: FOLLOW_WAIT_MS }, options);
-      const { job } = status.data as { job: JobView };
-      job.progress.forEach((line) => options.onProgress?.(line));
-      afterLine = job.afterLine;
-      if (job.status === "running") continue;
-      if (!job.result) throw new LogAnswerLost(job.tool, `job ${id} is ${job.status}`);
-      return accepted(job.tool, withData(job.result as unknown as ToolResult, job.text ?? "", []));
+      const job = (status.data as { job?: JobView } | null)?.job;
+      if (!job) throw new LogAnswerLost("jobStatus", `it said nothing about run ${id}`);
+      const result = (job.result ?? null) as unknown as ToolResult | null;
+      const step = runStepOf(id, { id: job.id, status: job.status, hasResult: result !== null, afterLine: job.afterLine }, result ? verdictFor(result, false) : { kind: "running" });
+      if (step.kind === "lost") throw new LogAnswerLost(job.tool, `run ${id}: ${step.why}`);
+      (job.progress ?? []).forEach((line) => options.onProgress?.(line));
+      if (step.kind === "wait") {
+        afterLine = step.afterLine;
+        continue;
+      }
+      const ended = withData(result!, job.text ?? "", []);
+      if (step.kind === "refused") throw new LogRefusal(job.tool, step.code, ended);
+      return ended;
     }
   };
 

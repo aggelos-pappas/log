@@ -4,7 +4,7 @@ import type { FlowDefinition } from "../../browser/flow/index.ts";
 import { commandTools, toolsFromCommands } from "../../mcp/server/helpers/toolsFromCommands.ts";
 import { toolsFromFlows } from "../../mcp/server/helpers/toolsFromFlows.ts";
 import type { LogTool } from "../../mcp/server/types.ts";
-import { CLIENT_WORDS } from "./types.ts";
+import { CLIENT_WORDS, CONFIRM_FIELD } from "./types.ts";
 import type { FieldSchema, SdkMethod } from "./types.ts";
 
 const IDENTIFIER = /^[a-z][a-zA-Z0-9]*$/;
@@ -23,7 +23,8 @@ function sharedPath(tool: string, command: Command): [string] | [string, string]
 
 function methodOf(tool: LogTool, path: SdkMethod["path"]): SdkMethod {
   const properties = tool.inputSchema.properties as Record<string, FieldSchema>;
-  return { tool: tool.name, path, json: "json" in properties, properties, required: tool.inputSchema.required ?? [] };
+  const required = tool.inputSchema.required ?? [];
+  return { tool: tool.name, path, json: "json" in properties, live: CONFIRM_FIELD in properties, confirm: required.includes(CONFIRM_FIELD), properties, required };
 }
 
 export function pathProblems(methods: readonly SdkMethod[]): string[] {
@@ -70,7 +71,7 @@ export function fieldType(field: FieldSchema): string {
 }
 
 function inputType(method: SdkMethod): string {
-  const fields = Object.entries(method.properties).map(([name, field]) => `${IDENTIFIER.test(name) ? name : JSON.stringify(name)}${method.required.includes(name) ? "" : "?"}: ${name === "confirmLive" && method.required.includes(name) ? "true" : fieldType(field)}`);
+  const fields = Object.entries(method.properties).map(([name, field]) => `${IDENTIFIER.test(name) ? name : JSON.stringify(name)}${method.required.includes(name) ? "" : "?"}: ${name === CONFIRM_FIELD && method.confirm ? "true" : fieldType(field)}`);
   return fields.length ? `{ ${fields.join("; ")} }` : "Record<string, never>";
 }
 
@@ -99,9 +100,27 @@ export function methodsSource(methods: readonly SdkMethod[]): string {
     ...treeLines(methods),
     "}",
     "",
-    "export const METHODS: Readonly<Record<ToolName, { path: string; json: boolean }>> = {",
-    ...methods.map((method) => `  ${method.tool}: { path: ${JSON.stringify(method.path.join("."))}, json: ${method.json} },`),
+    "export const METHODS: Readonly<Record<ToolName, { path: string; json: boolean; confirm: boolean }>> = {",
+    ...methods.map((method) => `  ${method.tool}: { path: ${JSON.stringify(method.path.join("."))}, json: ${method.json}, confirm: ${method.confirm} },`),
     "}",
+    "",
+  ].join("\n");
+}
+
+export function methodsTable(methods: readonly SdkMethod[]): string {
+  return [
+    "structure SdkMethod where",
+    "  tool : String",
+    "  path : String",
+    "  json : Bool",
+    "  live : Bool",
+    "  confirm : Bool",
+    "deriving Repr, DecidableEq",
+    "",
+    "set_option maxRecDepth 100000 in",
+    "def sdkMethods : List SdkMethod := [",
+    methods.map((method) => `  ⟨${JSON.stringify(method.tool)}, ${JSON.stringify(method.path.join("."))}, ${method.json}, ${method.live}, ${method.confirm}⟩`).join(",\n"),
+    "]",
     "",
   ].join("\n");
 }

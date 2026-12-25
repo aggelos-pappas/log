@@ -21,7 +21,7 @@ import { DESKTOP_BUNDLES, desktopBundle } from "../hermes/desktopBundles.ts";
 import { toolFactsOf } from "../../src/useCases/router/client.ts";
 import { firstClassMarkdown } from "../../src/platformKit/firstClass/index.ts";
 import { eventTypeProblems, eventTypesMarkdown } from "../../src/inbox/eventTypes/index.ts";
-import { METHODS_FILE, methodsSource, sdkMethods } from "../../src/sdk/catalog/index.ts";
+import { METHODS_FILE, METHODS_TABLE_FILE, methodsSource, methodsTable, sdkMethods } from "../../src/sdk/catalog/index.ts";
 import { loadSocialApiMap, MAP_PAGE, socialApiMapMarkdown } from "../../src/sdk/socialApi/index.ts";
 
 const SERVER_TOOLS: Record<string, { name: string; title: string; description: string }> = { [REPORT_TOOL]: reportTool() };
@@ -189,7 +189,9 @@ const fromDocs = (section: string) =>
 problems.push(...eventTypeProblems());
 if (!eventTypeProblems().length) put("docs/eventTypes.md", eventTypesMarkdown());
 put("docs/platforms/firstClass.md", firstClassMarkdown());
-put(METHODS_FILE, methodsSource(sdkMethods(COMMANDS, savedFlows())));
+const sdk = sdkMethods(COMMANDS, savedFlows());
+put(METHODS_FILE, methodsSource(sdk));
+put(METHODS_TABLE_FILE, methodsTable(sdk));
 put(MAP_PAGE, socialApiMapMarkdown(loadSocialApiMap(root, COMMANDS, savedFlows())));
 put("docs/reference.md", withSurface(reference, fromDocs(renderSurface(entries, flows, all))));
 

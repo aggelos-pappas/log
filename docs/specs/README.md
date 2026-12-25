@@ -4,7 +4,7 @@ title: "Specs"
 
 # Specs
 
-What log-cli must do, in order by domain: 67 domains, 779 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
+What log-cli must do, in order by domain: 67 domains, 780 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
 
 ## [Command shape](./commandShape.md)
 
@@ -936,6 +936,7 @@ Code can call log through `src/sdk`. Each log tool is one typed method, written 
 - **REQ-SDK-04** Every call goes through log's MCP server
 - **REQ-SDK-05** A refusal and a lost answer are different errors, and neither is tried again
 - **REQ-SDK-06** A long run is followed to its end
+- **REQ-SDK-08** What a method does is decided in one file, and proven
 - **REQ-SDK-07** Every SocialAPI operation is accounted for
 
 ## [First-class platforms](./firstClass.md)
