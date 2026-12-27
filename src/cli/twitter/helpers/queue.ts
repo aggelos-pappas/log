@@ -228,6 +228,13 @@ async function runCommand(context: CommandContext, path: string, flags: Record<s
   const contextChanged = async (item: QueueItem): Promise<string[]> => {
     const since = item.draftedAt ?? queue.created;
     if (!item.handle && !item.userId) return ["no handle or user id, so their context could not be read before sending"];
+    if (item.action !== "voice" && item.text?.trim()) {
+      const plan = specFor(item, item.action as EventKind, approvedBy, opened.account.copyStyle);
+      if (!plan.ok) {
+        log(`#${item.n} @${item.handle ?? "?"}: held, ${plan.problem.code}: ${plan.problem.detail}`);
+        return [`${plan.problem.code}: ${plan.problem.detail}`];
+      }
+    }
     const caught = await waitCaughtUp("twitter", queue.account);
     if (!caught.ok) {
       log(`#${item.n}: ${caught.refused}`);
