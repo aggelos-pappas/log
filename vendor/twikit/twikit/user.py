@@ -95,43 +95,49 @@ class User:
         # entities.description.urls, fast_followers_count). Use .get() with
         # safe defaults for everything so a single missing field doesn't kill
         # a 20-tweet fetch. Names and types preserved.
+        # Since then X answers these in their own groups (profile_bio,
+        # relationship_counts, website, ...), as its own web client maps them.
         self.id: str = data.get('rest_id')
-        self.created_at: str = legacy.get('created_at')
         core = data.get('core') or {}
+        bio = data.get('profile_bio') or {}
+        counts = data.get('relationship_counts') or {}
+        posts = data.get('tweet_counts') or {}
+        self.profile_given: bool = bool(bio or counts) or 'description' in legacy or 'followers_count' in legacy
+        self.created_at: str = legacy.get('created_at') or core.get('created_at')
         self.name: str = legacy.get('name') or core.get('name')
         self.screen_name: str = legacy.get('screen_name') or core.get('screen_name')
         self.profile_image_url: str = legacy.get('profile_image_url_https') or (data.get('avatar') or {}).get('image_url')
-        self.profile_banner_url: str = legacy.get('profile_banner_url')
-        self.url: str = legacy.get('url')
-        self.location: str = legacy.get('location', '')
-        self.description: str = legacy.get('description', '')
-        _entities = legacy.get('entities') or {}
+        self.profile_banner_url: str = legacy.get('profile_banner_url') or (data.get('banner') or {}).get('image_url')
+        self.url: str = legacy.get('url') or (data.get('website') or {}).get('url')
+        self.location: str = legacy.get('location') or (data.get('location') or {}).get('location') or ''
+        self.description: str = legacy.get('description') or bio.get('description') or ''
+        _entities = legacy.get('entities') or bio.get('entities') or {}
         _desc_ent = _entities.get('description') or {}
         self.description_urls: list = _desc_ent.get('urls', [])
         _url_ent = _entities.get('url') or {}
         self.urls: list = _url_ent.get('urls', [])
         self.pinned_tweet_ids: list[str] = legacy.get('pinned_tweet_ids_str', [])
         self.is_blue_verified: bool = data.get('is_blue_verified', False)
-        self.verified: bool = legacy.get('verified', False)
+        self.verified: bool = legacy.get('verified', (data.get('verification') or {}).get('verified') or False)
         self.possibly_sensitive: bool = legacy.get('possibly_sensitive', False)
-        self.can_dm: bool = legacy.get('can_dm', False)
+        self.can_dm: bool = legacy.get('can_dm', (data.get('dm_permissions') or {}).get('can_dm') or False)
         self.can_media_tag: bool = legacy.get('can_media_tag', False)
         self.want_retweets: bool = legacy.get('want_retweets', False)
         self.default_profile: bool = legacy.get('default_profile', False)
         self.default_profile_image: bool = legacy.get('default_profile_image', False)
         self.has_custom_timelines: bool = legacy.get('has_custom_timelines', False)
-        self.followers_count: int = legacy.get('followers_count', 0)
+        self.followers_count: int = legacy.get('followers_count', counts.get('followers') or 0)
         self.fast_followers_count: int = legacy.get('fast_followers_count', 0)
         self.normal_followers_count: int = legacy.get('normal_followers_count', 0)
-        self.following_count: int = legacy.get('friends_count', 0)
-        self.favourites_count: int = legacy.get('favourites_count', 0)
+        self.following_count: int = legacy.get('friends_count', counts.get('following') or 0)
+        self.favourites_count: int = legacy.get('favourites_count', (data.get('action_counts') or {}).get('favorites_count') or 0)
         self.listed_count: int = legacy.get('listed_count', 0)
-        self.media_count = legacy.get('media_count', 0)
-        self.statuses_count: int = legacy.get('statuses_count', 0)
+        self.media_count = legacy.get('media_count', posts.get('media_tweets') or 0)
+        self.statuses_count: int = legacy.get('statuses_count', posts.get('tweets') or 0)
         self.is_translator: bool = legacy.get('is_translator', False)
         self.translator_type: str = legacy.get('translator_type', 'none')
         self.withheld_in_countries: list[str] = legacy.get('withheld_in_countries', [])
-        self.protected: bool = legacy.get('protected', False)
+        self.protected: bool = legacy.get('protected', (data.get('privacy') or {}).get('protected') or False)
 
     @property
     def created_at_datetime(self) -> datetime:

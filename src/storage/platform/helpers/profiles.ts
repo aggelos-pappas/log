@@ -71,7 +71,7 @@ export function twitterFollowerProfile(follower: Record<string, unknown>): Profi
     fields: {
       bio: textOf(follower.bio),
       followerCount: numberOf(follower.followers),
-      extra: { location: textOf(follower.location) ?? undefined, followingCount: numberOf(follower.following) ?? undefined, postCount: numberOf(follower.posts) ?? undefined, canDm: flagOf(follower.canDm) ?? undefined, protected: flagOf(follower.protected) ?? undefined, joinedAt: textOf(follower.createdAt) ?? undefined, pictureUrl: textOf(follower.pictureUrl) ?? undefined },
+      extra: { location: textOf(follower.location) ?? undefined, followingCount: numberOf(follower.following) ?? undefined, postCount: numberOf(follower.posts) ?? undefined, canDm: flagOf(follower.canDm) ?? undefined, protected: flagOf(follower.protected) ?? undefined, joinedAt: textOf(follower.createdAt) ?? undefined, pictureUrl: textOf(follower.pictureUrl) ?? undefined, website: textOf(follower.website) ?? undefined, bioLinks: Array.isArray(follower.bioLinks) ? follower.bioLinks.map(String).join(' ') : undefined },
     },
   }
 }

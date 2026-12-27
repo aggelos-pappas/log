@@ -89,7 +89,7 @@ These cover what the controller does today, by area.
 | `log twitter session check --account <a>` | `twitter/account/session` | `--action ping` | none |
 | `log twitter follows --account <a> --handles <h,…>` | `twitter/graph/follows` | `--action follows` | none |
 | `log twitter dms --account <a> [--waiting] [--conversation <id>]` | `cli/twitter/dms` | new (twikit's `dm/inbox_initial_state`, `dm/inbox_timeline` and `dm/conversation`) | none |
-| `log twitter followers --account <a> [--limit <n>]` | `cli/twitter/followers` | new (twikit's `get_user_followers`, 100 a page) | none |
+| `log twitter followers --account <a> [--limit <n>] [--resume]` | `cli/twitter/followers` | new (twikit's `get_user_followers`, 100 a page) | none |
 | `log twitter reply` / `quote` | `twitter/post/send` | `--action reply / quote` | `twitterReplyLive`, `twitterQuoteLive` |
 | `log twitter dm --userId <id>` | `twitter/post/send` | `--action dm` | `twitterDmLive` |
 | `log twitter like` | `twitter/post/send` | `--action like` | `twitterLikeLive` |

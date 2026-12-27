@@ -15,6 +15,7 @@ export type StateScope =
   | 'memeTaste'
   | 'voiceClone'
   | 'chatList'
+  | 'followersRead'
   | 'mcpServerStart'
   | 'mcpReload'
   | 'mcpProcess'
