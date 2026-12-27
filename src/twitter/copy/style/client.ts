@@ -1,6 +1,8 @@
 import type { CopyStyle } from './types'
 
 const URL = /https?:\/\/\S+/g
+const VERSION = /\bv?\d+(?:\.\d+)+\b/gi
+const ADDRESS = /\b[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/\S*)?/gi
 
 const BANNED: readonly [string, string][] = [
   [',', 'comma'],
@@ -17,7 +19,7 @@ function isUpper(ch: string): boolean {
 }
 
 function houseProblems(text: string): string[] {
-  const stripped = text.replace(URL, ' ')
+  const stripped = text.replace(URL, ' ').replace(VERSION, ' ').replace(ADDRESS, ' ')
   const problems: string[] = []
   const body = stripped.replace(LINE_OPENER, (_, space: string, letter: string) => `${space}${letter.toLowerCase()}`)
   const upper = [...new Set([...body].filter(isUpper))].sort()
@@ -31,7 +33,7 @@ export const DEFAULT_COPY_STYLE = 'house'
 export const COPY_STYLES: Readonly<Record<string, CopyStyle>> = {
   house: {
     name: 'house',
-    summary: 'lowercase, except a capital may open a line, no commas, semicolons, full stops, em or en dashes (URLs are exempt)',
+    summary: 'lowercase, except a capital may open a line, no commas, semicolons, full stops, em or en dashes (URLs, version numbers and addresses are exempt)',
     problems: houseProblems
   }
 }

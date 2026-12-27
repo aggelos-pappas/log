@@ -110,6 +110,12 @@ the owner (2026-11-03): an account that is too large isn't worth it yet, and und
 
 Checked by: code and SubQ
 
+### REQ-QUEUE-20: The house-style check leaves version numbers and addresses alone, and a local problem holds the item, not the run
+
+`houseProblems` in `src/twitter/copy/style/client.ts` strips URLs, version numbers (`VERSION`) and web addresses (`ADDRESS`) before it looks for a banned character, so the full stops inside `16.1.2` or `example.com` are not read as sentence ends; a real full stop elsewhere is still caught. In the queue run, `contextChanged` in `src/cli/twitter/helpers/queue.ts` runs `specFor` (which calls `planSend`) on a worded, non-voice item before the gate; when the plan is refused for a local reason such as `styleFailed`, it logs `held, <code>` and returns that reason, so the item is held and the run goes on instead of halting as it would for a refusal from X. `itemProblems` runs the same `planSend`, so `queue check` reports the problem before the run starts.
+
+Checked by: code
+
 ### REQ-QUEUE-16: A queue sends voice notes, and a dm or voice item is judged against its tweet
 
 `QUEUE_ACTIONS` in `src/twitter/queue/plan/types.ts` includes `voice`, and `toAPerson` treats `dm` and `voice` alike: a voice item is built with the person's user id (`buildQueue`), aimed at that id (`targetOfItem`), planned as one send with no like, and checked for an id and words rather than through `planSend`. In `src/cli/twitter/helpers/queue.ts` a voice item waits for the account to catch up, reads the account's X Chat PIN (`xchatPinMissing` without one), says its text with the clone (`voiceNoteDeps.render`), claims the chat (`guardSend`) and sends it with the engine's `xchatVoice`, releasing the claim after. `queue build` and `queue add` take `--targets` as a file's path or as the list itself in JSON (`targetsGiven`). The send-time gate passes `spoken` for a voice item, and `said` from the item's `postText` whenever it has one, which a dm or voice item built from a target with `post_text` keeps. Rule 156.
