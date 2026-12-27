@@ -38,7 +38,11 @@ Handles come from research or from the owner, never guessed (rule 53). The read 
 
 ## Reading the list
 
-`log twitter followers --account <a>` (MCP `twitterFollowers`) reads the account's full follower list on its own session, on the direct-API engine.
+`log twitter followers --account <a>` (MCP `twitterFollowers`) reads the account's own follower list on its own session, on the direct-API engine. Each follower comes with their handle, user id, name, bio, website, the links in the bio (full addresses, not t.co), follower count and whether they take DMs. The default is 200; give `limit` (at most 4000) for the whole list.
+
+Each part is kept in log.db as it is read. If the read stops, at its limit or because X refused, `resume: true` carries on from there; after a refusal, only once the owner says so (rule 94). A follower X gave no profile for says so, and is never shown with 0 followers.
+
+If every bio and count comes back empty, X has moved the fields again: `log twitter session webClient` saves X's own scripts, and the names are in its `main` script (next to `relationship_counts`). They are read in `vendor/twikit/twikit/user.py`.
 
 ## Related
 

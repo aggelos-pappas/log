@@ -26,6 +26,7 @@ export interface TwitterEngineSpec {
   userId?: string
   handles?: string[]
   limit?: number
+  cursor?: string
   conversationId?: string
   withHandle?: string
   force?: boolean
@@ -185,14 +186,17 @@ export interface TwitterFollower {
   handle?: string | null
   name?: string | null
   bio: string
+  website?: string | null
+  bioLinks?: string[]
   location: string
-  followers: number
-  following: number
-  posts: number
-  canDm: boolean
-  protected: boolean
+  followers: number | null
+  following: number | null
+  posts: number | null
+  canDm: boolean | null
+  protected: boolean | null
   createdAt?: string | null
   pictureUrl?: string | null
+  profileMissing?: boolean
 }
 
 export interface TwitterSessionAnswer {
@@ -230,6 +234,7 @@ export interface TwitterSessionAnswer {
   sync?: TwitterInboxSync
   forcedPast?: string
   followers?: TwitterFollower[]
+  nextCursor?: string | null
   user?: TwitterFollower
   posts?: TwitterPost[]
   complete?: boolean

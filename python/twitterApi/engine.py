@@ -127,6 +127,7 @@ TRANSACTION_SECONDS = 3 * 3600
 LOCK_WAIT_SECONDS = 900
 SPACING_SECONDS = (4.0, 11.0)
 READ_SPACING_SECONDS = (0.8, 2.5)
+FOLLOWER_PAGES_MAX = 40
 UNLOCKED = ("xchatWatch",)
 
 
@@ -1393,12 +1394,24 @@ async def conversation(client: Any, cookies: dict[str, str], conversation_id: st
     return {"ok": True, "loginState": "loggedIn", "userId": me, "conversationId": conversation_id, "limits": limits_of(response), "messages": messages}
 
 
+def links_of(entries: Any) -> dict[str, str]:
+    return {str(e["url"]): str(e["expanded_url"]) for e in entries or [] if isinstance(e, dict) and e.get("url") and e.get("expanded_url")}
+
+
 def follower_of(user: Any) -> dict[str, Any]:
-    return {
+    in_bio = links_of(getattr(user, "description_urls", None))
+    in_website = links_of(getattr(user, "urls", None))
+    bio = getattr(user, "description", "") or ""
+    for short, full in in_bio.items():
+        bio = bio.replace(short, full)
+    website = getattr(user, "url", None) or None
+    row = {
         "userId": str(getattr(user, "id", "") or ""),
         "handle": getattr(user, "screen_name", None),
         "name": getattr(user, "name", None),
-        "bio": getattr(user, "description", "") or "",
+        "bio": bio,
+        "website": in_website.get(website, website) if website else None,
+        "bioLinks": list(in_bio.values()),
         "location": getattr(user, "location", "") or "",
         "followers": getattr(user, "followers_count", 0),
         "following": getattr(user, "following_count", 0),
@@ -1408,28 +1421,43 @@ def follower_of(user: Any) -> dict[str, Any]:
         "createdAt": getattr(user, "created_at", None),
         "pictureUrl": getattr(user, "profile_image_url", None) or getattr(user, "profile_image_url_https", None),
     }
+    if getattr(user, "profile_given", True):
+        return row
+    return {**row, "profileMissing": True, **{key: None for key in ("followers", "following", "posts", "canDm", "protected")}}
 
 
-async def followers(client: Any, cookies: dict[str, str], limit: int) -> dict[str, Any]:
+async def followers(client: Any, cookies: dict[str, str], limit: int, cursor: str | None = None, governor: Any = None) -> dict[str, Any]:
+    from governor import GovernorBlockedError
+    from twikit.errors import TooManyRequests
+
     me = own_user_id(cookies) or ""
-    page = await client.get_user_followers(me, count=100)
     out: list[dict[str, Any]] = []
     seen: set[str] = set()
-    pages = 1
-    while True:
-        added = 0
-        for user in page:
-            row = follower_of(user)
-            if row["userId"] and row["userId"] not in seen:
-                seen.add(row["userId"])
-                out.append(row)
-                added += 1
-        if len(out) >= limit or not added or not getattr(page, "next_cursor", None) or pages >= 40:
-            break
-        await asyncio.sleep(1.5)
-        page = await page.next()
+    pages = 0
+    at = cursor
+    base = {"loginState": "loggedIn", "userId": me}
+    while pages < FOLLOWER_PAGES_MAX:
+        try:
+            if pages:
+                await asyncio.sleep(random.uniform(*READ_SPACING_SECONDS))
+                if governor is not None:
+                    governor.before_request(is_mutation=False, quiet=True)
+            page = await client.get_user_followers(me, count=100, cursor=at)
+        except TooManyRequests as e:
+            return {**base, "ok": False, "code": "rateLimited", "event": "throttled", "detail": f"X answered 429 to page {pages + 1} of the followers: the read stopped there with {len(out)} read ({redact(e, cookies)[:160]})", "rateLimitReset": getattr(e, "rate_limit_reset", None), "pages": pages, "followers": out, "complete": False, "nextCursor": at}
+        except GovernorBlockedError as e:
+            return {**base, "ok": False, "code": "governorBlocked", "detail": f"the governor stopped the followers read between pages with {len(out)} read: {e}", "pages": pages, "followers": out, "complete": False, "nextCursor": at}
         pages += 1
-    return {"ok": True, "loginState": "loggedIn", "userId": me, "pages": pages, "followers": out[:limit], "complete": len(out) < limit}
+        fresh = [row for row in (follower_of(user) for user in page) if row["userId"] and row["userId"] not in seen]
+        seen.update(row["userId"] for row in fresh)
+        out.extend(fresh)
+        following = getattr(page, "next_cursor", None)
+        if not fresh or not following:
+            return {**base, "ok": True, "pages": pages, "followers": out, "complete": True, "nextCursor": None}
+        at = following
+        if len(out) >= limit:
+            break
+    return {**base, "ok": True, "pages": pages, "followers": out, "complete": False, "nextCursor": at}
 
 
 def media_of(item: Any) -> dict[str, Any]:
@@ -2460,7 +2488,7 @@ async def act(client: Any, cookies: dict[str, str], spec: dict[str, Any], govern
     if action == "follows":
         return await follows(client, cookies, [h.strip().lstrip("@") for h in spec["handles"] if h.strip()])
     if action == "followers":
-        return await followers(client, cookies, max(1, min(int(spec.get("limit") or 200), 4000)))
+        return await followers(client, cookies, max(1, min(int(spec.get("limit") or 200), 4000)), str(spec.get("cursor") or "") or None, governor)
     if action == "userPosts":
         if not str(spec.get("user") or "").strip().lstrip("@"):
             return {"ok": False, "code": "targetMissing", "detail": "userPosts needs the person's handle", "loginState": "loggedIn"}
