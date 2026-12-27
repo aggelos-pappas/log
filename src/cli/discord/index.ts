@@ -24,6 +24,7 @@ import { db, keepSenderPicture, latestSeq, recordPosition } from "../../inbox/st
 import { channelSendersOf } from "../../storage/platform/index.ts";
 import { catchUpOneChat, discordCatchUp, storeRead, waitCaughtUp } from "../../inbox/catchUp/index.ts";
 import type { ReadMessage } from "../../inbox/catchUp/index.ts";
+import { chatKindOf } from "../../inbox/saidChat/index.ts";
 import { guardSend } from "../../inbox/claims/index.ts";
 import type { SendGuard } from "../../inbox/claims/index.ts";
 import { confirmParts, passGate, rethrowFailure, runAction } from "../../platformKit/action/index.ts";
@@ -822,6 +823,8 @@ export const discordSendCommand: Command = {
           label = `${title} (${channel})`;
           shown = title;
         }
+        const held = chatKindOf("discord", account.accountName, channel);
+        if (held === "dm" || held === "group") kind = held;
       }
       const profiles = discordDeps.profiles();
       const profile = profileFor({ profiles }, { platform: "discord", conversationId: target });

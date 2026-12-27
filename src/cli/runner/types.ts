@@ -84,6 +84,7 @@ export interface FlagSpec {
   refusal?: string;
   approval?: true;
   whole?: true;
+  json?: true;
 }
 
 export interface PositionalSpec {

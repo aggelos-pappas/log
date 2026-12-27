@@ -81,7 +81,7 @@ export const QUEUE_INPUT: CommandInput = {
       summary: "Build a queue file pairing each target with one unique approved line, sending nothing",
       positionals: [],
       flags: [
-        flag("targets", "string", "The targets file: a list (or items) of {handle, tweet_url | post_url | user_id, post_text, text}; text is that target's own line", { required: true }),
+        flag("targets", "string", "The targets, as JSON or a file's path: a list of {handle, tweet_url | post_url | user_id, post_text, text}; text is that target's own line", { required: true, json: true }),
         flag("variations", "list", "The copy files, comma-separated: each a list (or messages) of lines; not needed when every target carries its own text"),
         flag("out", "string", "The queue file to write (never overwritten)", { required: true }),
         flag("account", "string", "The TWITTER socialAccount that will send it", { required: true }),
@@ -128,7 +128,7 @@ export const QUEUE_INPUT: CommandInput = {
       summary: "Add approved dms, replies or quotes to an account's queue, even while it runs: each is fitted between what is already planned, at least the queue's minGap apart, and sent through the same run and the account's one X session",
       positionals: [QUEUE],
       flags: [
-        flag("targets", "string", "The targets file: a list (or items) of {handle, tweet_url | post_url | user_id, post_text, text}; each target carries its own text", { required: true }),
+        flag("targets", "string", "The targets, as JSON or a file's path: a list of {handle, tweet_url | post_url | user_id, post_text, text}, each with its own text", { required: true, json: true }),
         flag("action", "enum", "What each added item sends (default reply)", { values: QUEUE_ACTIONS }),
         flag("by", "string", "Who approved what is added (the queue is approved again as it then stands)", { required: true }),
         flag("window", "string", "How far ahead to fit them: 2h or 90m (default 2h)", { pattern: "^\\d+(?:\\.\\d+)?[hm]$", takes: "a span in hours or minutes, e.g. 2h or 90m" }),
@@ -165,6 +165,17 @@ export function wholeFlag(flags: Record<string, unknown>, name: string, fallback
 function readJson(path: string): unknown {
   if (!existsSync(path)) throw Object.assign(new Error(`no file at ${path}`), { code: "queueInvalid" });
   return JSON.parse(readFileSync(path, "utf8"));
+}
+
+const isInline = (said: string): boolean => /^\s*[[{]/.test(said);
+
+function targetsGiven(said: string): unknown {
+  if (!isInline(said)) return readJson(said);
+  try {
+    return JSON.parse(said);
+  } catch (error) {
+    throw Object.assign(new Error(`the targets given aren't valid JSON: ${error instanceof Error ? error.message : String(error)}`), { code: "queueInvalid" });
+  }
 }
 
 function load(path: string): Queue {
@@ -466,7 +477,7 @@ export const queueCommand: Command = {
         let targets;
         let lines: string[];
         try {
-          targets = targetsOf(readJson(flags["targets"] as string));
+          targets = targetsOf(targetsGiven(flags["targets"] as string));
           lines = files.flatMap((f) => linesOf(readJson(f)));
         } catch (error) {
           return refuse("twitter queue build", "queueInvalid", error instanceof Error ? error.message : String(error));
@@ -474,7 +485,7 @@ export const queueCommand: Command = {
         const action = (flags["action"] as QueueAction | undefined) ?? "reply";
         let queue: Queue;
         try {
-          queue = buildQueue({ account: flags["account"] as string, action, targets, lines, sources: [flags["targets"] as string, ...files], seed: wholeFlag(flags, "seed", 1), now });
+          queue = buildQueue({ account: flags["account"] as string, action, targets, lines, sources: [isInline(flags["targets"] as string) ? "inline" : flags["targets"] as string, ...files], seed: wholeFlag(flags, "seed", 1), now });
         } catch (error) {
           return refuse("twitter queue build", "queueInvalid", error instanceof Error ? error.message : String(error));
         }
@@ -544,7 +555,7 @@ export const queueCommand: Command = {
       if (word === "add") {
         let targets;
         try {
-          targets = targetsOf(readJson(flags["targets"] as string));
+          targets = targetsOf(targetsGiven(flags["targets"] as string));
         } catch (error) {
           return refuse("twitter queue add", "queueInvalid", error instanceof Error ? error.message : String(error));
         }

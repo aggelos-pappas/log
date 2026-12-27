@@ -345,6 +345,17 @@ async function builtAndPlanned(h: ReturnType<typeof harness>) {
 }
 
 describe("log twitter queue", () => {
+  test("build takes the targets as JSON in the call, and refuses JSON that doesn't parse", async () => {
+    const h = harness();
+    const f = queueFiles();
+    const given = JSON.stringify([{ handle: "alice", tweet_url: POST_A, text: "love this one" }]);
+    expect((await h.run(["twitter", "queue", "build", "--targets", given, "--out", f.queue, "--account", "xTwo"])).code).toBe(0);
+    expect(JSON.parse((await h.run(["twitter", "queue", "show", f.queue, "--json"])).out)).toMatchObject({ sources: ["inline"], items: [{ handle: "alice", text: "love this one" }] });
+    const broken = await h.run(["twitter", "queue", "build", "--targets", "[{", "--out", join(f.dir, "other.json"), "--account", "xTwo"]);
+    expect(broken.code).toBe(1);
+    expect(broken.err).toContain("aren't valid JSON");
+  });
+
   test("build pairs each target with a unique line; an edit after approve voids it", async () => {
     const h = harness();
     const f = queueFiles();

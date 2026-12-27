@@ -416,7 +416,7 @@ export const voiceCommand: Command = {
       let hisHere: string[] = [];
       if (chat) {
         const found = await evidenceFor(context, said || text, chat, text);
-        if (!found.ok && !text.trim()) return found.result;
+        if (!found.ok && (!text.trim() || found.result.error === "chatAmbiguous")) return found.result;
         if (found.ok) {
           evidence = found.evidence;
           card = found.card;
@@ -660,7 +660,7 @@ async function gateSendNow(context: CommandContext, send: GateSend): Promise<{ o
   const lastId = send.held ? send.lastId ?? null : lastMessageIdOf(send.platform, send.account, { conversationId: send.conversationId ?? null, handle: send.handle ?? null, userId: send.userId ?? null });
   const cached = verdictFor(send.text, lastId);
   if (cached?.pass) return { ok: true, line: `voice gate: this exact text passed at ${cached.at} (score ${cached.score.toFixed(2)}, needs ${cached.threshold.toFixed(2)}) and the chat's last message is still the same, so that verdict stands` };
-  if (cached) return { ok: false, refused: [`>>> VOICE GATE FAILED for ${send.to}, nothing was sent: this exact text failed at ${cached.at} (score ${cached.score.toFixed(2)}, needs ${cached.threshold.toFixed(2)}) and nobody has written since, so that verdict stands; send a passing option or rewrite it:`, ...rewriteSteps({ to: send.to, channel: !!send.held })].join("\n") };
+  if (cached) return { ok: false, refused: [`>>> VOICE GATE FAILED for ${send.to}, nothing was sent: this exact text failed at ${cached.at} (score ${cached.score.toFixed(2)}, needs ${cached.threshold.toFixed(2)}) and nobody has written since, so that verdict stands; send a passing option or rewrite it:`, ...rewriteSteps({ to: send.to, chat: chatToRead(send), channel: !!send.held })].join("\n") };
   const prior = recentPass(send.text);
   if (prior && !send.held && send.conversationId && !incomingSince(send.platform, send.account, send.conversationId, prior.at).length) return { ok: true, line: `voice gate: this exact text passed at ${prior.at} (voice ${prior.voice.toFixed(2)}) and nobody has written in the chat since, so SubQ wasn't asked again` };
   const guide = readGuide();
@@ -679,7 +679,7 @@ async function gateSendNow(context: CommandContext, send: GateSend): Promise<{ o
     recordPass(send.text, send.to, reading.voice);
     return { ok: true, line: `voice gate: passed for ${handle ? `@${handle}` : send.to} (voice ${reading.voice.toFixed(2)})` };
   }
-  return { ok: false, refused: [`>>> VOICE GATE FAILED for ${handle ? `@${handle}` : send.to}, nothing was sent; rewrite it in the owner's words and send again:`, ...failedParts(reading).map((p) => `  - ${p}`), ...rewriteSteps({ to: handle || send.to, said, channel: !!send.held })].join("\n") };
+  return { ok: false, refused: [`>>> VOICE GATE FAILED for ${handle ? `@${handle}` : send.to}, nothing was sent; rewrite it in the owner's words and send again:`, ...failedParts(reading).map((p) => `  - ${p}`), ...rewriteSteps({ to: handle || send.to, chat: chatToRead(send), said, channel: !!send.held })].join("\n") };
 }
 
 export async function gateBrief(send: { platform: string; account: string; to: string; text: string; conversationId?: string | null; handle?: string | null; userId?: string | null; room?: Room; readRoom?: () => Room | undefined; files?: readonly string[] }): Promise<{ ok: true; line: string } | { ok: false; refused: string }> {
@@ -702,7 +702,11 @@ export function sameAsSent(send: { platform: string; account: string; to: string
   return { ok: false, refused: [`>>> SAME AS ANOTHER SEND, nothing was sent to ${send.to}: ${samenessLine(reading)}`, ...rewriteSteps({ to: send.to })].join("\n") };
 }
 
-export function rewriteSteps(send: { to: string; said?: string; channel?: boolean }): string[] {
+function chatToRead(send: Pick<GateSend, "platform" | "conversationId">): string | undefined {
+  return send.platform === "twitter" ? undefined : send.conversationId ?? undefined;
+}
+
+export function rewriteSteps(send: { to: string; chat?: string; said?: string; channel?: boolean }): string[] {
   const about = (send.said ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
   if (send.channel) return [
     "Before you rewrite it, look, don't guess (rule 158):",
@@ -712,7 +716,7 @@ export function rewriteSteps(send: { to: string; said?: string; channel?: boolea
   ];
   return [
     "Before you rewrite it, look, don't guess (rule 158):",
-    `  1. \`voice\` { to: "${send.to}", with: "${send.to}"${about ? `, context: "${about}"` : ""} } with no text: this chat's conversation card (what they said that is still open, what the owner already asked and said there) and his real replies in this chat.`,
+    `  1. \`voice\` { to: "${send.to}", with: "${send.chat ?? send.to}"${about ? `, context: "${about}"` : ""} } with no text: this chat's conversation card (what they said that is still open, what the owner already asked and said there) and his real replies in this chat.`,
     "  2. Answer only what is open on the card, in one or two short lines in his words from this chat: never a list of questions, never what he already asked, nothing from another conversation.",
     "  3. Make it read unlike anything else you have sent today: a platform reads a run of near-copies as automation.",
 

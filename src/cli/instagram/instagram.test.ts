@@ -6,6 +6,8 @@ import { join } from "node:path";
 import { marketplaceFixture } from "../../accounts/store/index.ts";
 import type { PlatformEngineRun } from "../../platformKit/session/index.ts";
 import { INSTAGRAM_PLATFORM } from "../../instagram/account/session/index.ts";
+import { storeRead } from "../../inbox/catchUp/index.ts";
+import { gateDeps } from "../twitter/helpers/voice.ts";
 import { runCli } from "../runner/index.ts";
 import { inboxContext, replySteps, takePending } from "../../inbox/watch/index.ts";
 import { instagramDmsDeps } from "./index.ts";
@@ -141,6 +143,26 @@ describe("log instagram send", () => {
     expect(r.calls).toEqual(["instagramOne:send"]);
     expect(r.out).toContain("sent 2 message(s)");
     expect(r.out).toContain("yo · t1");
+  });
+});
+
+describe("who an Instagram message goes to", () => {
+  test("a name, a handle and an id all gate against the same chat, and followUp reaches the gate", async () => {
+    const at = "2026-12-27T10:00:00.000Z";
+    storeRead("instagram", "instagramOne", "90011", "dm", { id: "m1", at, from: "robinmade", fromMe: false, text: "yo", chatName: "Robin" }, new Date(at), "backfill");
+    const gate = gateDeps.gate;
+    const gated: Record<string, unknown>[] = [];
+    gateDeps.gate = async (_context, send) => {
+      gated.push(send as Record<string, unknown>);
+      return { ok: false, refused: "held (test)" };
+    };
+    try {
+      for (const who of ["robinmade", "Robin", "90011"]) await run(["instagram", "send", "--account", "instagramOne", "--with", who, "--text", "yo man", "--followUp", "--live", "--approvedBy", "the owner"]);
+      for (const send of gated) expect(send).toMatchObject({ to: "@robinmade", conversationId: "90011", followUp: true });
+      expect(gated.length).toBe(3);
+    } finally {
+      gateDeps.gate = gate;
+    }
   });
 });
 

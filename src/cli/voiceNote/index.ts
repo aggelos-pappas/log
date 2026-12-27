@@ -8,6 +8,8 @@ import type { Rendered, VoiceNote, VoiceNotePlatform, VoiceProvider } from "../.
 import { catchUpOneChat, waitCaughtUp } from "../../inbox/catchUp/index.ts";
 import type { ReadMessage } from "../../inbox/catchUp/index.ts";
 import { guardSend } from "../../inbox/claims/index.ts";
+import { chatKindOf } from "../../inbox/saidChat/index.ts";
+import { instagramPlaceOf } from "../instagram/helpers/place.ts";
 import type { SendGuard } from "../../inbox/claims/index.ts";
 import { isErrorCode } from "../../errors/catalog/index.ts";
 import { confirmAnswer, rethrowFailure, runAction } from "../../platformKit/action/index.ts";
@@ -174,6 +176,9 @@ export const discordVoiceCommand = voiceNoteCommandOf({
       target = found.chat.id;
       shown = labelOf(found.chat);
       kind = found.chat.kind === "dm" || found.chat.kind === "group" || found.chat.kind === "channel" ? found.chat.kind : "unknown";
+    } else {
+      const held = chatKindOf("discord", account.accountName, said);
+      if (held === "dm" || held === "group") kind = held;
     }
     const room = () => roomFromRead(shown, kind, direct(account, { action: "read", channel: target, limit: 20, saveAudio: false } as never).answer);
     const catchUp = kind === "channel" ? undefined : () => catchUpOneChat("discord", account.accountName, target, () => direct(account, { action: "read", channel: target, limit: 20, saveAudio: false, saveImages: false } as never).answer as { ok: boolean; messages?: ReadMessage[] }, context.now?.() ?? new Date());
@@ -194,7 +199,9 @@ export const instagramVoiceCommand = voiceNoteCommandOf({
     const direct = context.directInstagram;
     if (!direct) return { ok: false, result: { code: 1, stderr: `log ${label}: the direct-API engine isn't wired in this context` } };
     const said = String(flags["with"]).trim();
-    return { ok: true, account: account.accountName, chatId: said, label: said, claimWith: said, gateHandle: said, send: (note, approvedBy) => direct(account, { action: "voice", with: said, path: note.path, seconds: note.seconds, levels: note.levels, account: account.accountName, live: true, approvedBy }).answer };
+    const place = instagramPlaceOf(account.accountName, said);
+    if (!place.ok) return { ok: false, result: refuse(label, "chatAmbiguous", place.detail) };
+    return { ok: true, account: account.accountName, chatId: place.chatId, label: place.label, claimWith: place.label, ...(place.who.handle ? { gateHandle: place.who.handle } : {}), send: (note, approvedBy) => direct(account, { action: "voice", with: place.sendTo, path: note.path, seconds: note.seconds, levels: note.levels, account: account.accountName, live: true, approvedBy }).answer };
   },
 });
 

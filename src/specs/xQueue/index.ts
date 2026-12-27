@@ -47,6 +47,7 @@ export const xQueue = {
       { kind: 'symbol', file: TODO, name: 'waitUntil' },
     ],
     'REQ-QUEUE-16': [
+      { kind: 'symbol', file: COMMAND, name: 'targetsGiven' },
       { kind: 'symbol', file: 'src/twitter/queue/plan/types.ts', name: 'toAPerson' },
     ],
     'REQ-QUEUE-15': [

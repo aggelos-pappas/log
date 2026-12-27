@@ -187,7 +187,11 @@ def match_threads(threads: list[Any], said: str) -> list[Any]:
     key = said.strip().lstrip("@").lower()
     if key.isdigit():
         return [t for t in threads if key in (str(t.id), str(t.pk))]
-    exact = [t for t in threads if any((u.username or "").lower() == key for u in t.users) or (t.thread_title or "").lower() == key]
+    with_them = [t for t in threads if any((u.username or "").lower() == key for u in t.users)]
+    alone = [t for t in with_them if not t.is_group]
+    if alone:
+        return alone
+    exact = [t for t in threads if t in with_them or (t.thread_title or "").lower() == key]
     if exact:
         return exact
     return [t for t in threads if key in (t.thread_title or "").lower() or any(key in (u.username or "").lower() for u in t.users)]
@@ -253,8 +257,15 @@ async def thread(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any
     return missing_session(cookies) or await asyncio.to_thread(locked, thread_sync, cookies, said, limit, str(spec.get("stateRoot") or "") or None, str(spec.get("account") or "instagram"))
 
 
+def only_shared_groups(threads: list[Any], said: str) -> bool:
+    key = said.strip().lstrip("@").lower()
+    return bool(threads) and all(t.is_group and (t.thread_title or "").lower() != key and any((u.username or "").lower() == key for u in t.users) for t in threads)
+
+
 def recipients_of(client: Any, said: str) -> tuple[dict[str, Any], dict[str, Any]]:
     found = match_threads(client.direct_threads(amount=INBOX_SEARCH, thread_message_limit=1), said)
+    if only_shared_groups(found, said):
+        found = []
     if len(found) == 1:
         return {"thread_ids": [int(found[0].id)]}, {"id": found[0].id, "title": found[0].thread_title, "with": [u.username for u in found[0].users]}
     if len(found) > 1:
