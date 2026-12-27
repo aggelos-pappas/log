@@ -1416,7 +1416,7 @@ def follower_of(user: Any) -> dict[str, Any]:
         "followers": getattr(user, "followers_count", 0),
         "following": getattr(user, "following_count", 0),
         "posts": getattr(user, "statuses_count", 0),
-        "canDm": bool(getattr(user, "can_dm", False)),
+        "canDm": getattr(user, "can_dm", None),
         "protected": bool(getattr(user, "protected", False)),
         "createdAt": getattr(user, "created_at", None),
         "pictureUrl": getattr(user, "profile_image_url", None) or getattr(user, "profile_image_url_https", None),
