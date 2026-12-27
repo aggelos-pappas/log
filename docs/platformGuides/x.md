@@ -32,7 +32,7 @@ Commands that read send nothing. Commands that act are a dry run until you add `
 
 **Followers** (reads only)
 
-- `log twitter followers --account <a>`: your own followers, newest first.
+- `log twitter followers --account <a>`: your own followers, newest first, each with their bio, website, the links in the bio, follower count and whether they take DMs. `--resume` carries on where a read stopped.
 - `log twitter follows --account <a> --handles <a,b>`: whether each handle follows you, and whether you follow them.
 
 **Write in your own voice and find old conversations** (reads only)

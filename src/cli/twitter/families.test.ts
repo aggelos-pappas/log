@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
+import { Database } from "bun:sqlite";
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -107,6 +108,30 @@ describe("log twitter followers", () => {
     expect(r.out).toContain("@alice · 120 followers · Lisbon");
     expect((await h.run(["twitter", "followers", "--account", "xTwo", "--limit", "0"])).err).toContain("limitInvalid");
     expect(h.calls).toHaveLength(1);
+  });
+
+  const fake = (id: number) => ({ userId: String(id), handle: `fake${id}`, name: `Fake ${id}`, bio: "makes things", website: `https://fake${id}.example`, bioLinks: ["https://more.example"], location: "", followers: id, following: 1, posts: 1, canDm: true, protected: false });
+
+  test("a read X refuses part-way keeps what it read, and --resume carries on after it", async () => {
+    const h = harness((spec) => (!spec.cursor ? { ok: true, complete: false, pages: 5, nextCursor: "c1", followers: [fake(1), fake(2)] } : spec.cursor === "c1" ? { ok: false, code: "rateLimited", detail: "X answered 429", pages: 1, nextCursor: "c2", complete: false, followers: [fake(3)] } : { ok: true, complete: true, pages: 1, nextCursor: null, followers: [fake(4)] }));
+    const first = await h.run(["twitter", "followers", "--account", "xTwo", "--limit", "900"]);
+    expect(first.code).toBe(1);
+    expect(first.out).toContain("3 were read and kept");
+    expect(h.calls).toEqual([{ action: "followers", limit: 500 }, { action: "followers", limit: 500, cursor: "c1" }]);
+    const kept = new Database(process.env.LOG_DB!, { readonly: true }).prepare("SELECT followerCount, extra FROM identityProfiles WHERE platform = 'twitter' AND userId = '3'").get() as { followerCount: number; extra: string };
+    expect(kept.followerCount).toBe(3);
+    expect(JSON.parse(kept.extra)).toMatchObject({ website: "https://fake3.example", bioLinks: "https://more.example", canDm: true });
+    const second = await h.run(["twitter", "followers", "--account", "xTwo", "--resume", "--json"]);
+    expect(h.calls[2]).toEqual({ action: "followers", limit: 200, cursor: "c2" });
+    expect(second.err).toContain("after the 3 already read");
+    expect(JSON.parse(second.out).followers).toHaveLength(1);
+  });
+
+  test("a follower X gave no profile for is never shown with 0 followers", async () => {
+    const h = harness(() => ({ ok: true, complete: true, followers: [{ ...fake(9), bio: "", website: null, bioLinks: [], followers: null, following: null, posts: null, canDm: null, protected: null, profileMissing: true }] }));
+    const r = await h.run(["twitter", "followers", "--account", "xTwo"]);
+    expect(r.out).toContain("@fake9 · X gave no profile");
+    expect(r.err).toContain("no bio, links or counts for 1 of 1");
   });
 });
 

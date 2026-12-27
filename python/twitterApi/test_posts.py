@@ -87,3 +87,41 @@ def test_dm_and_notification_people_keep_the_picture_url_the_client_bundle_uses(
     brief = {"user_id": "8", "screen_name": "other", "name": "Other", "profile_image_url_https": "https://pbs.example/other.jpg"}
     assert notification_person(brief)["pictureUrl"] == "https://pbs.example/other.jpg"
     assert engager(SimpleNamespace(id="9", screen_name="third", name="Third", followers_count=1, profile_image_url="https://pbs.example/third.jpg"))["pictureUrl"] == "https://pbs.example/third.jpg"
+
+
+def x_user(id_="7", **extra):
+    return {"__typename": "User", "rest_id": id_, "core": {"screen_name": "someone", "name": "Someone", "created_at": "Thu Nov 12 17:56:00 +0000 2026"}, "avatar": {"image_url": "https://pbs.example/p.jpg"}, "legacy": {}, **extra}
+
+
+def test_a_follower_is_read_from_the_groups_x_answers_in_now():
+    from twikit.user import User
+
+    row = engine.follower_of(User(None, x_user(
+        profile_bio={"description": "i make https://t.co/aaa", "entities": {"description": {"urls": [{"url": "https://t.co/aaa", "expanded_url": "https://made.example/one"}]}, "url": {"urls": [{"url": "https://t.co/bbb", "expanded_url": "https://home.example"}]}}},
+        website={"url": "https://t.co/bbb"}, relationship_counts={"followers": 12, "following": 3}, tweet_counts={"tweets": 44}, dm_permissions={"can_dm": True}, privacy={"protected": False}, location={"location": "Somewhere"},
+    )))
+    assert row["bio"] == "i make https://made.example/one" and row["bioLinks"] == ["https://made.example/one"] and row["website"] == "https://home.example"
+    assert (row["followers"], row["following"], row["posts"], row["canDm"], row["location"]) == (12, 3, 44, True, "Somewhere") and "profileMissing" not in row
+
+
+def test_a_follower_x_gave_no_profile_for_says_so_instead_of_0():
+    from twikit.user import User
+
+    row = engine.follower_of(User(None, x_user()))
+    assert row["profileMissing"] and row["followers"] is None and row["canDm"] is None
+
+
+def test_a_followers_read_stopped_by_a_429_keeps_its_rows_and_its_place(monkeypatch):
+    from twikit.errors import TooManyRequests
+
+    class Client:
+        async def get_user_followers(self, me, count, cursor):
+            if cursor == "second":
+                raise TooManyRequests("429")
+            page = Page([SimpleNamespace(id="1", screen_name="one")])
+            page.next_cursor = "second"
+            return page
+
+    monkeypatch.setattr(engine, "READ_SPACING_SECONDS", (0, 0))
+    out = asyncio.run(engine.followers(Client(), {"twid": "u%3D5"}, 100))
+    assert not out["ok"] and out["code"] == "rateLimited" and out["nextCursor"] == "second" and [f["userId"] for f in out["followers"]] == ["1"]
