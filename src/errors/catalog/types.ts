@@ -688,10 +688,10 @@ export const ERROR_CATALOG = {
   },
   queueInvalid: {
     layer: 'twitter',
-    meaning: "The queue file can't be used: it is missing, isn't a queue, or a target or variations file is wrong.",
+    meaning: "What the queue was asked can't be done: a target is wrong or missing something, or the item or queue named can't be used.",
     retryable: false,
     raisedIn: ['twitter/queue/plan'],
-    action: 'Build it again with log twitter queue build, or fix the file it names.'
+    action: 'Fix what the detail names, then send it again.'
   },
   queueNotApproved: {
     layer: 'twitter',
@@ -709,7 +709,7 @@ export const ERROR_CATALOG = {
   },
   queueBusy: {
     layer: 'twitter',
-    meaning: "Another run holds the queue's lock (<queue>.lock), or nudge was asked for with no run going.",
+    meaning: "A run is already going on this account, which has one run at a time, or nudge was asked for with no run going.",
     retryable: false,
     raisedIn: ['twitter/queue/run'],
     action: 'Wait for the run to end; delete the lock only if no run is going.'
@@ -1113,7 +1113,7 @@ export const ERROR_CATALOG = {
     raisedIn: ['voice/gate'],
     publish: 'blocked',
     monitor: 'blocked',
-    action: "Rewrite the draft in the owner's words from what the refusal names, then send it again. In the X queue the item is held: put the rewrite back with `twitterQueueEdit`."
+    action: "Rewrite the draft in the owner's words from what the refusal names, then send it again. In the X queue the item is held: send the rewrite with `twitterQueueSendLive`, which replaces it."
   },
   channelAnswerTooLong: {
     layer: 'account',
@@ -1140,7 +1140,7 @@ export const ERROR_CATALOG = {
     raisedIn: ['voice/sameness'],
     publish: 'blocked',
     monitor: 'blocked',
-    action: "Write this one from the person's own thread: answer what they said in their words, then the ask in a way that fits them. Every message in a batch reads differently. In the X queue, put the rewrite back with `twitterQueueEdit`."
+    action: "Write this one from the person's own thread: answer what they said in their words, then the ask in a way that fits them. Every message in a batch reads differently. In the X queue, send the rewrite with `twitterQueueSendLive`, which replaces it."
   },
   accountBehind: {
     layer: 'account',

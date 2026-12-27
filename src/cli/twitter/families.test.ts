@@ -100,7 +100,7 @@ describe("log twitter follows", () => {
 
 describe("log twitter followers", () => {
   test("reads the account's own followers once on the direct-API engine and sends nothing", async () => {
-    const h = harness(() => ({ ok: true, complete: true, followers: [{ userId: "1", handle: "alice", name: "Alice", bio: "builds agents", location: "Lisbon", followers: 120, following: 80, posts: 900, canDm: true, protected: false }] }));
+    const h = harness(() => ({ ok: true, complete: true, followers: [{ userId: "1", handle: "alice", name: "Alice", bio: "builds agents", location: "Lisbon", followers: 120, following: 80, posts: 900, protected: false }] }));
     const r = await h.run(["twitter", "followers", "--account", "xTwo", "--limit", "50"]);
     expect(r.code).toBe(0);
     expect(h.calls).toEqual([{ action: "followers", limit: 50 }]);
@@ -110,7 +110,7 @@ describe("log twitter followers", () => {
     expect(h.calls).toHaveLength(1);
   });
 
-  const fake = (id: number) => ({ userId: String(id), handle: `fake${id}`, name: `Fake ${id}`, bio: "makes things", website: `https://fake${id}.example`, bioLinks: ["https://more.example"], location: "", followers: id, following: 1, posts: 1, canDm: true, protected: false });
+  const fake = (id: number) => ({ userId: String(id), handle: `fake${id}`, name: `Fake ${id}`, bio: "makes things", website: `https://fake${id}.example`, bioLinks: ["https://more.example"], location: "", followers: id, following: 1, posts: 1, protected: false });
 
   test("a read X refuses part-way keeps what it read, and --resume carries on after it", async () => {
     const h = harness((spec) => (!spec.cursor ? { ok: true, complete: false, pages: 5, nextCursor: "c1", followers: [fake(1), fake(2)] } : spec.cursor === "c1" ? { ok: false, code: "rateLimited", detail: "X answered 429", pages: 1, nextCursor: "c2", complete: false, followers: [fake(3)] } : { ok: true, complete: true, pages: 1, nextCursor: null, followers: [fake(4)] }));
@@ -120,7 +120,7 @@ describe("log twitter followers", () => {
     expect(h.calls).toEqual([{ action: "followers", limit: 500 }, { action: "followers", limit: 500, cursor: "c1" }]);
     const kept = new Database(process.env.LOG_DB!, { readonly: true }).prepare("SELECT followerCount, extra FROM identityProfiles WHERE platform = 'twitter' AND userId = '3'").get() as { followerCount: number; extra: string };
     expect(kept.followerCount).toBe(3);
-    expect(JSON.parse(kept.extra)).toMatchObject({ website: "https://fake3.example", bioLinks: "https://more.example", canDm: true });
+    expect(JSON.parse(kept.extra)).toMatchObject({ website: "https://fake3.example", bioLinks: "https://more.example" });
     const second = await h.run(["twitter", "followers", "--account", "xTwo", "--resume", "--json"]);
     expect(h.calls[2]).toEqual({ action: "followers", limit: 200, cursor: "c2" });
     expect(second.err).toContain("after the 3 already read");
@@ -128,7 +128,7 @@ describe("log twitter followers", () => {
   });
 
   test("a follower X gave no profile for is never shown with 0 followers", async () => {
-    const h = harness(() => ({ ok: true, complete: true, followers: [{ ...fake(9), bio: "", website: null, bioLinks: [], followers: null, following: null, posts: null, canDm: null, protected: null, profileMissing: true }] }));
+    const h = harness(() => ({ ok: true, complete: true, followers: [{ ...fake(9), bio: "", website: null, bioLinks: [], followers: null, following: null, posts: null, protected: null, profileMissing: true }] }));
     const r = await h.run(["twitter", "followers", "--account", "xTwo"]);
     expect(r.out).toContain("@fake9 · X gave no profile");
     expect(r.err).toContain("no bio, links or counts for 1 of 1");
@@ -375,7 +375,7 @@ describe("log twitter queue", () => {
     const f = queueFiles();
     const given = JSON.stringify([{ handle: "alice", tweet_url: POST_A, text: "love this one" }]);
     expect((await h.run(["twitter", "queue", "build", "--targets", given, "--out", f.queue, "--account", "xTwo"])).code).toBe(0);
-    expect(JSON.parse((await h.run(["twitter", "queue", "show", f.queue, "--json"])).out)).toMatchObject({ sources: ["inline"], items: [{ handle: "alice", text: "love this one" }] });
+    expect(JSON.parse((await h.run(["twitter", "queue", "read", f.queue, "--json"])).out)).toMatchObject({ sources: ["inline"], items: [{ handle: "alice", text: "love this one" }] });
     const broken = await h.run(["twitter", "queue", "build", "--targets", "[{", "--out", join(f.dir, "other.json"), "--account", "xTwo"]);
     expect(broken.code).toBe(1);
     expect(broken.err).toContain("aren't valid JSON");

@@ -32,8 +32,8 @@ Say: **"go on docs/useCases/twitter/engagerDms.md for <post url>, pitching <what
 | 2 | Score them: their bio matches who you want, they reposted (a bonus) or engaged with more than one post, and a sensible follower count. Few followers and no bio is a bot | treg's X profile read | a ranked list |
 | 3 | The owner checks the top of the list: drop the team, people they don't want to contact, and friends (friends get a personal note, not a template) | a table | the owner's corrections applied |
 | 4 | Check for an existing thread with each person, and DMs already waiting | `twitterDms` { account, limit: 200 } | no one gets a cold template where a chat already exists |
-| 5 | Write each DM the first-DM way below: their own tweet forwarded first, then one informal line | house style | passes `twitterQueueCheck` |
-| 6 | Queue as dms: targets are `{handle, user_id, text}`, `action: "dm"`. Approve, plan, run live | README queue steps, `twitterQueueBuild` { action: "dm" }, `twitterQueueRunLive` | `finished` |
+| 5 | Write each DM the first-DM way below: their own tweet forwarded first, then one informal line | house style | passes `twitterQueueSend` |
+| 6 | Queue as dms: targets are `{handle, user_id, text}`, `action: "dm"`. Dry run, then live | `twitterQueueSend`, then `twitterQueueSendLive` | `finished` |
 
 ## How a first DM opens
 

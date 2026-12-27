@@ -192,7 +192,6 @@ export interface TwitterFollower {
   followers: number | null
   following: number | null
   posts: number | null
-  canDm: boolean | null
   protected: boolean | null
   createdAt?: string | null
   pictureUrl?: string | null

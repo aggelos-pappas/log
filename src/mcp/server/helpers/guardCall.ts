@@ -4,7 +4,7 @@ import type { GuardResult, LogToolInput } from "../types.ts";
 import { LIVE_SUFFIX } from "./toolAnnotations.ts";
 import { argsLiveFlags, commandTools, legacyArgsTool } from "./toolsFromCommands.ts";
 import type { CommandTool } from "./toolsFromCommands.ts";
-import { currentToolName } from "./toolAliases.ts";
+import { currentToolName, replacedLine } from "./toolAliases.ts";
 
 export function commandLine(command: Command, args: string[]): string[] {
   if (isPlatform(command.platform)) return [command.platform, command.name, ...args];
@@ -55,7 +55,7 @@ export function guardCall(called: string, input: LogToolInput | undefined, comma
     if (!built.ok) return built;
     return { ...built, note: `\`${name}\` takes named fields now, one tool per form: ${namedTools(legacy.command, commands).map((t) => `\`${t}\``).join(", ")}. \`args\` works for one release.` };
   }
-  if (!entry) return refusal("toolUnknown", `Unknown tool: ${name}`);
+  if (!entry) return refusal("toolUnknown", `Unknown tool: ${name}${replacedLine(name)}`);
   const { command, form, live } = entry;
   const alwaysLive = form?.alwaysLive === true;
   if (live && !alwaysLive && input?.confirmLive !== true) return refusal("liveNotConfirmed", LIVE_REFUSAL(name, platformLabel(command)));

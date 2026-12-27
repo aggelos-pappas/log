@@ -59,17 +59,11 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 | `twitterDmLive` | Send one approved direct message on X, on the…, live on X | `log twitter dm --account <accountName> --userId <id> --text "<copy>" [--media <file\|url>] [--approvedBy <who>] [--skipStyleCheck] [--asOne] [--overGate] [--followUp] [--force] [--live] [--json]` |
 | `twitterReact` | React to a X message with an emoji, on the direct-API engine | `log twitter react --account <accountName> --chat <chat> --message <id> --emoji <emoji> [--remove] [--approvedBy <who>] [--live] [--json]` |
 | `twitterReactLive` | React to a X message with an emoji, on the direct-API…, live on X | `log twitter react --account <accountName> --chat <chat> --message <id> --emoji <emoji> [--remove] [--approvedBy <who>] [--live] [--json]` |
-| `twitterQueueBuild` | Build a queue file pairing each target with one unique approved line… | `log twitter queue build --targets <targets.json> [--variations <a.json,b.json>] --out <queue.json> --account <accountName> [--action reply\|quote\|dm\|voice] [--seed <n>]` |
-| `twitterQueueShow` | Show a queue | `log twitter queue show <queue.json> [--json]` |
-| `twitterQueueCheck` | Check every pending item's target and house style | `log twitter queue check <queue.json> [--skipXChatCheck] [--json]` |
-| `twitterQueueStatus` | Count a queue's items by status | `log twitter queue status <queue.json> [--json]` |
-| `twitterQueueApprove` | Record who approved the queue as it stands now | `log twitter queue approve <queue.json> --by <who>` |
-| `twitterQueuePlan` | Draw a random time for every like and reply inside a window… | `log twitter queue plan <queue.json> --window <5h\|90m> [--limit <n>] [--start <time>] [--minGap <s>] [--like] [--likeChance <0-1>]` |
-| `twitterQueueRun` | Run a queue's plan as an XState machine | `log twitter queue run <queue.json> [--alertChannel <uuid>] [--alertReplyTo <eventId>] [--alertMention <hex,hex>] [--force] [--keepOpen] [--live]` |
-| `twitterQueueRunLive` | Run a queue's plan as an XState machine, live on X | `log twitter queue run <queue.json> [--alertChannel <uuid>] [--alertReplyTo <eventId>] [--alertMention <hex,hex>] [--force] [--keepOpen] [--live]` |
-| `twitterQueueAdd` | Add approved dms, replies or quotes to an account's queue, even while… | `log twitter queue add <queue.json> --targets <targets.json> --by <who> [--action reply\|quote\|dm\|voice] [--window <2h\|90m>] [--minGap <s>]` |
-| `twitterQueueNudge` | Tell a running queue to send its next ones | `log twitter queue nudge <queue.json> [--replies <n>]` |
-| `twitterQueueEdit` | Put new copy on a held or pending item | `log twitter queue edit <queue.json> --n <n> --text "<new copy>" --by <who> [--window <30m>] [--followUp]` |
+| `twitterQueueSend` | Send dms, replies, quotes or voice notes from an account, to one… | `log twitter queue send --account <accountName> --targets <targets.json\|JSON\|waiting> --by <who> [--action reply\|quote\|dm\|voice] [--window <2h\|90m>] [--minGap <s>] [--newPeopleOnly] [--force] [--live] [--json]` |
+| `twitterQueueSendLive` | Send dms, replies, quotes or voice notes from an…, live on X | `log twitter queue send --account <accountName> --targets <targets.json\|JSON\|waiting> --by <who> [--action reply\|quote\|dm\|voice] [--window <2h\|90m>] [--minGap <s>] [--newPeopleOnly] [--force] [--live] [--json]` |
+| `twitterQueueShow` | Show an account's one queue | `log twitter queue show --account <accountName> [--all] [--json]` |
+| `twitterQueueChange` | Put new words on one item still waiting or held in an account's… | `log twitter queue change --account <accountName> --n <n> --by <who> --text "<new words>" [--window <30m>] [--followUp]` |
+| `twitterQueueDrop` | Take one item still waiting or held out of an account's queue, even… | `log twitter queue drop --account <accountName> --n <n> --by <who>` |
 | `twitterVoice` | Send a voice note in the owner's cloned voice as Twitter's own voice… | `log twitter voice --account <accountName> --with <with> --text "<what the owner says>" [--provider inworld\|fishAudio] [--ownersWords] [--translationOf "<what it translates>" --language <code>] [--approvedBy <who>] [--live] [--json]` |
 | `twitterVoiceLive` | Send a voice note in the owner's cloned voice as…, live on X | `log twitter voice --account <accountName> --with <with> --text "<what the owner says>" [--provider inworld\|fishAudio] [--ownersWords] [--translationOf "<what it translates>" --language <code>] [--approvedBy <who>] [--live] [--json]` |
 

@@ -1,6 +1,6 @@
 import type { Database } from "bun:sqlite";
 import { conversationsDbPath } from "../../search/conversations/index.ts";
-import { normalHandle, readBlobBytes } from "../../storage/platform/index.ts";
+import { normalHandle, profileExtraOf, readBlobBytes } from "../../storage/platform/index.ts";
 import type { IdentityProfileExtra } from "../../storage/platform/index.ts";
 import { useDatabase } from "../../storage/schema/index.ts";
 import { AVATAR_TYPES, ProfileMissingError } from "./types.ts";
@@ -42,7 +42,7 @@ export function profileFrom(handle: Database, query: ProfileQuery): IdentityProf
   if (!row) throw new ProfileMissingError(query);
   let extra: IdentityProfileExtra = {};
   try {
-    extra = row.extra ? (JSON.parse(row.extra) as IdentityProfileExtra) : {};
+    extra = row.extra ? (profileExtraOf(JSON.parse(row.extra) as Record<string, unknown>) ?? {}) : {};
   } catch {}
   return {
     source: "identityProfile",

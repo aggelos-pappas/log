@@ -31,7 +31,7 @@ Say: **"go on docs/useCases/twitter/followUps.md"**, and who, with what the owne
 | 4 | Draft each one from those lines, in the owner's words and length. Every draft reads differently: no shared opener, no stock line. Each line of a draft is one message | the agent | one draft per person |
 | 5 | Gate each draft against the same person, and rewrite until it passes | `voice` { to, with, context, text: "<draft>" } | the gate passes |
 | 6 | Show the owner every draft as it will go out, one message per line | the owner | the owner says yes, or what to change |
-| 7 | One person: dry run, then live. Two or more: put them in the account's one queue, never a loop of sends (rule 105): `twitterQueueAdd` { queue, targets, action: "dm", by } adds them, even while it runs, fitted between what is already planned; if no run is going, `twitterQueueRunLive` { queue, keepOpen: true, confirmLive: true } starts it. A draft on several lines goes out one message per line | `twitterDm`, then `twitterDmLive` { userId, text, approvedBy, confirmLive: true }, or `twitterQueueAdd` and `twitterQueueRunLive` | X's answer is `sent` for every part |
+| 7 | One person: dry run, then live. Two or more: put them in the account's one queue, never a loop of sends (rule 105): `twitterQueueSendLive` { account, targets, by, confirmLive: true } joins the run already going, fitted between what is already planned, or starts it. A draft on several lines goes out one message per line | `twitterDm`, then `twitterDmLive` { userId, text, approvedBy, confirmLive: true }, or `twitterQueueSendLive` | X's answer is `sent` for every part |
 
 ## What to know
 

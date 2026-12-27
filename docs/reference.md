@@ -304,7 +304,7 @@ flowchart LR
   agent["Agent (Claude Code, Codex)"]
   owner["the owner, in a terminal"]
   shell["Bash / PowerShell / Monitor"]
-  mcp["MCP server log: 390 command tools + saved flows"]
+  mcp["MCP server log: 384 command tools + saved flows"]
   bin["bin/log.ts"]
   runCli["runCli: 174 commands (COMMANDS)"]
   live[("~/.logCli/mcp/day.log: the live log")]
@@ -457,7 +457,7 @@ Every command also takes `--proxyMs <ms>` (this run's proxy speed limit, rule 33
 | [`log twitter follow`](#log-twitter-follow) | Follow one person on X, on the direct-API engine; a dry run unless --live | `twitter` first | `--account <accountName>` `--userId <id>` `[--approvedBy <who>]` `[--force]` `[--live]` `[--json]` | direct API only | none | `twitterFollow`, `twitterFollowLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 53, 73, 86, 94, 105, 30, 38, 39, 40, 41 |
 | [`log twitter dm`](#log-twitter-dm) | Send one approved direct message on X, on the direct-API engine; a dry run unless --live | `twitter` first | `--account <accountName>` `--userId <id>` `--text <text>` `[--skipStyleCheck]` `[--media <file|url,…>]` `[--asOne]` `[--overGate]` `[--followUp]` `[--approvedBy <who>]` `[--force]` `[--live]` `[--json]` | direct API only | none | `twitterDm`, `twitterDmLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 53, 73, 86, 94, 109, 105, 137, 133, 138, 30, 38, 39, 40, 41 |
 | [`log twitter react`](#log-twitter-react) | React to a X message with an emoji, on the direct-API engine; a dry run unless --live | `twitter` first | `--account <accountName>` `--chat <chat>` `--message <id>` `--emoji <emoji>` `[--remove]` `[--approvedBy <who>]` `[--live]` `[--json]` | direct API only | none | `twitterReact`, `twitterReactLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 73, 94, 105, 133, 30, 38, 39, 40, 41 |
-| [`log twitter queue`](#log-twitter-queue) | Build, approve, plan and run a queue of approved X replies, quotes or dms at random moments, on the direct-API engine | `twitter` first | `--targets <targets.json>` `[--variations <a.json,b.json,…>]` `--out <queue.json>` `--account <accountName>` `[--action <reply|quote|dm|voice>]` `[--seed <integer>]` `[--json]` `[--skipXChatCheck]` `--by <who>` `[--window <5h|90m>]` `[--limit <integer>]` `[--start <time>]` `[--minGap <integer>]` `[--like]` `[--likeChance <number 0..1>]` `[--alertChannel <uuid>]` `[--alertReplyTo <eventId>]` `[--alertMention <hex,hex,…>]` `[--force]` `[--keepOpen]` `[--live]` `[--replies <integer>]` `--n <integer>` `--text <text>` `[--followUp]` | direct API only | none | `twitterQueueBuild`, `twitterQueueShow`, `twitterQueueCheck`, `twitterQueueStatus`, `twitterQueueApprove`, `twitterQueuePlan`, `twitterQueueRun`, `twitterQueueRunLive`, `twitterQueueAdd`, `twitterQueueNudge`, `twitterQueueEdit` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 8, 26, 53, 73, 86, 109, 94, 105, 137, 133, 138, 30, 38, 39, 40, 41 |
+| [`log twitter queue`](#log-twitter-queue) | Send X dms, replies, quotes and voice notes through the account's one queue, at random moments, on the direct-API engine | `twitter` first | `--account <accountName>` `--targets <targets.json|JSON|waiting>` `--by <who>` `[--action <reply|quote|dm|voice>]` `[--window <2h|90m>]` `[--minGap <integer>]` `[--newPeopleOnly]` `[--force]` `[--live]` `[--json]` `[--all]` `--n <integer>` `--text <text>` `[--followUp]` `[--variations <a.json,b.json,…>]` `--out <queue.json>` `[--seed <integer>]` `[--skipXChatCheck]` `[--limit <integer>]` `[--start <time>]` `[--like]` `[--likeChance <number 0..1>]` `[--alertChannel <uuid>]` `[--alertReplyTo <eventId>]` `[--alertMention <hex,hex,…>]` `[--keepOpen]` `[--replies <integer>]` | direct API only | none | `twitterQueueSend`, `twitterQueueSendLive`, `twitterQueueShow`, `twitterQueueChange`, `twitterQueueDrop` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 8, 26, 53, 73, 86, 109, 94, 105, 137, 133, 138, 30, 38, 39, 40, 41 |
 | [`log new`](#log-new) | Make a new platform (session, command, MCP tool, engine, docs), wired into the repo through its syntax tree | any (none) | `[--label <shown name>]` `[--accountPlatform <ENUM>]` `[--library <vendor/folder>]` `[--sessionCookies <a,b,…>]` `[--cookieDomain <.site.com>]` `[--hosts <a.com,b.com,…>]` `[--home <https://…>]` `[--noProxy]` `[--noBrowser]` `[--apply]` `[--json]` | none | none | `newPlatform`, `newPlatformLive` | PreToolUse, PostToolUse · PostToolUse | no | 1, 2, 63, 83, 30, 38, 39, 40, 41 |
 | [`log platform`](#log-platform) | What log can do and read on each platform, from its schema.yaml: account actions and the cookies they need, public reads through treg | any (none) | `[--thing <name>]` `[--json]` | none | none | `platformSchema` | PreToolUse, PostToolUse · PostToolUse | no | 39, 30, 38, 39, 40, 41 |
 | [`log reddit session`](#log-reddit-session) | Check that Reddit still accepts an account's saved session, on the direct-API engine, sending nothing; the answer is saved | `reddit` first | `--account <accountName>` `[--json]` | direct API only | none | `redditSessionCheck` | PreToolUse, PostToolUse · PostToolUse | no | 73, 30, 38, 39, 40, 41 |
@@ -2461,11 +2461,17 @@ Without --live it is a dry run and nothing is contacted. --live reacts, only whe
 
 #### log twitter queue
 
-Build, approve, plan and run a queue of approved X replies, quotes or dms at random moments, on the direct-API engine MCP tools: `twitterQueueBuild`, `twitterQueueShow`, `twitterQueueCheck`, `twitterQueueStatus`, `twitterQueueApprove`, `twitterQueuePlan`, `twitterQueueRun`, `twitterQueueRunLive`, `twitterQueueAdd`, `twitterQueueNudge`, `twitterQueueEdit`, one per form, with named fields.
+Send X dms, replies, quotes and voice notes through the account's one queue, at random moments, on the direct-API engine MCP tools: `twitterQueueSend`, `twitterQueueSendLive`, `twitterQueueShow`, `twitterQueueChange`, `twitterQueueDrop`, one per form, with named fields.
 
 ```text
+log twitter queue send --account <accountName> --targets <targets.json|JSON|waiting> --by <who> [--action reply|quote|dm|voice] [--window <2h|90m>] [--minGap <s>] [--newPeopleOnly] [--force] [--live] [--json]
+log twitter queue show --account <accountName> [--all] [--json]
+log twitter queue change --account <accountName> --n <n> --by <who> --text "<new words>" [--window <30m>] [--followUp]
+log twitter queue drop --account <accountName> --n <n> --by <who>
+An account has one queue and one run. send puts people in it: with a run going they join it, else --live starts one, which ends once everything is out. Someone still waiting gets the newer words, never both. What a stopped run left waiting goes out only with --targets waiting. Stop a run with jobCancel.
+The older words below work on a queue file by name, by hand only:
 log twitter queue build --targets <targets.json> [--variations <a.json,b.json>] --out <queue.json> --account <accountName> [--action reply|quote|dm|voice] [--seed <n>]
-log twitter queue show <queue.json> [--json]
+log twitter queue read <queue.json> [--json]
 log twitter queue check <queue.json> [--skipXChatCheck] [--json]
 log twitter queue status <queue.json> [--json]
 log twitter queue approve <queue.json> --by <who>

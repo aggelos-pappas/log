@@ -4,7 +4,7 @@ title: "X queue"
 
 # X queue
 
-An X account sends more than one thing only through its queue (`log twitter queue build|plan|run|add|edit`, MCP `twitterQueue…`), at random times, one queue and one run per account, a refusal from X stops the run, and the queue hook puts what the run did in front of the agent. Rules 94, 104, 107 and 114.
+An X account sends more than one thing only through its queue (`log twitter queue send|show|change|drop`, MCP `twitterQueueSend`, `twitterQueueSendLive`, `twitterQueueShow`, `twitterQueueChange`, `twitterQueueDrop`), at random times, one queue and one run per account, a refusal from X stops the run, and the queue hook puts what the run did in front of the agent. Rules 94, 104, 107 and 114.
 
 ## Planning
 
@@ -74,6 +74,24 @@ With `--keepOpen`, a run that has sent everything stays running and takes in wha
 
 Checked by: code and SubQ
 
+### REQ-QUEUE-21: An account has one queue and one run, and send is the only way in
+
+`queue send` puts people in the account's own queue (`accountQueuePath`), so nobody names a queue. With a run going on it, what is sent is handed to that run (`sendAllIncoming`); without one, `--live` starts it. A run refuses to start while any queue of the same account has a run (`runOnAccount`). Agents get `queue send`, `queue show`, `queue change` and `queue drop`; the older words are kept for a person at a terminal.
+
+Checked by: code
+
+### REQ-QUEUE-22: Nobody gets two versions, and nobody gets the same words twice
+
+New words for someone who still has an item waiting or held replace it (`applyHandoff`); one that is part-way through is refused instead. Words already sent or waiting for that person are not added again. An item dropped or replaced while the run waits on it is passed over (`takenOut`), and the run goes on.
+
+Checked by: code
+
+### REQ-QUEUE-23: What a stopped run left waiting goes out only when asked
+
+A new run starts with no leftover times (`readyRun`): items an earlier run left waiting stay pending and are named in the answer, and go out only with `--targets waiting`, or when the same words are sent to the same person again. When a run stops, what was handed to it and not yet taken in is put in the queue the same way, unsent.
+
+Checked by: code
+
 ## Queue hook
 
 ### REQ-QUEUE-11: The hook reads each queue's log since this session's last look
@@ -90,7 +108,7 @@ Checked by: code and SubQ
 
 ### REQ-QUEUE-13: The hook says what to do
 
-For a held item the hook says to read the person again, redraft, gate it, stop the run, put it back with `twitterQueueEdit` and run again. For a refusal it says loudly that the run stopped at X's answer, that the item stays pending and that nothing goes out on that account until the owner says so; for any other stop it says the same.
+For a held item the hook says to read the person again, redraft, gate it, and send it again with `twitterQueueSendLive`, which replaces the held one. For a refusal it says loudly that the run stopped at X's answer, that the item stays pending and that nothing goes out on that account until the owner says so; for any other stop it says the same.
 
 Checked by: code and SubQ
 

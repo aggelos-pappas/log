@@ -16,7 +16,7 @@ flowchart TD
   s0["1. Find the creator's clips and the clip farms around them<br/><i>catalog, call</i>"]
   s1["2. Decode the formula: sort the top clips into formats, count the…<br/><i>the agent</i>"]
   s2["3. Check every account the play runs on is signed in<br/><i>twitterSessionCheck, instagramSessionCheck, discordSessionCheck</i>"]
-  s3["4. Write the posts in the winning formats, in the owner's voice, n…<br/><i>twitterPost, twitterPostLive, twitterQueueBuild, twitterQueuePlan, twitterQueueRunLive</i>"]
+  s3["4. Write the posts in the winning formats, in the owner's voice, n…<br/><i>twitterPost, twitterPostLive, twitterQueueSendLive</i>"]
   s4["5. See who replied, liked or followed<br/><i>twitterNotifications</i>"]
   s5["6. Read each person's whole thread before a word is written<br/><i>twitterDms, instagramDms, discordRead</i>"]
   s6["7. Draft the answer in the owner's voice and gate it against the s…<br/><i>voice, text</i>"]
@@ -36,7 +36,7 @@ flowchart TD
 | 1 | Find the creator's clips and the clip farms around them. Search treg's catalog by the job ("tiktok search videos", "tiktok user posts", "instagram user reels", "x user tweets"), never a remembered id. Say the price before the batch and cap it with `X-Treg-Route-Max-Cost` | treg `catalog search`, `catalog get`, `call` | every clip with its account, caption, views, likes, date and URL |
 | 2 | Decode the formula: sort the top clips into formats, count the views per format, and note the hook, the tension and the payoff of the best one in each. Find how the creator sells (a program, a Discord, merch, a link in bio) | the agent | the 3 formats with the most views, each with its proof clip, and the funnel |
 | 3 | Check every account the play runs on is signed in | `twitterSessionCheck`, `instagramSessionCheck`, `discordSessionCheck` | the platform says loggedIn |
-| 4 | Write the posts in the winning formats, in the owner's voice, never copied. One goes out with `twitterPostLive`; several through the account's one queue at random times | `twitterPost`, `twitterPostLive`, or `twitterQueueBuild`, `twitterQueuePlan`, `twitterQueueRunLive` | X answers `sent` |
+| 4 | Write the posts in the winning formats, in the owner's voice, never copied. One goes out with `twitterPostLive`; several through the account's one queue at random times | `twitterPost`, `twitterPostLive`, or `twitterQueueSendLive` | X answers `sent` |
 | 5 | See who replied, liked or followed | `twitterNotifications` | a list of real people and what they did |
 | 6 | Read each person's whole thread before a word is written | `twitterDms` { with }, `instagramDms`, `discordRead` | what they asked and where the talk stands |
 | 7 | Draft the answer in the owner's voice and gate it against the same person | `voice` { to, with, context }, then `voice` with `text` | the gate passes |

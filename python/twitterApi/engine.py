@@ -1416,14 +1416,13 @@ def follower_of(user: Any) -> dict[str, Any]:
         "followers": getattr(user, "followers_count", 0),
         "following": getattr(user, "following_count", 0),
         "posts": getattr(user, "statuses_count", 0),
-        "canDm": bool(getattr(user, "can_dm", False)),
         "protected": bool(getattr(user, "protected", False)),
         "createdAt": getattr(user, "created_at", None),
         "pictureUrl": getattr(user, "profile_image_url", None) or getattr(user, "profile_image_url_https", None),
     }
     if getattr(user, "profile_given", True):
         return row
-    return {**row, "profileMissing": True, **{key: None for key in ("followers", "following", "posts", "canDm", "protected")}}
+    return {**row, "profileMissing": True, **{key: None for key in ("followers", "following", "posts", "protected")}}
 
 
 async def followers(client: Any, cookies: dict[str, str], limit: int, cursor: str | None = None, governor: Any = None) -> dict[str, Any]:

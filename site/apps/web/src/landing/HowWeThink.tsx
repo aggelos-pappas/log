@@ -190,7 +190,7 @@ function AgentShift({ running }: { running: boolean }) {
   )
 }
 
-const TOOLS = ['twitterDms', 'voice', 'twitterDmLive', 'twitterQueueRunLive', 'publish', 'readGroup', 'readMembers', 'discordWatch', 'discordSendLive', 'search', 'kbSearch', 'check', 'warmup', 'getGuide']
+const TOOLS = ['twitterDms', 'voice', 'twitterDmLive', 'twitterQueueSendLive', 'publish', 'readGroup', 'readMembers', 'discordWatch', 'discordSendLive', 'search', 'kbSearch', 'check', 'warmup', 'getGuide']
 
 function JustMcp({ running }: { running: boolean }) {
   const shown = useTicker(TOOLS.length, running, 380)

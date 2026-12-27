@@ -9,6 +9,7 @@ const TODO = 'src/twitter/queue/run/helpers/todo.ts'
 const WRITES = 'src/twitter/queue/run/helpers/writes.ts'
 const EVENTS = 'src/twitter/queue/events/client.ts'
 const COMMAND = 'src/cli/twitter/helpers/queue.ts'
+const ONE = 'src/twitter/queue/one/client.ts'
 const STYLE = 'src/twitter/copy/style/client.ts'
 
 export const xQueue = {
@@ -28,6 +29,7 @@ export const xQueue = {
     'src/twitter/queue/events/types.ts',
     'scripts/hooks/queue.ts',
     'src/cli/twitter/helpers/queue.ts',
+    'src/twitter/queue/one/client.ts',
     'src/twitter/copy/style/client.ts',
     'src/agentHooks/registry/index.ts',
     'python/twitterApi/engine.py',
@@ -51,6 +53,21 @@ export const xQueue = {
     'REQ-QUEUE-16': [
       { kind: 'symbol', file: COMMAND, name: 'targetsGiven' },
       { kind: 'symbol', file: 'src/twitter/queue/plan/types.ts', name: 'toAPerson' },
+    ],
+    'REQ-QUEUE-21': [
+      { kind: 'symbol', file: ONE, name: 'accountQueuePath' },
+      { kind: 'symbol', file: 'src/twitter/queue/store/client.ts', name: 'runOnAccount' },
+      { kind: 'symbol', file: 'src/twitter/queue/store/client.ts', name: 'sendAllIncoming' },
+      { kind: 'symbol', file: COMMAND, name: 'sendOne' },
+    ],
+    'REQ-QUEUE-22': [
+      { kind: 'symbol', file: ONE, name: 'applyHandoff' },
+      { kind: 'string', file: MACHINE, includes: 'dropped' },
+    ],
+    'REQ-QUEUE-23': [
+      { kind: 'symbol', file: ONE, name: 'readyRun' },
+      { kind: 'symbol', file: ONE, name: 'resumeWaiting' },
+      { kind: 'symbol', file: COMMAND, name: 'parkIncoming' },
     ],
     'REQ-QUEUE-20': [
       { kind: 'symbol', file: STYLE, name: 'styleProblems' },
@@ -121,8 +138,11 @@ export const xQueue = {
     'REQ-QUEUE-10': noul('When todo is empty and deps.keepOpen is true, does queueRunMachine invoke awaitAdded, which keeps polling deps.takeAdded until something is added or deps.cancelled returns true, and go to finished when keepOpen is not set?'),
     'REQ-QUEUE-11': noul('Does newQueueEvents read the queueLog rows after the cursor saved for the session id (queueReader) and move that cursor to the latest queueLog seq, so each session sees every line once?'),
     'REQ-QUEUE-12': noul('Do QUEUE_EVENT_PATTERNS match the held, sent, refused, networkDrop, stopped, cancelled, fellBehind and started lines the run writes, does queueContext open its text with >>> QUEUE, does the hook script write that text as additionalContext, and is the hook registered on SessionStart, UserPromptSubmit and PostToolUse?'),
-    'REQ-QUEUE-13': noul('Does queueContext tell the agent to redraft a held item and put it back with twitterQueueEdit, and say for a refused event or a stop that nothing goes out on that account until the owner says so?'),
+    'REQ-QUEUE-13': noul('Does queueContext tell the agent to redraft a held item and send it again with twitterQueueSendLive, and say for a refused event or a stop that nothing goes out on that account until the owner says so?'),
     'REQ-QUEUE-14': noul('When failureOf(answer) is not gone, not tooBig, not dmsClosed, not taken and not network, does queueRunMachine go to halted (the refusedByX guard, keepRefusal), which leaves the item status pending without marking the event done or skipped, alerts with mention true naming refusal.code, refusal.detail and refusal.at, and ends with result state halted and result.refusal set, without waiting and calling deps.send again; and does only a network failure (networkError true and no 429) go through retrying, which puts the event back into todo, halting once drops passes MAX_DROPS?'),
+    'REQ-QUEUE-21': noul('Does sendOne always use accountQueuePath(account), hand its additions over with sendAllIncoming, return without running when liveLock(path) holds, and does runCommand refuse queueBusy when runOnAccount finds a live run on another queue of the same account?'),
+    'REQ-QUEUE-22': noul('Does applyHandoff take out (skipped, replaced by) an item that is pending or held for the same action and target when new words arrive, throw when that item has sentLines, and does queueRunMachine pass over an event whose skipped is dropped instead of sending it or halting?'),
+    'REQ-QUEUE-23': noul('Does readyRun remove every event neither done nor skipped before a run begins, does resumeWaiting plan pending items only for --targets waiting or for the same words sent again, and does parkIncoming put what was handed over but not taken in into the queue without planning it?'),
     'REQ-QUEUE-20': noul('Does houseProblems strip URLs, version numbers and web addresses before looking for a banned character, so dots inside a version number or an address are not read as full stops while a real full stop is; and in the queue run does contextChanged run planSend on a worded non-voice item and, when it is refused for a local reason like styleFailed, hold the item with that reason so the run goes on, with itemProblems reporting the same before the run?'),
     'REQ-QUEUE-16': noul('Does QUEUE_ACTIONS include voice and toAPerson treat dm and voice alike in building (user id required), targetOfItem and planning (one send, no like); does the queue check a voice item for an id and words instead of planSend; in src/cli/twitter/helpers/queue.ts does a voice item wait for the catch-up, read the X Chat PIN and refuse xchatPinMissing without it, render with voiceNoteDeps.render, claim the chat with guardSend and send with the engine action xchatVoice; and does the send-time gate pass spoken for a voice item and said from postText whenever an item has one?'),
     'REQ-QUEUE-15': noul('In the engine, does send call author_too_big before like_post_first and follow_author_first for a reply, return event tooBig with code authorTooBig when the author has more than MAX_AUTHOR_FOLLOWERS (1500) followers, and does queueRunMachine, when failureOf returns tooBig (the authorTooBig guard, skipTooBig), mark the item skipped, drop the event with tooBig and go on to the next event instead of halting?'),
@@ -152,6 +172,9 @@ export const xQueue = {
     'REQ-QUEUE-18': MET,
     'REQ-QUEUE-19': MET,
     'REQ-QUEUE-20': MET,
+    'REQ-QUEUE-21': MET,
+    'REQ-QUEUE-22': MET,
+    'REQ-QUEUE-23': MET,
     unspecifiedBehavior: NOT_VIOLATED,
   },
 }

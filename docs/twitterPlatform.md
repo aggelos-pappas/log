@@ -94,7 +94,7 @@ These cover what the controller does today, by area.
 | `log twitter dm --userId <id>` | `twitter/post/send` | `--action dm` | `twitterDmLive` |
 | `log twitter like` | `twitter/post/send` | `--action like` | `twitterLikeLive` |
 | `log twitter queue build / show / check / approve / status / plan` | `twitter/queue/plan` | `sequence.py`, `random_run.py plan` | none |
-| `log twitter queue run / nudge` | `twitter/queue/run` (XState) | `random_run.py run / nudge` | `twitterQueueRunLive` |
+| `log twitter queue run / nudge` | `twitter/queue/run` (XState) | `random_run.py run / nudge` | `twitterQueueSendLive` |
 | `log twitter queue add / edit` | `twitter/queue/plan` (`addToQueue`, `editItem`) | new | none |
 | the house style check | `twitter/copy/style` | `check_style` | none |
 

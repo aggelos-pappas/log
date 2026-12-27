@@ -258,7 +258,7 @@ const CLAUDE_MOMENTS: Moment[] = [
   { label: 'Check your Instagram DMs', tool: 'instagramDms', kind: 'platform' },
   { label: 'Draft each reply in your voice', tool: 'voice', kind: 'voiceGate' },
   { label: 'Send it once you say so', tool: 'twitterDmLive', kind: 'platform' },
-  { label: 'Follow up with who went quiet', tool: 'twitterQueueRunLive', kind: 'platform' },
+  { label: 'Follow up with who went quiet', tool: 'twitterQueueSendLive', kind: 'platform' },
 ]
 
 const CLAUDE_PLAY: Play = {
@@ -296,7 +296,7 @@ const CLAUDE_PLAYS: Play[] = [
   {
     name: 'Follow up with everyone who went quiet',
     ask: 'who opened my dm and never replied? queue a follow-up for each',
-    calls: ['twitterDms', 'voice', 'twitterQueueAdd', 'twitterQueueApprove', 'twitterQueueRunLive'],
+    calls: ['twitterDms', 'voice', 'twitterQueueSend', 'twitterQueueSendLive'],
     outcome: [
       { label: 'Who went quiet', tag: 'followUpDue' },
       { label: 'A follow-up per person', tag: 'voice gate' },
@@ -311,9 +311,8 @@ const CLAUDE_PLAYS: Play[] = [
       steps: [
         { label: 'Find who went quiet', tool: 'twitterDms', kind: 'platform' },
         { label: 'Check each one sounds like you', tool: 'voice', kind: 'voiceGate' },
-        { label: 'Queue the follow-ups', tool: 'twitterQueueAdd', kind: 'platform' },
-        { label: 'Approve the queue', tool: 'twitterQueueApprove', kind: 'platform' },
-        { label: 'Send them slowly', tool: 'twitterQueueRunLive', kind: 'platform' },
+        { label: 'Show who gets what', tool: 'twitterQueueSend', kind: 'platform' },
+        { label: 'Send them slowly', tool: 'twitterQueueSendLive', kind: 'platform' },
       ],
       rows: [
         { who: 'Tom', what: 'opened, no reply', status: 'Queued' },
@@ -716,7 +715,7 @@ const GROK_PLAYS: Play[] = [
   {
     name: 'Follow up with everyone who went quiet',
     ask: 'who opened my dm and never replied? queue a follow-up for each',
-    calls: ['twitterDms', 'voice', 'twitterQueueAdd', 'twitterQueueApprove', 'twitterQueueRunLive'],
+    calls: ['twitterDms', 'voice', 'twitterQueueSend', 'twitterQueueSendLive'],
     outcome: [
       { label: 'Who went quiet', tag: 'followUpDue' },
       { label: 'A follow-up per person', tag: 'voice gate' },
@@ -731,9 +730,8 @@ const GROK_PLAYS: Play[] = [
       steps: [
         { label: 'Find who went quiet', tool: 'twitterDms', kind: 'platform' },
         { label: 'Check each one sounds like you', tool: 'voice', kind: 'voiceGate' },
-        { label: 'Queue the follow-ups', tool: 'twitterQueueAdd', kind: 'platform' },
-        { label: 'Approve the queue', tool: 'twitterQueueApprove', kind: 'platform' },
-        { label: 'Send them slowly', tool: 'twitterQueueRunLive', kind: 'platform' },
+        { label: 'Show who gets what', tool: 'twitterQueueSend', kind: 'platform' },
+        { label: 'Send them slowly', tool: 'twitterQueueSendLive', kind: 'platform' },
       ],
       rows: [
         { who: '@tomgrowth', what: 'opened, no reply', status: 'Queued' },

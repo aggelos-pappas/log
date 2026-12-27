@@ -42,7 +42,7 @@ Checked by: code and SubQ
 
 ### REQ-CONTEXT-06: An item whose context changed is held, not sent
 
-When anything changed, the item is not sent: its status becomes `held`, `heldFor` says what changed, its other events in the run are dropped, and the agent is alerted with a `HELD` line saying to redraft it and put it back with `twitterQueueEdit`.
+When anything changed, the item is not sent: its status becomes `held`, `heldFor` says what changed, its other events in the run are dropped, and the agent is alerted with a `HELD` line saying to redraft it and put it back with `twitterQueueChange`.
 
 Checked by: code and SubQ
 
@@ -50,7 +50,7 @@ Checked by: code and SubQ
 
 ### REQ-CONTEXT-07: A held item is put back only with queue edit
 
-`log twitter queue edit <queue> --n --text --by` (MCP `twitterQueueEdit`) puts new copy on a pending or held item, stamps a new `draftedAt`, sets it pending, clears `heldFor`, plans a held item again inside the window, and approves the queue as it then stands.
+`log twitter queue edit <queue> --n --text --by` (MCP `twitterQueueChange`) puts new copy on a pending or held item, stamps a new `draftedAt`, sets it pending, clears `heldFor`, plans a held item again inside the window, and approves the queue as it then stands.
 
 Checked by: code and SubQ
 
