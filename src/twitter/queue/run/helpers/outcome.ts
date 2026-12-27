@@ -6,7 +6,10 @@ import type { FailureKind, XRefusal } from '../types'
 
 export const DMS_CLOSED = /"code"s*:s*349|cannot send messages to this user/i
 
+export const CHAT_TAKEN: readonly string[] = ['chatClaimedElsewhere', 'chatClaimLost']
+
 export function failureOf(answer: TwitterSessionAnswer): FailureKind {
+  if (CHAT_TAKEN.includes(answer.code ?? '')) return 'taken'
   if (DMS_CLOSED.test(`${answer.code ?? ''} ${answer.detail ?? ''}`)) return 'dmsClosed'
   if (answer.event === 'sessionDead' || answer.event === 'restricted' || answer.code === 'noSession') return 'auth'
   if (answer.event === 'gone') return 'gone'

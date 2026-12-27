@@ -26,7 +26,7 @@ Checked by: code and SubQ
 
 The run takes the next event in time order, waits for its time, sends it and waits for X's answer before it takes the next one. It never sends two items at once.
 
-The run is `queueRunMachine` (`src/twitter/queue/run/machine.ts`), built with `setup()`, named guards and actions, and `onError` on every invoke; `runQueue` starts it and sends `BEGIN`. The machine drives the run: in `waiting` it takes the next event (`taking`, `choosing`), and its waits and checks are invoked actors (`waitDue` for the poll until the event is due, `pause` for a nudge's 20 to 60 s, `awaitAdded` while `--keepOpen` waits for more, `checkContext` for the read right before a reply); the send is the `sendItem` actor in `liking` or `replying`, and X's answer picks the next state (`waiting`, `retrying` for a network drop, or `halted`). A cancel ends in `stopped`, a throw from any actor ends in `crashed` and `runQueue` throws it as before. The pacing, the order, the gates, the governor use, the queue log lines and the saves are the same as the loop it replaced: `src/twitter/queue/run/runRecord.test.ts` and `src/cli/twitter/queueRun.test.ts` record them and were written against the loop first.
+The run is `queueRunMachine` (`src/twitter/queue/run/machine.ts`), built with `setup()`, named guards and actions, and `onError` on every invoke; `runQueue` starts it and sends `BEGIN`. The machine drives the run: in `waiting` it takes the next event (`taking`, `choosing`), and its waits and checks are invoked actors (`waitDue` for the poll until the event is due, `pause` for a nudge's 20 to 60 s, `awaitAdded` while `--keepOpen` waits for more, `checkContext` for the read right before a reply); the send is the `sendItem` actor in `liking` or `replying`, and X's answer picks the next state (`waiting`, `retrying` for a network drop, or `halted`). A cancel ends in `stopped`, a throw from any actor ends in `crashed`, which says so and saves (REQ-QUEUE-17), and `runQueue` throws it as before. The pacing, the order, the gates, the governor use, the queue log lines and the saves are the same as the loop it replaced: `src/twitter/queue/run/runRecord.test.ts` and `src/cli/twitter/queueRun.test.ts` record them and were written against the loop first.
 
 Checked by: code and SubQ
 
@@ -98,7 +98,7 @@ Checked by: code and SubQ
 
 ### REQ-QUEUE-14: A refusal from X stops the run, and only a network drop is tried again
 
-When X refuses a send (a 429, 226 looks automated, 344 daily limit, an empty result, a soft block, the governor, a dead session, or any other answer where X did not send it), the run stops at once: the item stays pending (not sent, not skipped), the run ends halted with the refusal (X's code, its message and the time) and a stop line saying so, and it never waits and asks X again by itself. Nothing goes out on that account until the owner starts a run again (rule 94). A dropped connection with no answer from X (a connection reset, a timeout, the live poll's network test, never a 429) is not a refusal: it is tried again after a short wait, at most `MAX_DROPS` drops in a row, then the run stops with the item pending. A post that is gone (385, 433) is skipped, not a refusal of the account, and so is a reply whose author is over the follower cap (REQ-QUEUE-15).
+When X refuses a send (a 429, 226 looks automated, 344 daily limit, an empty result, a soft block, the governor, a dead session, or any other answer where X did not send it), the run stops at once: the item stays pending (not sent, not skipped), the run ends halted with the refusal (X's code, its message and the time) and a stop line saying so, and it never waits and asks X again by itself. Nothing goes out on that account until the owner starts a run again (rule 94). A dropped connection with no answer from X (a connection reset, a timeout, the live poll's network test, never a 429) is not a refusal: it is tried again after a short wait, at most `MAX_DROPS` drops in a row, then the run stops with the item pending. A post that is gone (385, 433) is skipped, not a refusal of the account, and so is a reply whose author is over the follower cap (REQ-QUEUE-15). A chat another send holds is not an answer from X either (REQ-QUEUE-18). A dm X refuses part-way stops the run like any other: the lines that went out stay on the item, and the next run carries on after them.
 
 Checked by: code and SubQ
 
@@ -113,5 +113,25 @@ Checked by: code and SubQ
 ### REQ-QUEUE-16: A queue sends voice notes, and a dm or voice item is judged against its tweet
 
 `QUEUE_ACTIONS` in `src/twitter/queue/plan/types.ts` includes `voice`, and `toAPerson` treats `dm` and `voice` alike: a voice item is built with the person's user id (`buildQueue`), aimed at that id (`targetOfItem`), planned as one send with no like, and checked for an id and words rather than through `planSend`. In `src/cli/twitter/helpers/queue.ts` a voice item waits for the account to catch up, reads the account's X Chat PIN (`xchatPinMissing` without one), says its text with the clone (`voiceNoteDeps.render`), claims the chat (`guardSend`) and sends it with the engine's `xchatVoice`, releasing the claim after. The send-time gate passes `spoken` for a voice item, and `said` from the item's `postText` whenever it has one, which a dm or voice item built from a target with `post_text` keeps. Rule 156.
+
+Checked by: code and SubQ
+
+## When something breaks
+
+### REQ-QUEUE-17: A locked log.db is waited out, and a dm that stopped part-way carries on at the next line
+
+A write during a run never ends it because another process holds `log.db`. The claim, each line's record and the lock's release wait with `whenFree` (`src/inbox/store/client.ts`, `BUSY_TRIES` tries). The queue's log lines and saves go through `keptWrites` (`src/twitter/queue/run/helpers/writes.ts`), which keeps what couldn't be written, in order, and writes it as soon as the lock is gone; nothing more is sent until it is written. As each line of a dm goes out it is saved on the item (`sentLines`). A run that starts on an item with lines out (`linesOut`, from `sentLines` or, for a message part-way through, from the chat's `partSent` actions since the draft) sends only the lines after them, and `queue show` says how many went out. `queue edit` keeps the lines the new copy still opens with (`linesKept`). If a step throws all the same, `crashed` alerts with what stopped it and how many lines went out, saves the queue, and the chat's claim is given back. A send lease whose send is no longer going in this process never blocks the next one (REQ-STORAGE-10).
+
+Checked by: code and SubQ
+
+### REQ-QUEUE-18: A chat that is taken is put off, and the run goes on
+
+When the chat is held by another send (`chatClaimedElsewhere`, `chatClaimLost`, failure `taken`), the item stays pending and its event is moved 5 to 10 minutes on (`putOffTaken`), while the run sends the rest. After `MAX_TAKEN` put-offs it is held (`holdTaken`) and the run still goes on.
+
+Checked by: code and SubQ
+
+### REQ-QUEUE-19: Every refusal of the send-time gate holds the item
+
+`gateReasons` turns any refusal of the gate into the reasons the item is held for, a one-line one (`ALREADY ANSWERED`) included, so a refused item is never sent. A reply or a quote is not an answer in the dm thread, so the already-answered check doesn't apply to it. An item marked `followUp` (`follow_up` on its target, or `queue edit --followUp`), which only the owner asks for, passes that check too, and the voice gate still runs.
 
 Checked by: code and SubQ

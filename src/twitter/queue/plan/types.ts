@@ -28,6 +28,8 @@ export interface QueueItem {
   sentAtRun?: string
   draftedAt?: string
   heldFor?: string[]
+  sentLines?: string[]
+  followUp?: boolean
 }
 
 export interface QueueApproval {
@@ -71,6 +73,7 @@ export interface BuildTarget {
   postText?: string
   text?: string
   media?: string | string[]
+  followUp?: boolean
 }
 
 export interface PlanOptions {

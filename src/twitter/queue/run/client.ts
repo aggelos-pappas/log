@@ -5,7 +5,7 @@ import { approvalProblem } from '../plan/index'
 import { queueRunMachine } from './machine'
 import type { RunDeps, RunResult } from './types'
 
-export { dropPost, failureOf, mergeAdded, refusalOf, sentUrlOf, succeeded } from './helpers/index'
+export { dropPost, failureOf, keptWrites, mergeAdded, orWhenBusy, refusalOf, sentUrlOf, succeeded } from './helpers/index'
 
 export async function runQueue(queue: Queue, deps: RunDeps, trace?: (event: InspectionEvent) => void): Promise<RunResult> {
   const refused = approvalProblem(queue)

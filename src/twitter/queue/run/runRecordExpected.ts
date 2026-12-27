@@ -660,7 +660,9 @@ export const EXPECTED: Record<string, unknown> = {
       "4x [sleep 5000 | cancelled false | added - | nudge 0]",
       "cancelled false",
       "+30s context #2 -",
-      "+30s send reply #2 @fakeFinch"
+      "+30s send reply #2 @fakeFinch",
+      "+30s alert! [crashed] reply #2 @fakeFinch: socket closed. #2 is pending. Nothing more goes out until the run is started again (1 sent in total)",
+      "+30s save items[1:sent,2:pending,3:pending] events[1r@10:done@10,2r@30,3r@50] #f4993e5679"
     ],
     "result": {
       "threw": "socket closed"
@@ -687,7 +689,8 @@ export const EXPECTED: Record<string, unknown> = {
         "text": "nice one fakeFinch",
         "status": "pending",
         "tweetUrl": "https://x.com/fakeFinch/status/190000000000000001",
-        "postText": ""
+        "postText": "",
+        "result": "crashed: socket closed"
       },
       {
         "n": 3,
@@ -732,7 +735,9 @@ export const EXPECTED: Record<string, unknown> = {
       "+10s save items[1:sent,2:pending] events[1r@10:done@10,2r@30] #8740296250",
       "+10s log [waiting] next reply #2 @fakeFinch at 2026-11-14T10:00:30.000Z",
       "4x [sleep 5000 | cancelled false | added - | nudge 0]",
-      "cancelled false"
+      "cancelled false",
+      "+30s alert! [crashed] reply #2 @fakeFinch: log.db is locked. #2 is pending. Nothing more goes out until the run is started again (1 sent in total)",
+      "+30s save items[1:sent,2:pending] events[1r@10:done@10,2r@30] #adfcebaaea"
     ],
     "result": {
       "threw": "log.db is locked"
@@ -759,7 +764,8 @@ export const EXPECTED: Record<string, unknown> = {
         "text": "nice one fakeFinch",
         "status": "pending",
         "tweetUrl": "https://x.com/fakeFinch/status/190000000000000001",
-        "postText": ""
+        "postText": "",
+        "result": "crashed: log.db is locked"
       }
     ],
     "events": [

@@ -84,10 +84,11 @@ export function queueExists(path: string, handle: Database = db()): boolean {
   return !!handle.prepare('SELECT 1 FROM queues WHERE name = ?').get(queueName(path))
 }
 
+export const queueLogLine = (line: string, now: Date = new Date()): string => `${stamp(now)} ${line}`
+
 export function appendQueueLog(path: string, line: string, now: Date = new Date(), handle: Database = db()): string {
-  const at = stamp(now)
-  inWrite(handle, () => handle.prepare("INSERT INTO queueLog (name, at, line, source) VALUES (?, ?, ?, 'live')").run(queueName(path), at, line))
-  return `${at} ${line}`
+  inWrite(handle, () => handle.prepare("INSERT INTO queueLog (name, at, line, source) VALUES (?, ?, ?, 'live')").run(queueName(path), stamp(now), line))
+  return queueLogLine(line, now)
 }
 
 export function queueLogLines(path: string, handle: Database = db()): string[] {

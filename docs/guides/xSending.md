@@ -68,8 +68,8 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 | `twitterQueueRun` | Run a queue's plan as an XState machine | `log twitter queue run <queue.json> [--alertChannel <uuid>] [--alertReplyTo <eventId>] [--alertMention <hex,hex>] [--force] [--keepOpen] [--live]` |
 | `twitterQueueRunLive` | Run a queue's plan as an XState machine, live on X | `log twitter queue run <queue.json> [--alertChannel <uuid>] [--alertReplyTo <eventId>] [--alertMention <hex,hex>] [--force] [--keepOpen] [--live]` |
 | `twitterQueueAdd` | Add approved dms, replies or quotes to an account's queue, even while… | `log twitter queue add <queue.json> --targets <targets.json> --by <who> [--action reply\|quote\|dm\|voice] [--window <2h\|90m>] [--minGap <s>]` |
-| `twitterQueueNudge` | Tell a running queue to send its next replies now | `log twitter queue nudge <queue.json> [--replies <n>]` |
-| `twitterQueueEdit` | Put new copy on a pending or held queue item | `log twitter queue edit <queue.json> --n <n> --text "<new copy>" --by <who> [--window <30m>]` |
+| `twitterQueueNudge` | Tell a running queue to send its next ones | `log twitter queue nudge <queue.json> [--replies <n>]` |
+| `twitterQueueEdit` | Put new copy on a held or pending item | `log twitter queue edit <queue.json> --n <n> --text "<new copy>" --by <who> [--window <30m>] [--followUp]` |
 | `twitterVoice` | Send a voice note in the owner's cloned voice as Twitter's own voice… | `log twitter voice --account <accountName> --with <with> --text "<what the owner says>" [--provider inworld\|fishAudio] [--ownersWords] [--translationOf "<what it translates>" --language <code>] [--approvedBy <who>] [--live] [--json]` |
 | `twitterVoiceLive` | Send a voice note in the owner's cloned voice as…, live on X | `log twitter voice --account <accountName> --with <with> --text "<what the owner says>" [--provider inworld\|fishAudio] [--ownersWords] [--translationOf "<what it translates>" --language <code>] [--approvedBy <who>] [--live] [--json]` |
 
