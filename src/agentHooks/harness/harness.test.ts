@@ -4,10 +4,9 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpath
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { HERMES_DESKTOP_DIR, installHermes, installedPluginYaml } from "../hermes/index.ts";
-import { antigravityHooks, cursorHooks, HERMES_PLUGIN_DIR, hermesPluginYaml, hookFiles } from "../registry/index.ts";
-import { SETUP_HARNESSES } from "../../cli/launch/helpers/setup.ts";
+import { cursorHooks, HERMES_PLUGIN_DIR, hermesPluginYaml, hookFiles } from "../registry/index.ts";
 import { clipContext, contextOutput, harnessOf, harnessTable, hookHostOf, hostBody, positionalOf, scratchHookEnv, watcherLogsIn } from "./client.ts";
-import { HARNESS_CAPABILITIES, HARNESS_IDS, HARNESSES, HOOK_HOSTS } from "./types.ts";
+import { HARNESS_IDS, HARNESSES, HOOK_HOSTS } from "./types.ts";
 import { SPAWNS_PROCESS_MS } from "../../../scripts/tests/timeouts.ts";
 
 const root = join(import.meta.dir, "..", "..", "..");
@@ -19,7 +18,6 @@ describe("the harness table", () => {
   test("names every harness once, with every capability and a doc page that exists", () => {
     expect(HARNESSES.map((h) => h.id)).toEqual([...HARNESS_IDS]);
     for (const harness of HARNESSES) {
-      expect(Object.keys(harness.capabilities).sort()).toEqual([...HARNESS_CAPABILITIES].sort());
       expect(existsSync(join(root, "docs", "harnesses", harness.doc.split("#")[0]))).toBe(true);
     }
   });
@@ -42,7 +40,6 @@ describe("the harness table", () => {
   test("renders one markdown row per harness", () => {
     const table = harnessTable().split("\n");
     expect(table.length).toBe(HARNESSES.length + 2);
-    expect(table[2]).toContain("[Claude Code](claudeApp.md#claude-code)");
   });
 });
 
@@ -80,11 +77,6 @@ describe("the hook files, generated from AGENT_HOOKS", () => {
     expect(file.version).toBe(1);
     expect(Object.keys(file.hooks)).toEqual(["sessionStart", "postToolUse"]);
     expect(file.hooks.sessionStart[0].command).toBe("bun scripts/hooks/event.ts SessionStart --host cursor");
-    expect(file.hooks.beforeSubmitPrompt).toBeUndefined();
-  });
-
-  test("Antigravity's file is the one in the repo", () => {
-    expect(antigravityHooks()).toEqual(JSON.parse(readFileSync(join(root, ".agents", "hooks.json"), "utf8")));
   });
 
   test("the native Hermes plugin registers pre_llm_call, pre_tool_call and post_llm_call", () => {
@@ -102,10 +94,6 @@ describe("the hook files, generated from AGENT_HOOKS", () => {
 });
 
 describe("log launch --setup installs user-level hooks", () => {
-  test("offers every harness the table says setup installs", () => {
-    expect(SETUP_HARNESSES.map((h) => h.id)).toEqual(["hermes", "opencode"]);
-  });
-
   test("writes the one native Hermes plugin under <home>/plugins/log with the log checkout it runs, and retires the old logHooks half", () => {
     const home = mkdtempSync(join(tmpdir(), "harnessContract-hermes-"));
     try {

@@ -54,14 +54,14 @@ describe("log linkedin session check", () => {
 
   test("the engine reaches LinkedIn through curl_cffi pinned to Chrome, never plain requests", () => {
     const probe = spawnSync(process.env.LOG_PYTHON || "python", ["-c", "import sys; sys.path[:0]=['python','vendor/openLinkedinApi']; from linkedinApi.engine import session_of; s=session_of({'li_at':'x','JSESSIONID':'ajax:1'}).client.session; print(type(s).__module__, s.impersonate, s.headers.get('user-agent'))"], { encoding: "utf8" });
-    if (probe.error) return;
+    if (probe.error) throw new Error("Python did not run: set LOG_PYTHON");
     const identity = spawnSync(process.env.LOG_PYTHON || "python", ["-c", "import sys; sys.path[:0]=['python']; from identity import browserIdentity as b; print(b.curl_target('linkedin'), b.user_agent('linkedin'))"], { encoding: "utf8" }).stdout.trim();
     expect(probe.stdout.trim()).toBe(`curl_cffi.requests.session ${identity}`);
   }, SPAWNS_PROCESS_MS);
 
   test("with the saved browser, every call carries its user agent, client hints and Voyager's own headers", () => {
     const probe = spawnSync(process.env.LOG_PYTHON || "python", ["-c", "import sys,json; sys.path[:0]=['python','vendor/openLinkedinApi']; from linkedinApi.engine import session_of; h=session_of({'li_at':'x','JSESSIONID':'ajax:1','bcookie':'b'},{'userAgent':'UA Windows','secChUaPlatform':'\"Windows\"'}).client.session.headers; print(json.dumps([h.get('user-agent'),h.get('sec-ch-ua-platform'),h.get('accept'),h.get('csrf-token')]))"], { encoding: "utf8" });
-    if (probe.error) return;
+    if (probe.error) throw new Error("Python did not run: set LOG_PYTHON");
     expect(JSON.parse(probe.stdout.trim())).toEqual(["UA Windows", '"Windows"', "application/vnd.linkedin.normalized+json+2.1", "ajax:1"]);
   }, SPAWNS_PROCESS_MS);
 
@@ -72,7 +72,7 @@ describe("log linkedin session check", () => {
     const spec = join(dir, "spec.json");
     writeFileSync(spec, JSON.stringify({ action: "ping", account: "linkedinOne", platform: "linkedin", route: { proxy: null }, stateRoot: join(dir, "state"), cookiesPath }));
     const engine = spawnSync(process.env.LOG_PYTHON || "python", [LINKEDIN_PLATFORM.engine, spec], { encoding: "utf8" });
-    if (engine.error) return;
+    if (engine.error) throw new Error("Python did not run: set LOG_PYTHON");
     const answer = JSON.parse(engine.stdout.trim().split(/\r?\n/).pop()!);
     expect(answer).toMatchObject({ ok: false, code: "browserIdentityMissing" });
     expect(answer.detail).toContain("bcookie, bscookie, the browser's user agent");
@@ -85,7 +85,7 @@ describe("log linkedin session check", () => {
     const spec = join(dir, "spec.json");
     writeFileSync(spec, JSON.stringify({ action: "ping", account: "linkedinOne", platform: "linkedin", route: { proxy: null }, stateRoot: join(dir, "state"), cookiesPath }));
     const engine = spawnSync(process.env.LOG_PYTHON || "python", [LINKEDIN_PLATFORM.engine, spec], { encoding: "utf8" });
-    if (engine.error) return;
+    if (engine.error) throw new Error("Python did not run: set LOG_PYTHON");
     expect(JSON.parse(engine.stdout.trim().split(/\r?\n/).pop()!)).toMatchObject({ ok: false, code: "sessionDead", loginState: "loggedOut" });
   }, SPAWNS_PROCESS_MS);
 });

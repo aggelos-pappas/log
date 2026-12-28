@@ -1,7 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
-import { PLATFORMS } from "../../cli/runner/helpers/platforms.ts";
-import { FIRST_CLASS_GAPS, firstClassLine, firstClassMarkdown, firstClassProblems, gapProblems, PIECE_IDS, piecesOf } from "./index.ts";
+import { FIRST_CLASS_GAPS, firstClassLine, firstClassProblems, gapProblems, PIECE_IDS, piecesOf } from "./index.ts";
 import type { PieceId } from "./index.ts";
 
 const ROOT = join(import.meta.dir, "..", "..", "..");
@@ -28,9 +27,7 @@ describe("first-class platforms", () => {
     }
   });
 
-  test("the page and the session line name every platform that is silent", () => {
-    const page = firstClassMarkdown();
-    for (const platform of PLATFORMS.filter((p) => p !== "twitter")) expect(Object.keys(FIRST_CLASS_GAPS[platform]).length === 0 || page.includes("### ")).toBe(true);
+  test("the session line names every platform that is silent", () => {
     const silent = firstClassLine().split(". ")[0];
     for (const label of ["Facebook", "Reddit", "LinkedIn", "TikTok", "YouTube", "Fiverr"]) expect(silent).toContain(label);
     for (const label of ["Gmail", "Telegram", "Slack"]) expect(silent).not.toContain(label);

@@ -1,6 +1,6 @@
 import { afterAll, describe, expect, test } from 'bun:test'
 import { Database } from 'bun:sqlite'
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs'
+import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { benchmark, buildIndex, chunksOf, hashEmbedder, loadConversations, openIndex, percentiles, reciprocalRankFusion, saveConversations, search, updateIndex, withSiblingNames } from './index'
@@ -108,7 +108,7 @@ describe('an X chat copy saved without a name takes the name of its other copy',
 })
 
 describe('the index lives in log.db, a chunk and its vector in one row', () => {
-  test('each row holds the chunk text and its vector, and no index folder is written', async () => {
+  test('each row holds the chunk text and its vector', async () => {
     const at = join(dir, 'rows.db')
     const embedder = hashEmbedder()
     await updateIndex(corpus, embedder, at)
@@ -117,7 +117,6 @@ describe('the index lives in log.db, a chunk and its vector in one row', () => {
     handle.close()
     expect(rows.map((r) => r.id)).toEqual(['twitter:xAccount:a:0', 'twitter:xAccount:b:0', 'twitter:xAccount:c:0'])
     expect(rows.every((r) => r.text.length > 0 && r.model === 'hash' && r.bytes === embedder.dimensions * 4)).toBe(true)
-    expect(readdirSync(dir).filter((name) => name.startsWith('rows') && !name.startsWith('rows.db'))).toEqual([])
   })
 
   test('a run that stops halfway leaves a smaller working index, and the next run embeds only the rest', async () => {

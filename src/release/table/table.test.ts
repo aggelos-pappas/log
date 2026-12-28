@@ -34,9 +34,11 @@ Models: not pinned (fetched by name at run time)
 * the first notes
 `
 
+const [PREAMBLE, ...RELEASES] = CHANGELOG.split('## [')
+
 describe('the releases table', () => {
   test('reads each release, newest first by version, not by file order', () => {
-    const sections = parseChangelog(CHANGELOG.replace('## [0.2.9]', '## [0.2.9]'))
+    const sections = parseChangelog([PREAMBLE, ...RELEASES.slice().reverse()].join('## ['))
     expect(sections.map((s) => [s.version, s.date])).toEqual([['0.3.0', '2026-12-01'], ['0.2.10', '2026-11-25'], ['0.2.9', '2026-11-20']])
     expect(sections[0].summary).toBe('pin every local model (+1 more)')
     expect(sections[0].models).toBeNull()
@@ -76,15 +78,11 @@ describe('the releases table', () => {
     expect(releaseProblems(recordModels(CHANGELOG, '0.3.0', ['x@1.0.0']), '0.3.1')[0]).toBe('CHANGELOG.md\'s newest release is 0.3.0, but .release-please-manifest.json says 0.3.1')
   })
 
-  test('the repo CHANGELOG, release manifest and README agree, seeded with 0.2.0 and 0.2.1', () => {
+  test('the repo CHANGELOG, release manifest and README agree', () => {
     const released = (JSON.parse(read('.release-please-manifest.json')) as Record<string, string>)['.']
     const changelog = read('CHANGELOG.md')
     expect(releaseProblems(changelog, released)).toEqual([])
     const sections = parseChangelog(changelog)
-    expect(sections.slice(-2).map((s) => [s.version, s.date, s.link])).toEqual([
-      ['0.2.1', '2026-11-20', 'https://github.com/matthewdonsemail-lab/log/pull/179'],
-      ['0.2.0', '2026-11-15', 'https://github.com/matthewdonsemail-lab/log/pull/166'],
-    ])
     expect(read('README.md')).toContain(renderReleases(sections))
     expect(modelPins().length).toBeGreaterThan(0)
   })

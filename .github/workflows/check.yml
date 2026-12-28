@@ -9,58 +9,57 @@ concurrency:
   group: check-${{ github.ref }}
   cancel-in-progress: true
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
-  check:
+  gates:
+    name: gates and types
     runs-on: nscloud-ubuntu-24.04-amd64-4x8
-    timeout-minutes: 40
-    defaults:
-      run:
-        shell: bash
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Every lefthook gate and the specs' anchors
+        run: bun run check:gates
+      - name: Types
+        run: bun run typecheck
 
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.4.0
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 24
-
-      - uses: astral-sh/setup-uv@v6
-
-      - name: The X Chat wheel built before from the same source
-        uses: actions/cache@v4
-        id: chatXdk
-        with:
-          path: .cache/chatXdkWheel
-          key: chatXdkWheel-linux-${{ hashFiles('vendor/chatXdk/**') }}
-
-      - name: Build the X Chat wheel from vendor/chatXdk, as docker/hostedWorkspace does
-        if: steps.chatXdk.outputs.cache-hit != 'true'
+  tests:
+    runs-on: nscloud-ubuntu-24.04-amd64-4x8
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: Every test
+        run: bun run test
+      - name: The Python engines' tests
         run: |
-          git clone --quiet --depth 1 --branch 0.3.7 https://github.com/juicebox-systems/juicebox-sdk vendor/juicebox-sdk
-          cd vendor/chatXdk/crates/pyo3
-          uvx --python 3.12 maturin build --release --out "$GITHUB_WORKSPACE/.cache/chatXdkWheel"
+          uv pip install --python .venv pytest
+          bun run test:python
 
-      - name: Python for the engines
-        run: |
-          uv venv --python 3.12 .venv
-          uv pip install --python .venv --overrides vendor/pythonOverrides.txt -r vendor/twikit/requirements.txt ./vendor/fbk ./vendor/endcord ./vendor/openLinkedinApi "./vendor/instagrapi[curl]" brotli pycurl "cryptography>=42" "scikit-learn>=1.5,<2" "myuri==5.0.0" "camoufox==0.5.8" .cache/chatXdkWheel/*.whl
-          echo "LOG_PYTHON=$PWD/.venv/bin/python" >> "$GITHUB_ENV"
-
-      - name: Install
-        run: bun install --frozen-lockfile
-
-      - name: Check (every lefthook gate, the specs' anchors, then typecheck and tests)
-        run: bun run check
-
-      - name: Check the MCP Apps end to end (stdio client, outputSchema, headless Chrome, Hermes Desktop's plugin, light and dark)
+  mcpApps:
+    name: MCP Apps
+    runs-on: nscloud-ubuntu-24.04-amd64-4x8
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: The MCP Apps end to end (stdio client, outputSchema, headless Chrome, Hermes Desktop's plugin, light and dark)
         run: bun run check:mcpApps
 
-      - name: Check the MCP Apps through the hosted service (the real service, bridge and a linked machine)
+  mcpAppsHosted:
+    name: MCP Apps, hosted
+    runs-on: nscloud-ubuntu-24.04-amd64-4x8
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - name: The MCP Apps through the hosted service (the real service, bridge and a linked machine)
         run: |
           uv venv --python 3.12 .venv/service
-          uv pip install --python .venv/service -r python/controlService/requirements.txt
+          uv pip install --python .venv/service -r python/controlService/requirements.txt pytest
+          .venv/service/bin/python -m pytest -q --import-mode=importlib python/controlService
           export LOG_SERVICE_PYTHON="$PWD/.venv/service/bin/python"
           bun run check:mcpAppsHosted

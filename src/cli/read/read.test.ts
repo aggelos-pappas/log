@@ -6,8 +6,8 @@ import { clearCurrentInspect, writeCurrentInspect } from "../../browser/inspect/
 import type { InspectAction, InspectStepResult } from "../../browser/inspect/index.ts";
 import scrollOneHar from "../../facebook/group/members/fixtures/membersScrollOne.json";
 import scrollTwoHar from "../../facebook/group/members/fixtures/membersScrollTwo.json";
-import { membersGoto, membersScroll } from "../../facebook/group/members/membersMachine.test.ts";
-import { comment, commentAnswer, feedScroll, groupPage, postPage, unit } from "../../facebook/group/read/readMachine.test.ts";
+import { membersGoto, membersScroll } from "../../facebook/group/members/fixtures/replies.ts";
+import { comment, commentAnswer, feedScroll, groupPage, postPage, unit } from "../../facebook/group/read/fixtures/replies.ts";
 import { marketplaceFixture } from "../../accounts/store/index.ts";
 import { runCli } from "../runner/index.ts";
 import { DEFAULT_COMMENT_POSTS, DEFAULT_SCROLLS, parseReadArgs } from "./index.ts";

@@ -55,7 +55,7 @@ describe("log reddit session check", () => {
     const spec = join(dir, "spec.json");
     writeFileSync(spec, JSON.stringify({ action: "dance", account: "redditOne", platform: "reddit", route: { proxy: null }, stateRoot: join(dir, "state"), cookiesPath }));
     const engine = spawnSync(process.env.LOG_PYTHON || "python", [REDDIT_PLATFORM.engine, spec], { encoding: "utf8" });
-    if (engine.error) return;
+    if (engine.error) throw new Error("Python did not run: set LOG_PYTHON");
     expect(JSON.parse(engine.stdout.trim().split("\n").pop()!)).toMatchObject({ ok: false, code: "actionUnknown" });
     expect(readFileSync(join("vendor", "reverseChud", "src", "session.ts"), "utf8")).toContain('DEFAULT_REDDIT_BROWSER_PROFILE = "chrome_140"');
   }, SPAWNS_PROCESS_MS);
@@ -68,7 +68,7 @@ describe("log reddit session check", () => {
       const spec = join(dir, `${action}.json`);
       writeFileSync(spec, JSON.stringify({ action, account: "redditOne", platform: "reddit", route: { proxy: null }, stateRoot: join(dir, "state"), cookiesPath, ...extra }));
       const engine = spawnSync(process.env.LOG_PYTHON || "python", [REDDIT_PLATFORM.engine, spec], { encoding: "utf8" });
-      if (engine.error) return;
+      if (engine.error) throw new Error("Python did not run: set LOG_PYTHON");
       expect(JSON.parse(engine.stdout.trim().split("\n").pop()!)).toMatchObject({ ok: false, code });
     }
   }, SPAWNS_PROCESS_MS);

@@ -59,7 +59,7 @@ describe("log instagram session check", () => {
     const spec = join(dir, "spec.json");
     writeFileSync(spec, JSON.stringify({ action: "ping", account: "instagramOne", platform: "instagram", route: { proxy: null }, stateRoot: join(dir, "state"), cookiesPath }));
     const engine = spawnSync(process.env.LOG_PYTHON || "python", [INSTAGRAM_PLATFORM.engine, spec], { encoding: "utf8" });
-    if (engine.error) return;
+    if (engine.error) throw new Error("Python did not run: set LOG_PYTHON");
     expect(JSON.parse(engine.stdout.trim().split("\n").pop()!)).toMatchObject({ ok: false, code: "sessionDead", loginState: "loggedOut" });
   }, SPAWNS_PROCESS_MS);
 });
@@ -115,7 +115,7 @@ describe("log instagram dms", () => {
     const spec = join(dir, "spec.json");
     writeFileSync(spec, JSON.stringify({ action: "thread", account: "instagramOne", platform: "instagram", route: { proxy: null }, stateRoot: join(dir, "state"), cookiesPath }));
     const engine = spawnSync(process.env.LOG_PYTHON || "python", [INSTAGRAM_PLATFORM.engine, spec], { encoding: "utf8" });
-    if (engine.error) return;
+    if (engine.error) throw new Error("Python did not run: set LOG_PYTHON");
     expect(JSON.parse(engine.stdout.trim().split("\n").pop()!)).toMatchObject({ ok: false, code: "threadNeeded" });
   }, SPAWNS_PROCESS_MS);
 });
@@ -204,7 +204,7 @@ describe("log instagram watch", () => {
     const spec = join(dir, "spec.json");
     writeFileSync(spec, JSON.stringify({ action: "send", with: "someone", live: true, approvedBy: "the owner", account: "instagramOne", platform: "instagram", route: { proxy: null }, stateRoot: join(dir, "state"), cookiesPath }));
     const engine = spawnSync(process.env.LOG_PYTHON || "python", [INSTAGRAM_PLATFORM.engine, spec], { encoding: "utf8" });
-    if (engine.error) return;
+    if (engine.error) throw new Error("Python did not run: set LOG_PYTHON");
     expect(JSON.parse(engine.stdout.trim().split("\n").pop()!)).toMatchObject({ ok: false, code: "nothingToSend" });
   }, SPAWNS_PROCESS_MS);
 });
@@ -359,7 +359,7 @@ describe("log instagram comment", () => {
     const spec = join(dir, "spec.json");
     writeFileSync(spec, JSON.stringify({ action: "comment", post: "CUGKlJQhJtc", text: "hi", account: "instagramOne", platform: "instagram", route: { proxy: null }, stateRoot: join(dir, "state"), cookiesPath }));
     const engine = spawnSync(process.env.LOG_PYTHON || "python", [INSTAGRAM_PLATFORM.engine, spec], { encoding: "utf8", env: { ...process.env, LOG_INSTAGRAM_HOST: "inline" } });
-    if (engine.error || !engine.stdout.trim()) return;
+    if (engine.error || !engine.stdout.trim()) throw new Error("Python did not run: set LOG_PYTHON");
     expect(JSON.parse(engine.stdout.trim().split("\n").pop()!)).toMatchObject({ ok: false, code: "notLive" });
   }, SPAWNS_PROCESS_MS);
 });

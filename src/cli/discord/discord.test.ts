@@ -67,7 +67,7 @@ describe("log discord session check", () => {
     const spec = join(dir, "spec.json");
     writeFileSync(spec, JSON.stringify({ action: "vote", account: "discordOne", platform: "discord", route: { proxy: null }, stateRoot: join(dir, "state"), cookiesPath }));
     const engine = spawnSync(process.env.LOG_PYTHON || "python", [DISCORD_PLATFORM.engine, spec], { encoding: "utf8" });
-    if (engine.error) return;
+    if (engine.error) throw new Error("Python did not run: set LOG_PYTHON");
     expect(JSON.parse(engine.stdout.trim().split("\n").pop()!)).toMatchObject({ ok: false, code: "actionUnknown" });
     const loads = spawnSync(process.env.LOG_PYTHON || "python", ["-c", "import sys; sys.path.insert(0, 'vendor/endcord'); from endcord import discord, gateway; print(discord.Discord.__name__)"], { encoding: "utf8" });
     expect(loads.stdout.trim()).toBe("Discord");
@@ -264,6 +264,8 @@ describe("log discord session check", () => {
   });
 
   test("delete --live deletes each id through the engine and stops at the first refusal", async () => {
+    const wait = discordDeps.wait;
+    discordDeps.wait = async () => {};
     const store = fixture();
     const calls: string[] = [];
     const out: string[] = [];
@@ -276,11 +278,13 @@ describe("log discord session check", () => {
         calls.push(`${spec.action}:${spec.message}:${spec.live}`);
         return { answer: answers.shift() ?? { ok: false, code: "notExpected" }, refreshed: null };
       },
+    }).finally(() => {
+      discordDeps.wait = wait;
     });
     expect(code).toBe(1);
     expect(calls).toEqual(["delete:1566872902840619151:true", "delete:1566872961531777095:true"]);
     expect(out.join("\n")).toContain("1 of 3 deleted, then notOwnMessage");
-  }, 20_000);
+  });
 
   test("send finds the chat the way the owner says it, then sends by its id", async () => {
     const store = fixture();
@@ -557,13 +561,13 @@ describe("the Discord engine stops the whole read on a refusal (rule 94)", () =>
   const python = spawnSync(process.env.LOG_PYTHON || "python", ["-c", REFUSAL_SCRIPT], { encoding: "utf8" });
   const got = python.error || python.status !== 0 ? null : JSON.parse(python.stdout.trim().split("\n").pop()!);
   test("the script ran", () => {
-    if (python.error) return;
+    if (python.error) throw new Error("Python did not run: set LOG_PYTHON");
     expect(python.stderr.includes("Traceback")).toBe(false);
     expect(got).not.toBeNull();
   });
 
   test("a 429 on one conversation stops the export there, keeps what was read and reads nothing more", () => {
-    if (!got) return;
+    if (!got) throw new Error("Python did not run: set LOG_PYTHON");
     const { answer, calls } = got.export429;
     expect(calls).toHaveLength(3);
     expect(answer).toMatchObject({ ok: false, code: "rateLimited", httpStatus: 429, event: "throttled", stopped: { conversationId: "20", httpStatus: 429, read: 0, conversationsLeft: 1 } });
@@ -574,20 +578,20 @@ describe("the Discord engine stops the whole read on a refusal (rule 94)", () =>
   });
 
   test("any other refusal stops it the same way", () => {
-    if (!got) return;
+    if (!got) throw new Error("Python did not run: set LOG_PYTHON");
     expect(got.export403.calls).toHaveLength(2);
     expect(got.export403.answer).toMatchObject({ ok: false, code: "platformError", httpStatus: 403, stopped: { conversationId: "10" } });
   });
 
   test("one chat the account can't read any more is skipped, and the rest are read", () => {
-    if (!got) return;
+    if (!got) throw new Error("Python did not run: set LOG_PYTHON");
     expect(got.exportClosed.answer).toMatchObject({ ok: true, problems: [{ id: "10" }] });
     expect(got.exportClosed.answer.conversations.map((c: { messages: unknown[] }) => c.messages.length)).toEqual([0, 1, 1]);
     expect(got.readClosed.answer).toMatchObject({ ok: false, code: "chatClosed", loginState: "loggedIn" });
   });
 
   test("after reads forward from a message, before reads back from it, both oldest first", () => {
-    if (!got) return;
+    if (!got) throw new Error("Python did not run: set LOG_PYTHON");
     const ids = (answer: { messages: { id: string }[] }) => answer.messages.map((m) => Number(m.id));
     expect(got.readAfter.calls.map((c: string) => c.split("?")[1])).toEqual(["limit=100&after=100", "limit=50&after=200"]);
     expect(ids(got.readAfter.answer)).toEqual(Array.from({ length: 150 }, (_, i) => 101 + i));
@@ -596,20 +600,20 @@ describe("the Discord engine stops the whole read on a refusal (rule 94)", () =>
   });
 
   test("a network drop is not a refusal: that conversation is noted and the next is read", () => {
-    if (!got) return;
+    if (!got) throw new Error("Python did not run: set LOG_PYTHON");
     expect(got.exportDrop.calls).toHaveLength(4);
     expect(got.exportDrop.answer).toMatchObject({ ok: true, problems: [{ id: "10" }] });
     expect(got.exportDrop.answer.conversations).toHaveLength(3);
   });
 
   test("a 429 on the chat list stops chats and send before anything else", () => {
-    if (!got) return;
+    if (!got) throw new Error("Python did not run: set LOG_PYTHON");
     expect(got.chats429).toMatchObject({ calls: [expect.any(String)], answer: { ok: false, code: "rateLimited", event: "throttled" } });
     expect(got.send429).toMatchObject({ calls: [expect.any(String)], answer: { ok: false, code: "rateLimited", event: "throttled" } });
   });
 
   test("a 429 while paging a read keeps the page read, pauses the account and asks for nothing more", () => {
-    if (!got) return;
+    if (!got) throw new Error("Python did not run: set LOG_PYTHON");
     expect(got.read429.calls).toHaveLength(2);
     expect(got.read429.answer).toMatchObject({ ok: true, httpStatus: 429, event: "throttled" });
     expect(got.read429.answer.messages).toHaveLength(100);
@@ -669,7 +673,7 @@ describe("a file someone sends is shown only when it was safe to keep", () => {
 
 describe("reads and sends are paced on their own clocks (the owner: we're not achieving p99)", () => {
   const python = process.env.LOG_PYTHON || "python";
-  const script = `import sys, json, tempfile
+  const script = `import sys, json, tempfile, random
 sys.path.insert(0, "python"); sys.path.insert(0, "vendor/fbk/src")
 from platformKit import engine
 from dataclasses import replace
@@ -678,7 +682,9 @@ t = [1000.0]
 slept = []
 def gov(**kw):
     g = engine.governor_for(tempfile.mkdtemp(), "acct", 120, **kw)
-    return RequestGovernor(config=replace(g.config, quiet_hours="0-24", warmup_requests=0), sleeper=lambda s: (slept.append(round(s, 2)), t.__setitem__(0, t[0] + s)), clock=lambda: t[0])
+    paced = RequestGovernor(config=replace(g.config, quiet_hours="0-24", warmup_requests=0), sleeper=lambda s: (slept.append(round(s, 2)), t.__setitem__(0, t[0] + s)), clock=lambda: t[0])
+    paced._rng = random.Random(7)
+    return paced
 read = gov(read=True)
 read.before_request(is_mutation=False, quiet=True)
 read.before_request(is_mutation=False, quiet=True)

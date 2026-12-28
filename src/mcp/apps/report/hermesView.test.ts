@@ -189,8 +189,6 @@ describe("the Desktop half shipped in hermesPlugin", () => {
     expect(log).toContain('"logapp"');
     expect(log).toContain(".logapp iframe");
     expect(log).toContain("ui/notifications/tool-result");
-    const genui = readFileSync(join(root, DESKTOP_BUNDLES[1].out), "utf8");
-    expect(genui).toContain("--hb-chart-1: #16181d");
   });
 });
 

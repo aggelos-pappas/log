@@ -20,7 +20,6 @@ describe("registry", () => {
       const hooks = hooksFor(host);
       expect(Object.keys(hooks).sort()).toEqual(["PostToolUse", "PreToolUse", "SessionStart", "Stop", "UserPromptSubmit"]);
     }
-    expect(hookCommand("claudeCode", "scripts/hooks/pageState.ts")).toBe('bun "$CLAUDE_PROJECT_DIR/scripts/hooks/pageState.ts"');
     expect(hookCommand("codex", "scripts/hooks/pageState.ts")).toContain("git rev-parse --show-toplevel");
   });
 

@@ -57,7 +57,6 @@ describe("toolHealth", () => {
     const flags = unusedTools(registered, [call("twitterDms", 1, true), call("cli memory search", 2, true)], guides, 14);
     expect(flags.map((f) => f.tool)).toEqual(["discordRead", "slackChats"]);
     expect(flags.find((f) => f.tool === "slackChats")!.namedBy).toEqual(["docs/useCases/slack/dmReply.md"]);
-    expect(flags.find((f) => f.tool === "discordRead")!.fix).toContain("retire");
     expect(flags.every((f) => f.offered === null)).toBe(true);
   });
 

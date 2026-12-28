@@ -5,7 +5,7 @@ import { createActor, fromPromise, toPromise } from 'xstate'
 import { marketplaceFixture } from '../../../accounts/store/index'
 import { draftFrom, ensureGroup, parseGroupRef, readJoinOptions, saveDraft, draftComplete } from '../join/index'
 import type { GroupStepReply } from '../join/index'
-import { recordedJoinHar } from '../join/join.test'
+import { recordedJoinHar } from '../join/fixtures/recorded'
 import { applicationFromDraft, describePlan, groupAnswerMachine, patchApplication, planFill } from './index'
 import type { AnswerStepInput } from './index'
 

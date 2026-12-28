@@ -14,6 +14,8 @@ function run(script: string): unknown {
   return JSON.parse(out.stdout);
 }
 
+const canImport = (code: string): boolean => Boolean(process.env.CI) || spawnSync(python, ["-c", code], { encoding: "utf8" }).status === 0;
+
 describe("the engines keep a local copy of what the describer needs (rule 139)", () => {
   test("images and videos are visual, audio and documents are not", () => {
     const got = run(`from platformKit import media
@@ -21,8 +23,7 @@ print(json.dumps([media.is_visual(a) for a in [{"name": "a.png"}, {"name": "x", 
     expect(got).toEqual([true, true, false, true, false]);
   });
 
-  test("Instagram's realtime item names its image, video or gif to keep", () => {
-    if (spawnSync(python, ["-c", "import instagrapi"], { encoding: "utf8" }).status !== 0) return;
+  test.skipIf(!canImport("import instagrapi"))("Instagram's realtime item names its image, video or gif to keep", () => {
     const got = run(`from instagramApi import engine
 items = [
   {"item_id": "1", "item_type": "media", "media": {"image_versions2": {"candidates": [{"url": "https://cdn/p.jpg"}]}}},
@@ -34,8 +35,7 @@ print(json.dumps([engine.media_ref_of(i) for i in items]))`);
     expect(got).toEqual([{ url: "https://cdn/p.jpg", name: "1.jpg", type: "image/jpeg" }, { url: "https://cdn/v.mp4", name: "2.mp4", type: "video/mp4" }, { url: "https://cdn/g.gif", name: "3.gif", type: "image/gif" }, null]);
   }, SPAWNS_PROCESS_MS);
 
-  test("Discord keeps each image or video someone sends through its own REST session, and leaves audio and files to their own paths", () => {
-    if (spawnSync(python, ["-c", "import sys; sys.path.insert(0, " + JSON.stringify(root) + "); from discordApi import engine"], { encoding: "utf8" }).status !== 0) return;
+  test.skipIf(!canImport("import sys; sys.path.insert(0, " + JSON.stringify(root) + "); from discordApi import engine"))("Discord keeps each image or video someone sends through its own REST session, and leaves audio and files to their own paths", () => {
     const state = mkdtempSync(join(tmpdir(), "discordMedia"));
     const got = run(`from discordApi import engine
 from pathlib import Path

@@ -53,7 +53,7 @@ describe("log fiverr session check", () => {
     const spec = join(dir, "spec.json");
     writeFileSync(spec, JSON.stringify({ action: "ping", account: "fiverrOne", platform: "fiverr", route: { proxy: null }, stateRoot: join(dir, "state"), cookiesPath }));
     const engine = spawnSync(process.env.LOG_PYTHON || "python", [FIVERR_PLATFORM.engine, spec], { encoding: "utf8" });
-    if (engine.error) return;
+    if (engine.error) throw new Error("Python did not run: set LOG_PYTHON");
     expect(JSON.parse(engine.stdout.trim().split("\n").pop()!)).toMatchObject({ ok: false, code: "engineNotBuilt" });
   });
 });

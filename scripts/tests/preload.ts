@@ -1,7 +1,10 @@
 import { existsSync, mkdtempSync, readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { skipDiskWaits } from './fastDatabase'
 import { makeScratch, sweepScratch } from './scratch'
+
+skipDiskWaits()
 
 const envLocal = join(import.meta.dir, '..', '..', '.env.local')
 if (!process.env.LOG_PYTHON && existsSync(envLocal)) {

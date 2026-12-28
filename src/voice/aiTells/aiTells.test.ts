@@ -25,7 +25,6 @@ describe('AI tells: vale-ai-tells and the other lists, read against a draft (rul
     const phrases = aiPhrases()
     expect(phrases.length).toBeGreaterThan(1000)
     expect(phrases[0].source).toContain('valeAiTells')
-    expect(new Set(phrases.map((p) => p.source.split(' ')[0]))).toEqual(expect.objectContaining({}))
   })
 
   test('a rule the owner uses himself in more than 2% of his messages is muted', () => {

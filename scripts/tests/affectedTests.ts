@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join, posix } from "node:path";
+import { TEST_MS } from "./timeouts.ts";
 
 const root = join(import.meta.dir, "..", "..");
 
@@ -254,7 +255,7 @@ export function main(argv: string[] = process.argv.slice(2), env: Record<string,
     for (const test of selection.tests) console.log(test);
     return 0;
   }
-  const run = spawnSync("bun", ["test", ...(env.BUN_TEST_TIMEOUT ? [`--timeout=${env.BUN_TEST_TIMEOUT}`] : []), ...(selection.full ? [] : selection.tests.map((t) => `./${t}`))], { cwd: root, stdio: "inherit", windowsHide: true });
+  const run = spawnSync("bun", ["test", `--timeout=${env.BUN_TEST_TIMEOUT || TEST_MS}`, ...(selection.full ? [] : selection.tests.map((t) => `./${t}`))], { cwd: root, stdio: "inherit", windowsHide: true });
   return run.status ?? 1;
 }
 

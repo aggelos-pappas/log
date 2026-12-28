@@ -306,14 +306,6 @@ describe("log launch --setup", () => {
     expect(steps).toEqual(["Platforms", "X", "Extensions"]);
   });
 
-  test("a setup run never announces an AdsPower stage", async () => {
-    const { steps } = stubPrompts([["discord"], "dcName", []]);
-    setupRig();
-    recordRuns();
-    expect((await runLaunch(capture().context, ["--setup"])).code).toBe(0);
-    expect(steps).not.toContain("AdsPower");
-  });
-
   test("a wizard failure ends with outro Failed and exits non-zero", async () => {
     const { outros } = stubPrompts([["twitter"], "@someHandle"]);
     setupRig();

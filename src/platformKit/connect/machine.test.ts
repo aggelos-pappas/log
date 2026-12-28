@@ -111,9 +111,10 @@ describe('connectMachine', () => {
   })
 
   test('three authenticator codes at most, one per code window', async () => {
-    const { output, calls } = await runConnect([page('twoStepCode')], { timing: { ...FAST, codeWindowMs: 20 } })
+    const codePages = Array.from({ length: 24 }, () => page('twoStepCode'))
+    const { output, calls } = await runConnect([...codePages, page('disabled')], { timing: { ...FAST, deadlineMs: 10_000, codeWindowMs: 20 } })
     expect(calls.filter((c) => c === 'submitCode')).toHaveLength(3)
-    expect(output.result).toBe('timedOut')
+    expect(output.result).toBe('disabled')
     expect(output.codeTries).toBe(3)
   })
 
