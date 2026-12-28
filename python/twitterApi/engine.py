@@ -559,6 +559,10 @@ def media_links_out(spec: dict[str, Any]) -> tuple[str, list[str]]:
     return "\n".join(kept).strip(), media
 
 
+def only_xchat_carries(media: list[str]) -> bool:
+    return any(Path(str(path)).suffix.lower() == ".pdf" for path in media)
+
+
 async def upload_dm_media(client: Any, path: str) -> str:
     category = DM_MEDIA_CATEGORIES.get(Path(path).suffix.lower(), "dm_image")
     media_id = await asyncio.wait_for(
@@ -2194,7 +2198,7 @@ async def send(client: Any, spec: dict[str, Any]) -> dict[str, Any]:
         return await xchat_group_text(client, spec)
     if action == "dm":
         media = list(spec.get("media") or [])
-        if str(spec["userId"]) in XCHAT_DIRECT:
+        if str(spec["userId"]) in XCHAT_DIRECT or only_xchat_carries(media):
             return await xchat_direct_text(client, spec)
         dm_media_id = await upload_dm_media(client, str(media[0])) if media else None
         try:
