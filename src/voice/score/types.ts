@@ -33,6 +33,7 @@ export const THRESHOLD_CEILING = 0.85
 export const HELD_OUT_PASS = 0.95
 export const NEAREST_LOW = 0.3
 export const NEAREST_HIGH = 0.8
+export const NEW_SUBJECT_LIKE_HIM = 0.5
 export const NOT_HERE_COST = 0.15
 export const RULE_HIT_COST = 0.5
 export const VERDICTS_KEPT = 300

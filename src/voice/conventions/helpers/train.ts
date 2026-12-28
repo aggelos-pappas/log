@@ -11,7 +11,7 @@ import { buildProfile, gramHits, habitHits, repeatedOpeners, wordCountOf } from 
 import type { ProfileRow } from './profile'
 import { planFresh, runFresh } from './fresh'
 import type { FreshAsk, FreshResult } from './fresh'
-import { ABSTAIN_BELOW_WORDS, BAND_MIN_AUC, BANDS, LATENCY_SAMPLE, OWNER_PASS, OWNER_PROFILE_SAMPLE, OWNER_RECENT_DAYS, OWNER_SAMPLE, GRAM_BUDGET, RULE_BUDGET, RULE_MUTE_SHARE, SENT_SOURCES, SPEND_CAP_USD, TRAIN_PARAMS } from '../types'
+import { ABSTAIN_BELOW_WORDS, BAND_MIN_AUC, BANDS, CORPUS_VERSION, LATENCY_SAMPLE, OWNER_BURSTS, OWNER_PASS, OWNER_PROFILE_SAMPLE, OWNER_RECENT_DAYS, OWNER_SAMPLE, GRAM_BUDGET, RULE_BUDGET, RULE_MUTE_SHARE, SENT_SOURCES, SPEND_CAP_USD, TRAIN_PARAMS } from '../types'
 import type { BandCalibration, ConventionsModel, CorpusRow, FamilyCatch, FreshModel, TrainerInput, TrainerOutput, TrainReport } from '../types'
 import type { VoiceIndex } from '../../pairs/index'
 import type { AiTellRule } from '../../aiTells/types'
@@ -24,7 +24,7 @@ export interface TrainDeps {
   rawEmbed?: (texts: string[]) => Promise<ArrayLike<number>[]>
   fit: (input: TrainerInput) => Promise<TrainerOutput>
   agentDrafts: () => Omit<CorpusRow, 'id'>[]
-  owner: (aiTexts: ReadonlySet<string>) => { messages: OwnerMessage[]; droppedAsSends: number; sent?: string[] }
+  owner: (aiTexts: ReadonlySet<string>) => { messages: OwnerMessage[]; droppedAsSends: number; sent?: string[]; bursts?: OwnerMessage[] }
   rules?: () => AiTellRule[]
   log: (line: string) => void
   now?: () => Date
@@ -97,6 +97,10 @@ export function ownerSample(messages: readonly OwnerMessage[], aiChats: Readonly
   const olderShare = Math.min(1, (count - chosen.size) / Math.max(older.length, 1))
   for (const m of older) if (seeded(m.text) < olderShare) add(m, 0.5)
   return [...chosen.values()]
+}
+
+export function burstSample(bursts: readonly OwnerMessage[], count = OWNER_BURSTS): OwnerMessage[] {
+  return bursts.map((burst) => ({ burst, at: seeded(burst.text) })).sort((a, b) => a.at - b.at).slice(0, count).map((b) => b.burst)
 }
 
 function auc(owner: readonly number[], ai: readonly number[]): number {
@@ -251,12 +255,17 @@ export async function trainConventions(deps: TrainDeps, options: TrainOptions = 
     ownerSeen.add(normalText(r.text))
     sample.push({ text: r.text, chatKey: r.chatKey, weight: 1 })
   }
+  const single = sample.length
+  for (const burst of burstSample(owned.bursts ?? [])) if (!ownerSeen.has(normalText(burst.text))) {
+    ownerSeen.add(normalText(burst.text))
+    sample.push({ text: burst.text, chatKey: burst.chatKey, weight: 1 })
+  }
   if (aiUnique.length < 2 || sample.length < 20) return { model: null, report: null, imported, fresh, droppedAsSends: owned.droppedAsSends, why: `not enough to train on: ${aiUnique.length} AI drafts and ${sample.length} of his messages` }
   const rows: Row[] = [
     ...sample.map((s) => ({ text: s.text, label: 0, chatKey: s.chatKey, family: 'owner', source: 'owner', moment: `owner:${s.text}`, weight: s.weight, words: wordCountOf(s.text) })),
     ...aiUnique.map((r) => ({ text: r.text, label: 1, chatKey: r.chatKey, family: r.family, source: r.source, moment: r.momentKey ?? `ai:${r.id}`, weight: 1, words: wordCountOf(r.text) })),
   ]
-  deps.log(`voice train: ${sample.length} of his messages (${owned.droppedAsSends} left out as sends made through log) against ${aiUnique.length} AI drafts from ${new Set(aiUnique.map((r) => r.family)).size} model families, in ${new Set(rows.map((r) => r.chatKey)).size} chats; embedding them with ${deps.embedModel}`)
+  deps.log(`voice train: ${single} of his messages and ${sample.length - single} he sent as several lines in a row (${owned.droppedAsSends} left out as sends made through log) against ${aiUnique.length} AI drafts from ${new Set(aiUnique.map((r) => r.family)).size} model families, in ${new Set(rows.map((r) => r.chatKey)).size} chats; embedding them with ${deps.embedModel}`)
   const vectors = await inBatches(rows.map((r) => r.text), deps.embed)
   deps.log('voice train: fitting the classifier head on char 2-4 grams + the embedding, folds split by chat')
   const fitted = await deps.fit({ texts: rows.map((r) => r.text), labels: rows.map((r) => r.label), groups: rows.map((r) => groupOf(r.chatKey)), weights: rows.map((r) => r.weight), embeddings: vectors.map((v) => Array.from(v, (x) => Number(x.toFixed(5)))), params: TRAIN_PARAMS })
@@ -332,7 +341,7 @@ export async function trainConventions(deps: TrainDeps, options: TrainOptions = 
     classifierOnly: { aiCaught: aiJudged.filter((r) => { const b = bands.find((x) => x.band === bandOf(Math.max(r.words, 1)))!; return !b.abstain && r.words >= ABSTAIN_BELOW_WORDS && r.p > b.threshold }).length, ownerFlagged: ownerJudged.filter((r) => { const b = bands.find((x) => x.band === bandOf(Math.max(r.words, 1)))!; return !b.abstain && r.words >= ABSTAIN_BELOW_WORDS && r.p > b.threshold }).length },
     sources: Object.fromEntries([...new Set(aiUnique.map((r) => r.source))].map((s) => [s, aiUnique.filter((r) => r.source === s).length])),
   }
-  const model: ConventionsModel = { builtAt, embedModel: deps.embedModel, ngram: [TRAIN_PARAMS.ngramMin, TRAIN_PARAMS.ngramMax], vocab: fitted.vocab, idf: fitted.idf, gramWeights: fitted.gramWeights, embedWeights: fitted.embedWeights, embedScale: TRAIN_PARAMS.embedScale, bias: fitted.bias, bands, profile, mutedRules: [...muted].filter((m) => rules.some((r) => r.name === m)), ownersPhrases: [...muted].filter((m) => !rules.some((r) => r.name === m)), report }
+  const model: ConventionsModel = { builtAt, corpus: CORPUS_VERSION, embedModel: deps.embedModel, ngram: [TRAIN_PARAMS.ngramMin, TRAIN_PARAMS.ngramMax], vocab: fitted.vocab, idf: fitted.idf, gramWeights: fitted.gramWeights, embedWeights: fitted.embedWeights, embedScale: TRAIN_PARAMS.embedScale, bias: fitted.bias, bands, profile, mutedRules: [...muted].filter((m) => rules.some((r) => r.name === m)), ownersPhrases: [...muted].filter((m) => !rules.some((r) => r.name === m)), report }
   const timingEmbed = deps.rawEmbed ?? deps.embed
   const loaded = loadConventions(model, builtAt, rules)
   const probe = aiJudged.filter((r) => r.words >= ABSTAIN_BELOW_WORDS).slice(0, LATENCY_SAMPLE).map((r) => r.text)

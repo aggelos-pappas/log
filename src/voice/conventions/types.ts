@@ -103,6 +103,7 @@ export interface TrainReport {
 
 export interface ConventionsModel {
   builtAt: string
+  corpus?: number
   embedModel: string
   ngram: [number, number]
   vocab: string[]
@@ -170,6 +171,10 @@ export const CONVENTIONS_KEY = 'owner'
 export const ABSTAIN_BELOW_WORDS = 6
 export const OWNER_PASS = 0.95
 export const OWNER_SAMPLE = 6000
+export const CORPUS_VERSION = 2
+export const OWNER_BURSTS = 1500
+export const BURST_GAP_MS = 2 * 60 * 1000
+export const BURST_MAX_LINES = 8
 export const OWNER_PROFILE_SAMPLE = 30000
 export const OWNER_RECENT_DAYS = 120
 export const OWNER_MIN_FOR_TRAINING = 500

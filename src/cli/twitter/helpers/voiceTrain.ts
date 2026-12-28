@@ -6,7 +6,7 @@ import { db } from "../../../inbox/store/index.ts";
 import { getState, putState } from "../../../storage/state/index.ts";
 import { localEmbedder } from "../../../search/conversations/index.ts";
 import { openSharedVoiceIndex, voiceDir } from "../../../voice/pairs/index.ts";
-import { agentSessionDrafts, BUILD_GRACE_MS, conventionsBuiltAt, corpusCount, freshModels, openAiAsk, openConventions, OWNER_MIN_FOR_TRAINING, ownerMessages, pythonFit, saveConventions, saveCorpus, SPEND_CAP_USD, trainConventions, trainLines } from "../../../voice/conventions/index.ts";
+import { agentSessionDrafts, BUILD_GRACE_MS, conventionsBuiltAt, CORPUS_VERSION, corpusCount, freshModels, openAiAsk, openConventions, OWNER_MIN_FOR_TRAINING, ownerBursts, ownerMessages, pythonFit, saveConventions, saveCorpus, SPEND_CAP_USD, trainConventions, trainLines } from "../../../voice/conventions/index.ts";
 import type { LoadedConventions, TrainDeps, TrainOptions } from "../../../voice/conventions/index.ts";
 import type { CommandContext, CommandResult } from "../../runner/types.ts";
 import { refuse } from "../../runner/helpers/index.ts";
@@ -59,6 +59,7 @@ export function ensureConventions(context: CommandContext): LoadedConventions | 
   const builtAt = loaded?.model.builtAt ?? conventionsBuiltAt();
   if (!loaded) trainInBackground(context, "missing");
   else if (conventionsStale(builtAt)) trainInBackground(context, "older than his voice index");
+  else if (loaded.model.corpus !== CORPUS_VERSION) trainInBackground(context, "trained before the messages he sends as several lines counted as his");
   return loaded;
 }
 
@@ -83,7 +84,10 @@ export function trainDeps(context: CommandContext): TrainDeps & { stop: () => vo
     rawEmbed: (texts) => rawOf().embed(texts),
     fit: pythonFit(),
     agentDrafts: () => agentSessionDrafts(),
-    owner: (aiTexts) => ownerMessages(db(), aiTexts),
+    owner: (aiTexts) => {
+      const owned = ownerMessages(db(), aiTexts);
+      return { ...owned, bursts: ownerBursts(owned.messages) };
+    },
     log: (line) => context.err(line),
     stop: () => raw?.stop?.(),
   };
