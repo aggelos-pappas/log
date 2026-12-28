@@ -104,6 +104,15 @@ def test_a_follower_is_read_from_the_groups_x_answers_in_now():
     assert (row["followers"], row["following"], row["posts"], row["location"]) == (12, 3, 44, "Somewhere") and "canDm" not in row and "profileMissing" not in row
 
 
+def test_a_follower_whose_dm_field_x_did_not_answer_is_unknown_not_false():
+    from twikit.user import User
+
+    user = User(None, x_user(
+        profile_bio={"description": "hi"}, relationship_counts={"followers": 5, "following": 1}, tweet_counts={"tweets": 2}
+    ))
+    assert user.can_dm is None and "canDm" not in engine.follower_of(user)
+
+
 def test_a_follower_x_gave_no_profile_for_says_so_instead_of_0():
     from twikit.user import User
 

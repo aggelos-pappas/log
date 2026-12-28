@@ -120,7 +120,7 @@ class User:
         self.is_blue_verified: bool = data.get('is_blue_verified', False)
         self.verified: bool = legacy.get('verified', (data.get('verification') or {}).get('verified') or False)
         self.possibly_sensitive: bool = legacy.get('possibly_sensitive', False)
-        self.can_dm: bool = legacy.get('can_dm', (data.get('dm_permissions') or {}).get('can_dm') or False)
+        self.can_dm: bool | None = legacy.get('can_dm', (data.get('dm_permissions') or {}).get('can_dm'))
         self.can_media_tag: bool = legacy.get('can_media_tag', False)
         self.want_retweets: bool = legacy.get('want_retweets', False)
         self.default_profile: bool = legacy.get('default_profile', False)
