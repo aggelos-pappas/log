@@ -38,7 +38,7 @@ Checked by: SubQ
 
 ### REQ-VOICE-05: A draft with AI artifacts fails
 
-A draft whose watermark reading finds artifacts (zero-width or other hidden characters, odd spaces, pasted Claude HTML) fails. Rule 111.
+A draft whose watermark reading finds artifacts (zero-width or other hidden characters, odd spaces, pasted Claude HTML, a dash used as punctuation) fails. Rule 111.
 
 Checked by: code and SubQ
 

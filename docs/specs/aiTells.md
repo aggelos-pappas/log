@@ -10,7 +10,7 @@ Every X and Discord send's copy is read for what AI chat interfaces leave in tex
 
 ### REQ-AITELLS-01: The reading is clean, stylistic or artifacts
 
-The copy is read by the vendored claude-watermark-checker. Any deterministic finding (zero-width or other hidden characters, odd spaces, pasted Claude HTML) makes it `artifacts`; only curly quotes or em dashes make it `stylistic`; nothing found is `clean`. The statistical watermark is always said to be `unknown`.
+The copy is read by the vendored claude-watermark-checker. Any deterministic finding (zero-width or other hidden characters, odd spaces, pasted Claude HTML) makes it `artifacts`, and so does a dash used as punctuation (`dashesIn`: an em dash anywhere, or an en dash or `--` with a space on both sides). A range such as 10–20 is left alone. The owner, 2026-12-28: a DM went out with two em dashes because `--overGate` skipped the voice gate and the dashes only counted as style. Only curly quotes make it `stylistic`; nothing found is `clean`. The statistical watermark is always said to be `unknown`.
 
 Checked by: code and SubQ
 

@@ -134,7 +134,7 @@ export const aiTells = {
     ],
   },
   rubrics: {
-    'REQ-AITELLS-01': noul('Does watermarkReadingOf set level to artifacts when any finding is deterministic, stylistic when there are only non-deterministic findings, clean when there are none, and always set statistical to unknown?'),
+    'REQ-AITELLS-01': noul('Does watermarkReadingOf count a dash used as punctuation as a deterministic finding, set level to artifacts when any finding is deterministic, stylistic when there are only non-deterministic findings, clean when there are none, and always set statistical to unknown?'),
     'REQ-AITELLS-02': noul('Does planSend return ok false, naming what was found, when watermarkReadingOf gives level artifacts for the text?'),
     'REQ-AITELLS-03': noul('Does planSend put the watermark reading on an allowed plan, and do both the direct send command and the queue run send log watermarkLine(plan.watermark)?'),
     'REQ-AITELLS-04': noul('Does valeRules read the substitution and existence rules from the vale-ai-tells styles folder, and does readAiTells run ruleHits on the text and set pass to false when there is any hit?'),
