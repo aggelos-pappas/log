@@ -10,7 +10,7 @@ import { handRolledText, recordHandRolled } from '../../src/agentHooks/handRolle
 import { listUseCases } from '../../src/mcp/server/helpers/index.ts'
 import { localEmbedder } from '../../src/search/conversations/helpers/embed.ts'
 import { EMBED_DIMENSIONS, EMBED_MODEL } from '../../src/search/conversations/types.ts'
-import { askOf, buildMeaningIndex, buildRouteIndex, route as wordRoute, meaningWithin, openMeaningIndex, PLAY_ROUTE_BUDGET_MS, routePrompt, routerCatalog, SKILL_DIRS, withinBudget } from '../../src/useCases/router/index'
+import { askOf, buildMeaningIndex, buildRouteIndex, route as wordRoute, meaningWithin, openMeaningIndex, routeInTime, routePrompt, routerCatalog, SKILL_DIRS } from '../../src/useCases/router/index'
 import { answerEvent, cachedFreshness, hookStages, useFreshnessSource } from '../../src/agentHooks/answers/index'
 import { turnEvent } from '../../src/observability/turns/index'
 import { noteHookSession } from '../../src/inbox/sessions/index'
@@ -91,8 +91,8 @@ const route = async (prompt: string) => {
   return { ...decision, meaning }
 }
 const hookRoute = async (prompt: string) => {
-  const [decision, meaning] = await Promise.all([withinBudget(routePrompt(prompt, index, embed, thresholds), PLAY_ROUTE_BUDGET_MS), meaningWithin(prompt, meaningIndex, embed)])
-  return decision ? { ...decision, meaning } : { ...wordRoute(askOf(prompt), { useCases: listUseCases() }), meaning, overBudget: true }
+  const [decision, meaning] = await Promise.all([routeInTime(routePrompt(prompt, index, embed, thresholds), () => wordRoute(askOf(prompt), { useCases: listUseCases() })), meaningWithin(prompt, meaningIndex, embed)])
+  return { ...decision, meaning }
 }
 useFreshnessSource(cachedFreshness(repo, { background: true }))
 

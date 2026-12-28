@@ -1,4 +1,4 @@
-export const SERVICE_TIMEOUT_MS = 600
+export const SERVICE_TIMEOUT_MS = 2500
 
 export const SERVICE_START_GRACE_MS = 30_000
 
@@ -15,7 +15,7 @@ export const CONTEXT_PORT = Number(process.env.LOG_CONTEXT_PORT || 47317)
 
 export const CURL_CONNECT_SECONDS = 0.2
 
-export const CURL_MAX_SECONDS = 0.8
+export const CURL_MAX_SECONDS = 2.5
 
 export interface ServiceInfo {
   pid: number
