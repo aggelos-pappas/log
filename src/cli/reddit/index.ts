@@ -269,6 +269,8 @@ export const redditReadCommand: Command = {
   },
 };
 
+const OVER_GATE_FLAG: FlagSpec = { name: "overGate", kind: "boolean", description: "the owner said to send this exact copy over the voice gate's refusal: its SubQ read is skipped, the AI artifact check still runs; only when he said so for this copy (rule 152)" };
+
 const APPROVED_BY_FLAG: FlagSpec = { name: "approvedBy", kind: "string", approval: true, description: "Who approved it: needed with --live (rule 8)" };
 
 function liveFlag(what: string): FlagSpec {
@@ -333,9 +335,15 @@ function redditWriteCommand(write: RedditWrite): Command {
         const acted = await runAction<null, PlatformEngineRun>({
           gate: async () => {
             if (!copy) return { ok: true, held: null };
-            const voiced = await gateDeps.gate(context, { platform: "reddit", account: account.accountName, to: copy.chat, text: copy.text, conversationId: copy.chat });
-            if (!voiced.ok) return { ok: false, code: "voiceGateFailed", detail: voiced.refused };
-            context.err(voiced.line);
+            if (parsed.flags["overGate"] === true) {
+              const same = gateDeps.same({ platform: "reddit", account: account.accountName, to: copy.chat, text: copy.text });
+              if (!same.ok) return { ok: false, code: "sameAsSent", detail: same.refused };
+              context.err(`${account.accountName}: --overGate: the owner said to send this copy over the voice gate, so its read is skipped; the AI artifact check passed (rule 152)`);
+            } else {
+              const voiced = await gateDeps.gate(context, { platform: "reddit", account: account.accountName, to: copy.chat, text: copy.text, conversationId: copy.chat });
+              if (!voiced.ok) return { ok: false, code: "voiceGateFailed", detail: voiced.refused };
+              context.err(voiced.line);
+            }
             const claimed = guardSend({ platform: "reddit", account: account.accountName, conversationId: copy.chat });
             if (!claimed.ok) return { ok: false, code: "chatClaimedElsewhere", detail: claimed.refused };
             guard = claimed;
@@ -366,9 +374,9 @@ function redditWriteCommand(write: RedditWrite): Command {
 }
 
 export const REDDIT_POST_USAGE = [
-  "Usage: log reddit post --account <accountName> --subreddit <name> --title <title> [--text <markdown>] [--flair <flair>] [--approvedBy <who>] [--live] [--json]",
+  "Usage: log reddit post --account <a> --subreddit <name> --title <title> [--text <text>] [--flair <flair>] [--overGate] [--approvedBy <who>] [--live] [--json]",
   "Posts a text post to a subreddit through the account's direct-API engine (no browser). A dry run unless --live, which needs --approvedBy (rule 8).",
-  "Reddit's composer asks for a reCAPTCHA Enterprise token, solved by 2Captcha (rule 10). The governor counts it as a write; Reddit's answer decides, and a refusal stops it with nothing retried (rule 94).",
+  "Reddit's composer asks for a reCAPTCHA Enterprise token, solved by 2Captcha (rule 10). The governor counts it as a write; Reddit's answer decides, and a refusal stops it with nothing retried (rule 94). --overGate, only when the owner said to send this exact copy over the gate, skips the voice gate's read; the AI artifact check still runs (rule 152).",
 ].join("\n");
 
 const REDDIT_POST_INPUT: CommandInput = {
@@ -383,6 +391,7 @@ const REDDIT_POST_INPUT: CommandInput = {
         { name: "title", kind: "string", required: true, description: "The post's title" },
         { name: "text", kind: "string", description: "The post's body, in Reddit's Markdown" },
         { name: "flair", kind: "string", description: "A flair the subreddit offers, by its text or id" },
+        OVER_GATE_FLAG,
         APPROVED_BY_FLAG,
         liveFlag("Post it"),
         JSON_FLAG,
@@ -398,7 +407,7 @@ export const redditPostCommand = redditWriteCommand({
   input: REDDIT_POST_INPUT,
   summary: "Post a text post to a subreddit through the account's direct-API engine; a dry run unless --live",
   copy: (fields) => ({ text: [fields.title, fields.text].filter((part) => typeof part === "string" && part).join("\n"), chat: `r/${String(fields.subreddit)}` }),
-  args: "--account <a> --subreddit <name> --title <title> [--text <markdown>] [--flair <flair>] [--approvedBy <who>] [--live] [--json]",
+  args: "--account <a> --subreddit <name> --title <title> [--text <markdown>] [--flair <flair>] [--overGate] [--approvedBy <who>] [--live] [--json]",
   spec: (flags) => {
     const subreddit = text(flags, "subreddit").replace(/^\/?r\//, "");
     const title = text(flags, "title");
@@ -413,9 +422,9 @@ export const redditPostCommand = redditWriteCommand({
 });
 
 export const REDDIT_REPLY_USAGE = [
-  "Usage: log reddit reply --account <accountName> --url <post permalink> --text <text> [--comment <t1_id>] [--approvedBy <who>] [--live] [--json]",
+  "Usage: log reddit reply --account <a> --url <permalink> --text <text> [--comment <t1_id>] [--overGate] [--approvedBy <who>] [--live] [--json]",
   "Comments on a post, or replies to one of its comments (--comment, an id from log reddit read post), through the account's direct-API engine (no browser).",
-  "A dry run unless --live, which needs --approvedBy (rule 8). Reddit asks for a reCAPTCHA Enterprise token, solved by 2Captcha (rule 10). A refusal stops it with nothing retried (rule 94).",
+  "A dry run unless --live, which needs --approvedBy (rule 8). Reddit asks for a reCAPTCHA Enterprise token, solved by 2Captcha (rule 10). A refusal stops it with nothing retried (rule 94). --overGate, only when the owner said to send this exact copy over the gate, skips the voice gate's read; the AI artifact check still runs (rule 152).",
 ].join("\n");
 
 const REDDIT_REPLY_INPUT: CommandInput = {
@@ -429,6 +438,7 @@ const REDDIT_REPLY_INPUT: CommandInput = {
         { name: "url", kind: "string", required: true, description: "The post's link (its permalink)" },
         { name: "text", kind: "string", required: true, description: "What to say" },
         { name: "comment", kind: "string", description: "A comment's id (t1_…) from log reddit read post, to reply to it instead of the post" },
+        OVER_GATE_FLAG,
         APPROVED_BY_FLAG,
         liveFlag("Comment"),
         JSON_FLAG,
@@ -444,7 +454,7 @@ export const redditReplyCommand = redditWriteCommand({
   input: REDDIT_REPLY_INPUT,
   summary: "Comment on a Reddit post or reply to one of its comments through the account's direct-API engine; a dry run unless --live",
   copy: (fields) => ({ text: String(fields.text ?? ""), chat: String(fields.commentId || fields.url) }),
-  args: "--account <a> --url <permalink> --text <text> [--comment <t1_id>] [--approvedBy <who>] [--live] [--json]",
+  args: "--account <a> --url <permalink> --text <text> [--comment <t1_id>] [--overGate] [--approvedBy <who>] [--live] [--json]",
   spec: (flags) => {
     const url = text(flags, "url");
     const said = text(flags, "text");

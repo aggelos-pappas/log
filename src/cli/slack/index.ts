@@ -406,9 +406,9 @@ export const slackWatchCommand: Command = {
 };
 
 export const SLACK_SEND_USAGE = [
-  'Usage: log slack send --account <accountName> --chat <chatId|who it is with> --text "<message>" [--workspace <domain>] [--asOne] [--approvedBy <who>] [--live] [--json]',
+  'Usage: log slack send --account <a> --chat <id|who it is with> --text "<message>" [--workspace <domain>] [--asOne] [--overGate] [--approvedBy <who>] [--live] [--json]',
   "Sends a message to a Slack DM, group DM or channel (by its id, or who it is with from log slack chats), on the direct-API engine (vendor/gabrielSlack, chat.postMessage, no browser).",
-  "A draft written on several lines goes out one message per line (rule 90); a one-line draft is split the way the owner writes in that chat (log voice index), and --asOne always sends one. Without --live it is a dry run and Slack is not contacted. --live sends it, only when the owner asked, and needs --approvedBy (rule 8). Slack's answer decides: a ts is sent, anything else stops the run with nothing retried (rule 94). The governor counts each message as a write. The copy is read for what AI chat interfaces leave in text first (rule 111): hidden characters, odd spaces or pasted Claude HTML refuse it with aiArtifacts.",
+  "A draft written on several lines goes out one message per line (rule 90); a one-line draft is split the way the owner writes in that chat (log voice index), and --asOne always sends one. Without --live it is a dry run and Slack is not contacted. --live sends it, only when the owner asked, and needs --approvedBy (rule 8). Slack's answer decides: a ts is sent, anything else stops the run with nothing retried (rule 94). The governor counts each message as a write. The copy is read for what AI chat interfaces leave in text first (rule 111): hidden characters, odd spaces or pasted Claude HTML refuse it with aiArtifacts. --overGate, only when the owner said to send this exact message over the gate, skips the voice gate's read; the AI artifact check still runs (rule 152).",
 ].join("\n");
 
 export const SLACK_SEND_INPUT: CommandInput = {
@@ -425,6 +425,7 @@ export const SLACK_SEND_INPUT: CommandInput = {
         SLACK_WORKSPACE,
         { name: "approvedBy", kind: "string", approval: true, description: "Who approved it: needed with --live (rule 8)" },
         { name: "asOne", kind: "boolean", description: "Send it as one message, never split" },
+        { name: "overGate", kind: "boolean", description: "the owner said to send this exact message over the voice gate's refusal: its SubQ read is skipped, the AI artifact check still runs; only when he said so for this message (rule 152)" },
         { name: "live", kind: "boolean", live: true, description: "Send it on Slack, only when the owner asked (rule 8); without it a dry run contacts nothing" },
         JSON_FLAG,
       ],
@@ -439,7 +440,7 @@ export const slackSendCommand: Command = {
   effect: "write",
   input: SLACK_SEND_INPUT,
   summary: "Send a message to a Slack DM, group or channel, on the direct-API engine; a dry run unless --live",
-  args: '--account <a> --chat <id|name> --text "<message>" [--workspace <domain>] [--asOne] [--approvedBy <who>] [--live] [--json]',
+  args: '--account <a> --chat <id|name> --text "<message>" [--workspace <domain>] [--asOne] [--overGate] [--approvedBy <who>] [--live] [--json]',
   async run(context, argv) {
     const parsed = parseArgs(argv, parserSpecOf(SLACK_SEND_INPUT));
     if (!parsed.ok) return refuseInput("slack send", parsed.error, SLACK_SEND_USAGE);
@@ -471,9 +472,15 @@ export const slackSendCommand: Command = {
           const caught = await waitCaughtUp("slack", opened.account.accountName);
           if (!caught.ok) return { ok: false, code: "accountBehind", detail: caught.refused };
           const readUpTo = latestSeq();
-          const voiced = await gateDeps.gate(context, { platform: "slack", account: opened.account.accountName, to: chat.label, text, conversationId: chat.id });
-          if (!voiced.ok) return { ok: false, code: "voiceGateFailed", detail: voiced.refused };
-          context.err(voiced.line);
+          if (parsed.flags["overGate"] === true) {
+            const same = gateDeps.same({ platform: "slack", account: opened.account.accountName, to: chat.label, text });
+            if (!same.ok) return { ok: false, code: "sameAsSent", detail: same.refused };
+            context.err(`${opened.account.accountName}: --overGate: the owner said to send this message over the voice gate, so its read is skipped; the AI artifact check passed (rule 152)`);
+          } else {
+            const voiced = await gateDeps.gate(context, { platform: "slack", account: opened.account.accountName, to: chat.label, text, conversationId: chat.id });
+            if (!voiced.ok) return { ok: false, code: "voiceGateFailed", detail: voiced.refused };
+            context.err(voiced.line);
+          }
           const guard = guardSend({ platform: "slack", account: opened.account.accountName, conversationId: chat.id }, undefined, { readUpTo });
           return guard.ok ? { ok: true, held: guard } : { ok: false, code: "chatClaimedElsewhere", detail: guard.refused };
         },

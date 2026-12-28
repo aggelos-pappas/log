@@ -114,9 +114,9 @@ Checked by: code and SubQ
 
 Checked by: code and SubQ
 
-### REQ-VOICE-14: the owner can send one dm over the gate's refusal
+### REQ-VOICE-14: the owner can send one message over the gate's refusal, on every platform
 
-`log twitter dm` takes `--overGate` (`OVER_GATE` in `src/cli/twitter/helpers/send.ts`). With it, the send skips `gateDeps.gate` and says so on its error stream; without it the gate runs and a refusal is `voiceGateFailed`. The copy's AI artifact check (`planSend`, `aiArtifacts`) runs either way, before the gate. `log discord send` takes `--overGate` the same way (its flag in `DISCORD_SEND_INPUT`, `src/cli/discord/index.ts`): with it the send skips `gateDeps.gate` and says so, without it a refusal is `voiceGateFailed`, and its AI artifact check still runs first. the owner, 2026-11-05: a message to kewlkid in his own words, and even his GitHub username on its own, were refused by the gate. Rule 152.
+`log twitter dm` takes `--overGate` (`OVER_GATE` in `src/cli/twitter/helpers/send.ts`). With it, the send skips `gateDeps.gate` and says so on its error stream; without it the gate runs and a refusal is `voiceGateFailed`. The copy's AI artifact check (`planSend`, `aiArtifacts`) runs either way, before the gate. `log discord send` takes `--overGate` the same way (its flag in `DISCORD_SEND_INPUT`, `src/cli/discord/index.ts`): with it the send skips `gateDeps.gate` and says so, without it a refusal is `voiceGateFailed`, and its AI artifact check still runs first. `log telegram send`, `log slack send`, `log instagram send`, `log gmail send` and `reply`, and `log reddit post` and `reply` take it too: each skips only `gateDeps.gate`, still refuses a copy of another recent send (`sameAsSent`) where the platform checks it, and still claims the chat. `log messages send` passes it to every platform it sends on (`OVER_GATE`, `src/platformKit/capability/helpers/table.ts`). the owner, 2026-11-05: a message to kewlkid in his own words, and even his GitHub username on its own, were refused by the gate. the owner, 2026-12-28: a list he wanted in a Telegram group couldn't go out, since Telegram had no such flag. Rule 152.
 
 Checked by: code and SubQ
 

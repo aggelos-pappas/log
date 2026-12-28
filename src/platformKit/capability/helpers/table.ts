@@ -76,10 +76,10 @@ export const CAPABILITIES: readonly CapabilityDefinition[] = [
     platforms: {
       twitter: { command: "twitterDm", words: [], inputs: { account: { flag: "account" }, chat: { flag: "userId" }, text: { flag: "text" }, asOne: { flag: "asOne" }, overGate: { flag: "overGate" },approvedBy: { flag: "approvedBy" } } },
       discord: { command: "discordSend", words: [], inputs: { account: { flag: "account" }, chat: { flag: "channel" }, text: { flag: "text" }, asOne: { flag: "asOne" }, brief: { flag: "brief" }, overGate: { flag: "overGate" },approvedBy: { flag: "approvedBy" } } },
-      slack: { command: "slackSend", words: [], inputs: { account: { flag: "account" }, chat: { flag: "chat" }, text: { flag: "text" }, space: { flag: "workspace" }, asOne: { flag: "asOne" }, approvedBy: { flag: "approvedBy" } } },
+      slack: { command: "slackSend", words: [], inputs: { account: { flag: "account" }, chat: { flag: "chat" }, text: { flag: "text" }, space: { flag: "workspace" }, asOne: { flag: "asOne" }, overGate: { flag: "overGate" }, approvedBy: { flag: "approvedBy" } } },
       gmail: { command: "gmailReply", words: [], inputs: { account: { flag: "account" }, chat: { flag: "thread" }, text: { flag: "text" }, overGate: { flag: "overGate" }, approvedBy: { flag: "approvedBy" } } },
-      instagram: { command: "instagramSend", words: [], inputs: { account: { flag: "account" }, chat: { flag: "with" }, text: { flag: "text" }, asOne: { flag: "asOne" }, approvedBy: { flag: "approvedBy" } } },
-      telegram: { command: "telegramSend", words: [], inputs: { account: { flag: "account" }, chat: { flag: "chat" }, text: { flag: "text" }, asOne: { flag: "asOne" }, approvedBy: { flag: "approvedBy" } } },
+      instagram: { command: "instagramSend", words: [], inputs: { account: { flag: "account" }, chat: { flag: "with" }, text: { flag: "text" }, asOne: { flag: "asOne" }, overGate: { flag: "overGate" }, approvedBy: { flag: "approvedBy" } } },
+      telegram: { command: "telegramSend", words: [], inputs: { account: { flag: "account" }, chat: { flag: "chat" }, text: { flag: "text" }, asOne: { flag: "asOne" }, overGate: { flag: "overGate" }, approvedBy: { flag: "approvedBy" } } },
     },
   },
   {
