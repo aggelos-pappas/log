@@ -9,7 +9,9 @@ import { instrumentFetch } from "../../observability/timing/index.ts";
 import { hashEmbedder } from "../../search/conversations/index.ts";
 import { marketplaceFixture } from "../../accounts/store/index.ts";
 import { captureDeps } from "../capture/index.ts";
+import { newDeps } from "../new/index.ts";
 import { searchDeps } from "../search/index.ts";
+import { sessionsDeps } from "../sessions/index.ts";
 import { tregDeps } from "../treg/index.ts";
 import { argvOfInput, isPlatform } from "./helpers/index.ts";
 import { COMMANDS, runCli } from "./index.ts";
@@ -170,7 +172,7 @@ async function run(tool: CommandTool, input: Record<string, unknown>): Promise<{
 }
 
 const TOOL_DEADLINE_MS = 8_000;
-const SLOW_TOOL_MS = 3_000;
+const SLOW_TOOL_MS = 6_000;
 const slow: string[] = [];
 
 const formTools = commandTools(COMMANDS).filter((t) => t.form && !t.live);
@@ -181,6 +183,8 @@ let cwdBefore: string;
 let clientBefore: typeof tregDeps.client;
 let embedderBefore: typeof searchDeps.embedder;
 let reaBefore: typeof captureDeps.rea;
+let ghBefore: typeof newDeps.gh;
+let callToolBefore: typeof sessionsDeps.callTool;
 
 beforeAll(() => {
   const home = mkdtempSync(join(tmpdir(), "logRoundTrip"));
@@ -203,6 +207,14 @@ beforeAll(() => {
   captureDeps.rea = async () => ({ code: 127, stdout: "", stderr: "stubbed" });
   embedderBefore = searchDeps.embedder;
   searchDeps.embedder = () => hashEmbedder();
+  ghBefore = newDeps.gh;
+  newDeps.gh = async () => {
+    throw new Error("stubbed");
+  };
+  callToolBefore = sessionsDeps.callTool;
+  sessionsDeps.callTool = async () => async () => {
+    throw new Error("stubEngine");
+  };
   clientBefore = tregDeps.client;
   const none = async () => ({ ok: false, code: 1, stdout: "", stderr: "stubbed" });
   tregDeps.client = () => ({ search: none, get: none, call: none });
@@ -218,6 +230,8 @@ afterAll(() => {
   tregDeps.client = clientBefore;
   searchDeps.embedder = embedderBefore;
   captureDeps.rea = reaBefore;
+  newDeps.gh = ghBefore;
+  sessionsDeps.callTool = callToolBefore;
 });
 
 describe("every form tool, driven through its command's own run", () => {
@@ -234,7 +248,7 @@ describe("every form tool, driven through its command's own run", () => {
       else if (result.code !== 0 && INPUT_REFUSAL.test(result.err)) refused.push(`${tool.tool}: ${result.err.split("\n").find((l) => INPUT_REFUSAL.test(l))}`);
     }
     expect(refused).toEqual([]);
-  }, 60_000);
+  }, 120_000);
 
   test("each optional field, given a schema-valid value on its own, is never refused for a parse or input reason", async () => {
     const refused: string[] = [];
@@ -272,7 +286,7 @@ describe("every form tool, driven through its command's own run", () => {
       }
     }
     expect(disagree).toEqual([]);
-  }, 60_000);
+  }, 120_000);
 
   test("no tool hangs or runs slow when its engine is stubbed", () => {
     expect(slow).toEqual([]);

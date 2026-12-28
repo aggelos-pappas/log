@@ -44,7 +44,7 @@ describe("media becomes text any model reads, kept small in log.db (rule 169)", 
     const broken: Describer = { model: "down", describe: async () => { throw new Error("timeout"); } };
     const working: Describer = { model: "up", describe: async () => "a cat" };
     expect(await describeWith([broken, working], "x.png")).toMatchObject({ text: "a cat", model: "up" });
-    expect(describeWith([broken], "x.png")).rejects.toThrow("no describer could describe it (down: timeout)");
+    await expect(describeWith([broken], "x.png")).rejects.toThrow("no describer could describe it (down: timeout)");
   });
 
   test("a voice note shows what was said once it is transcribed", () => {

@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { clearCurrentInspect, writeCurrentInspect } from "../../browser/inspect/index.ts";
 import type { InspectAction, InspectStepResult } from "../../browser/inspect/index.ts";
 import { readJoinOptions } from "../../facebook/group/join/index.ts";
-import { recordedAfterJoin, recordedGroupPage, recordedJoinHar } from "../../facebook/group/join/join.test.ts";
+import { recordedAfterJoin, recordedGroupPage, recordedJoinHar } from "../../facebook/group/join/fixtures/recorded.ts";
 import { marketplaceFixture } from "../../accounts/store/index.ts";
 import { runCli } from "../runner/index.ts";
 import { joinDeps, parseJoinArgs } from "./index.ts";

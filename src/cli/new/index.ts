@@ -1,9 +1,11 @@
 import { spawnSync } from "node:child_process";
 import { join } from "node:path";
-import { applyPlan, clientStepText, closestClients, missingConsolePieces, planNewPlatform, unfinishedConsoleText } from "../../scaffold/platform/index.ts";
+import { applyPlan, clientStepText, closestClients, ghJson, missingConsolePieces, planNewPlatform, unfinishedConsoleText } from "../../scaffold/platform/index.ts";
 import { JSON_FLAG, listOf, parseArgs, parserSpecOf, refuseInput } from "../runner/helpers/index.ts";
 import type { Command, CommandInput } from "../runner/types.ts";
 import { liveThroughAction } from "../../platformKit/action/index.ts";
+
+export const newDeps = { gh: ghJson };
 
 const REPO = join(import.meta.dir, "..", "..", "..");
 
@@ -60,7 +62,7 @@ export const newCommand: Command = liveThroughAction<Command>({
     const apply = parsed.flags["apply"] === true;
     const listed = [...plan.files.map((f) => `write ${f.path}`), ...plan.edits.map((e) => `edit ${e.path}: ${e.what}`)];
     const consoleMissing = () => missingConsolePieces(REPO, name).map((piece) => ({ piece: piece.piece, where: piece.where }));
-    const clients = plan.names.library ? null : await closestClients(plan.names.label);
+    const clients = plan.names.library ? null : await closestClients(plan.names.label, newDeps.gh);
     const clientStep = clients ? clientStepText(name, plan.names.label, clients) : [];
     if (!apply) {
       if (parsed.flags["json"]) return { code: 0, stdout: JSON.stringify({ apply: false, names: plan.names, files: plan.files.map((f) => f.path), edits: plan.edits.map((e) => ({ path: e.path, what: e.what })), notes: plan.notes, consoleMissing: consoleMissing(), clients }, null, 2) };

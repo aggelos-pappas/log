@@ -673,7 +673,7 @@ describe("a file someone sends is shown only when it was safe to keep", () => {
 
 describe("reads and sends are paced on their own clocks (the owner: we're not achieving p99)", () => {
   const python = process.env.LOG_PYTHON || "python";
-  const script = `import sys, json, tempfile
+  const script = `import sys, json, tempfile, random
 sys.path.insert(0, "python"); sys.path.insert(0, "vendor/fbk/src")
 from platformKit import engine
 from dataclasses import replace
@@ -682,7 +682,9 @@ t = [1000.0]
 slept = []
 def gov(**kw):
     g = engine.governor_for(tempfile.mkdtemp(), "acct", 120, **kw)
-    return RequestGovernor(config=replace(g.config, quiet_hours="0-24", warmup_requests=0), sleeper=lambda s: (slept.append(round(s, 2)), t.__setitem__(0, t[0] + s)), clock=lambda: t[0])
+    paced = RequestGovernor(config=replace(g.config, quiet_hours="0-24", warmup_requests=0), sleeper=lambda s: (slept.append(round(s, 2)), t.__setitem__(0, t[0] + s)), clock=lambda: t[0])
+    paced._rng = random.Random(7)
+    return paced
 read = gov(read=True)
 read.before_request(is_mutation=False, quiet=True)
 read.before_request(is_mutation=False, quiet=True)
