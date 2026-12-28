@@ -14,9 +14,8 @@
           "jsonpath": "$.version"
         },
         {
-          "type": "yaml",
-          "path": "hermesPlugin/plugin.yaml",
-          "jsonpath": "$.version"
+          "type": "generic",
+          "path": "hermesPlugin/plugin.yaml"
         }
       ]
     }
