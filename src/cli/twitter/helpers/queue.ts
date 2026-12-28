@@ -1,12 +1,14 @@
 import { spawnSync } from "node:child_process";
-import { namedLabel } from "../../../inbox/store/index.ts";
+import { namedLabel, whenFree } from "../../../inbox/store/index.ts";
 import { providerOf } from "../../../extensions/voiceClone/index.ts";
 import { voiceNoteDeps } from "../../voiceNote/index.ts";
 import { closeSync, existsSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { TwitterSessionAnswer } from "../../../twitter/account/session/index.ts";
 import { planSend } from "../../../twitter/post/send/index.ts";
 import { dmInterruptedLines, dmSplit, localMedia, sendDmParts, splitLine } from "./send.ts";
+import type { PartGuard } from "./send.ts";
 import { guardSend, sentPartHashes, textHashOf } from "../../../inbox/claims/index.ts";
+import type { SendGuard } from "../../../inbox/claims/index.ts";
 import { waitCaughtUp } from "../../../inbox/catchUp/index.ts";
 import { chatContextOf } from "../../../inbox/context/index.ts";
 import { gateDeps } from "./voice.ts";
@@ -40,8 +42,8 @@ import {
   targetsOf,
 } from "../../../twitter/queue/plan/index.ts";
 import type { EventKind, Queue, QueueAction, QueueItem } from "../../../twitter/queue/plan/index.ts";
-import { addQueueNudge, queueExists, releaseQueueLock, takeQueueLock, takeQueueNudge } from "../../../twitter/queue/store/index.ts";
-import { runQueue } from "../../../twitter/queue/run/index.ts";
+import { addQueueNudge, queueExists, queueLogLine, releaseQueueLock, takeQueueLock, takeQueueNudge } from "../../../twitter/queue/store/index.ts";
+import { keptWrites, orWhenBusy, runQueue } from "../../../twitter/queue/run/index.ts";
 import { createInspector, formatTraceLine } from "../../../observability/trace/index.ts";
 import { JSON_FLAG, parseArgs, parserSpecOf, refuse, refuseError } from "../../runner/helpers/index.ts";
 import type { Command, CommandContext, CommandInput, CommandResult, FlagSpec, PositionalSpec } from "../../runner/types.ts";
@@ -63,10 +65,10 @@ export const QUEUE_USAGE = [
   "       log twitter queue run <queue.json> [--alertChannel <uuid>] [--alertReplyTo <eventId>] [--alertMention <hex,hex>] [--force] [--keepOpen] [--live]",
   "       log twitter queue add <queue.json> --targets <targets.json> --by <who> [--action reply|quote|dm|voice] [--window <2h|90m>] [--minGap <s>]",
   "       log twitter queue nudge <queue.json> [--replies <n>]",
-  "       log twitter queue edit <queue.json> --n <n> --text \"<new copy>\" --by <who> [--window <30m>]",
-  "A queue of approved X replies, quotes or dms, sent one at a time at random moments inside a window, on the direct-API engine (no browser; direct unless it has a proxy, rule 80). Targets come from treg research, never from X (rule 53).",
-  "build pairs each target with one unique line from the variations, shuffled; a target that carries its own text (written for that person's post) keeps it. show and status read it; check runs every pending item through the house style and target checks and contacts nothing. approve records who approved it as it stands: a fingerprint of the account and every item's action, target and copy, and any edit afterwards voids it. plan draws every like and reply a time with the system random source, at least --minGap apart (with --like, each post may get a like before or after its reply). nudge tells a running run to send the next replies now. One account has one queue: add puts more in (dms, replies, quotes together), even while it runs, each fitted between what is planned at least minGap apart, and the run takes them in as it waits; run --keepOpen stays running for more, so all of an account's sending is one run through its one X session (rule 105). Right before each send the run reads that person's full context again (their dm thread and X Chat, and what they did on the account's posts from its notifications) and holds the item when anything happened since it was drafted: a message either way, a like, retweet, reply, quote, mention or follow (rule 109). edit puts new copy on a pending or held item (no queue file is ever edited by hand), plans a held one again inside --window, and approves the queue as it then stands.",
-  "run walks the plan as an XState machine (planned, waiting, liking, replying, retrying, finished, halted), every transition on the live log: without --live a dry run lists what it would send and when; --live sends, only when the owner asked (rule 8). Each answer is X's own event: any refusal (a 429, 226 looks automated, 344 daily limit, a soft block, the governor, a dead session) stops the run at once with X's answer and the time, the item stays pending, and nothing goes out on that account until the owner starts a run again (rule 94); with --alertChannel it tags the owner in buzz. A deleted post or replies off (385/433) is skipped. A dropped connection with no answer from X is tried again after 1 to 3 min, at most 3 drops in a row. It saves after every step, so running it again resumes. --force sends every event past the account's governor (its pause and caps), only when the owner asked (rule 86); X's answers still stop the run.",
+  "       log twitter queue edit <queue.json> --n <n> --text \"<new copy>\" --by <who> [--window <30m>] [--followUp]",
+  "A queue of approved X replies, quotes or dms, sent one at a time at random moments in a window, on the direct-API engine (direct unless it has a proxy, rule 80). Targets come from treg research, never from X (rule 53).",
+  "build pairs each target with one unique line from the variations, shuffled; a target that carries its own text (written for that person's post) keeps it. show and status read it; check runs every pending item through the house style and target checks and contacts nothing. approve records who approved it as it stands: a fingerprint of the account and every item's action, target and copy, and any edit afterwards voids it. plan draws every like and reply a time with the system random source, at least --minGap apart (with --like, each post may get a like before or after its reply). nudge tells a running run to send the next replies now. One account has one queue: add puts more in (dms, replies, quotes together), even while it runs, each fitted between what is planned at least minGap apart, and the run takes them in as it waits; run --keepOpen stays running for more, so all of an account's sending is one run through its one X session (rule 105). Right before each send the run reads that person's full context again (their dm thread and X Chat, and what they did on the account's posts from its notifications) and holds the item when anything happened since it was drafted: a message either way, a like, retweet, reply, quote, mention or follow (rule 109). edit puts new copy on a pending or held item (no queue file is ever edited by hand), plans a held one again inside --window, and approves the queue as it then stands; --followUp (or follow_up on a target) says the owner wants this one although they were already answered.",
+  "run walks the plan as an XState machine (planned, waiting, liking, replying, retrying, finished, halted), every transition on the live log: without --live a dry run lists what it would send and when; --live sends, only when the owner asked (rule 8). Each answer is X's own event: any refusal (a 429, 226 looks automated, 344 daily limit, a soft block, the governor, a dead session) stops the run at once with X's answer and the time, the item stays pending, and nothing goes out on that account until the owner starts a run again (rule 94); with --alertChannel it tags the owner in buzz. A deleted post or replies off (385/433) is skipped. A chat another send holds is put off 5 to 10 min while the rest goes out, and held after 4 tries. Each dm line is saved as it goes out, so a run that stopped part-way carries on at the next line. A dropped connection with no answer from X is tried again after 1 to 3 min, at most 3 drops in a row. It saves after every step, so running it again resumes. --force sends every event past the account's governor (its pause and caps), only when the owner asked (rule 86); X's answers still stop the run.",
 ].join("\n");
 
 const flag = (name: string, kind: FlagSpec["kind"], description: string, extra: Partial<FlagSpec> = {}): FlagSpec => ({ name, kind, description, ...extra });
@@ -133,17 +135,18 @@ export const QUEUE_INPUT: CommandInput = {
         flag("minGap", "integer", "Seconds from any other planned send, at least 30 (default the queue's own)"),
       ],
     },
-    { words: ["nudge"], effect: "write", summary: "Tell a running queue to send its next replies now", positionals: [QUEUE], flags: [flag("replies", "integer", "How many replies to send now (default 1)")] },
+    { words: ["nudge"], effect: "write", summary: "Tell a running queue to send its next ones", positionals: [QUEUE], flags: [flag("replies", "integer", "How many replies to send now (default 1)")] },
     {
       words: ["edit"],
       effect: "write",
-      summary: "Put new copy on a pending or held queue item (redrafted from the person's full context), plan a held one again and approve the queue as it then stands",
+      summary: "Put new copy on a held or pending item (redrafted from their full context), plan a held one and approve the queue as it stands",
       positionals: [QUEUE],
       flags: [
         flag("n", "integer", "The item's number", { required: true }),
         flag("text", "string", "The new copy, gated with voice first", { required: true }),
         flag("by", "string", "Who approved the new copy", { required: true }),
         flag("window", "string", "For a held item, how soon to send it again: 30m or 2h (default 30m)", { pattern: "^\\d+(?:\\.\\d+)?[hm]$", takes: "a span in hours or minutes, e.g. 30m or 2h" }),
+        flag("followUp", "boolean", "the owner asked for this follow-up, so the already-answered check lets it through; the voice gate still runs"),
       ],
     },
   ],
@@ -173,7 +176,12 @@ function load(path: string): Queue {
 }
 
 function showQueue(queue: Queue): string {
-  const rows = queue.items.flatMap((it) => [`${String(it.n).padStart(4)} ${it.status.padEnd(8)} @${(it.handle ?? "?").padEnd(20)} ${targetOfItem(it) ?? "-"}`, `       ${it.text}`]);
+  const partial = (it: QueueItem) => {
+    if (it.status === "sent") return [];
+    const { lines, out } = linesOut(queue, it);
+    return out ? [`       (${out} of ${lines.length} lines already went out${out < lines.length ? `; a run carries on at line ${out + 1}` : ""})`] : [];
+  };
+  const rows = queue.items.flatMap((it) => [...[`${String(it.n).padStart(4)} ${it.status.padEnd(8)} @${(it.handle ?? "?").padEnd(20)} ${targetOfItem(it) ?? "-"}`, `       ${it.text}`], ...partial(it)]);
   const approval = queue.approval ? `${queue.approval.by} at ${queue.approval.at}${queue.approval.fingerprint === fingerprint(queue) ? "" : " (VOID: the queue changed after it)"}` : "none";
   const plan = queue.randomRun ? `, planned ${queue.randomRun.events.length} events across ${queue.randomRun.window}` : "";
   return [...rows, "", `account @${queue.account} | approval: ${approval}${plan}`].join("\n");
@@ -207,6 +215,26 @@ function specFor(item: QueueItem, kind: EventKind, approvedBy: string, style: st
   return planSend({ action: (item.action === "voice" ? "dm" : item.action) as Exclude<QueueAction, "voice">, tweetUrl: item.tweetUrl, userId: item.userId, text: item.text, media, approvedBy, style, live: true });
 }
 
+export function gateReasons(refused: string): string[] {
+  const [head = "", ...rest] = refused.split("\n").map((l) => l.trim()).filter(Boolean);
+  const reasons = head.startsWith(">>> VOICE GATE FAILED") && rest.length ? rest : [head.replace(/^>>>\s*/, ""), ...rest];
+  return reasons.map((l) => (head.startsWith(">>> ALREADY ANSWERED") ? l : `voice gate: ${l.replace(/^-\s*/, "")}`));
+}
+
+export function linesOut(queue: Queue, item: QueueItem): { lines: string[]; out: number; begun: boolean } {
+  if (item.action !== "dm" || !item.userId || !item.text?.trim()) return { lines: [], out: 0, begun: false };
+  const lines = dmSplit(item.text.trim(), item.userId, false).parts;
+  const recorded = sentPartHashes("twitter", queue.account, item.draftedAt ?? queue.created, undefined, item.userId);
+  const kept = new Set((item.sentLines ?? []).map(textHashOf));
+  const upTo = (has: (hash: string) => boolean) => {
+    const missing = lines.findIndex((line) => !has(textHashOf(line)));
+    return missing < 0 ? lines.length : missing;
+  };
+  const begun = upTo((hash) => recorded.has(hash));
+  if (!kept.size && begun === lines.length) return { lines, out: 0, begun: false };
+  return { lines, out: upTo((hash) => recorded.has(hash) || kept.has(hash)), begun: begun > 0 };
+}
+
 async function runCommand(context: CommandContext, path: string, flags: Record<string, unknown>): Promise<CommandResult> {
   const queue = load(path);
   const refused = approvalProblem(queue);
@@ -219,12 +247,30 @@ async function runCommand(context: CommandContext, path: string, flags: Record<s
   }
   const opened = await openTwitterAccount(context, "twitter queue run", queue.account);
   if (!opened.ok) return opened.result;
-  const taken = takeQueueLock(path, process.pid, pidAlive);
+  const sleep = context.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const taken = await whenFree(() => takeQueueLock(path, process.pid, pidAlive), sleep);
   if (!taken.ok) return refuse("twitter queue run", "queueBusy", `a run (pid ${taken.holder}) is already going on this queue`);
   const alertArgs = { channel: typeof flags["alertChannel"] === "string" ? (flags["alertChannel"] as string) : undefined, replyTo: typeof flags["alertReplyTo"] === "string" ? (flags["alertReplyTo"] as string) : undefined, mentions: Array.isArray(flags["alertMention"]) ? (flags["alertMention"] as string[]) : [] };
   const nowMs = () => (context.now?.() ?? new Date()).getTime();
-  const log = (line: string) => context.err(queueLog(path, line, new Date(nowMs())));
+  const writes = keptWrites();
+  const log = (line: string) => {
+    const at = new Date(nowMs());
+    context.err(queueLogLine(line, at));
+    writes.write(() => void queueLog(path, line, at));
+  };
+  const save = () => writes.write(() => saveQueue(path, queue));
   const approvedBy = queue.approval!.by;
+  const keepLine = (item: QueueItem, lines: readonly string[], n: number) => {
+    item.sentLines = lines.slice(0, n + 1);
+    save();
+  };
+  const giveBack = async (guard: Extract<SendGuard, { ok: true }>, error: unknown) => {
+    try {
+      await whenFree(() => guard.done("failed", error instanceof Error ? error.message : String(error)), sleep);
+    } catch (stuck) {
+      log(`the claim on this chat couldn't be given back (${stuck instanceof Error ? stuck.message : String(stuck)}); the next send from this session takes it over`);
+    }
+  };
   const contextChanged = async (item: QueueItem): Promise<string[]> => {
     const since = item.draftedAt ?? queue.created;
     if (!item.handle && !item.userId) return ["no handle or user id, so their context could not be read before sending"];
@@ -237,7 +283,8 @@ async function runCommand(context: CommandContext, path: string, flags: Record<s
     const group = isXGroup(item.userId);
     const held = chatContextOf("twitter", queue.account, who, since);
     const activity = activityOf(held.activity as unknown as TwitterNotification[], who, since);
-    const ownTexts = queue.items.map((queued) => queued.text).filter((text) => text.trim());
+    const before = linesOut(queue, item);
+    const ownTexts = [...queue.items.map((queued) => queued.text), ...(before.out ? before.lines : [])].filter((text) => text.trim());
     const sentParts = sentPartHashes("twitter", queue.account, since);
     const own = await ownActivityDeps.refresh(queue.account, opened.engine, nowMs());
     if (!own.ok) {
@@ -245,11 +292,15 @@ async function runCommand(context: CommandContext, path: string, flags: Record<s
       return [`couldn't check what the owner did by hand on X: ${own.refused}`];
     }
     const changed = [...contextChangesSince(held.messages, activity, since, ownTexts, (text) => sentParts.has(textHashOf(text))), ...ownActivityDeps.changes(queue.account, who, since)];
-    if (!changed.length && item.text?.trim()) {
-      const voiced = await gateDeps.gate(context, { platform: "twitter", account: queue.account, to: group ? String(item.userId) : item.handle ? `@${item.handle.replace(/^@/, "")}` : namedLabel("twitter", queue.account, String(item.userId ?? ""), String(item.userId ?? "")), text: item.text, ...who, ...(item.postText?.trim() ? { said: item.postText } : {}), ...(item.action === "voice" ? { spoken: true } : {}), ...((item.action ?? "reply") === "reply" || item.action === "quote" ? { publicReply: true } : {}) });
+    if ((item.sentLines?.length ?? 0) > before.out) changed.push(`${item.sentLines!.length} of its lines already went out, but this copy now splits into other lines: redraft what is left`);
+    if (!changed.length && before.begun) log(`#${item.n} @${item.handle ?? "?"}: ${before.out} of its ${before.lines.length} lines already went out, and this copy passed the voice gate before the first, so it carries on at line ${before.out + 1}`);
+    else if (!changed.length && item.text?.trim()) {
+      const publicReply = (item.action ?? "reply") === "reply" || item.action === "quote";
+      const text = before.out ? before.lines.slice(before.out).join("\n") : item.text;
+      const voiced = await gateDeps.gate(context, { platform: "twitter", account: queue.account, to: group ? String(item.userId) : item.handle ? `@${item.handle.replace(/^@/, "")}` : namedLabel("twitter", queue.account, String(item.userId ?? ""), String(item.userId ?? "")), text, ...who, ...(publicReply || item.followUp || before.out ? { followUp: true } : {}), ...(item.postText?.trim() ? { said: item.postText } : {}), ...(item.action === "voice" ? { spoken: true } : {}), ...(publicReply ? { publicReply: true } : {}) });
       if (!voiced.ok) {
         log(`#${item.n} @${item.handle ?? "?"}: ${voiced.refused}`);
-        return voiced.refused.split("\n").slice(1).map((l) => `voice gate: ${l.replace(/^\s*-\s*/, "")}`);
+        return gateReasons(voiced.refused);
       }
       log(`#${item.n} @${item.handle ?? "?"}: ${voiced.line}`);
     }
@@ -261,6 +312,7 @@ async function runCommand(context: CommandContext, path: string, flags: Record<s
       queue,
       {
         send: async (item, kind): Promise<TwitterSessionAnswer> => {
+          await writes.settle(sleep);
           let media: string[] | undefined;
           try {
             media = kind === "like" ? undefined : await localMedia(item.media);
@@ -279,15 +331,22 @@ async function runCommand(context: CommandContext, path: string, flags: Record<s
             const rendered = await voiceNoteDeps.render(chosen.provider, "twitter", item.text);
             if (!rendered.ok) return { ok: false, code: rendered.code, detail: rendered.detail };
             log(`#${item.n} @${item.handle ?? "?"}: voice note made in the owner's cloned voice, ${rendered.note.seconds} s`);
-            const guard = guardSend({ platform: "twitter", account: opened.account.accountName, conversationId: item.userId });
+            const guard = await whenFree(() => guardSend({ platform: "twitter", account: opened.account.accountName, conversationId: item.userId! }), sleep);
             if (!guard.ok) return { ok: false, code: "chatClaimedElsewhere", detail: guard.refused };
-            if (guard.part(0, `voice note: ${item.text}`) !== "go") {
-              guard.done("failed", "the claim on this chat was lost before the voice note went out");
-              return { ok: false, code: "chatClaimLost", detail: "the claim on this chat was lost before the voice note went out, so nothing was sent" };
+            const words = `voice note: ${item.text}`;
+            let answer: TwitterSessionAnswer;
+            try {
+              if ((await whenFree(() => guard.part(0, words), sleep)) !== "go") {
+                await whenFree(() => guard.done("failed", "the claim on this chat was lost before the voice note went out"), sleep);
+                return { ok: false, code: "chatClaimLost", detail: "the claim on this chat was lost before the voice note went out, so nothing was sent" };
+              }
+              answer = (await opened.engine({ action: "xchatVoice", userId: item.userId, path: rendered.note.path, seconds: rendered.note.seconds, live: true, approvedBy, chatPin, ...(flags["force"] === true ? { force: true } : {}) } as never)).answer;
+            } catch (error) {
+              await giveBack(guard, error);
+              throw error;
             }
-            const answer = (await opened.engine({ action: "xchatVoice", userId: item.userId, path: rendered.note.path, seconds: rendered.note.seconds, live: true, approvedBy, chatPin, ...(flags["force"] === true ? { force: true } : {}) } as never)).answer;
-            if (answer.ok && answer.event === "sent") guard.partSent(0, `voice note: ${item.text}`, answer.messageId ? String(answer.messageId) : null);
-            guard.done(answer.ok && answer.event === "sent" ? "sent" : "failed", answer.ok ? "voice note" : String(answer.code ?? ""));
+            if (answer.ok && answer.event === "sent") await whenFree(() => guard.partSent(0, words, answer.messageId ? String(answer.messageId) : null), sleep);
+            await whenFree(() => guard.done(answer.ok && answer.event === "sent" ? "sent" : "failed", answer.ok ? "voice note" : String(answer.code ?? "")), sleep);
             return answer;
           }
           const plan = specFor(item, kind, approvedBy, opened.account.copyStyle, media);
@@ -302,29 +361,48 @@ async function runCommand(context: CommandContext, path: string, flags: Record<s
           if (split.parts.length > 1) log(`#${item.n} dm ${splitLine(split)}`);
           const caught = await waitCaughtUp("twitter", opened.account.accountName);
           if (!caught.ok) return { ok: false, code: "accountBehind", detail: caught.refused };
-          const guard = guardSend({ platform: "twitter", account: opened.account.accountName, conversationId: item.userId });
+          const chat = item.userId;
+          const from = linesOut(queue, item).out;
+          if (from) item.sentLines = split.parts.slice(0, from);
+          if (from >= split.parts.length) return { ok: true, event: "sent", conversationId: chat, detail: "every line had already gone out, so nothing was sent again" };
+          const guard = await whenFree(() => guardSend({ platform: "twitter", account: opened.account.accountName, conversationId: chat }), sleep);
           if (!guard.ok) return { ok: false, code: "chatClaimedElsewhere", detail: guard.refused };
+          if (from) log(`#${item.n} @${item.handle ?? "?"}: carrying on at line ${from + 1} of ${split.parts.length}, the ones before it already went out`);
+          const kept: PartGuard = {
+            part: (n, text) => {
+              const step = guard.part(n, text);
+              if (step === "alreadySent") keepLine(item, split.parts, n);
+              return step;
+            },
+            partSent: (n, text, messageId) => {
+              keepLine(item, split.parts, n);
+              guard.partSent(n, text, messageId);
+            },
+            heard: guard.heard,
+          };
           let parts: Awaited<ReturnType<typeof sendDmParts>>;
           try {
-            parts = await sendDmParts(context, opened.engine, dmSpec, split, { account: opened.account.accountName, userId: item.userId }, guard);
+            parts = await sendDmParts(context, opened.engine, dmSpec, split, { account: opened.account.accountName, userId: chat }, kept, from);
           } catch (error) {
-            guard.done("failed", error instanceof Error ? error.message : String(error));
+            await giveBack(guard, error);
             throw error;
           }
           const { answers, last, interrupted } = parts;
-          const okParts = answers.filter((a) => a.ok && a.event === "sent").length;
-          guard.done(interrupted.length ? "interrupted" : okParts === split.parts.length ? "sent" : "failed", `${okParts} of ${split.parts.length}${parts.lost ? ", then the claim on this chat was lost, so the rest was held" : ""}`);
-          if (!last) return { ok: false, code: "chatClaimLost", detail: "the claim on this chat was lost before anything was sent, so nothing went out" };
           const done = answers.filter((a) => a.ok && a.event === "sent").length;
+          await whenFree(() => guard.done(interrupted.length ? "interrupted" : done === split.parts.length ? "sent" : "failed", `${done} of ${split.parts.length}${parts.lost ? ", then the claim on this chat was lost, so the rest was held" : ""}`), sleep);
+          if (parts.lost) return { ok: false, code: "chatClaimLost", detail: done ? `the claim on this chat was lost after ${done} of ${split.parts.length} lines, so the rest wasn't sent` : "the claim on this chat was lost before anything was sent, so nothing went out" };
           if (interrupted.length) {
             for (const line of dmInterruptedLines(opened.account.accountName, split, done, interrupted)) log(`#${item.n} @${item.handle ?? "?"}: ${line}`);
             return { ...answers[done - 1], detail: `${done} of ${split.parts.length} parts sent, then they wrote while it was going out ("${interrupted[0].text}"), so the rest was held; what was sent stays sent, never resent` };
           }
-          if (done && done < split.parts.length) return { ...answers[done - 1], detail: `${done} of ${split.parts.length} parts sent, then ${last.answer.event ?? last.answer.code}: ${last.answer.detail ?? ""}; what was sent stays sent, never resent` };
-          return last.answer;
+          if (done === split.parts.length) return last?.answer.ok && last.answer.event === "sent" ? last.answer : answers[done - 1]!;
+          return last!.answer;
         },
         nowMs,
-        sleep: context.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))),
+        sleep: async (ms) => {
+          writes.retry();
+          await sleep(ms);
+        },
         cancelled: context.cancelled,
         rng: systemRandom,
         log,
@@ -337,16 +415,16 @@ async function runCommand(context: CommandContext, path: string, flags: Record<s
           const said = buzz(alertArgs, `x reply queue${mention ? " stopped" : ""}: ${message}`, mention);
           if (said) log(said);
         },
-        takeNudge: () => takeNudge(path),
+        takeNudge: () => orWhenBusy(() => takeNudge(path), 0),
         takeAdded: () => {
-          const additions = takeIncoming(path);
+          const additions = orWhenBusy(() => takeIncoming(path), []);
           const events = additions.flatMap((addition) => addToQueue(queue, addition, systemRandom, new Date(nowMs())));
-          if (additions.length) saveQueue(path, queue);
+          if (additions.length) save();
           return events;
         },
         keepOpen: flags["keepOpen"] === true,
-        contextChanged,
-        save: () => saveQueue(path, queue),
+        contextChanged: (item) => whenFree(() => contextChanged(item), sleep),
+        save,
       },
       createInspector((line) => context.err(formatTraceLine(line))),
     );
@@ -354,7 +432,8 @@ async function runCommand(context: CommandContext, path: string, flags: Record<s
     if (flags["json"]) return { code: result.state === "finished" ? 0 : 5, stdout: JSON.stringify({ ...result, counts, log: logPathOf(path) }, null, 2) };
     return { code: result.state === "finished" ? 0 : 5, stdout: `log twitter queue run: ${result.state}${result.reason ? `: ${result.reason}` : ""}. ${result.sent} replies sent, ${result.skipped} skipped. ${JSON.stringify(counts)} (log: ${logPathOf(path)})` };
   } finally {
-    releaseQueueLock(path, process.pid);
+    await writes.settle(sleep).catch((error) => context.err(`log twitter queue run: ${writes.held()} of its last saves didn't reach log.db: ${error instanceof Error ? error.message : String(error)}`));
+    await whenFree(() => releaseQueueLock(path, process.pid), sleep);
   }
 }
 
@@ -490,11 +569,14 @@ export const queueCommand: Command = {
       if (word === "edit") {
         if (liveLock(file)) return refuse("twitter queue edit", "queueBusy", "a run is going on this queue: stop it with jobCancel, edit, then run it again (its saves would undo the edit)");
         const queue = load(file);
+        const edited = queue.items.find((i) => i.n === wholeFlag(flags, "n", 0));
+        const already = edited ? linesOut(queue, edited) : null;
+        if (edited && already?.out) edited.sentLines = already.lines.slice(0, already.out);
         let event;
         let keptPost: string | null = null;
         try {
           keptPost = keptPostLink(queue.items.find((i) => i.n === wholeFlag(flags, "n", 0))?.text ?? "", String(flags["text"] ?? "").trim());
-          event = editItem(queue, wholeFlag(flags, "n", 0), String(flags["text"] ?? ""), flags["by"] as string, systemRandom, now, typeof flags["window"] === "string" ? (flags["window"] as string) : "30m");
+          event = editItem(queue, wholeFlag(flags, "n", 0), String(flags["text"] ?? ""), flags["by"] as string, systemRandom, now, typeof flags["window"] === "string" ? (flags["window"] as string) : "30m", flags["followUp"] === true);
         } catch (error) {
           return refuse("twitter queue edit", "queueInvalid", error instanceof Error ? error.message : String(error));
         }
@@ -503,8 +585,9 @@ export const queueCommand: Command = {
         const item = queue.items.find((i) => i.n === n)!;
         context.err(queueLog(file, `edit: #${n} @${item.handle ?? "?"} has new copy, approved by ${flags["by"] as string}${event ? `, planned again at ${event.at}` : ""}`, now));
         const lines = item.text.split("\n").map((l) => `  ${l}`);
+        const goneLine = already?.out ? [`${already.out} of its lines went out before this edit; ${item.sentLines?.length ? `the first ${item.sentLines.length} are the same in the new copy, so only what follows is sent` : "the new copy opens differently, so all of it is sent"}.`] : [];
         const keptLine = keptPost ? [`the new copy had no post link, so it kept #${n}'s post link above it: ${keptPost}. To open on a different post, put that link on the first line of --text.`] : [];
-        return { code: 0, stdout: [`log twitter queue edit: #${n} @${item.handle ?? "?"} now reads:`, ...lines, ...keptLine, `${event ? `planned at ${event.at}` : "keeps its planned time"}; the queue is approved again by ${flags["by"] as string}. Nothing sent.`].join("\n") };
+        return { code: 0, stdout: [`log twitter queue edit: #${n} @${item.handle ?? "?"} now reads:`, ...lines, ...goneLine, ...keptLine, `${event ? `planned at ${event.at}` : "keeps its planned time"}; the queue is approved again by ${flags["by"] as string}. Nothing sent.`].join("\n") };
       }
       let replies: number;
       try {

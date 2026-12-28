@@ -1,6 +1,7 @@
 import { findTwitterAccount, recordTwitterSession, twitterGate } from "../../../twitter/account/session/index.ts";
 import type { TwitterAccount, TwitterEngineRun, TwitterEngineSpec } from "../../../twitter/account/session/index.ts";
 import { recordLogWrite } from "../../../twitter/ownActivity/index.ts";
+import { isBusy, whenFree } from "../../../inbox/store/index.ts";
 import { refuse } from "../../runner/helpers/index.ts";
 import type { CommandContext, CommandResult } from "../../runner/types.ts";
 
@@ -15,7 +16,12 @@ export async function openTwitterAccount(context: CommandContext, label: string,
   const engine: Engine = async (spec) => {
     const run = await direct(account, spec);
     recordLogWrite(account.accountName, spec, run);
-    for (const line of await recordTwitterSession(context.accounts, account, run, context.now?.() ?? new Date())) context.err(line);
+    try {
+      for (const line of await whenFree(() => recordTwitterSession(context.accounts, account, run, context.now?.() ?? new Date()), context.sleep)) context.err(line);
+    } catch (error) {
+      if (!isBusy(error)) throw error;
+      context.err(`${account.accountName}: X answered, but log.db stayed locked, so its session state wasn't saved this time`);
+    }
     return run;
   };
   return { ok: true, account, engine };

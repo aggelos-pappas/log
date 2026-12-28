@@ -141,6 +141,8 @@ export function claimContext(messages: readonly InboxMessage[], now: Date = new 
 
 export type SendGuard = { ok: true; opId: string; held: () => boolean; part: (n: number, text: string) => PartStep; partSent: (n: number, text: string, messageId?: string | null) => void; heard: () => string[]; done: (outcome: 'sent' | 'interrupted' | 'failed', detail?: string) => void } | { ok: false; refused: string }
 
+const sendsGoing = new Set<string>()
+
 export const textHashOf = (text: string): string => createHash('sha1').update(text.trim()).digest('hex').slice(0, 12)
 
 function holdsSend(handle: Database, claim: ChatClaim, opId: string, now: Date): boolean {
@@ -166,8 +168,8 @@ export function echoedBefore(handle: Database, ref: ChatRef, text: string, opId:
   return false
 }
 
-export function sentPartHashes(platform: string, account: string, since: string, handle: Database = db()): Set<string> {
-  const rows = handle.prepare("SELECT detail FROM actions WHERE platform = ? AND account = ? AND kind = 'partSent' AND at >= ?").all(platform, account, since) as { detail: string | null }[]
+export function sentPartHashes(platform: string, account: string, since: string, handle: Database = db(), conversationId: string | null = null): Set<string> {
+  const rows = handle.prepare("SELECT detail FROM actions WHERE platform = ? AND account = ? AND kind = 'partSent' AND at >= ? AND (? IS NULL OR conversationId = ?)").all(platform, account, since, conversationId, conversationId) as { detail: string | null }[]
   const hashes = new Set<string>()
   for (const row of rows) {
     try {
@@ -201,11 +203,12 @@ export function guardSend(ref: ChatRef, by: number = process.pid, options: SendO
   const opId = randomBytes(8).toString('hex')
   const leased = immediate((handle) => {
     const row = handle.prepare('SELECT sendingOp, sendingSince FROM claims WHERE chatKey = ?').get(claim.key) as { sendingOp: string | null; sendingSince: string | null } | null
-    const busy = row?.sendingOp && row.sendingSince && Date.now() - Date.parse(row.sendingSince) < CLAIM_TTL_MS
+    const busy = row?.sendingOp && sendsGoing.has(row.sendingOp) && row.sendingSince && Date.now() - Date.parse(row.sendingSince) < CLAIM_TTL_MS
     if (busy) return false
     handle.prepare('UPDATE claims SET sendingOp = ?, sendingSince = ? WHERE chatKey = ?').run(opId, new Date().toISOString(), claim.key)
     return true
   })
+  if (leased) sendsGoing.add(opId)
   if (!leased) return { ok: false, refused: `>>> A SEND IS ALREADY GOING OUT: this session (pid ${by}) is sending into ${ref.platform} ${ref.account}'s chat ${ref.with ? `with ${ref.with} ` : ''}in another call right now, so this one sent nothing; wait for it to finish` }
   if (ref.eventId) markStage(ref.eventId, 'actionStart')
   let heardLate: string[] = []
@@ -228,6 +231,7 @@ export function guardSend(ref: ChatRef, by: number = process.pid, options: SendO
   const partSent = (n: number, text: string, messageId: string | null = null) =>
     void immediate((handle) => recordAction({ platform: ref.platform, account: ref.account, conversationId: ref.conversationId, with: ref.with, by, generation: claim.generation, kind: 'partSent', detail: JSON.stringify({ op: opId, part: n, hash: textHashOf(text), ...(messageId ? { messageId } : {}) }) }, new Date(), handle))
   const done = (outcome: 'sent' | 'interrupted' | 'failed', detail?: string) => {
+    sendsGoing.delete(opId)
     immediate((handle) => handle.prepare('UPDATE claims SET sendingOp = NULL, sendingSince = NULL WHERE chatKey = ? AND sendingOp = ?').run(claim.key, opId))
     releaseChat(ref, by, outcome, detail)
   }
