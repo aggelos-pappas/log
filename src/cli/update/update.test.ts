@@ -16,6 +16,7 @@ function fake(calls: string[]): void {
       busy: () => [],
       running: () => ({ service: false, watchers: [], browsers: [] }),
       writeResume: () => calls.push('writeResume'),
+      cutOff: () => null,
       stop: () => ({ ok: true }),
       install: () => (calls.push('install'), { ok: true }),
       afterInstall: () => ({ ok: true }),

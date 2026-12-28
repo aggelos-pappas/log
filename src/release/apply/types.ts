@@ -30,7 +30,12 @@ export interface ResumeRecord {
   harnesses: HarnessRefresh[] | null
   models: ModelFetch[] | null
   error: string | null
+  pid?: number
 }
+
+export const UNFINISHED_STATUSES: readonly ResumeStatus[] = ['stopping', 'installing', 'verifying']
+
+export const CUT_OFF_MAX_AGE_MS = 24 * 3600 * 1000
 
 export interface StepResult {
   ok: boolean
@@ -57,6 +62,7 @@ export interface UpdateDeps {
   busy(): string[]
   running(): RunningState
   writeResume(record: ResumeRecord): void
+  cutOff(): ResumeRecord | null
   stop(state: RunningState, root: string): StepResult
   install(kind: InstallKind, version: string, root: string): StepResult
   afterInstall(root: string): AfterInstall | Promise<AfterInstall>

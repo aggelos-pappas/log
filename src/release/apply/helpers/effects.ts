@@ -10,7 +10,7 @@ import { readUpdateState, updateStatePath, writeUpdateState } from '../../check/
 import { packageFacts } from '../../version/index'
 import type { HarnessRefresh } from '../../harnesses/index'
 import type { InstallKind } from '../../version/index'
-import { writeResumeFile } from '../client'
+import { cutOffUpdate, readResume, writeResumeFile } from '../client'
 import { livePostInstallDeps, parsePostInstall, runPostInstall, runStep } from '../../postInstall/index'
 import type { AfterInstall, InstalledAt, RunningState, StepResult, UpdateDeps } from '../types'
 
@@ -136,6 +136,7 @@ export function liveUpdateDeps(log: (line: string) => void): UpdateDeps {
     busy: () => busyNow(),
     running: runningNow,
     writeResume: (record) => writeResumeFile(record),
+    cutOff: () => cutOffUpdate(readResume(), processAlive),
     stop: stopAll,
     install: installVersion,
     afterInstall,
