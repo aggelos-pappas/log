@@ -282,14 +282,14 @@ export interface ToolInputs {
   proxyBalance: { json?: boolean }
   proxyCheck: { account: string; json?: boolean }
   proxyStatic: { json?: boolean }
-  redditPost: { account: string; subreddit: string; title: string; text?: string; flair?: string; approvedBy?: string; json?: boolean }
-  redditPostLive: { account: string; subreddit: string; title: string; text?: string; flair?: string; approvedBy: string; json?: boolean; confirmLive: true; playHandle?: string }
+  redditPost: { account: string; subreddit: string; title: string; text?: string; flair?: string; overGate?: boolean; approvedBy?: string; json?: boolean }
+  redditPostLive: { account: string; subreddit: string; title: string; text?: string; flair?: string; overGate?: boolean; approvedBy: string; json?: boolean; confirmLive: true; playHandle?: string }
   redditReadHome: { account: string; json?: boolean; waitMs?: number }
   redditReadPost: { account: string; url: string; limit?: number; json?: boolean; waitMs?: number }
   redditReadPosts: { account: string; subreddit: string; days?: number; linksTo?: string; json?: boolean; waitMs?: number }
   redditReadSubreddits: { account: string; query: string; json?: boolean; waitMs?: number }
-  redditReply: { account: string; url: string; text: string; comment?: string; approvedBy?: string; json?: boolean }
-  redditReplyLive: { account: string; url: string; text: string; comment?: string; approvedBy: string; json?: boolean; confirmLive: true; playHandle?: string }
+  redditReply: { account: string; url: string; text: string; comment?: string; overGate?: boolean; approvedBy?: string; json?: boolean }
+  redditReplyLive: { account: string; url: string; text: string; comment?: string; overGate?: boolean; approvedBy: string; json?: boolean; confirmLive: true; playHandle?: string }
   redditSessionCheck: { account: string; json?: boolean }
   redditVote: { account: string; url?: string; target?: string; direction?: "up" | "down" | "none"; approvedBy?: string; json?: boolean }
   redditVoteLive: { account: string; url?: string; target?: string; direction?: "up" | "down" | "none"; approvedBy: string; json?: boolean; confirmLive: true; playHandle?: string }
@@ -317,8 +317,8 @@ export interface ToolInputs {
   slackReact: { account: string; chat: string; message: string; emoji: string; workspace?: string; remove?: boolean; approvedBy?: string; json?: boolean }
   slackReactLive: { account: string; chat: string; message: string; emoji: string; workspace?: string; remove?: boolean; approvedBy: string; json?: boolean; confirmLive: true; playHandle?: string }
   slackRead: { account: string; chat: string; workspace?: string; limit?: number; json?: boolean; waitMs?: number }
-  slackSend: { account: string; chat: string; text: string; workspace?: string; approvedBy?: string; asOne?: boolean; json?: boolean }
-  slackSendLive: { account: string; chat: string; text: string; workspace?: string; approvedBy: string; asOne?: boolean; json?: boolean; confirmLive: true; playHandle?: string }
+  slackSend: { account: string; chat: string; text: string; workspace?: string; approvedBy?: string; asOne?: boolean; overGate?: boolean; json?: boolean }
+  slackSendLive: { account: string; chat: string; text: string; workspace?: string; approvedBy: string; asOne?: boolean; overGate?: boolean; json?: boolean; confirmLive: true; playHandle?: string }
   slackSessionCheck: { account: string; workspace?: string; json?: boolean }
   slackVoice: { account: string; chat: string; text: string; workspace?: string; provider?: "inworld" | "fishAudio"; ownersWords?: boolean; translationOf?: string; language?: string; approvedBy?: string; json?: boolean }
   slackVoiceLive: { account: string; chat: string; text: string; workspace?: string; provider?: "inworld" | "fishAudio"; ownersWords?: boolean; translationOf?: string; language?: string; approvedBy: string; json?: boolean; confirmLive: true; playHandle?: string }
@@ -342,8 +342,8 @@ export interface ToolInputs {
   telegramGroupLeave: { account: string; chat: string; approvedBy?: string; json?: boolean }
   telegramGroupLeaveLive: { account: string; chat: string; approvedBy: string; json?: boolean; confirmLive: true; playHandle?: string }
   telegramRead: { account: string; chat: string; limit?: number; offsetId?: number; json?: boolean }
-  telegramSend: { account: string; chat: string; text: string; asOne?: boolean; followUp?: boolean; approvedBy?: string; json?: boolean }
-  telegramSendLive: { account: string; chat: string; text: string; asOne?: boolean; followUp?: boolean; approvedBy: string; json?: boolean; confirmLive: true; playHandle?: string }
+  telegramSend: { account: string; chat: string; text: string; asOne?: boolean; overGate?: boolean; followUp?: boolean; approvedBy?: string; json?: boolean }
+  telegramSendLive: { account: string; chat: string; text: string; asOne?: boolean; overGate?: boolean; followUp?: boolean; approvedBy: string; json?: boolean; confirmLive: true; playHandle?: string }
   telegramSessionCheck: { account: string; json?: boolean }
   telegramSessionImport: { account: string; from?: string; json?: boolean }
   telegramSessionInfo: { account: string; json?: boolean }

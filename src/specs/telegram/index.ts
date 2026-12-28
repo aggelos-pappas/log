@@ -88,6 +88,7 @@ export const telegram = {
       { kind: 'symbol', file: SEND, name: 'telegramSendCommand' },
       { kind: 'string', file: SEND, includes: 'voiceGateFailed' },
       { kind: 'string', file: SEND, includes: 'followUp' },
+      { kind: 'string', file: SEND, includes: 'overGate' },
       { kind: 'string', file: SEND, includes: 'chatClaimedElsewhere' },
     ],
     'REQ-TELEGRAM-15': [
@@ -112,7 +113,7 @@ export const telegram = {
     'REQ-TELEGRAM-11': noul('Is telegram watch the account one owner through ownOrAttach, is telegram in WATCHER_PLATFORMS and WATCH_COMMANDS, and does telegramCatchUp ask for updates.getDifference from the saved pts and date and read channels past their saved message id?'),
     'REQ-TELEGRAM-12': noul('Are message, ownMessage, watching, open and closed in KNOWN_TYPES.telegram, and does the Telegram extender give chats their kind from the id prefix?'),
     'REQ-TELEGRAM-13': noul('Are the owner own messages stored live in every chat, and do a person DM and a mentioned group message always go to addPending, while in chats where ownerActiveIn finds an owner message in the last ACTIVE_DAYS bot DMs, messages naming the owner and messages in groups of at most SMALL_GROUP_MEMBERS (by the size Telegram gives, else the last size log saved) also go there and the rest is stored with source backfill, and does rememberOwner keep the username Telegram gives on open?'),
-    'REQ-TELEGRAM-14': noul('Is telegram send a dry run without --live and --approvedBy, and does the live send wait for catch-up, pass the voice gate, claim the chat and send one message per line?'),
+    'REQ-TELEGRAM-14': noul('Is telegram send a dry run without --live and --approvedBy, and does the live send wait for catch-up, pass the voice gate, claim the chat and send one message per line, with overGate skipping only the voice gate read?'),
     'REQ-TELEGRAM-15': noul('Does telegram read answer from log.db through readSourceFor when the watcher is live and the chat was backfilled, and mark the chat backfilled after a platform read?'),
     'REQ-TELEGRAM-16': noul('Is a picture sent on Telegram fetched only when a card asks for it, in one governed read for the pictures asked together, held in memory only and never written to disk or log.db, with a refusal stopping picture reads for that account and plain words shown when no picture comes back?'),
     unspecifiedBehavior: noul('Does the Telegram code call Telegram outside the engine and its governor, or record anything but the answer Telegram gave, by a route the specification does not describe?'),

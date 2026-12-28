@@ -43,6 +43,7 @@ function fakeDeps(options: { busy?: string[][]; verify?: StepResult; install?: S
       resumes.push(record)
       writeResumeFile(record, join(dir, 'resume.json'))
     },
+    cutOff: () => null,
     stop: () => (calls.push('stop'), options.stop ?? { ok: true }),
     install: (_kind, version) => {
       calls.push(`install ${version}`)
@@ -86,7 +87,7 @@ describe('log update', () => {
   test('the resume record lists what ran before anything is stopped', async () => {
     const fake = fakeDeps()
     await runUpdate(installed, target, fake.deps)
-    expect(fake.resumes[0]).toEqual({ from: '0.2.1', to: '0.2.2', kind: 'bunGlobal', root: '/fake/log', commit: null, at: '2026-11-20T00:00:00.000Z', running: RUNNING, status: 'stopping', resumed: null, harnesses: null, models: null, error: null })
+    expect(fake.resumes[0]).toEqual({ from: '0.2.1', to: '0.2.2', kind: 'bunGlobal', root: '/fake/log', commit: null, at: '2026-11-20T00:00:00.000Z', running: RUNNING, status: 'stopping', pid: process.pid, resumed: null, harnesses: null, models: null, error: null })
     const kept = readResume(join(dir, 'resume.json'))
     expect(kept?.status).toBe('resumed')
     expect(kept?.running.watchers.length).toBe(3)

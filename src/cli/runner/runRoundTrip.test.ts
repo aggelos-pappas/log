@@ -8,6 +8,7 @@ import type { CommandTool } from "../../mcp/server/helpers/toolsFromCommands.ts"
 import { instrumentFetch } from "../../observability/timing/index.ts";
 import { hashEmbedder } from "../../search/conversations/index.ts";
 import { marketplaceFixture } from "../../accounts/store/index.ts";
+import { captureDeps } from "../capture/index.ts";
 import { searchDeps } from "../search/index.ts";
 import { tregDeps } from "../treg/index.ts";
 import { argvOfInput, isPlatform } from "./helpers/index.ts";
@@ -179,6 +180,7 @@ let fetchBefore: typeof fetch;
 let cwdBefore: string;
 let clientBefore: typeof tregDeps.client;
 let embedderBefore: typeof searchDeps.embedder;
+let reaBefore: typeof captureDeps.rea;
 
 beforeAll(() => {
   const home = mkdtempSync(join(tmpdir(), "logRoundTrip"));
@@ -197,6 +199,8 @@ beforeAll(() => {
   globalThis.fetch = (async () => {
     throw Object.assign(new Error("the network is blocked in this test"), { code: "stubEngine" });
   }) as unknown as typeof fetch;
+  reaBefore = captureDeps.rea;
+  captureDeps.rea = async () => ({ code: 127, stdout: "", stderr: "stubbed" });
   embedderBefore = searchDeps.embedder;
   searchDeps.embedder = () => hashEmbedder();
   clientBefore = tregDeps.client;
@@ -213,6 +217,7 @@ afterAll(() => {
   globalThis.fetch = fetchBefore;
   tregDeps.client = clientBefore;
   searchDeps.embedder = embedderBefore;
+  captureDeps.rea = reaBefore;
 });
 
 describe("every form tool, driven through its command's own run", () => {

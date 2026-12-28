@@ -79,7 +79,7 @@ export const updateCommand: Command = liveThroughAction<Command>({
     const target = await updateCommandDeps.target(to);
     const effects = updateCommandDeps.effects(context.err);
     if (!apply) {
-      const plan = planText(installed, target, effects.running(), effects.busy());
+      const plan = planText(installed, target, effects.running(), effects.busy(), effects.cutOff());
       const following = updateCommandDeps.settings().track;
       return { code: 0, stdout: json ? JSON.stringify({ installed, track: following, target, plan }, null, 2) : `${track ? `track saved: ${track}. ` : ""}${plan}` };
     }

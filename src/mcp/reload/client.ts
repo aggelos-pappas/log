@@ -11,7 +11,7 @@ import { rootFollower } from "../../release/installed/index.ts";
 import { listJobs, statusOf } from "../jobs/index.ts";
 import { callName, cancelledId, discoverProbe, idKey, initialized, isRequest, isResponse, parseMessage, replayedInitialize, restartedMidCall, toolsChanged } from "./helpers/index.ts";
 import { recordShapedError } from "./helpers/selfHeal.ts";
-import { CHECK_EVERY_MS, CRASH_WINDOW_MS, INIT_TIMEOUT_MS, MAX_CRASHES, RELOAD_WAIT_MS } from "./types.ts";
+import { CHECK_EVERY_MS, CRASH_WINDOW_MS, HELD_CALL_MAX_MS, INIT_TIMEOUT_MS, MAX_CRASHES, RELOAD_WAIT_MS } from "./types.ts";
 import type { ChildEvents, ReloadChild, ReloadDeps, ReloadState, RpcId, RpcMessage } from "./types.ts";
 import { logHome } from "../../config/logHome/index.ts";
 
@@ -20,6 +20,13 @@ interface Slot {
   generation: number;
   stamp: number;
   root: string;
+}
+
+interface PendingCall {
+  id: RpcId;
+  what: string;
+  since: number;
+  generation: number;
 }
 
 interface Swap {
@@ -36,7 +43,7 @@ export class ReloadProxy {
   private generation = 0;
   private initialize: RpcMessage | null = null;
   private modern = false;
-  private pending = new Map<string, { id: RpcId; what: string; since: number }>();
+  private pending = new Map<string, PendingCall>();
   private queue: string[] = [];
   private crashes: number[] = [];
   private killed = new Set<number>();
@@ -95,20 +102,44 @@ export class ReloadProxy {
       this.reload("the code changed");
       return;
     }
-    if (message && isRequest(message)) this.pending.set(idKey(message.id), { id: message.id, what: callName(message), since: this.deps.now() });
+    if (message && isRequest(message)) this.pending.set(idKey(message.id), { id: message.id, what: callName(message), since: this.deps.now(), generation: this.current.generation });
     const cancelled = message ? cancelledId(message) : null;
     const dropped = cancelled === null ? undefined : this.pending.get(idKey(cancelled));
     if (cancelled !== null && dropped) {
       this.pending.delete(idKey(cancelled));
       this.deps.log(`✕ the client cancelled ${dropped.what} after ${Math.round((this.deps.now() - dropped.since) / 1000)} s: the server runs it to its end and keeps its answer as a job, and no reload waits on it`);
     }
-    this.current.child.write(line);
+    const holder = dropped ? this.retired.find((slot) => slot.generation === dropped.generation) : undefined;
+    (holder ?? this.current).child.write(line);
+  }
+
+  private callsOf(generation: number): PendingCall[] {
+    return [...this.pending.values()].filter((call) => call.generation === generation);
+  }
+
+  private answerLost(generation: number, why: string): void {
+    for (const { id } of this.callsOf(generation)) {
+      this.deps.toClient(restartedMidCall(id, why));
+      this.pending.delete(idKey(id));
+    }
+  }
+
+  private fromRetired(generation: number, line: string): void {
+    const message = parseMessage(line);
+    if (message?.method === "notifications/progress" && this.callsOf(generation).length) this.deps.toClient(line);
+    if (!message || !isResponse(message) || this.pending.get(idKey(message.id))?.generation !== generation) return;
+    this.pending.delete(idKey(message.id));
+    this.deps.toClient(line);
   }
 
   private fromChild(generation: number, line: string): void {
     if (this.swap && generation === this.swap.slot.generation) {
       const message = parseMessage(line);
       if (message && isResponse(message) && message.id === this.swap.replayId) this.finishSwap(message);
+      return;
+    }
+    if (this.retired.some((slot) => slot.generation === generation)) {
+      this.fromRetired(generation, line);
       return;
     }
     if (!this.current || generation !== this.current.generation) return;
@@ -121,6 +152,7 @@ export class ReloadProxy {
     if (this.killed.delete(generation)) return;
     if (this.retired.some((slot) => slot.generation === generation)) {
       this.retired = this.retired.filter((slot) => slot.generation !== generation);
+      this.answerLost(generation, `it exited with ${code}`);
       return;
     }
     if (this.swap && generation === this.swap.slot.generation) {
@@ -129,8 +161,7 @@ export class ReloadProxy {
     }
     if (!this.current || generation !== this.current.generation) return;
     const why = `it exited with ${code}`;
-    for (const { id } of this.pending.values()) this.deps.toClient(restartedMidCall(id, why));
-    this.pending.clear();
+    this.answerLost(generation, why);
     const now = this.deps.now();
     this.crashes = [...this.crashes.filter((at) => now - at < CRASH_WINDOW_MS), now];
     this.current = null;
@@ -156,11 +187,7 @@ export class ReloadProxy {
     const moved = this.root() !== this.current.root;
     if ((!moved && this.deps.stamp() <= this.current.stamp) || this.code() === this.failedCode) return false;
     const now = this.deps.now();
-    for (const held of [...this.pending.values()].filter((p) => now - p.since >= RELOAD_WAIT_MS)) {
-      this.deps.toClient(restartedMidCall(held.id, `the code changed while it ran; the server is reloading`));
-      this.pending.delete(idKey(held.id));
-    }
-    const calls = [...this.pending.values()].map((p) => `${p.what} for ${Math.round((now - p.since) / 1000)} s`);
+    const calls = this.callsOf(this.current.generation).filter((p) => now - p.since < RELOAD_WAIT_MS).map((p) => `${p.what} for ${Math.round((now - p.since) / 1000)} s`);
     const busy = calls.length ? [`${calls.length} call(s) in flight: ${calls.join(", ")}`] : [];
     this.state.waitingOn = busy.length ? busy.join(", ") : null;
     if (busy.length) this.save();
@@ -203,10 +230,10 @@ export class ReloadProxy {
   private adopt(slot: Slot, reason: string, legacy: boolean): void {
     const old = this.current;
     if (old) {
-      const jobs = this.deps.jobsRunning(old.child.pid);
-      if (jobs.length) {
+      const kept = [...this.deps.jobsRunning(old.child.pid), ...this.callsOf(old.generation).map((call) => call.what)];
+      if (kept.length) {
         this.retired.push(old);
-        this.deps.log(`the old server (pid ${old.child.pid}) keeps running ${jobs.join(", ")} until it ends; every new call goes to the new code`);
+        this.deps.log(`the old server (pid ${old.child.pid}) keeps running ${kept.join(", ")} until it ends; every new call goes to the new code`);
       } else {
         this.killed.add(old.generation);
         old.child.kill();
@@ -250,11 +277,14 @@ export class ReloadProxy {
   }
 
   private sweepRetired(): void {
+    const now = this.deps.now();
     this.retired = this.retired.filter((slot) => {
-      if (this.deps.jobsRunning(slot.child.pid).length) return true;
+      const calls = this.callsOf(slot.generation);
+      if (calls.some((call) => now - call.since < HELD_CALL_MAX_MS) || this.deps.jobsRunning(slot.child.pid).length) return true;
+      this.answerLost(slot.generation, `it ran for over ${HELD_CALL_MAX_MS / 60_000} minutes on the old code`);
       this.killed.add(slot.generation);
       slot.child.kill();
-      this.deps.log(`the old server (pid ${slot.child.pid}) finished its jobs and stopped`);
+      this.deps.log(`the old server (pid ${slot.child.pid}) finished what it was running and stopped`);
       return false;
     });
   }

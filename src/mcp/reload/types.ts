@@ -48,4 +48,5 @@ export const CHECK_EVERY_MS = 3_000;
 export const CRASH_WINDOW_MS = 60_000;
 export const MAX_CRASHES = 5;
 export const RELOAD_WAIT_MS = 120_000;
+export const HELD_CALL_MAX_MS = 60 * 60_000;
 export const RESTARTED_MID_CALL = -32603;

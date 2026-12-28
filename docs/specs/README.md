@@ -512,7 +512,7 @@ Every message log sends as the owner passes the voice gate first (`log voice`, M
 - **REQ-VOICE-11** Embeddings are stored once in the .db, and only a verdict and the calibration beside them
 - **REQ-VOICE-12** The gate inside a send reads the owner's real replies in that chat
 - **REQ-VOICE-13** A voice note is graded as spoken and must build on the conversation
-- **REQ-VOICE-14** the owner can send one dm over the gate's refusal
+- **REQ-VOICE-14** the owner can send one message over the gate's refusal, on every platform
 - **REQ-VOICE-19** A task is gated as a brief, and its files go with it
 - **REQ-VOICE-18** A draft that was just gated is not sent to SubQ again
 - **REQ-VOICE-17** A refused draft says where to look before it is rewritten

@@ -38,8 +38,8 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 | `telegramApiCall` | Send one Telegram Web A method through the account's session and… | `log telegram api call --account <accountName> --method <name> [--params <json>] [--approvedBy <who>] [--live] [--json]` |
 | `telegramApiCallLive` | Send one Telegram Web A method through the account's…, live on Telegram | `log telegram api call --account <accountName> --method <name> [--params <json>] [--approvedBy <who>] [--live] [--json]` |
 | `telegramWatch` | Take a Telegram account's messages in as Telegram pushes them, on its… | `log telegram watch --account <accountName> [--seconds <s>] [--inbox] [--json]` |
-| `telegramSend` | Send a message on Telegram | `log telegram send --account <accountName> --chat <id\|@username\|title> --text "<message>" [--asOne] [--followUp] [--approvedBy <who>] [--live] [--json]` |
-| `telegramSendLive` | Send a message on Telegram, live on Telegram | `log telegram send --account <accountName> --chat <id\|@username\|title> --text "<message>" [--asOne] [--followUp] [--approvedBy <who>] [--live] [--json]` |
+| `telegramSend` | Send a message on Telegram | `log telegram send --account <a> --chat <id\|@name\|title> --text "<message>" [--asOne] [--overGate] [--followUp] [--approvedBy <who>] [--live] [--json]` |
+| `telegramSendLive` | Send a message on Telegram, live on Telegram | `log telegram send --account <a> --chat <id\|@name\|title> --text "<message>" [--asOne] [--overGate] [--followUp] [--approvedBy <who>] [--live] [--json]` |
 
 ## The rules these tools fall under
 

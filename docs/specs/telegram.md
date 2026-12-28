@@ -100,7 +100,7 @@ Checked by: code
 
 ### REQ-TELEGRAM-14: Sending goes through the claim, the governor and the voice gate
 
-`log telegram send` is a dry run unless `--live --approvedBy`. Live, it waits for the account to catch up, passes the voice gate, claims the chat, and sends one message per line with `messages.sendMessage` (rule 90), holding the rest when they write meanwhile. `--followUp`, only when the owner asked for a message on top of one just sent, passes the already-answered check; the voice gate still runs.
+`log telegram send` is a dry run unless `--live --approvedBy`. Live, it waits for the account to catch up, passes the voice gate, claims the chat, and sends one message per line with `messages.sendMessage` (rule 90), holding the rest when they write meanwhile. `--overGate`, only when the owner said to send that exact message over the gate, skips the voice gate's read and nothing else: the AI artifact check, the sameness check, the claim and the governor stay (REQ-VOICE-14). `--followUp`, only when the owner asked for a message on top of one just sent, passes the already-answered check; the voice gate still runs.
 
 Checked by: code
 

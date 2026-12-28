@@ -23,10 +23,10 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 | `redditReadPosts` | A subreddit's newest posts back a number of days, each with its… | `log reddit read posts --account <accountName> --subreddit <name> [--days <n>] [--linksTo <host>] [--json]` |
 | `redditReadHome` | The account's home feed, one page, each post with its links | `log reddit read home --account <accountName> [--json]` |
 | `redditReadPost` | One post with its comments, each comment with the id a reply takes | `log reddit read post --account <accountName> --url <permalink> [--limit <n>] [--json]` |
-| `redditPost` | Post a text post to a subreddit | `log reddit post --account <accountName> --subreddit <name> --title <title> [--text <markdown>] [--flair <flair>] [--approvedBy <who>] [--live] [--json]` |
-| `redditPostLive` | Post a text post to a subreddit, live on Reddit | `log reddit post --account <accountName> --subreddit <name> --title <title> [--text <markdown>] [--flair <flair>] [--approvedBy <who>] [--live] [--json]` |
-| `redditReply` | Comment on a post or reply to one of its comments | `log reddit reply --account <accountName> --url <post permalink> --text <text> [--comment <t1_id>] [--approvedBy <who>] [--live] [--json]` |
-| `redditReplyLive` | Comment on a post or reply to one of its comments, live on Reddit | `log reddit reply --account <accountName> --url <post permalink> --text <text> [--comment <t1_id>] [--approvedBy <who>] [--live] [--json]` |
+| `redditPost` | Post a text post to a subreddit | `log reddit post --account <a> --subreddit <name> --title <title> [--text <text>] [--flair <flair>] [--overGate] [--approvedBy <who>] [--live] [--json]` |
+| `redditPostLive` | Post a text post to a subreddit, live on Reddit | `log reddit post --account <a> --subreddit <name> --title <title> [--text <text>] [--flair <flair>] [--overGate] [--approvedBy <who>] [--live] [--json]` |
+| `redditReply` | Comment on a post or reply to one of its comments | `log reddit reply --account <a> --url <permalink> --text <text> [--comment <t1_id>] [--overGate] [--approvedBy <who>] [--live] [--json]` |
+| `redditReplyLive` | Comment on a post or reply to one of its comments, live on Reddit | `log reddit reply --account <a> --url <permalink> --text <text> [--comment <t1_id>] [--overGate] [--approvedBy <who>] [--live] [--json]` |
 | `redditVote` | Vote on a post or comment | `log reddit vote --account <accountName> (--url <post permalink> \| --target <t3_id\|t1_id>) [--direction up\|down\|none] [--approvedBy <who>] [--live] [--json]` |
 | `redditVoteLive` | Vote on a post or comment, live on Reddit | `log reddit vote --account <accountName> (--url <post permalink> \| --target <t3_id\|t1_id>) [--direction up\|down\|none] [--approvedBy <who>] [--live] [--json]` |
 
