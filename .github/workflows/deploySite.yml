@@ -20,8 +20,18 @@ permissions:
 
 jobs:
   deploy:
-    runs-on: nscloud-ubuntu-24.04-amd64-4x8
+    runs-on:
+      - nscloud-ubuntu-24.04-amd64-4x8-with-features
+      - namespace-features:container.privileged=true;container.mount-scratch=true
     steps:
+      - name: Swap, because the docs build needs more than the machine's 8 GB
+        run: |
+          sudo fallocate -l 12G /namespace/scratch/swapfile
+          sudo chmod 600 /namespace/scratch/swapfile
+          sudo mkswap /namespace/scratch/swapfile
+          sudo swapon /namespace/scratch/swapfile
+          free -h
+
       - uses: actions/checkout@v4
 
       - uses: pnpm/action-setup@v4
