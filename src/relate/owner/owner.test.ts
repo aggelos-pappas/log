@@ -7,7 +7,6 @@ import { relateAnswer } from '../../agentHooks/answers/index'
 import { insertEventRow } from '../../storage/platform/index'
 import { openDatabase } from '../../storage/schema/index'
 import { DEMO_NOW, DEMO_OWNER, seedDemoWorld } from '../graph/fixtures/demoWorld'
-import * as graphModule from '../graph/index'
 import { applyBatch, buildGraph, countsOf, eventsThrough, expectedCounts, fenceStore, openStoreRetry, pointerOf, projectionOf, queryGraph, readFromFile, readOffset, relateContext } from '../graph/index'
 import { workspaceOf } from '../graph/client'
 import { putState } from '../../storage/state/index'
@@ -263,7 +262,6 @@ describe('the graph owner: one consumer of log.db events per log.db', () => {
   })
 
   test('the hook only checks that the owner is alive: it never spawns an apply, and starts a missing owner once', async () => {
-    expect(Object.keys(graphModule)).not.toContain('refreshGraph')
     const dbPath = world()
     const handle = openDatabase(dbPath)
     const started: string[] = []

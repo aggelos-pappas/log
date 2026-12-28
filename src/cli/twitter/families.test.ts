@@ -1,14 +1,13 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import { Database } from "bun:sqlite";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { marketplaceFixture } from "../../accounts/store/index.ts";
 import type { TwitterEngineRun, TwitterEngineSpec, TwitterSessionAnswer } from "../../twitter/account/session/index.ts";
 import { fingerprint, loadQueue, saveQueue } from "../../twitter/queue/plan/index.ts";
 import { queueLogLines } from "../../twitter/queue/store/index.ts";
-import type { Queue } from "../../twitter/queue/plan/index.ts";
 import { runCli } from "../runner/index.ts";
 import { twitterSendDeps } from "./helpers/send.ts";
 import { gateDeps, roomKindOf } from "./helpers/voice.ts";
@@ -545,7 +544,7 @@ describe("log twitter queue", () => {
     const script = `import hashlib,json,sys;q=json.loads(sys.stdin.read());rows=[[i["n"],i["action"],i.get("tweet_url") if i["action"] in ("reply","quote") else i.get("user_id"),i["text"]] for i in q["items"]];print(hashlib.sha256(json.dumps([q["account"],rows],ensure_ascii=False).encode()).hexdigest())`;
     const controllerShape = { account: queue.account, items: [{ n: 1, action: "reply", tweet_url: POST_A, text: "love this — ok" }, { n: 2, action: "dm", user_id: "42", text: 'hey "you"' }] };
     const python = spawnSync(process.env.LOG_PYTHON || "python", ["-c", script], { input: JSON.stringify(controllerShape), encoding: "utf8", env: { ...process.env, PYTHONUTF8: "1" } });
-    if (python.status !== 0) return;
+    if (python.status !== 0) throw new Error("Python did not run: set LOG_PYTHON");
     expect(fingerprint(queue)).toBe(python.stdout.trim());
   });
 });

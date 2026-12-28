@@ -50,14 +50,14 @@ describe('runs by platform', () => {
     writeFileSync(path, JSON.stringify({ direct: true, platform: 'facebook', country: '' }))
     const script = `import sys; sys.path.insert(0, 'python'); from browser import proxyGate\ntry:\n    proxyGate.load_proxy(sys.argv[1]); print('opened')\nexcept proxyGate.GateError as e:\n    print(e.code)`
     const run = spawnSync(process.env.LOG_PYTHON || 'python', ['-c', script, path], { encoding: 'utf8' })
-    if (run.error) return
+    if (run.error) throw new Error('Python did not run: set LOG_PYTHON')
     expect(run.stdout.trim().split('\n').pop()).toBe('noProxy')
   })
 
   test('the self-check takes two names of one timezone as the same zone, and two zones apart as different', () => {
     const script = `import sys; sys.path.insert(0, 'python'); from browser import proxyGate\nprint(proxyGate.same_zone('Asia/Saigon', 'Asia/Ho_Chi_Minh'), proxyGate.same_zone('America/New_York', 'America/Chicago'), proxyGate.same_zone('Europe/Dublin', None))`
     const run = spawnSync(process.env.LOG_PYTHON || 'python', ['-c', script], { encoding: 'utf8' })
-    if (run.error) return
+    if (run.error) throw new Error('Python did not run: set LOG_PYTHON')
     expect(run.stdout.trim().split('\n').pop()).toBe('True False False')
   })
 })

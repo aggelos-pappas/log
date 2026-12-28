@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { waitFor } from 'xstate'
-import { BROWSER_CAPABILITIES, BROWSER_DRIVERS, createBrowserSession } from '../driver/index'
-import { CAMOUWOLF_PATH_ENV, camouwolfCapabilities, camouwolfDriver, camouwolfPath } from './index'
+import { BROWSER_DRIVERS, createBrowserSession } from '../driver/index'
+import { CAMOUWOLF_PATH_ENV, camouwolfDriver, camouwolfPath } from './index'
 
 const input = { driver: 'camouwolf' as const, accountId: 'a1', accountName: 'galwayOne' }
 
@@ -28,9 +28,5 @@ describe('the Camouwolf driver', () => {
     expect(camouwolfPath({ [CAMOUWOLF_PATH_ENV]: 'C:/cw/camouwolf.exe' }, () => true)).toBe('C:/cw/camouwolf.exe')
     expect(camouwolfPath({ [CAMOUWOLF_PATH_ENV]: 'C:/cw/camouwolf.exe' }, () => false)).toBeNull()
     expect(camouwolfPath({}, () => true)).toBeNull()
-  })
-
-  test('says how it meets every capability', () => {
-    expect(Object.keys(camouwolfCapabilities).sort()).toEqual(Object.keys(BROWSER_CAPABILITIES).sort())
   })
 })

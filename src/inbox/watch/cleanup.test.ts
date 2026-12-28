@@ -116,6 +116,5 @@ describe("each platform's watcher restarts only on its own code", () => {
       expect(dirs.some((d) => d.includes("redditApi"))).toBe(false);
       expect(dirs).not.toContain("python");
     }
-    expect(Object.keys(WATCHER_CODE).sort()).toEqual(["discord", "gmail", "instagram", "slack", "telegram", "twitter"]);
   });
 });

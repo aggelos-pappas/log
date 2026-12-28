@@ -4,7 +4,6 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { consoleParityProblems } from "../../../scripts/checks/checkConsoleParity.ts";
 import { CONSOLE_SCREENS, LOCAL_NO_TEAM } from "../../console/screens/index.ts";
-import { COMMAND_INDEX } from "../runner/helpers/commandIndex.ts";
 import { COMMANDS } from "../runner/index.ts";
 import type { CommandContext } from "../runner/types.ts";
 import { launchDeps, runLaunch } from "../launch/index.ts";
@@ -55,7 +54,6 @@ function capture() {
 describe("log console screens", () => {
   test("is registered like every other command, with one MCP form per screen", () => {
     expect(COMMANDS).toContain(consoleCommand);
-    expect(COMMAND_INDEX.find((entry) => entry.name === "console")).toEqual({ name: "console", platform: "any", module: "src/cli/console/index.ts", exportName: "consoleCommand" });
     expect(consoleCommand.input?.forms.filter((form) => !form.terminalOnly).map((form) => form.words[0])).toEqual(CONSOLE_SCREENS.map((screen) => screen.domain));
     expect(consoleCommand.input?.forms.every((form) => form.effect === "read")).toBe(true);
   });

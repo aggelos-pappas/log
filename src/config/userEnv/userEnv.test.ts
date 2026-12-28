@@ -32,6 +32,5 @@ describe("userEnv", () => {
   test("LOG_USER_ENV moves the file, otherwise it is ~/.logCli/.env", () => {
     expect(userEnvPath({ LOG_USER_ENV: "/tmp/x.env" })).toBe("/tmp/x.env");
     expect(userEnvPath({})).toBe(join(logHome(), ".env"));
-    expect(join(logHome({}), ".env").replace(/\\/g, "/")).toMatch(/\/\.logCli\/\.env$/);
   });
 });

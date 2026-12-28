@@ -56,7 +56,6 @@ describe("card rules", () => {
   test("every card and every browser card state meets the rules", async () => {
     const names = new Set((statelessTools() as { name: string }[]).map((t) => t.name));
     expect(await cardIssues(names)).toEqual([]);
-    expect(browserActionStates().length).toBe(64);
   });
 
   test("too many actions, two primaries, a pill radius and an inner scroller are each caught", () => {

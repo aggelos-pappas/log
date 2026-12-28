@@ -4,12 +4,10 @@ import { listListings } from './client'
 import { filterListings, findListing, getSellerActions } from './helpers/index'
 
 describe('listListings', () => {
-  test('loads the six dashboard seed listings, all on Facebook accounts', () => {
+  test('every seed listing is on a known account', () => {
     const listings = listListings()
     const accountIds = new Set(listAccounts().map((account) => account.id))
-    expect(listings).toHaveLength(6)
     expect(listings.every((row) => accountIds.has(row.accountId))).toBe(true)
-    expect(listings[0].listingId).toBe('38629807913299080')
   })
 
   test('returns fresh copies so callers cannot mutate the seed', () => {

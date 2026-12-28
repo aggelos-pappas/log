@@ -17,7 +17,7 @@ class FakeClient:
         self.calls.append(("typing", channel))
         return self.typing_answers.pop(0) if self.typing_answers else True
 
-    def send_message(self, channel, content, attachments=None):
+    def send_message(self, channel, content, reply_id=None, reply_channel_id=None, attachments=None):
         self.calls.append(("message", channel, content))
         return {"channel_id": channel, "id": "9", "timestamp": "t", "content": content}
 

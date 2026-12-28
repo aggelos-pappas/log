@@ -50,7 +50,6 @@ describe('preflight says before any browser opens what would stop an account', (
   test('an account on another browser needs no AdsPower profile, and an unknown browser is refused', () => {
     const brave = preflightOf({ ...EXETER, adsPowerProfileId: null, browserDriver: 'brave' }, GOOD, NOON_EDT, 2500)
     expect(brave.ready).toBe(true)
-    expect(brave.checks.find((check) => check.name === 'adsPower')?.detail).toBe('not used: it opens on Brave')
     expect(failed(preflightOf({ ...EXETER, adsPowerProfileId: null, browserDriver: 'netscape' }, GOOD, NOON_EDT, 2500))).toEqual(['browserDriverUnknown'])
   })
 

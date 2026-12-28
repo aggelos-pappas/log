@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { FIND_DRIVER } from "./findDriver.ts";
 import { withKitPrelude } from "./kitServer.ts";
 
 describe("the kit page prelude", () => {
@@ -18,8 +19,6 @@ describe("the kit page prelude", () => {
 
   test("drives the find words into the kit's box", () => {
     const html = withKitPrelude("<html><head></head><body></body></html>");
-    expect(html).toContain('get("find")');
-    expect(html).toContain('dispatchEvent(new Event("input"');
-    expect(html).toContain('/^ask log$/i');
+    expect(html).toContain(FIND_DRIVER);
   });
 });

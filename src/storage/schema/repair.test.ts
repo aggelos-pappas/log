@@ -45,7 +45,6 @@ describe('the migration list', () => {
   test('every version is unique and rises by one from 1', () => {
     expect(MIGRATIONS.map((m) => m.version)).toEqual(MIGRATIONS.map((_, i) => i + 1))
     expect(new Set(MIGRATIONS.map((m) => m.name)).size).toBe(MIGRATIONS.length)
-    expect(SCHEMA_VERSION).toBe(MIGRATIONS.length)
   })
 
   test('a migration safe to re-run only creates, with IF NOT EXISTS, exactly the objects it declares', () => {

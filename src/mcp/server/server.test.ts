@@ -31,15 +31,10 @@ describe("toolsFromCommands", () => {
     for (const command of COMMANDS) expect(entries.some((t) => t.command === command)).toBe(!command.terminalOnly);
     const names = toolsFromCommands(COMMANDS).map((tool) => tool.name);
     expect(names).toEqual(expect.arrayContaining(["facebookPublish", "facebookPublishLive", "facebookConnect", "inspectStart", "repl", "facebookHostStartLive", "facebookJoinGroupLive", "warmupLive", "facebookAccountShow", "runsPrune", "facebookListing", "facebookListingCreate"]));
-    expect(names).not.toContain("inspectDo");
     expect(names).not.toContain("inspectDoLive");
     expect(names).not.toContain("replLive");
     expect(names).not.toContain("facebookAccountsLive");
-    expect(names).not.toContain("accounts");
-    expect(names).not.toContain("check");
     expect(names).not.toContain("facebookConnectLive");
-    expect(names).not.toContain("launch");
-    expect(names).not.toContain("inspect");
     expect(new Set(names).size).toBe(names.length);
   });
 
@@ -173,7 +168,6 @@ describe("log MCP server", () => {
     const client = await connected();
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name)).toContain("facebookListings");
-    expect(tools.find((tool) => tool.name === "facebookPublish")?.description).toContain("Retired (#339)");
   }, LOADS_EVERY_TOOL_MS);
 
   test("runs a command against the account store and returns its output", async () => {

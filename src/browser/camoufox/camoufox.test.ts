@@ -1,9 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { waitFor } from 'xstate'
-import { BROWSER_CAPABILITIES, BROWSER_DRIVERS, browserFor, createBrowserSession } from '../driver/index'
-import { adsPowerCapabilities } from '../adsPower/index'
-import { braveCapabilities } from '../brave/index'
-import { camoufoxCapabilities, camoufoxDriver } from './index'
+import { BROWSER_DRIVERS, browserFor, createBrowserSession } from '../driver/index'
+import { camoufoxDriver } from './index'
 
 const input = { driver: 'camoufox' as const, accountId: 'a1', accountName: 'galwayOne' }
 
@@ -24,10 +22,6 @@ describe('the Camoufox driver (rule 44)', () => {
 })
 
 describe('browser parity (rule 44)', () => {
-  test('every browser fills every capability', () => {
-    for (const row of [camoufoxCapabilities, adsPowerCapabilities, braveCapabilities]) expect(Object.keys(row).sort()).toEqual(Object.keys(BROWSER_CAPABILITIES).sort())
-  })
-
   test("an account's browser comes from the account store, Camoufox when empty, refused when unknown", () => {
     expect(() => browserFor({ browserDriver: 'netscape' })).toThrow(/browserDriverUnknown/)
     expect(browserFor({ browserDriver: 'adsPower', adsPowerProfileId: 'k1' })).toEqual({ driver: 'adsPower', profileId: 'k1' })

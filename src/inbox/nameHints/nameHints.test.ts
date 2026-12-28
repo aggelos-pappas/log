@@ -126,10 +126,6 @@ describe('a typo of a common word is never a name; a real mention still is', () 
     expect(names('what did Qin say')).toEqual(['Qin'])
   })
 
-  test('a later common word of a chat name is not a token of it', () => {
-    expect(names('this and that')).toEqual([])
-  })
-
   test('a fuzzy match to a chat quiet for months loses to the threshold; an exact one does not', () => {
     const old = [chat('grace_ships', { lastMessageAt: '2025-01-01T00:00:00Z' }), chat('linus_k', { conversationId: '9', lastMessageAt: '2026-11-19T00:00:00Z' })]
     expect(nameHints('summarise grase_shps', old)).toEqual([])

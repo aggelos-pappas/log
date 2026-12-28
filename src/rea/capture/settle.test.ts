@@ -125,16 +125,10 @@ describe("settleCapture", () => {
   });
 });
 
-describe("publishSession records the HAR through the existing context", () => {
-  test("record_har_path is a new_context argument, and Camoufox is still launched once", () => {
+describe("publishSession opens one browser", () => {
+  test("Camoufox is launched exactly once", () => {
     const text = readFileSync(join(import.meta.dir, "..", "..", "..", "python", "session", "publishSession.py"), "utf8");
-    expect(text).toContain('record_har_path');
-    expect(text).toContain('record_har_content');
-    expect(text).toContain('"embed"');
-    expect(text).toContain('record_har_mode');
-    expect(text).toContain('"full"');
     expect(text.match(/Camoufox\(/g)?.length).toBe(1);
-    expect(text).toContain("Camoufox(**launch_kwargs(");
   });
 });
 

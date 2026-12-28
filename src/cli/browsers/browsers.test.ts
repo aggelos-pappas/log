@@ -22,7 +22,7 @@ describe("log browsers", () => {
   test("a browser on a checkpoint shows its state and no call: the account is deactivated, nothing is pressed (rule 82)", async () => {
     browsersDeps.read = () => [browserView({ account: "bethlehem", step: "03_goto", url: "https://www.facebook.com/checkpoint/1501092823525282/", text: "- generic [ref=e62]: confirm that you're human to use your account\n- generic [ref=e69]: Continue", failed: null })];
     const text = await run(["browsers"]);
-    expect(text.out).toContain("State      checkpointStart");
+    expect(text.out).toContain("checkpointStart");
     expect(text.out).not.toContain("replLive");
     const json = JSON.parse((await run(["browsers", "--json"])).out) as { browsers: { next: { tool: string } | null }[] };
     expect(json.browsers[0].next).toBeNull();

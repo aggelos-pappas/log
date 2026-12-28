@@ -53,7 +53,7 @@ describe("log youtube session check", () => {
     const spec = join(dir, "spec.json");
     writeFileSync(spec, JSON.stringify({ action: "post", account: "youtubeOne", platform: "youtube", route: { proxy: null }, stateRoot: join(dir, "state"), cookiesPath }));
     const engine = spawnSync(process.env.LOG_PYTHON || "python", [YOUTUBE_PLATFORM.engine, spec], { encoding: "utf8" });
-    if (engine.error || !engine.stdout.trim()) return;
+    if (engine.error || !engine.stdout.trim()) throw new Error("Python did not run: set LOG_PYTHON");
     expect(JSON.parse(engine.stdout.trim().split("\n").pop()!)).toMatchObject({ ok: false, code: "notLive" });
   });
 });

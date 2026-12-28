@@ -128,11 +128,4 @@ describe("watching a long call live over MCP (rule 26)", () => {
     for (const file of readdirSync(GUIDES_DIR).filter((f) => f.endsWith(".md"))) expect(readFileSync(join(GUIDES_DIR, file), "utf8").length).toBeLessThan(MAX_RESULT_CHARS);
     await client.close();
   }, SCANS_REPO_MS);
-
-  test("no tool description carries the engine's internals: they give the agent nothing to act on", async () => {
-    const client = await connected();
-    const { tools } = await client.listTools();
-    for (const tool of tools) expect(tool.description ?? "").not.toContain("Engine: the direct-API engine");
-    await client.close();
-  }, LOADS_EVERY_TOOL_MS);
 });

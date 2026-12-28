@@ -51,7 +51,7 @@ describe("a small group whose size Telegram leaves out", () => {
 test("the Python side: every arrival order is taken in once, sizes are asked once, refusals end the watch", () => {
   const python = process.env.LOG_PYTHON || (process.platform === "win32" ? "python.exe" : "python3");
   const run = spawnSync(python, [join(import.meta.dir, "..", "..", "..", "..", "python", "platformKit", "test_pollWatch.py")], { encoding: "utf8", timeout: 110_000 });
-  if (run.error) return;
+  if (run.error) throw new Error("Python did not run: set LOG_PYTHON");
   expect(run.stderr + run.stdout).toContain("OK");
   expect(run.status).toBe(0);
 }, 120_000);

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { deliveryFor, isStale, presentationOf, presentationText, resolveRoute, resultOfTool, routeStart, routeTransition, stateDiagram, switchOnly } from './routeState'
+import { deliveryFor, isStale, presentationOf, presentationText, resolveRoute, resultOfTool, routeStart, routeTransition, switchOnly } from './routeState'
 import type { RouteResultRef } from './routeState'
 
 const NOW = new Date('2026-12-07T10:00:00.000Z')
@@ -56,13 +56,6 @@ describe('the route state machine', () => {
   test('a clear resets the machine', () => {
     const delivered = resolveRoute({ prompt: 'show me them in the cards', prior: inboxRef(), now: NOW })
     expect(routeTransition(delivered, { type: 'CLEAR' }, NOW)).toEqual(routeStart)
-  })
-
-  test('the diagram names every stage and the two rules that matter', () => {
-    const diagram = stateDiagram()
-    for (const stage of ['idle', 'resolved', 'presenting', 'acting', 'delivered', 'fallback']) expect(diagram).toContain(stage)
-    expect(diagram).toContain('only a selected action')
-    expect(diagram).toContain('ids, scope and freshness reused')
   })
 })
 

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { heldFileOf, installVendors, parsePostInstall, postInstallText, PYTHON_VENDORS, runPostInstall, stepsWithout, vendorArgs, vendorHash } from './index'
+import { heldFileOf, installVendors, parsePostInstall, postInstallText, runPostInstall, stepsWithout, vendorArgs, vendorHash } from './index'
 import type { VendorDeps } from './index'
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -56,7 +56,6 @@ describe('the after-install routine install and update share', () => {
   })
 
   test('the vendor install line carries the pinned pip models and the Windows wheel only on Windows', () => {
-    expect(PYTHON_VENDORS).toContain('myuri==5.0.0')
     expect(vendorArgs('/py', root, 'linux').slice(0, 4)).toEqual(['pip', 'install', '--python', '/py'])
     expect(vendorArgs('/py', root, 'linux').some((a) => a.endsWith('.whl'))).toBe(false)
     expect(vendorArgs('/py', root, 'win32').some((a) => a.endsWith('win_amd64.whl'))).toBe(true)

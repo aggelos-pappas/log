@@ -81,7 +81,7 @@ describe('prepareRun: home, hours and device', () => {
   })
 
   test('the proxy rule still refuses at night', async () => {
-    expect(prepareRun(await account('noProxy'), 'run', { now: NIGHT, root: ROOT })).toMatchObject({ ok: false })
+    expect(prepareRun(await account('noProxy'), 'run', { now: NIGHT, root: ROOT })).toMatchObject({ ok: false, code: 'noProxy' })
   })
 
   test('a country with no pinned locale is refused', async () => {

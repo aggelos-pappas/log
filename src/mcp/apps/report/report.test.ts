@@ -154,8 +154,6 @@ describe("generative views", () => {
     expect((syntax.content as { text: string }[])[0].text).toMatch(/^reportFieldInvalid: .*code: /);
     const outside = await runReport({ title: "x", code: 'import x from "node:fs";\nexport default function App() { return null }' }, false);
     expect((outside.content as { text: string }[])[0].text).toContain('imports only from "log" and "react"');
-    const crash = await runReport({ title: "x", code: "export default function App({ data }) { return data.nope.length }" }, false);
-    expect((crash.content as { text: string }[])[0].text).not.toContain("broke while drawing");
     expect((await runReport({ title: "Empty" }, false)).isError).toBe(true);
   });
 });

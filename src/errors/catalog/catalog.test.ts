@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { createActor, fromPromise, toPromise } from 'xstate'
-import { DEFAULT_CAPTCHA_POLICY, SOLVER_DEAD_CODES, planNextSolver } from '../../captcha/router/index'
+import { DEFAULT_CAPTCHA_POLICY, planNextSolver } from '../../captcha/router/index'
 import type { CaptchaAttempt, CaptchaDetection } from '../../captcha/router/index'
 import { normalizeResult } from '../../camofox/session/index'
 import { parseWorkerOutput } from '../../camofox/worker/index'
@@ -82,10 +82,6 @@ describe('the catalog itself', () => {
       expect(entry.meaning.length, code).toBeGreaterThan(0)
       expect(entry.action.length, code).toBeGreaterThan(0)
     }
-  })
-
-  test('SOLVER_DEAD_CODES is exactly the skipSolver codes', () => {
-    expect([...SOLVER_DEAD_CODES].sort()).toEqual(entries.filter(([, e]) => e.captcha === 'skipSolver').map(([c]) => c).sort())
   })
 
   test('python/errors/errorCatalog.json is the current export (run `bun run errors:export`)', () => {

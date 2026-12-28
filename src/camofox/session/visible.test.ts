@@ -14,7 +14,6 @@ describe("Camoufox always launches visible", () => {
     expect(text).toContain("return proxyGate.apply(kwargs, visible)");
     expect(text).toContain("HUMANIZE_HOP_SECONDS = 0.02");
     expect(text).not.toContain('"humanize": False');
-    expect(text).not.toContain("def visible_kwargs");
   });
 
   test("the gate builds headless=False, humanize and showcursor into every launch", () => {

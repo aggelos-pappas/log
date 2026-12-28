@@ -5,9 +5,19 @@ import sys
 from pathlib import Path
 from types import SimpleNamespace
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from twitterApi import ownActivity as own
+
+
+@pytest.fixture(autouse=True)
+def no_wait_between_reads(monkeypatch):
+    async def at_once(seconds):
+        assert 0.8 <= seconds <= 2.5
+
+    monkeypatch.setattr(own, "asyncio", SimpleNamespace(sleep=at_once))
 
 
 def tweet(id: str, author: str, handle: str, **legacy):
