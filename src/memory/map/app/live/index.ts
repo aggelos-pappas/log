@@ -1,6 +1,6 @@
 import { api, hosted } from "../api.ts";
 import type { NotificationScreen } from "../screens/types.ts";
-import { deckPlace, heldMost } from "./deck.ts";
+import { deckPlace, heldMost, shownDeep } from "./deck.ts";
 
 const linesShown = 4;
 export const liveCss = `.liveCards{position:fixed;right:24px;bottom:24px;z-index:4;pointer-events:none}
@@ -8,12 +8,10 @@ export const liveCss = `.liveCards{position:fixed;right:24px;bottom:24px;z-index
 [data-live]{pointer-events:auto;cursor:pointer}
 [data-live].talkCard .talkLine:nth-last-child(n+${linesShown + 1}){display:none}
 [data-live].talkCard .talkLine:nth-last-child(${linesShown}) .personSpeakerPicture{visibility:visible}
-[data-live]>*{transition:opacity .2s ease}
-[data-live][data-behind]{overflow:hidden}
-[data-live][data-behind]>*{opacity:0;pointer-events:none}
+[data-live][data-behind]>*{opacity:0;pointer-events:none;transition:opacity .2s ease}
 [data-live][data-unseen]{pointer-events:none}
 @media (max-width:640px){.liveCards{right:12px;bottom:80px}}
-@media (prefers-reduced-motion:reduce){[data-live]>*{transition:none}}`;
+@media (prefers-reduced-motion:reduce){[data-live][data-behind]>*{transition:none}}`;
 
 export interface LiveDrawn {
   key: string;
@@ -35,9 +33,10 @@ export interface LiveDeps {
 }
 
 interface Pose {
-  x: number;
-  y: number;
+  middleX: number;
+  middleY: number;
   zoom: number;
+  seen: number;
   opacity: number;
 }
 
@@ -45,6 +44,8 @@ interface Held {
   id: string;
   card: HTMLElement;
   slot: HTMLElement;
+  wide: number;
+  tall: number;
   leaves: number;
   now: Pose | null;
   ready: boolean;
@@ -62,6 +63,7 @@ const stillBelow = 0.002;
 const comesFrom = 90;
 const smallerBehind = 0.05;
 const shorterBehind = 0.09;
+const leastZoom = 0.6;
 const wideStep = 54;
 const narrowStep = 22;
 const narrowRoom = 640;
@@ -80,6 +82,8 @@ export function mountLive({ draw, add, drop, pose, ready }: LiveDeps) {
   let deck: Held[] = [];
   let raised: Held | null = null;
   let raising = 0;
+  let raisedFrom = "";
+  let middle: number | null = null;
   let since = "";
   let timer = 0;
   let stopped = false;
@@ -88,6 +92,7 @@ export function mountLive({ draw, add, drop, pose, ready }: LiveDeps) {
     window.clearTimeout(one.leaves);
     deck = deck.filter((other) => other !== one);
     if (raised === one) raised = null;
+    if (!inUse()) middle = null;
     drop(one.slot);
     one.slot.remove();
     mark();
@@ -102,57 +107,67 @@ export function mountLive({ draw, add, drop, pose, ready }: LiveDeps) {
     });
   };
 
+  const inUse = () => document.querySelector("[data-live]:is(:hover,:focus-within)") !== null;
+
   const targets = (): Pose[] => {
-    const narrow = window.innerWidth <= narrowRoom;
-    const step = narrow ? narrowStep : wideStep;
+    const step = window.innerWidth <= narrowRoom ? narrowStep : wideStep;
     const side = Number.parseFloat(getComputedStyle(room).right) || 0;
-    const across = window.innerWidth - side * 2 - step * Math.min(2, Math.max(0, deck.length - 1));
-    const zoomOf = ({ slot }: Held) => Math.min(1, across / Math.max(1, slot.offsetWidth), (window.innerHeight * tallShare) / Math.max(1, slot.offsetHeight));
-    const front = raised ? Math.max(0, deck.indexOf(raised)) : 0;
-    const face = deck[front];
-    const faceTall = face ? face.slot.offsetHeight * zoomOf(face) : 0;
-    const faceWide = face ? face.slot.offsetWidth * zoomOf(face) : 0;
+    for (const one of deck) {
+      one.wide = one.card.offsetWidth || one.wide;
+      one.tall = one.card.offsetHeight || one.tall;
+    }
+    const seeable = deck.slice(0, shownDeep);
+    const widest = Math.max(1, ...seeable.map(({ wide }) => wide));
+    const tallest = Math.max(1, ...seeable.map(({ tall }) => tall));
+    const across = window.innerWidth - side * 2 - step * (seeable.length - 1);
+    const shared = Math.min(1, across / widest, Math.max(leastZoom, (window.innerHeight * tallShare) / tallest));
+    const front = raised ? deck.indexOf(raised) : 0;
+    const faceSeen = deck[front]!.tall * shared;
+    middle ??= -faceSeen / 2;
+    const middleY = Math.min(middle, -faceSeen / 2);
     return deck.map((one, at) => {
       const { slot, depth, unseen } = deckPlace(at, front);
-      const wide = one.slot.offsetWidth;
-      const zoom = depth === 0 ? zoomOf(one) : (faceWide / Math.max(1, wide)) * (1 - depth * smallerBehind);
-      const height = depth === 0 ? "" : `${Math.round((faceTall * (1 - depth * shorterBehind)) / Math.max(0.1, zoom))}px`;
-      if (one.card.style.height !== height) one.card.style.height = height;
-      const tall = one.slot.offsetHeight;
-      return { x: (wide - faceWide) / 2 - slot * step, y: (tall - faceTall) / 2, zoom, opacity: unseen || one.going || !one.ready ? 0 : 1 };
+      const zoom = shared * (1 - depth * smallerBehind);
+      return { middleX: (-widest * shared) / 2 - slot * step, middleY, zoom, seen: Math.min(one.tall * zoom, faceSeen * (1 - depth * shorterBehind)), opacity: unseen || one.going || !one.ready ? 0 : 1 };
     });
+  };
+
+  const place = ({ slot }: Held, { middleX, middleY, zoom, seen, opacity }: Pose, depth: number) => {
+    const tall = seen / zoom;
+    slot.style.height = `${tall.toFixed(2)}px`;
+    slot.style.translate = `${(middleX + slot.offsetWidth / 2).toFixed(2)}px ${(middleY + tall / 2).toFixed(2)}px`;
+    pose(slot, { depth, zoom, opacity });
   };
 
   const tick = (deltaMilliseconds: number): boolean => {
     if (!deck.length) return false;
     const share = calm.matches ? 1 : 1 - Math.exp((-deltaMilliseconds / 1000) * settleRate);
+    const wanted = targets();
     const front = raised ? deck.indexOf(raised) : 0;
     let moving = false;
-    const wanted = targets();
     for (const [at, one] of [...deck].entries()) {
       const to = wanted[at]!;
-      const from = one.now ?? { ...to, x: to.x + (calm.matches ? 0 : comesFrom), opacity: 0 };
-      if (!one.ready) {
-        one.now = from;
-        pose(one.slot, { depth: deckPlace(at, front).depth, zoom: from.zoom, opacity: 0 });
+      const { depth } = deckPlace(at, front);
+      if (!one.ready || !one.now) {
+        one.now = { ...to, middleX: to.middleX + (calm.matches ? 0 : comesFrom), opacity: 0 };
+        place(one, one.now, depth);
+        moving = true;
         continue;
       }
-      const next = { ...from };
-      for (const key of ["x", "y", "zoom", "opacity"] as const) {
-        const left = to[key] - from[key];
-        const still = Math.abs(left) < (key === "x" || key === "y" ? 0.1 : stillBelow);
-        next[key] = still ? to[key] : from[key] + left * share;
-        moving ||= from[key] !== next[key];
+      const next = { ...one.now };
+      for (const key of ["middleX", "middleY", "seen", "zoom", "opacity"] as const) {
+        const left = to[key] - next[key];
+        const still = Math.abs(left) < (key === "zoom" || key === "opacity" ? stillBelow : 0.1);
+        next[key] = still ? to[key] : next[key] + left * share;
+        moving ||= next[key] !== one.now[key];
       }
       one.now = next;
-      one.slot.style.translate = `${next.x.toFixed(2)}px ${next.y.toFixed(2)}px`;
-      pose(one.slot, { depth: deckPlace(at, front).depth, zoom: next.zoom, opacity: next.opacity });
+      place(one, next, depth);
       if (one.going && next.opacity === 0) letGo(one);
     }
     return moving;
   };
 
-  const inUse = () => document.querySelector("[data-live]:is(:hover,:focus-within)") !== null;
   const leaveLater = (one: Held): void => {
     window.clearTimeout(one.leaves);
     one.leaves = window.setTimeout(() => {
@@ -169,11 +184,19 @@ export function mountLive({ draw, add, drop, pose, ready }: LiveDeps) {
 
   const comesForward = (one: Held) => {
     const { card } = one;
-    card.addEventListener("pointerenter", () => {
+    card.addEventListener("pointerenter", ({ clientX, clientY }) => {
+      const at = `${clientX},${clientY}`;
       window.clearTimeout(raising);
-      raising = window.setTimeout(() => raise(one), raiseMs);
+      if (at === raisedFrom) return;
+      raising = window.setTimeout(() => {
+        raisedFrom = at;
+        raise(one);
+      }, raiseMs);
     });
-    card.addEventListener("pointerleave", () => window.clearTimeout(raising));
+    card.addEventListener("pointerleave", ({ relatedTarget }) => {
+      window.clearTimeout(raising);
+      if (!(relatedTarget instanceof Element && relatedTarget.closest("[data-live]"))) raisedFrom = "";
+    });
     card.addEventListener("pointerdown", (event) => {
       if (event.target instanceof Element && event.target.closest(".cardAsk")) one.used = true;
     });
@@ -190,9 +213,13 @@ export function mountLive({ draw, add, drop, pose, ready }: LiveDeps) {
     const before = deck.find((one) => one.id === id);
     if (before) letGo(before);
     card.dataset.live = id;
-    const one: Held = { id, card, slot: add(card, room), leaves: 0, now: null, ready: false, going: false, used: false };
+    const slot = add(card, room);
+    const one: Held = { id, card, slot, wide: slot.offsetWidth, tall: slot.offsetHeight, leaves: 0, now: null, ready: false, going: false, used: false };
     deck.unshift(one);
-    if (!inUse()) raised = null;
+    if (!inUse()) {
+      raised = null;
+      middle = null;
+    }
     comesForward(one);
     mark();
     for (const old of deck.slice(heldMost)) letGo(old);

@@ -59,6 +59,8 @@ export function makeHoverable(element: HTMLElement, group: Group, scene: Scene, 
     lift.displacementFactor = state.displacementFactor;
     lift.lightDirection = state.light;
     lift.tint = { ...lift.tint, a: state.tintAlpha };
+    lift.zIndex = base.zIndex;
+    lift.opacity = base.opacity;
   };
 
   const settleBack = () => {

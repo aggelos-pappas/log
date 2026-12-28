@@ -78,6 +78,7 @@ const container = glassScene.add(new Container(glassOptions));
 const waitingRoom = glassScene.add(new Container({ ...glassOptions, opacity: 0 }));
 initFloatPanel(glassScene);
 const liveOver = 20;
+const liveHomes = new Map<HTMLElement, Container>();
 const glassOf = new Map<HTMLElement, { group: Group; glass: Glass }>();
 const glassObserver = new ResizeObserver(() => placeGlass());
 
@@ -125,7 +126,7 @@ function addGlass(element: HTMLElement, live: HTMLElement = element, home: Conta
   live.addEventListener("pointerup", release);
   live.addEventListener("pointercancel", release);
   live.addEventListener("lostpointercapture", release);
-  unhover.set(element, makeHoverable(element, group, glassScene, home, home === container ? glassOptions : { ...glassOptions, zIndex: liveOver }, live, () => liftOverhang(element)));
+  unhover.set(element, makeHoverable(element, group, glassScene, home, glassOptions, live, () => liftOverhang(element)));
   return { group, glass };
 }
 
@@ -210,7 +211,7 @@ function addGlassCard(card: HTMLElement, parent: HTMLElement, overhangSelector?:
     const next = size();
     if (!next.width || !next.height) return;
     slot.style.width = `${next.width}px`;
-    slot.style.height = `${next.height}px`;
+    if (!liveHomes.has(slot)) slot.style.height = `${next.height}px`;
     shapeCorners(next);
     resettle.get(slot)?.(next);
     placeGlass();
@@ -431,7 +432,7 @@ function placeGlassCards(): void {
         overhang.opacity = showing && !waiting.has(element) ? (flight?.badge ?? 1) * (seen?.opacity ?? 1) : 0;
       }
       html.x = (width - html.width) / 2;
-      html.y = (height - html.height) / 2;
+      html.y = liveHomes.has(element) ? 0 : (height - html.height) / 2;
       html.origin = { x: html.width / 2, y: html.height / 2 };
       html.blur = (flight?.blur ?? 0) + (seen?.blur ?? 0);
       html.opacity = waiting.has(element) ? 0 : (flight?.opacity ?? 1) * (seen?.opacity ?? 1);
@@ -949,7 +950,6 @@ function showScreen(shown: ShownCard[], turn: RingTurn, title: string): void {
 
 const player = mountScreenPlayer({ show: showScreen, left: showPlatforms, opening: () => leaveHome(true) });
 const spokenIn: ReadonlySet<string> = new Set(["message", "mention", "reply"]);
-const liveHomes = new Map<HTMLElement, Container>();
 const glassAfterMs = 1200;
 const live = mountLive({
   draw: async (screen) => {
