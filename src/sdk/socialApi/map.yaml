@@ -1,0 +1,204 @@
+upstream:
+  repo: SocialAPI-AI/socialapi-typescript
+  commit: 863a8d741d84ecd83609e1a2cac859fd178435fb
+  sha256: 623db1f50266b1a72c630945bfffb16e82f4cccd02d52f15d264ae5ef2419d4e
+  docsRepo: SocialAPI-AI/docs
+  docsCommit: 59d6f62e468a785de948325e99131c866c2f6354
+  docsPage: platforms/overview.mdx
+
+operations:
+  listAccounts: { status: have, tools: [accountsList, localAccountList] }
+  connectAccount: { status: have, tools: [sessionsSignIn, localAccountAdd], note: "Theirs is OAuth. log signs the account in once in its own browser and keeps that session." }
+  getPendingConnection: { status: service, note: "A step of their OAuth sign-in." }
+  selectPendingConnection: { status: service, note: "A step of their OAuth sign-in." }
+  exchangeOauthCode: { status: service, note: "A step of their OAuth sign-in." }
+  disconnectAccount: { status: missing, note: "No tool removes an account." }
+  updateAccountPermissions: { status: service, note: "Chooses which data their servers keep for an account." }
+  listPinterestBoards: { status: elsewhere }
+  createPinterestBoard: { status: elsewhere }
+  deletePinterestBoard: { status: elsewhere }
+  updatePinterestBoard: { status: elsewhere }
+  listPinterestPins: { status: elsewhere }
+  getPinterestAccountSummary: { status: elsewhere }
+  getCreatorInfo: { status: missing, note: "TikTok only. tiktokPost takes a visibility but doesn't list what the account may choose." }
+  listAccountPages: { status: missing, note: "log has no Page tools." }
+  updateAccountPage: { status: missing, note: "log has no Page tools." }
+  getAccountSyncStatus: { status: missing, note: "Posts are read when asked for, so there is no sync to follow." }
+  syncAccountPosts: { status: partial, tools: [twitterPosts, linkedinPosts, tiktokStats], note: "Each call reads the newest posts then. Nothing refreshes them in the background." }
+
+  getAccountAnalytics: { status: partial, tools: [tiktokStats], note: "TikTok followers and post figures as they are now. No daily history." }
+  getAccountBestTimes: { status: missing }
+  getAnalyticsOverview: { status: missing }
+  getBrandAnalytics: { status: missing }
+  getPostAnalytics: { status: missing, note: "log has a post's current figures (getPostMetrics), not its history." }
+  createExport: { status: partial, tools: [tiktokScrape], note: "TikTok video details to a JSON file. No spreadsheet." }
+  listExports: { status: missing }
+  getExport: { status: missing }
+  listExportVideos: { status: missing }
+
+  getAccountLimits: { status: have, tools: [governorShow], note: "log's own count of requests and writes for each account today." }
+  getUsage: { status: partial, tools: [consoleUsage], note: "Calls by kind. log has no plan credits to count." }
+  listEvents: { status: have, tools: [consoleEvents] }
+  getEventsSummary: { status: partial, tools: [consoleUsage], note: "Counts by kind over 1, 7 or 30 days." }
+
+  listMentions: { status: partial, tools: [twitterNotifications, inboxWaiting], note: "Replies and quotes on X, and who named you in a chat. No tags on Instagram, Facebook, TikTok or LinkedIn." }
+  replyToMention: { status: partial, tools: [twitterReply, instagramComment], note: "By the post's link. On Instagram it is a new comment on the post, not an answer under one." }
+
+  listAutomations: { status: missing }
+  createAutomation: { status: missing, note: "Rules that answer a comment or DM by themselves, on Instagram and Facebook." }
+  getAutomation: { status: missing }
+  deleteAutomation: { status: missing }
+  updateAutomation: { status: missing }
+  listAutomationFirings: { status: missing }
+
+  listBrands: { status: service, note: "Groups their customers' accounts." }
+  createBrand: { status: service }
+  deleteBrand: { status: service }
+  updateBrand: { status: service }
+  listInvites: { status: service }
+  createInvite: { status: service, note: "A link for a customer to connect an account." }
+  revokeInvite: { status: service }
+  listApiKeys: { status: service }
+  createApiKey: { status: service }
+  listApiKeyScopes: { status: service }
+  revokeApiKey: { status: service }
+  updateApiKey: { status: service }
+  rotateApiKey: { status: service }
+  getCurrentUser: { status: service }
+  updateCurrentUser: { status: service }
+  startMigration: { status: service, note: "Moves a customer to them from another provider." }
+  getMigration: { status: service }
+  stopMigration: { status: service }
+
+  listMedia: { status: service, note: "Their file store. log's post and send tools take a file on this machine." }
+  getMediaStorage: { status: service }
+  uploadMedia: { status: service }
+  getMediaUploadUrl: { status: service }
+  deleteMedia: { status: service }
+  verifyMediaUpload: { status: service }
+
+  listCommentedPosts: { status: partial, tools: [linkedinPosts, tiktokStats], note: "The account's own posts with their comment counts." }
+  listComments: { status: partial, tools: [twitterNotifications, redditReadPost], note: "Replies to the account's X posts, and any Reddit post's comments." }
+  listCommentReplies: { status: partial, tools: [redditReadPost], note: "Reddit only." }
+  replyToComment: { status: partial, tools: [twitterReply, redditReply, instagramComment, facebookFlowPostComment], note: "X and Reddit answer under a comment. Instagram and Facebook write a new comment on the post, and Facebook only on the account's own newest post." }
+  deleteComment: { status: partial, tools: [instagramCommentDelete, twitterDelete], note: "On X only the account's own reply." }
+  hideComment: { status: missing }
+  unhideComment: { status: missing }
+  likeComment: { status: partial, tools: [twitterLike, redditVote], note: "On X a reply is a post, so twitterLike takes it. Their API can't like on X." }
+  unlikeComment: { status: partial, tools: [redditVote], note: "Reddit only, with direction none." }
+  sendPrivateReply: { status: partial, tools: [instagramSend], note: "A DM to the person's handle, not tied to the comment." }
+
+  listConversations: { status: have, tools: [chatsList, linkedinInbox] }
+  getConversation: { status: have, tools: [messagesRead, linkedinMessages], note: "Comes with its messages." }
+  updateConversation: { status: partial, tools: [gmailChange], note: "Gmail only: archive, or back to the inbox." }
+  listMessages: { status: have, tools: [messagesRead, linkedinMessages] }
+  sendMessage: { status: partial, tools: [messagesSend, linkedinMessage, twitterDm, discordSend, instagramSend, gmailReply], note: "Text everywhere. Files on X, Discord and Gmail, a photo on Instagram. No buttons, cards or quick replies." }
+  unsendMessage: { status: partial, tools: [discordDelete, telegramApiCall], note: "Discord. On Telegram only as a raw method through telegramApiCall." }
+  addMessageReaction: { status: have, tools: [messagesReact, telegramApiCall], note: "On Telegram only as a raw method through telegramApiCall." }
+  removeMessageReaction: { status: have, tools: [twitterReact, discordReact, slackReact, instagramReact], note: "The same tool with remove." }
+  markConversationRead: { status: partial, tools: [gmailChange], note: "Gmail only." }
+  sendSenderAction: { status: missing, note: "No tool shows typing or marks a DM as seen." }
+  getInboxMedia: { status: have, tools: [mediaView], note: "With what the picture shows, in words." }
+  listSavedReplies: { status: missing }
+  createSavedReply: { status: missing }
+  deleteSavedReply: { status: missing }
+  updateSavedReply: { status: missing }
+  getInboxSyncStatus: { status: have, tools: [watchersStatus] }
+  startInboxSync: { status: have, tools: [watchersStart], note: "A watcher stays connected and catches up after a gap." }
+
+  listReviewAccounts: { status: elsewhere }
+  listReviews: { status: elsewhere }
+  replyToReview: { status: elsewhere }
+
+  getFacebookDailyInsights: { status: missing, note: "log has no Page tools." }
+  getFacebookPageSummary: { status: missing, note: "log has no Page tools." }
+  listFacebookLoginPages: { status: missing, note: "log has no Page tools." }
+  assignFacebookPage: { status: service }
+
+  acceptInstagramCollab: { status: missing }
+  declineInstagramCollab: { status: missing }
+  listInstagramCollaborators: { status: missing }
+  getInstagramParticipantProfile: { status: partial, tools: [peopleShow], note: "What log has stored about the person. It doesn't check who follows whom." }
+  listInstagramStories: { status: missing }
+  getInstagramAccountSummary: { status: partial, tools: [instagramProfileShow], note: "Name, username, bio and link. No figures." }
+
+  getLinkedinInsights: { status: partial, tools: [linkedinPosts], note: "Each post's impressions and members reached, with views. No account totals." }
+  listLinkedinLoginProfiles: { status: missing, note: "log acts as the member, not a company Page." }
+  assignLinkedinProfile: { status: service }
+
+  getTiktokAccountSummary: { status: have, tools: [tiktokStats] }
+  syncTiktokVideos: { status: partial, tools: [tiktokStats], note: "Reads them when asked. Nothing refreshes them in the background." }
+  listTiktokSounds: { status: missing }
+  listTiktokSoundGenres: { status: missing }
+
+  getYoutubeChannelSummary: { status: missing }
+  syncYoutubeVideos: { status: missing }
+  updateYoutubeVideo: { status: missing }
+  updateYoutubeComment: { status: missing }
+  moderateYoutubeComment: { status: missing }
+
+  listPosts: { status: partial, tools: [twitterPosts, linkedinPosts, tiktokStats], note: "One platform a call, newest first. No drafts or scheduled posts." }
+  createPost: { status: partial, tools: [twitterPost, linkedinPost, instagramPost, tiktokPost, youtubePost, redditPost, facebookFlowProfilePost, facebookFlowProfilePhotoPost], note: "One account a call, posted at once. No drafts, schedule, first comment or X threads. Instagram takes one video, TikTok one video, YouTube posts as private." }
+  importPosts: { status: missing }
+  validatePost: { status: have, tools: [twitterPost, linkedinPost, instagramPost, tiktokPost, youtubePost, redditPost], note: "Each post tool is a dry run. Only its Live twin posts." }
+  getPlatformConstraints: { status: missing, note: "A post tool refuses what is over a limit, but no tool lists the limits." }
+  getPost: { status: partial, tools: [redditReadPost], note: "Reddit by its link. Elsewhere a post comes with the account's list." }
+  deletePost: { status: have, tools: [twitterDelete, linkedinDelete, tiktokDelete, youtubeDelete, facebookFlowDeletePost], note: "On Facebook only the newest post on the account's own profile." }
+  unpublishPost: { status: have, tools: [twitterDelete, linkedinDelete, tiktokDelete, youtubeDelete, facebookFlowDeletePost], note: "A log post is on one account, so this is the same as deleting it." }
+  updatePost: { status: missing }
+  publishPost: { status: missing, note: "log has no drafts to publish." }
+  retryPost: { status: missing, note: "A refused write is never sent again without the owner (rule 94)." }
+  getPostMetrics: { status: partial, tools: [twitterPosts, linkedinPosts, tiktokStats], note: "X, LinkedIn and TikTok." }
+  getBatchPostMetrics: { status: partial, tools: [twitterPosts, linkedinPosts, tiktokStats], note: "The newest posts together, not a chosen list." }
+
+  listQueues: { status: missing }
+  createQueue: { status: partial, tools: [twitterQueueSend], note: "X replies, quotes, DMs and voice notes at random times in a window. Not posts, and no weekly times." }
+  getQueue: { status: partial, tools: [twitterQueueShow], note: "X only." }
+  deleteQueue: { status: missing }
+  updateQueue: { status: partial, tools: [twitterQueueChange, twitterQueueDrop, twitterQueueSend], note: "X only." }
+  previewQueue: { status: partial, tools: [twitterQueueShow], note: "X only: what each item will send." }
+
+  listWebhooks: { status: missing }
+  createWebhook: { status: partial, tools: [messagesWatch, watchersStart], note: "New messages reach the caller as they land. log calls no outside address." }
+  listWebhookEventTypes: { status: missing, note: "The list is a page (docs/eventTypes.md), not a tool." }
+  getWebhook: { status: missing }
+  deleteWebhook: { status: missing }
+  updateWebhook: { status: missing }
+  listWebhookDeliveries: { status: missing }
+  getWebhookDelivery: { status: missing }
+  retryWebhookDelivery: { status: missing }
+  testWebhook: { status: missing }
+
+families:
+  Ads: { status: elsewhere, note: "Meta, Google and TikTok ad accounts." }
+  Google: { status: elsewhere, note: "Google Business Profile." }
+  Threads: { status: elsewhere }
+  WhatsApp: { status: elsewhere }
+
+platforms:
+  columns: [instagram, facebook, tiktok, linkedin, twitter, telegram, youtube]
+  rows:
+    - { action: "Read comments", operations: [listComments], theirs: ["yes", "yes", "yes", conditional, "yes", "no", "yes"] }
+    - { action: "Reply to a comment", operations: [replyToComment], theirs: ["yes", "yes", "yes", "yes", "yes", "no", "yes"] }
+    - { action: "Hide a comment", operations: [hideComment], theirs: ["yes", "yes", conditional, "no", conditional, "no", "yes"] }
+    - { action: "Delete a comment", operations: [deleteComment], theirs: ["yes", "yes", conditional, "yes", conditional, "no", conditional] }
+    - { action: "Like a comment", operations: [likeComment], theirs: [partial, "yes", "yes", "yes", "no", "no", "no"] }
+    - { action: "DM a commenter", operations: [sendPrivateReply], theirs: ["yes", "yes", "no", "no", "no", "no", "no"] }
+    - { action: "Direct messages", operations: [listConversations, listMessages, sendMessage], theirs: ["yes", "yes", "no", "no", "yes", conditional, "no"] }
+    - { action: "Mentions", operations: [listMentions], theirs: [partial, partial, conditional, conditional, "yes", "no", "no"] }
+    - { action: "Publish", operations: [createPost], theirs: ["yes", "yes", "yes", "yes", "yes", "no", "yes"] }
+    - { action: "Update a post", operations: [updatePost], theirs: ["no", partial, "no", "no", "no", "no", "yes"] }
+    - { action: "Delete a post", operations: [deletePost], theirs: [partial, "yes", "no", "yes", "yes", "no", "yes"] }
+
+logOnly:
+  - { what: "Message someone the account has no chat with yet", tools: [twitterDm, discordSend, linkedinMessage, instagramSend, gmailSend], note: "Their sendMessage needs a conversation that already exists. Only a private reply to a commenter or a WhatsApp template opens one." }
+  - { what: "Like, repost, quote, follow or vote on someone else's post", tools: [twitterLike, twitterRepost, twitterQuote, twitterFollow, linkedinLike, linkedinRepost, redditVote] }
+  - { what: "Read other people's posts", tools: [twitterPosts, redditReadPosts, discordPosts, tiktokSearch, tiktokScrape] }
+  - { what: "Grow a network", tools: [linkedinConnect, linkedinSuggestions, discordFriend, twitterFollowers, twitterFollows] }
+  - { what: "Voice notes in the owner's own voice, and theirs turned into text", tools: [voiceNotesSend, cloneSpeak, transcribe] }
+  - { what: "Search every conversation by keyword and meaning", tools: [search, saidBy, discordSearch] }
+  - { what: "Know who someone is across platforms", tools: [peopleShow, peopleFacts, relateAsk, memorySearch] }
+  - { what: "Who is waiting for an answer, across platforms", tools: [inboxWaiting] }
+  - { what: "One session per chat, so nobody is answered twice", tools: [inboxClaim, inboxRelease, inboxClaims] }
+  - { what: "Check a draft sounds like the owner before it goes", tools: [voice] }
+  - { what: "Record a page once and repeat it", tools: [inspectStart, flowFromInspect, flowRun] }

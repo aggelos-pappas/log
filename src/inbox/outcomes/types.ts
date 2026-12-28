@@ -32,9 +32,9 @@ export const PLAY_TOOL = /(^|_)getGuide$/
 
 export const PLAY_SKILL = /^log:log-([a-z0-9]+)-([a-z0-9-]+)$/
 
-export const SEND_TOOL = /(SendLive|DmLive|ReplyLive|QueueRunLive|VoiceLive)$|^cli [a-z]+ (dm|send|queue run|reply)\b/
+export const SEND_TOOL = /(SendLive|DmLive|ReplyLive|QueueRunLive|VoiceLive)$|^cli [a-z]+ (dm|send|queue run|queue send|reply)\b/
 
-export const QUEUE_TOOL = /QueueRunLive$|queue run/
+export const QUEUE_TOOL = /Queue(Run|Send)Live$|queue (run|send)/
 
 export type SentBy = 'log' | 'hand'
 

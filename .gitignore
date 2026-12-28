@@ -41,6 +41,7 @@ vendor/chatXdk/target/
 src/desktop/app/gen/
 src/desktop/app/target/
 vendor/juicebox-sdk/
+.lake/
 
 /log/
 /log.md

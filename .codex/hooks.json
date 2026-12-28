@@ -124,7 +124,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "curl -sf --connect-timeout 0.2 --max-time 0.8 -X POST --data-binary @- http://127.0.0.1:47317/hook?host=codex || bun \"$(git rev-parse --show-toplevel)/scripts/hooks/useCases.ts\" --host codex",
+            "command": "curl -sf --connect-timeout 0.2 --max-time 2.5 -X POST --data-binary @- http://127.0.0.1:47317/hook?host=codex || bun \"$(git rev-parse --show-toplevel)/scripts/hooks/useCases.ts\" --host codex",
             "timeout": 10
           }
         ]

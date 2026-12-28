@@ -103,6 +103,7 @@ export interface TrainReport {
 
 export interface ConventionsModel {
   builtAt: string
+  corpus?: number
   embedModel: string
   ngram: [number, number]
   vocab: string[]
@@ -170,6 +171,10 @@ export const CONVENTIONS_KEY = 'owner'
 export const ABSTAIN_BELOW_WORDS = 6
 export const OWNER_PASS = 0.95
 export const OWNER_SAMPLE = 6000
+export const CORPUS_VERSION = 2
+export const OWNER_BURSTS = 1500
+export const BURST_GAP_MS = 2 * 60 * 1000
+export const BURST_MAX_LINES = 8
 export const OWNER_PROFILE_SAMPLE = 30000
 export const OWNER_RECENT_DAYS = 120
 export const OWNER_MIN_FOR_TRAINING = 500
@@ -217,6 +222,6 @@ export const FAMILY_PATTERNS: readonly (readonly [string, RegExp])[] = [
   ['qwen', /qwen/i],
   ['glm', /glm|zhipu/i],
 ]
-export const SEND_TOOLS = /SendLive|DmLive|QueueRunLive|VoiceLive|^cli (twitter dm|twitter queue run|discord send|slack send|instagram send)/
+export const SEND_TOOLS = /SendLive|DmLive|QueueRunLive|VoiceLive|^cli (twitter dm|twitter queue run|twitter queue send|discord send|slack send|instagram send)/
 export const CONNECTIVES = /\b(however|additionally|moreover|furthermore|that said|in addition|ultimately|overall|indeed|consequently|nevertheless)\b/i
 export const HEDGES = /\b(honestly|genuinely|definitely|absolutely|totally get|happy to|feel free|no worries at all|let me know if|i appreciate|i'd love|would love to|really appreciate)\b/i

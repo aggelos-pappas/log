@@ -90,6 +90,23 @@ export function immediate<T>(work: (handle: Database) => T): T {
   }
 }
 
+export const BUSY_TRIES = 20
+
+export const BUSY_WAIT_MS = 1000
+
+export const isBusy = (error: unknown): boolean => /database is locked|SQLITE_BUSY/i.test(error instanceof Error ? `${error.message} ${(error as { code?: string }).code ?? ''}` : String(error))
+
+export async function whenFree<T>(work: () => T | Promise<T>, sleep: (ms: number) => Promise<void> = (ms) => new Promise((done) => setTimeout(done, ms)), tries: number = BUSY_TRIES): Promise<T> {
+  for (let left = tries; ; left--) {
+    try {
+      return await work()
+    } catch (error) {
+      if (!isBusy(error) || left <= 1) throw error
+      await sleep(BUSY_WAIT_MS)
+    }
+  }
+}
+
 export function eventIdOf(event: { platform: string; account: string; conversationId: string; at: string; text: string; id?: string | null; messageKey?: string | null }): string {
   return eventIdFrom({ ...event, messageKey: event.messageKey ?? messageKeyOf(event.platform, event.account, event.conversationId, event.id ?? null) })
 }

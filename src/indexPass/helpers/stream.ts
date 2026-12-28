@@ -20,6 +20,7 @@ import { chatsToRefresh, refreshDone } from './refresh'
 import { correctionBook } from './corrections'
 import { SearchStage, searchPathOf } from './search'
 import { VoiceStage } from './voice'
+import { repairVoiceIndex } from '../../voice/pairs/helpers/repair'
 import { VoiceGuard } from './voiceGuard'
 import { signedInAccounts } from './accounts'
 import { percentile } from '../../people/facts/helpers/extract'
@@ -55,7 +56,7 @@ export function indexStream(handle: Database, options: IndexStreamOptions = {}):
   let embedder: Embedder | null = null
   let screener: Screener | null = null
   let search: SearchStage | null = null
-  const voice = new VoiceGuard(handle, { make: () => new VoiceStage(embedder ??= makeEmbedder()), read: (chatId) => chatConversations(handle, chatId), log, clock, strict: options.only === 'voice' })
+  const voice = new VoiceGuard(handle, { make: () => new VoiceStage(embedder ??= makeEmbedder()), read: (chatId) => chatConversations(handle, chatId), log, clock, strict: options.only === 'voice', repair: (problem) => repairVoiceIndex(problem, log) })
   let busy = false
   let retryAt = 0
   let lastWork = clock()

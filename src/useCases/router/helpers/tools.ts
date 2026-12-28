@@ -1,4 +1,4 @@
-import { FUSED_TOOLS_SHOWN, TOOL_LEXICAL_WEIGHT, TOOL_MEANING_FLOOR, TOOL_MEANING_SPREAD, BM25_B, BM25_K1, NAME_FLAGS, PLATFORM_NAME_ALIASES, TOOL_PLATFORM_BONUS, PLATFORM_WORDS, STOP_WORDS, TOOL_FIELD_WEIGHTS, TOOL_KEEP_SHARE, TOOL_MIN_SCORE, TOOL_SUMMARY_CHARS, TOOL_GENERIC_WORDS, TOOL_RARE_DF, TOOL_READ_EFFECTS, TOOL_WRITE_WORDS, TOOL_STOP_WORDS, TOOL_SYNONYMS, TOOL_WEAK_WORDS, TOOL_TEXT_BUDGET, TOOLS_SHOWN } from '../types'
+import { FUSED_TOOLS_SHOWN, TOOL_LEXICAL_WEIGHT, TOOL_MEANING_FLOOR, TOOL_MEANING_SPREAD, BM25_B, LONG_ASK_WORDS, BM25_K1, NAME_FLAGS, PLATFORM_NAME_ALIASES, TOOL_PLATFORM_BONUS, PLATFORM_WORDS, STOP_WORDS, TOOL_FIELD_WEIGHTS, TOOL_KEEP_SHARE, TOOL_MIN_SCORE, TOOL_SUMMARY_CHARS, TOOL_GENERIC_WORDS, TOOL_RARE_DF, TOOL_READ_EFFECTS, TOOL_WRITE_WORDS, TOOL_STOP_WORDS, TOOL_SYNONYMS, TOOL_WEAK_WORDS, TOOL_TEXT_BUDGET, TOOLS_SHOWN } from '../types'
 import type { FusedTools, MeaningHit, ToolFusion, RoutableUseCase, ToolDoc, ToolFacts, ToolFill, ToolMatch } from '../types'
 import { reciprocalRankFusion } from './semantic'
 
@@ -213,7 +213,9 @@ export function fuseToolsOver(prompt: string, index: ToolIndex, terms: ToolTerms
   if (fusion === 'meaning') return { matches: near.slice(0, limit).map((name) => matchOf(index.docs[at.get(name)!], close.find((h) => h.id === name)!.score, found.fill)), lexical, meaning: near }
   if (!lexical.length && !near.length) return { ...none, lexical, meaning: near }
   const fused = fusion === 'rrf' ? reciprocalRankFusion([lexical, near]) : weightedFusion(found.lexical.map((s) => ({ id: index.docs[s.at].name, score: s.score })).filter((s) => lexical.includes(s.id)), close.filter((h) => near.includes(h.id)))
-  return { matches: fused.slice(0, limit).map((f) => matchOf(index.docs[at.get(f.id)!], f.score, found.fill)), lexical, meaning: near }
+  const long = prompt.split(/\s+/).filter(Boolean).length >= LONG_ASK_WORDS
+  const agreed = long ? fused.filter((f) => lexical.includes(f.id) && near.includes(f.id)) : fused
+  return { matches: agreed.slice(0, limit).map((f) => matchOf(index.docs[at.get(f.id)!], f.score, found.fill)), lexical, meaning: near }
 }
 
 export function playToolsFirst(fused: FusedTools, lead: readonly string[], prompt: string, index: ToolIndex, terms: ToolTerms, known: ReadonlySet<string>, meaning: readonly MeaningHit[] | null, raw: string = prompt, chatNameOf?: ChatNameOf, limit: number = FUSED_TOOLS_SHOWN): FusedTools {

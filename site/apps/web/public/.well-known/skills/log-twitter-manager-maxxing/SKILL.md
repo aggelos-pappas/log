@@ -43,7 +43,7 @@ The way in is the agency. Category by category, the top streamers lead to the ag
 flowchart TD
   s0["5. Each manager's recent original posts<br/><i>treg treg.x.user.posts username</i>"]
   s1["6. A reply in the owner's voice about their post, with a meme pick…<br/><i>memelordSearch, voice</i>"]
-  s2["7. Into the account's one queue as replies, spread over the days,…<br/><i>twitterQueueBuild, twitterQueueCheck, twitterQueueApprove, twitterQueuePlan, twitterQueueRunLive</i>"]
+  s2["7. Into the account's one queue as replies, spread over the days,…<br/><i>twitterQueueSend, twitterQueueSendLive</i>"]
   s0 --> s1
   s1 --> s2
 ```
@@ -53,7 +53,7 @@ flowchart TD
 | --- | --- | --- | --- |
 | 5 | Each manager's recent original posts | treg `treg.x.user.posts` { username } | a post per manager worth replying to |
 | 6 | A reply in the owner's voice about their post, with a meme picked to his taste for that moment, uploaded as media. Gate every reply | `memelordSearch`, `voice` { to, context, text } | every reply passes |
-| 7 | Into the account's one queue as replies, spread over the days, a few minutes apart (rule 105). Each reply likes the post and follows them first | `twitterQueueBuild` { action: "reply" }, `twitterQueueCheck`, `twitterQueueApprove`, `twitterQueuePlan`, `twitterQueueRunLive` | X's answer is `sent` |
+| 7 | Into the account's one queue as replies, spread over the days, a few minutes apart (rule 105). Each reply likes the post and follows them first | `twitterQueueSend`, then `twitterQueueSendLive` | X's answer is `sent` |
 
 ### Who engaged, then the DM
 
@@ -61,8 +61,8 @@ flowchart TD
 ```mermaid
 flowchart TD
   s0["8. Who engaged back: liked or replied to a reply, followed the own…<br/><i>twitterNotifications, twitterFollows, twitterDms</i>"]
-  s1["9. To each one who engaged, the first DM, the network-maxing way:…<br/><i>voice, twitterQueueBuild</i>"]
-  s2["10. Then a brief voice note in the owner's cloned voice, once the o…<br/><i>voice, twitterQueueAdd</i>"]
+  s1["9. To each one who engaged, the first DM, the network-maxing way:…<br/><i>voice, twitterQueueSend</i>"]
+  s2["10. Then a brief voice note in the owner's cloned voice, once the o…<br/><i>voice, twitterQueueSendLive</i>"]
   s3["11. When they answer, the opening message: get to know them and the…<br/><i>twitterDms, voice, twitterDmLive</i>"]
   s0 --> s1
   s1 --> s2
@@ -73,8 +73,8 @@ flowchart TD
 | # | Step | Tool | Done when |
 | --- | --- | --- | --- |
 | 8 | Who engaged back: liked or replied to a reply, followed the owner, or messaged him | `twitterNotifications` { account }, `twitterFollows`, `twitterDms` { account, with } | the managers who engaged |
-| 9 | To each one who engaged, the first DM, the network-maxing way: one of their own tweets forwarded first, then one line about it. The opener only, never the ask | `voice` { to, context, text }, then `twitterQueueBuild` { action: "dm" } | every opener passes |
-| 10 | Then a brief voice note in the owner's cloned voice, once the openers have gone: one spoken question that goes a step further on their tweet | `voice` { to, context, text, spoken: true }, then `twitterQueueAdd` { action: "voice" } | X's answer is `sent` for each voice note |
+| 9 | To each one who engaged, the first DM, the network-maxing way: one of their own tweets forwarded first, then one line about it. The opener only, never the ask | `voice` { to, context, text }, then `twitterQueueSend` { action: "dm" } | every opener passes |
+| 10 | Then a brief voice note in the owner's cloned voice, once the openers have gone: one spoken question that goes a step further on their tweet | `voice` { to, context, text, spoken: true }, then `twitterQueueSendLive` { action: "voice" } | X's answer is `sent` for each voice note |
 | 11 | When they answer, the opening message: get to know them and the streamers they run, then, in the conversation, log: Clavicular's X as the example, Claude Code explaining sponsor deals with tracked links, more sign-ups, more affiliate money | `twitterDms` { account, with }, `voice`, `twitterDmLive` | the conversation is going |
 
 ## What to know

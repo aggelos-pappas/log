@@ -194,7 +194,7 @@ const TWITTER_MOMENTS: Moment[] = [
   { label: 'Read their whole thread', tool: 'twitterDms', kind: 'platform' },
   { label: 'Check it sounds like you', tool: 'voice', kind: 'voiceGate' },
   { label: 'Answer their comment', tool: 'twitterReplyLive', kind: 'platform' },
-  { label: 'Queue the openers', tool: 'twitterQueueAdd', kind: 'platform' },
+  { label: 'Queue the openers', tool: 'twitterQueueSendLive', kind: 'platform' },
   { label: 'Follow up in their DMs', tool: 'twitterDmLive', kind: 'platform' },
   { label: 'Send a voice note', tool: 'twitterVoiceLive', kind: 'voice' },
 ]

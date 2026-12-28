@@ -135,3 +135,11 @@ export function withRenamedNote(old: string, result: CallToolResult): CallToolRe
   if (!current) return result;
   return { ...result, content: [...(result.content ?? []), { type: "text", text: renamedLine(old, current) }] };
 }
+
+const ONE_QUEUE = "an account has one queue now, with no queue to name. Send with `twitterQueueSend` (the dry run) and `twitterQueueSendLive`, see it with `twitterQueueShow`, change one with `twitterQueueChange`, take one out with `twitterQueueDrop`";
+
+export const REPLACED_TOOLS: Readonly<Record<string, string>> = Object.fromEntries(["Add", "Approve", "Build", "Check", "Edit", "Nudge", "Plan", "Run", "RunLive", "Status"].map((word) => [`twitterQueue${word}`, ONE_QUEUE]));
+
+export function replacedLine(name: string): string {
+  return Object.hasOwn(REPLACED_TOOLS, name) ? `: ${REPLACED_TOOLS[name]}` : "";
+}

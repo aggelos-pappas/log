@@ -35,7 +35,8 @@ const CONTROLLER_KEYS: Record<string, string> = {
   liked_at: 'likedAt',
   sent_at_run: 'sentAtRun',
   random_run: 'randomRun',
-  min_gap: 'minGap'
+  min_gap: 'minGap',
+  follow_up: 'followUp'
 }
 
 export function fromController(value: unknown): unknown {
@@ -121,7 +122,7 @@ export function buildQueue(input: { account: string; action: QueueAction; target
   let next = 0
   const items: QueueItem[] = input.targets.map((target, i) => {
     const media = (Array.isArray(target.media) ? target.media : target.media ? [target.media] : []).map((m) => String(m).trim()).filter(Boolean)
-    const base = { n: i + 1, action: input.action, handle: target.handle ?? null, text: own[i] ?? shuffled[next++], status: 'pending' as const, draftedAt: input.now.toISOString(), ...(media.length && input.action !== 'quote' ? { media } : {}) }
+    const base = { n: i + 1, action: input.action, handle: target.handle ?? null, text: own[i] ?? shuffled[next++], status: 'pending' as const, draftedAt: input.now.toISOString(), ...(media.length && input.action !== 'quote' ? { media } : {}), ...(target.followUp === true ? { followUp: true } : {}) }
     if (toAPerson(input.action)) {
       if (!target.userId) throw new Error(`target ${i + 1} has no user_id: a ${input.action} queue needs each recipient's id`)
       return { ...base, userId: String(target.userId), ...(target.postText ? { postText: String(target.postText).slice(0, 200) } : {}) }
@@ -264,7 +265,7 @@ export function spaceOut(events: PlanEvent[], minGap: number, fixed: ReadonlySet
 
 export function addToQueue(queue: Queue, addition: QueueAddition, rng: Rng, now: Date): PlanEvent[] {
   const built = buildQueue({ account: queue.account, action: addition.action, targets: addition.targets, lines: [], sources: [], seed: 1, now })
-  const taken = new Set(queue.items.map((i) => `${i.action}:${targetOfItem(i)}:${i.text}`))
+  const taken = new Set(queue.items.filter((i) => i.status === 'sent' || i.status === 'pending').map((i) => `${i.action}:${targetOfItem(i)}:${i.text}`))
   let next = Math.max(0, ...queue.items.map((i) => i.n)) + 1
   const fresh = built.items.filter((i) => !taken.has(`${i.action}:${targetOfItem(i)}:${i.text}`)).map((i) => ({ ...i, n: next++ }))
   queue.items.push(...fresh)
@@ -294,7 +295,13 @@ export function keptLink(before: string, after: string): string {
   return kept ? `${kept}\n${after}` : after
 }
 
-export function editItem(queue: Queue, n: number, text: string, by: string, rng: Rng, now: Date, window = '30m'): PlanEvent | null {
+export function linesKept(sentLines: readonly string[], text: string): string[] {
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+  const changed = sentLines.findIndex((line, i) => line.trim() !== lines[i])
+  return changed < 0 ? [...sentLines] : sentLines.slice(0, changed)
+}
+
+export function editItem(queue: Queue, n: number, text: string, by: string, rng: Rng, now: Date, window = '30m', followUp = false): PlanEvent | null {
   const item = queue.items.find((i) => i.n === n)
   if (!item) throw new Error(`#${n} isn't in this queue`)
   if (item.status !== 'pending' && item.status !== 'held') throw new Error(`#${n} is ${item.status}: only a pending or held item can be edited`)
@@ -302,7 +309,11 @@ export function editItem(queue: Queue, n: number, text: string, by: string, rng:
   const wasHeld = item.status === 'held'
   item.text = keptLink(item.text, text.trim())
   item.draftedAt = now.toISOString()
+  if (followUp) item.followUp = true
   item.status = 'pending'
+  const kept = linesKept(item.sentLines ?? [], item.text)
+  if (kept.length) item.sentLines = kept
+  else delete item.sentLines
   delete item.heldFor
   delete item.result
   let event: PlanEvent | null = null
@@ -318,10 +329,10 @@ export function editItem(queue: Queue, n: number, text: string, by: string, rng:
   return event
 }
 
-export function takeIncoming(path: string): QueueAddition[] {
-  return takeQueueIncoming(path) as QueueAddition[]
+export function takeIncoming<T = QueueAddition>(path: string): T[] {
+  return takeQueueIncoming(path) as T[]
 }
 
-export function sendIncoming(path: string, addition: QueueAddition): void {
+export function sendIncoming(path: string, addition: unknown): void {
   addQueueIncoming(path, addition)
 }

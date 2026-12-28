@@ -660,7 +660,9 @@ export const EXPECTED: Record<string, unknown> = {
       "4x [sleep 5000 | cancelled false | added - | nudge 0]",
       "cancelled false",
       "+30s context #2 -",
-      "+30s send reply #2 @fakeFinch"
+      "+30s send reply #2 @fakeFinch",
+      "+30s alert! [crashed] reply #2 @fakeFinch: socket closed. #2 is pending. Nothing more goes out until the run is started again (1 sent in total)",
+      "+30s save items[1:sent,2:pending,3:pending] events[1r@10:done@10,2r@30,3r@50] #f4993e5679"
     ],
     "result": {
       "threw": "socket closed"
@@ -687,7 +689,8 @@ export const EXPECTED: Record<string, unknown> = {
         "text": "nice one fakeFinch",
         "status": "pending",
         "tweetUrl": "https://x.com/fakeFinch/status/190000000000000001",
-        "postText": ""
+        "postText": "",
+        "result": "crashed: socket closed"
       },
       {
         "n": 3,
@@ -732,7 +735,9 @@ export const EXPECTED: Record<string, unknown> = {
       "+10s save items[1:sent,2:pending] events[1r@10:done@10,2r@30] #8740296250",
       "+10s log [waiting] next reply #2 @fakeFinch at 2026-11-14T10:00:30.000Z",
       "4x [sleep 5000 | cancelled false | added - | nudge 0]",
-      "cancelled false"
+      "cancelled false",
+      "+30s alert! [crashed] reply #2 @fakeFinch: log.db is locked. #2 is pending. Nothing more goes out until the run is started again (1 sent in total)",
+      "+30s save items[1:sent,2:pending] events[1r@10:done@10,2r@30] #adfcebaaea"
     ],
     "result": {
       "threw": "log.db is locked"
@@ -759,7 +764,8 @@ export const EXPECTED: Record<string, unknown> = {
         "text": "nice one fakeFinch",
         "status": "pending",
         "tweetUrl": "https://x.com/fakeFinch/status/190000000000000001",
-        "postText": ""
+        "postText": "",
+        "result": "crashed: log.db is locked"
       }
     ],
     "events": [
@@ -1599,7 +1605,7 @@ export const EXPECTED: Record<string, unknown> = {
       "+10s log SENT #1 @fakeBird https://x.com/xActs/status/771",
       "+10s save items[1:sent] events[1r@10:done@10] #5eadfdd626",
       "added -",
-      "+10s log [waiting] nothing left to send: kept open for what gets added (queue add), stop it with jobCancel",
+      "+10s log [waiting] nothing left to send: kept open for what gets added (queue send), stop it with jobCancel",
       "sleep 5000",
       "cancelled false",
       "added -",
@@ -1617,7 +1623,7 @@ export const EXPECTED: Record<string, unknown> = {
       "+55s log SENT #2 @fakeLark https://x.com/xActs/status/772",
       "+55s save items[1:sent,2:sent] events[1r@10:done@10,2r@55:done@55] #a4f5c9431b",
       "added -",
-      "+55s log [waiting] nothing left to send: kept open for what gets added (queue add), stop it with jobCancel",
+      "+55s log [waiting] nothing left to send: kept open for what gets added (queue send), stop it with jobCancel",
       "sleep 5000",
       "cancelled true",
       "+60s save items[1:sent,2:sent] events[1r@10:done@10,2r@55:done@55] #a4f5c9431b",
@@ -1686,7 +1692,7 @@ export const EXPECTED: Record<string, unknown> = {
       "+10s log SENT #1 @fakeBird https://x.com/xActs/status/771",
       "+10s save items[1:sent] events[1r@10:done@10] #5eadfdd626",
       "added -",
-      "+10s log [waiting] nothing left to send: kept open for what gets added (queue add), stop it with jobCancel",
+      "+10s log [waiting] nothing left to send: kept open for what gets added (queue send), stop it with jobCancel",
       "2x [sleep 5000 | cancelled false | added -]",
       "sleep 5000",
       "cancelled true",
@@ -1891,7 +1897,7 @@ export const EXPECTED: Record<string, unknown> = {
       "3x [sleep 5000 | cancelled false | added - | nudge 0]",
       "cancelled false",
       "+40s context #2 2026-11-14T10:00:20Z they retweeted your post",
-      "+40s alert HELD #2 @fakeFinch: something happened with them since the draft, so it wasn't sent. Redraft it from their full context (`twitterDms` { with }) and put it back with `twitterQueueEdit`. What changed: 2026-11-14T10:00:20Z they retweeted your post",
+      "+40s alert HELD #2 @fakeFinch: something happened with them since the draft, so it wasn't sent. Redraft it from their full context (`twitterDms` { with }) and send it again with `twitterQueueSendLive`, which replaces this one. What changed: 2026-11-14T10:00:20Z they retweeted your post",
       "+40s save items[1:sent,2:held,3:pending] events[1r@10:done@10,2l@25:done@25,2r@40:held,3r@60] #62c6895721",
       "+40s log [waiting] next reply #3 @fakeWren at 2026-11-14T10:01:00.000Z",
       "4x [sleep 5000 | cancelled false | added - | nudge 0]",
@@ -1990,13 +1996,13 @@ export const EXPECTED: Record<string, unknown> = {
       "2x [sleep 5000 | cancelled false | added - | nudge 0]",
       "cancelled false",
       "+10s context #1 >>> BEHIND: twitter xActs is still catching up, so nothing was sent",
-      "+10s alert HELD #1 @fakeBird: something happened with them since the draft, so it wasn't sent. Redraft it from their full context (`twitterDms` { with }) and put it back with `twitterQueueEdit`. What changed: >>> BEHIND: twitter xActs is still catching up, so nothing was sent",
+      "+10s alert HELD #1 @fakeBird: something happened with them since the draft, so it wasn't sent. Redraft it from their full context (`twitterDms` { with }) and send it again with `twitterQueueSendLive`, which replaces this one. What changed: >>> BEHIND: twitter xActs is still catching up, so nothing was sent",
       "+10s save items[1:held,2:pending] events[1r@10:held,2r@40] #8d5c4983ba",
       "+10s log [waiting] next reply #2 @fakeFinch at 2026-11-14T10:00:40.000Z",
       "6x [sleep 5000 | cancelled false | added - | nudge 0]",
       "cancelled false",
       "+40s context #2 >>> BEHIND: twitter xActs is still catching up, so nothing was sent",
-      "+40s alert HELD #2 @fakeFinch: something happened with them since the draft, so it wasn't sent. Redraft it from their full context (`twitterDms` { with }) and put it back with `twitterQueueEdit`. What changed: >>> BEHIND: twitter xActs is still catching up, so nothing was sent",
+      "+40s alert HELD #2 @fakeFinch: something happened with them since the draft, so it wasn't sent. Redraft it from their full context (`twitterDms` { with }) and send it again with `twitterQueueSendLive`, which replaces this one. What changed: >>> BEHIND: twitter xActs is still catching up, so nothing was sent",
       "+40s save items[1:held,2:held] events[1r@10:held,2r@40:held] #9cd0f9dbfe",
       "added -",
       "+40s save items[1:held,2:held] events[1r@10:held,2r@40:held] #9cd0f9dbfe",

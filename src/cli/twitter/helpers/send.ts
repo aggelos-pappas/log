@@ -15,7 +15,7 @@ import { readProfiles, splitPlan } from "../../../voice/pairs/index.ts";
 import { incomingSince, interruptedLines } from "../../../inbox/watch/index.ts";
 import { guardSend } from "../../../inbox/claims/index.ts";
 import type { SendGuard } from "../../../inbox/claims/index.ts";
-import { latestSeq } from "../../../inbox/store/index.ts";
+import { latestSeq, whenFree } from "../../../inbox/store/index.ts";
 import { waitCaughtUp } from "../../../inbox/catchUp/index.ts";
 import { gateDeps } from "./voice.ts";
 import type { InboxMessage } from "../../../inbox/watch/index.ts";
@@ -28,7 +28,7 @@ const ACCOUNT: FlagSpec = { name: "account", kind: "string", required: true, des
 const TWEET: FlagSpec = { name: "tweet", kind: "string", required: true, pattern: "^https?://(?:www\\.)?(?:x|twitter)\\.com/[A-Za-z0-9_]+/status/\\d+", takes: "an x.com post url (https://x.com/<handle>/status/<id>)", refusal: "tweetUrlInvalid", description: "The post's url (https://x.com/<handle>/status/<id>), from treg research" };
 const USER_ID: FlagSpec = { name: "userId", kind: "string", required: true, pattern: "^\\d+$", takes: "an X user id (digits only)", refusal: "userIdInvalid", description: "The recipient's numeric X user id, from treg research" };
 const DM_USER_ID: FlagSpec = { ...USER_ID, pattern: "^(?:\\d+|g\\d+)$", takes: "an X user id (digits only) or an X Chat group id (g and digits)" };
-const MEDIA: FlagSpec = { name: "media", kind: "list", description: "Files to attach, comma separated: one video (.mp4 .mov) or gif, or up to 4 images (.jpg .png .webp) on a post, a reply or a quote, one file on a dm (it goes on the first message); a file path or an https url, which is downloaded first; uploaded to X before it is sent" };
+const MEDIA: FlagSpec = { name: "media", kind: "list", description: "Files to attach, comma separated: one video (.mp4 .mov) or gif, or up to 4 images (.jpg .png .webp) on a post, a reply or a quote, one file on a dm, which may also be a .pdf (it goes on the first message); a file path or an https url, which is downloaded first; uploaded to X before it is sent" };
 
 export async function localMedia(entries: readonly string[] | undefined, fetcher: typeof fetch = fetch): Promise<string[] | undefined> {
   if (!entries?.length) return entries as string[] | undefined;
@@ -138,29 +138,34 @@ export interface PartGuard {
   heard: () => string[];
 }
 
-export async function sendDmParts(context: Pick<CommandContext, "err" | "sleep">, engine: Engine, spec: TwitterEngineSpec, plan: SplitPlan, watch?: { account: string; userId: string }, guard?: PartGuard): Promise<{ answers: TwitterSessionAnswer[]; last: Awaited<ReturnType<Engine>>; interrupted: InboxMessage[]; lost?: boolean; movedOn?: string[] }> {
+export async function sendDmParts(context: Pick<CommandContext, "err" | "sleep">, engine: Engine, spec: TwitterEngineSpec, plan: SplitPlan, watch?: { account: string; userId: string }, guard?: PartGuard, from = 0): Promise<{ answers: TwitterSessionAnswer[]; last: Awaited<ReturnType<Engine>>; interrupted: InboxMessage[]; lost?: boolean; movedOn?: string[] }> {
   const sleep = context.sleep ?? ((ms: number) => new Promise<void>((done) => setTimeout(done, ms)));
   const answers: TwitterSessionAnswer[] = [];
   const startedAt = twitterSendDeps.now();
   let interrupted: InboxMessage[] = [];
   let last: Awaited<ReturnType<Engine>> | undefined;
   for (const [i, part] of plan.parts.entries()) {
-    if (i) {
+    if (i < from) {
+      answers.push({ ok: true, event: "sent", ...(watch ? { conversationId: watch.userId } : {}) } as TwitterSessionAnswer);
+      continue;
+    }
+    if (i > from) {
       await sleep(plan.gapSeconds * 1000);
       if (watch) interrupted = twitterSendDeps.incoming(watch.account, watch.userId, startedAt);
       if (interrupted.length) break;
     }
-    const step = guard?.part(i, part) ?? "go";
+    const step = guard ? await whenFree(() => guard.part(i, part), sleep) : "go";
     if (step === "lost") return { answers, last: last!, interrupted, lost: true };
     if (step === "movedOn") return { answers, last: last!, interrupted, movedOn: guard!.heard() };
     if (step === "alreadySent") {
-      answers.push({ ok: true, event: "sent" } as TwitterSessionAnswer);
+      answers.push({ ok: true, event: "sent", ...(watch ? { conversationId: watch.userId } : {}) } as TwitterSessionAnswer);
       continue;
     }
-    last = await engine({ ...spec, text: part, ...(i && spec.media ? { media: undefined } : {}), ...(i ? { continuesSend: true } : {}) });
+    last = await engine({ ...spec, text: part, ...(i && spec.media ? { media: undefined } : {}), ...(i > from ? { continuesSend: true } : {}) });
     answers.push(last.answer);
     if (!last.answer.ok || last.answer.event !== "sent") break;
-    guard?.partSent(i, part, last.answer.messageId ? String(last.answer.messageId) : null);
+    const messageId = last.answer.messageId ? String(last.answer.messageId) : null;
+    if (guard) await whenFree(() => guard.partSent(i, part, messageId), sleep);
     if (plan.parts.length > 1) context.err(`  ${i + 1}/${plan.parts.length} sent: ${part}`);
   }
   return { answers, last: last!, interrupted };

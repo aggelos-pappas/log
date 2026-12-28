@@ -38,7 +38,7 @@ import { attachedOf, briefFailedParts, briefLine, readBrief } from "../../../voi
 import type { DecisionsClient } from "../../../subq/decisions/index.ts";
 import { CONTEXT_PASS, guidePath, nobodyToAnswer, RANKED_CONTEXT, RANKED_POOL, RANKED_SHORTLIST, readGuide, readVoices, VOICE_PASS } from "../../../twitter/copy/voice/index.ts";
 import type { VoiceEvidence, VoiceReading } from "../../../twitter/copy/voice/index.ts";
-import { closestWording, NEAR_PAIRS, nearestPairs, offProfile, openSharedVoiceIndex, profileFor, recentInChat, voiceDir } from "../../../voice/pairs/index.ts";
+import { closestWording, NEAR_PAIRS, nearestPairs, offProfile, openSharedVoiceIndex, profileFor, recentInChat, repairVoiceIndex, voiceDir, voiceIndexProblem } from "../../../voice/pairs/index.ts";
 import { updateVoiceFor } from "../../../indexPass/helpers/voice.ts";
 import type { VoicePair } from "../../../voice/pairs/index.ts";
 import type { NearPair, VoiceProfile, VoiceTarget } from "../../../voice/pairs/index.ts";
@@ -235,6 +235,16 @@ export function cardOfHandle(to: string): ConversationCard | null {
   }
 }
 
+async function openIndexTold(context: CommandContext) {
+  const index = await timed("voice.openIndex", () => openSharedVoiceIndex(voiceDeps.embedder())).catch((error) => {
+    const problem = voiceIndexProblem(voiceDir());
+    if (problem) repairVoiceIndex(problem, context.err);
+    throw error;
+  });
+  if (index.problem) repairVoiceIndex(index.problem, context.err);
+  return index;
+}
+
 export async function evidenceFor(context: CommandContext, said: string, chat: string, draft = "", nearLimit = NEAR_PAIRS): Promise<ChatEvidence | { ok: false; result: CommandResult }> {
   const conversations = timedSync("voice.conversations", () => loadConversations());
   const chats = timedSync("voice.chats", () => chatsOf(conversations));
@@ -245,7 +255,7 @@ export async function evidenceFor(context: CommandContext, said: string, chat: s
   const label = `${found.label} (${picked.platform} ${picked.kind})`;
   context.err(`voice: "${chat}" is ${label}; reading its conversation card and the owner's real replies there`);
   const card = cardOrNull(picked.platform, picked.account, { conversationId: picked.conversationId });
-  const index = await timed("voice.openIndex", () => openSharedVoiceIndex(voiceDeps.embedder()));
+  const index = await openIndexTold(context);
   try {
     const [near, wording] = await timed("voice.near", () => Promise.all([nearestPairs(index, said, picked.target, nearLimit), draft.trim() ? closestWording(index, draft, picked.target) : Promise.resolve([] as NearPair[])]));
     const recent = recentInChat(index, picked.target);
@@ -281,7 +291,7 @@ export async function evidenceFor(context: CommandContext, said: string, chat: s
 export async function evidenceAnywhere(context: CommandContext, said: string, to: string, draft: string): Promise<VoiceEvidence | undefined> {
   const handle = to.replace(/^@/, "");
   const target: VoiceTarget = { with: [handle] };
-  const index = await timed("voice.openIndex", () => openSharedVoiceIndex(voiceDeps.embedder())).catch(() => null);
+  const index = await openIndexTold(context).catch(() => null);
   if (!index) {
     context.err("voice: no voice index yet, so the owner's writing everywhere isn't compared: build it with `log voice index`");
     return undefined;
@@ -382,7 +392,9 @@ export const voiceCommand: Command = {
         context.err(`voice: pairing the owner's replies in ${conversations.length} saved conversations and embedding them with ${embedder.model}`);
         const built = await updateVoiceFor(conversations, embedder);
         embedder.stop?.();
-        const line = built.embedded === 0 && !built.created
+        const line = built.repaired
+          ? `log voice index: it was broken (${built.repaired}), so it was built again from the saved conversations and swapped in once it read back whole: ${built.pairs} messages, ${built.profiles} profiles, in ${(built.ms / 1000).toFixed(1)} s at ${voiceDir()}`
+          : built.embedded === 0 && !built.created
           ? `log voice index: already current, so nothing was re-paired: ${built.pairs} messages indexed across every chat the owner has written in, ${built.profiles} profiles, at ${voiceDir()}`
           : `log voice index: ${built.pairs} messages indexed across every chat the owner has written in, each of the owner's replies paired with what was said before it, ${built.embedded} new pair(s) embedded, ${built.profiles} profiles (chat, person, platform), in ${(built.ms / 1000).toFixed(1)} s at ${voiceDir()}`;
         return { code: 0, stdout: parsed.flags["json"] ? JSON.stringify(built, null, 2) : line };
@@ -416,7 +428,7 @@ export const voiceCommand: Command = {
       let hisHere: string[] = [];
       if (chat) {
         const found = await evidenceFor(context, said || text, chat, text);
-        if (!found.ok && !text.trim()) return found.result;
+        if (!found.ok && (!text.trim() || found.result.error === "chatAmbiguous")) return found.result;
         if (found.ok) {
           evidence = found.evidence;
           card = found.card;
@@ -660,7 +672,7 @@ async function gateSendNow(context: CommandContext, send: GateSend): Promise<{ o
   const lastId = send.held ? send.lastId ?? null : lastMessageIdOf(send.platform, send.account, { conversationId: send.conversationId ?? null, handle: send.handle ?? null, userId: send.userId ?? null });
   const cached = verdictFor(send.text, lastId);
   if (cached?.pass) return { ok: true, line: `voice gate: this exact text passed at ${cached.at} (score ${cached.score.toFixed(2)}, needs ${cached.threshold.toFixed(2)}) and the chat's last message is still the same, so that verdict stands` };
-  if (cached) return { ok: false, refused: [`>>> VOICE GATE FAILED for ${send.to}, nothing was sent: this exact text failed at ${cached.at} (score ${cached.score.toFixed(2)}, needs ${cached.threshold.toFixed(2)}) and nobody has written since, so that verdict stands; send a passing option or rewrite it:`, ...rewriteSteps({ to: send.to, channel: !!send.held })].join("\n") };
+  if (cached) return { ok: false, refused: [`>>> VOICE GATE FAILED for ${send.to}, nothing was sent: this exact text failed at ${cached.at} (score ${cached.score.toFixed(2)}, needs ${cached.threshold.toFixed(2)}) and nobody has written since, so that verdict stands; send a passing option or rewrite it:`, ...rewriteSteps({ to: send.to, chat: chatToRead(send), channel: !!send.held })].join("\n") };
   const prior = recentPass(send.text);
   if (prior && !send.held && send.conversationId && !incomingSince(send.platform, send.account, send.conversationId, prior.at).length) return { ok: true, line: `voice gate: this exact text passed at ${prior.at} (voice ${prior.voice.toFixed(2)}) and nobody has written in the chat since, so SubQ wasn't asked again` };
   const guide = readGuide();
@@ -679,7 +691,7 @@ async function gateSendNow(context: CommandContext, send: GateSend): Promise<{ o
     recordPass(send.text, send.to, reading.voice);
     return { ok: true, line: `voice gate: passed for ${handle ? `@${handle}` : send.to} (voice ${reading.voice.toFixed(2)})` };
   }
-  return { ok: false, refused: [`>>> VOICE GATE FAILED for ${handle ? `@${handle}` : send.to}, nothing was sent; rewrite it in the owner's words and send again:`, ...failedParts(reading).map((p) => `  - ${p}`), ...rewriteSteps({ to: handle || send.to, said, channel: !!send.held })].join("\n") };
+  return { ok: false, refused: [`>>> VOICE GATE FAILED for ${handle ? `@${handle}` : send.to}, nothing was sent; rewrite it in the owner's words and send again:`, ...failedParts(reading).map((p) => `  - ${p}`), ...rewriteSteps({ to: handle || send.to, chat: chatToRead(send), said, channel: !!send.held })].join("\n") };
 }
 
 export async function gateBrief(send: { platform: string; account: string; to: string; text: string; conversationId?: string | null; handle?: string | null; userId?: string | null; room?: Room; readRoom?: () => Room | undefined; files?: readonly string[] }): Promise<{ ok: true; line: string } | { ok: false; refused: string }> {
@@ -702,7 +714,11 @@ export function sameAsSent(send: { platform: string; account: string; to: string
   return { ok: false, refused: [`>>> SAME AS ANOTHER SEND, nothing was sent to ${send.to}: ${samenessLine(reading)}`, ...rewriteSteps({ to: send.to })].join("\n") };
 }
 
-export function rewriteSteps(send: { to: string; said?: string; channel?: boolean }): string[] {
+function chatToRead(send: Pick<GateSend, "platform" | "conversationId">): string | undefined {
+  return send.platform === "twitter" ? undefined : send.conversationId ?? undefined;
+}
+
+export function rewriteSteps(send: { to: string; chat?: string; said?: string; channel?: boolean }): string[] {
   const about = (send.said ?? "").replace(/\s+/g, " ").trim().slice(0, 80);
   if (send.channel) return [
     "Before you rewrite it, look, don't guess (rule 158):",
@@ -712,7 +728,7 @@ export function rewriteSteps(send: { to: string; said?: string; channel?: boolea
   ];
   return [
     "Before you rewrite it, look, don't guess (rule 158):",
-    `  1. \`voice\` { to: "${send.to}", with: "${send.to}"${about ? `, context: "${about}"` : ""} } with no text: this chat's conversation card (what they said that is still open, what the owner already asked and said there) and his real replies in this chat.`,
+    `  1. \`voice\` { to: "${send.to}", with: "${send.chat ?? send.to}"${about ? `, context: "${about}"` : ""} } with no text: this chat's conversation card (what they said that is still open, what the owner already asked and said there) and his real replies in this chat.`,
     "  2. Answer only what is open on the card, in one or two short lines in his words from this chat: never a list of questions, never what he already asked, nothing from another conversation.",
     "  3. Make it read unlike anything else you have sent today: a platform reads a run of near-copies as automation.",
 

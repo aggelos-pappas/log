@@ -1,6 +1,7 @@
 import type { Database } from 'bun:sqlite'
 import { getState, putState } from '../../storage/state/index'
 import type { Conversation } from '../../search/conversations/types'
+import { tornVectors } from '../../voice/pairs/helpers/health'
 import { PASS_RETRY_MS, PASS_SCOPE, PASS_SLICE_CHATS, PASS_VOICE_MISSED } from '../types'
 
 export interface VoiceWork {
@@ -15,6 +16,7 @@ export interface VoiceGuardOptions {
   log?: (line: string) => void
   clock?: () => number
   strict?: boolean
+  repair?: (problem: string) => void
   waitMs?: number
 }
 
@@ -124,6 +126,7 @@ export class VoiceGuard {
     this.retryAt = this.now() + PASS_RETRY_MS
     await this.close().catch(() => undefined)
     if (this.options.strict) throw error
+    if (tornVectors(error)) this.options.repair?.(this.said)
     this.options.log?.(`indexpass: the voice index stopped (${this.said}); search and facts go on without it, trying voice again in ${Math.round(PASS_RETRY_MS / 60_000)} min`)
   }
 }

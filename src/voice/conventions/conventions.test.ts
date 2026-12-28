@@ -7,7 +7,8 @@ import { join } from 'node:path'
 import { openDatabase } from '../../storage/schema'
 import { signalsOf } from '../score/index'
 import type { ScoreInput } from '../score/client'
-import { bandOf, bandThreshold, pythonFit, TRAIN_PARAMS, buildProfile, calibrateBands, charGramsOf, conventionsLine, corpusOf, draftsFromFile, draftsInCalls, estimateUsd, familyOf, gramHits, habitsOf, loadConventions, optionsIn, ownerMessages, ownerSample, probabilityOf, readConventions, repeatedOpeners, runFresh, saveCorpus, trainConventions } from './index'
+import { CORPUS_VERSION } from './types'
+import { bandOf, bandThreshold, pythonFit, TRAIN_PARAMS, buildProfile, calibrateBands, charGramsOf, conventionsLine, corpusOf, draftsFromFile, draftsInCalls, estimateUsd, familyOf, gramHits, habitsOf, loadConventions, optionsIn, ownerBursts, ownerMessages, ownerSample, probabilityOf, readConventions, repeatedOpeners, runFresh, saveCorpus, trainConventions } from './index'
 import type { ConventionsModel, TrainerInput } from './index'
 
 const scratch = mkdtempSync(join(tmpdir(), 'logConventions'))
@@ -119,6 +120,34 @@ describe('the frontier-conventions detector', () => {
     expect(ownerMessages(handle).sent).toEqual(['yo lad filmed it today', 'sent by the agent here', 'drafted by the agent too'])
   })
 
+  test('his side leaves out messages from when log was in use but kept no record of its sends', () => {
+    const handle = new Database(':memory:')
+    handle.exec("CREATE TABLE chats (chatId TEXT, platform TEXT, conversationId TEXT, name TEXT); CREATE TABLE messages (chatId TEXT, fromOwner INTEGER, text TEXT, sentAt TEXT, sentAtMs INTEGER); CREATE TABLE spans (tool TEXT, startedAt REAL, ms REAL, parentId TEXT); CREATE TABLE ledger (atMs INTEGER)")
+    handle.exec("INSERT INTO chats VALUES ('c1', 'discord', '1', 'linus_k')")
+    const at = Date.parse('2026-11-01T10:00:00Z')
+    const hour = 3600000
+    for (const [n, text] of ['before log ran here', 'while log kept no record', 'after it kept one'].entries()) handle.prepare('INSERT INTO messages VALUES (?, 1, ?, ?, ?)').run('c1', text, new Date(at + n * 10 * hour).toISOString(), at + n * 10 * hour)
+    handle.prepare('INSERT INTO ledger VALUES (?)').run(at + 5 * hour)
+    handle.prepare('INSERT INTO spans VALUES (?, ?, ?, NULL)').run('discordRead', at + 15 * hour, 10)
+    expect(ownerMessages(handle).messages.map((m) => m.text)).toEqual(['before log ran here', 'after it kept one'])
+  })
+
+  test('lines he sends in a row count as one message of his, until they answer, a gap passes or an agent wrote one', () => {
+    const handle = new Database(':memory:')
+    handle.exec("CREATE TABLE chats (chatId TEXT, platform TEXT, conversationId TEXT, name TEXT); CREATE TABLE messages (chatId TEXT, fromOwner INTEGER, text TEXT, sentAt TEXT, sentAtMs INTEGER)")
+    handle.exec("INSERT INTO chats VALUES ('c1', 'discord', '1', 'linus_k')")
+    const at = Date.parse('2026-10-01T10:00:00Z')
+    const say = (seconds: number, mine: number, text: string) => handle.prepare('INSERT INTO messages VALUES (?, ?, ?, ?, ?)').run('c1', mine, text, new Date(at + seconds * 1000).toISOString(), at + seconds * 1000)
+    say(0, 1, 'yo filmed the whole thing today')
+    say(20, 1, 'come have a look')
+    say(30, 0, 'nice one')
+    say(40, 1, 'cheers for that it took ages')
+    say(400, 1, 'heading out for food now')
+    say(410, 1, 'drafted by the agent too')
+    const his = ownerMessages(handle, new Set(['drafted by the agent too'])).messages
+    expect(ownerBursts(his, handle).map((b) => b.text)).toEqual(['yo filmed the whole thing today\ncome have a look'])
+  })
+
   test("agent drafts are read from the agent's tool calls: options and texts of voice, and sends", () => {
     const rows = draftsInCalls([{ name: 'mcp__log__voice', args: { to: '@grace_ships', options: ['option one here', 'option two here'] } }, { name: 'mcp__log__discordSendLive', args: { channel: 'linus_k', text: 'sent line here' } }, { name: 'terminal', args: { command: 'ls' } }], 'claudeOpus5', null)
     expect(rows.map((r) => [r.text, r.chatKey, r.family])).toEqual([['option one here', 'grace_ships', 'claude'], ['option two here', 'grace_ships', 'claude'], ['sent line here', 'linus_k', 'claude']])
@@ -154,11 +183,13 @@ describe('the frontier-conventions detector', () => {
         return { vocab: ['ha', 'yo'], idf: [1, 1], gramWeights: [3, -3], embedWeights: [1, -1], bias: 0, oof: input.labels.map((l, i) => (l ? 0.8 + (i % 10) / 100 : (i % 50) / 100)), folds: input.groups.map((g) => g % 5) }
       },
       agentDrafts: () => [],
-      owner: () => ({ messages: owner, droppedAsSends: 0 }),
+      owner: () => ({ messages: owner, droppedAsSends: 0, bursts: [{ text: 'yo lad filmed it\nhave a look when you can', at: owner[0].at, chatKey: 'chat1', platform: 'discord' }] }),
       rules: () => [],
       log: () => {},
     })
     expect(result.model).not.toBeNull()
+    expect(result.model!.corpus).toBe(CORPUS_VERSION)
+    expect(seen[0].labels[seen[0].texts.indexOf('yo lad filmed it\nhave a look when you can')]).toBe(0)
     expect(new Set(seen[0].groups).size).toBe(6)
     const medium = result.report!.bands.find((b) => b.band === 'medium')!
     expect(medium.ownerFlagged / medium.ownerHeldOut).toBeLessThanOrEqual(0.05)

@@ -4,7 +4,7 @@ title: "Specs"
 
 # Specs
 
-What log-cli must do, in order by domain: 66 domains, 772 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
+What log-cli must do, in order by domain: 67 domains, 788 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
 
 ## [Command shape](./commandShape.md)
 
@@ -449,7 +449,7 @@ How many times an account may write on its platform in a day, how the owner can 
 
 ## [X queue](./xQueue.md)
 
-An X account sends more than one thing only through its queue (`log twitter queue build|plan|run|add|edit`, MCP `twitterQueue…`), at random times, one queue and one run per account, a refusal from X stops the run, and the queue hook puts what the run did in front of the agent. Rules 94, 104, 107 and 114.
+An X account sends more than one thing only through its queue (`log twitter queue send|show|change|drop`, MCP `twitterQueueSend`, `twitterQueueSendLive`, `twitterQueueShow`, `twitterQueueChange`, `twitterQueueDrop`), at random times, one queue and one run per account, a refusal from X stops the run, and the queue hook puts what the run did in front of the agent. Rules 94, 104, 107 and 114.
 
 - **REQ-QUEUE-01** Every planned send gets a random time at least minGap apart
 - **REQ-QUEUE-02** A run refuses a queue that is not approved as it stands
@@ -461,12 +461,19 @@ An X account sends more than one thing only through its queue (`log twitter queu
 - **REQ-QUEUE-08** An addition due sooner goes first
 - **REQ-QUEUE-09** One queue holds every kind of send
 - **REQ-QUEUE-10** --keepOpen keeps the run going for more
+- **REQ-QUEUE-21** An account has one queue and one run, and send is the only way in
+- **REQ-QUEUE-22** Nobody gets two versions, and nobody gets the same words twice
+- **REQ-QUEUE-23** What a stopped run left waiting goes out only when asked
 - **REQ-QUEUE-11** The hook reads each queue's log since this session's last look
 - **REQ-QUEUE-12** Held items, sends, refusals, stops and starts go into the agent's context
 - **REQ-QUEUE-13** The hook says what to do
 - **REQ-QUEUE-14** A refusal from X stops the run, and only a network drop is tried again
 - **REQ-QUEUE-15** A reply goes only to an author with 1500 followers or fewer
+- **REQ-QUEUE-20** The house-style check leaves version numbers and addresses alone, and a local problem holds the item, not the run
 - **REQ-QUEUE-16** A queue sends voice notes, and a dm or voice item is judged against its tweet
+- **REQ-QUEUE-17** A locked log.db is waited out, and a dm that stopped part-way carries on at the next line
+- **REQ-QUEUE-18** A chat that is taken is put off, and the run goes on
+- **REQ-QUEUE-19** Every refusal of the send-time gate holds the item
 
 ## [Full context before a send](./fullContext.md)
 
@@ -526,6 +533,7 @@ Every message log sends as the owner passes the voice gate first (`log voice`, M
 - **REQ-VOICE-35** The chat is found however its id is written, and a first message is only one with nothing between them
 - **REQ-VOICE-36** His own sent words are never an AI tell
 - **REQ-VOICE-37** A server channel send is gated against the channel as it is now
+- **REQ-VOICE-39** A broken index of his replies is said and built again
 - **REQ-VOICE-38** A server channel answer is short, new and knows its age
 
 ## [AI tells and watermark](./aiTells.md)
@@ -925,6 +933,19 @@ log's notification cards in a corner of the screen, in an installed app for Wind
 
 One schema says what a message can hold on every platform. Every card draws from it: the map's, the ones in an AI chat and the desktop app's.
 
+
+## [SDK](./sdk.md)
+
+Code can call log through `src/sdk`. Each log tool is one typed method, written from log's own tool list, and every call goes through log's MCP server. The design and what comes next are in [the plan](../../plans/sdk/logSdk.md). Rules 1, 8, 55, 94, 105 and 163.
+
+- **REQ-SDK-01** One method for each tool, written from the tool list
+- **REQ-SDK-02** Names follow the command
+- **REQ-SDK-03** Inputs are typed, and a live one needs its confirmation
+- **REQ-SDK-04** Every call goes through log's MCP server
+- **REQ-SDK-05** A refusal and a lost answer are different errors, and neither is tried again
+- **REQ-SDK-06** A long run is followed to its end
+- **REQ-SDK-08** What a method does is decided in one file, and proven
+- **REQ-SDK-07** Every SocialAPI operation is accounted for
 
 ## [First-class platforms](./firstClass.md)
 

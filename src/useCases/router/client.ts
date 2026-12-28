@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { aiIndexOf, saveAiIndex, storedEmbedder, vectorsFor } from '../../inbox/store/index'
 import { askTermsOf, buildToolIndex, catalogHash, catalogOf, clearsToolBar, correctTypos, denseScores, fuseToolsOver, meaningRanks, playToolsFirst, rankToolsOver, reciprocalRankFusion, shortSummary, skillsIn, stepRowsOf, toolDocsOf, toolsText, windowsOf } from './helpers'
 import type { ChatNameOf, ToolIndex } from './helpers'
-import { ASK_HEAD_WORDS, ASK_TAIL_WORDS, NOT_A_NAME, TEMPLATE_BONUS, TEMPLATE_SCORE, TEMPLATE_SLOT_WORDS, EMBED_BATCH, FUSED_TOOLS_SHOWN, TOOLS_SHOWN, PLAY_MEANING_FLOOR, ROUTER_BUDGET_MS, ROUTER_INDEX_NAME, ROUTER_VECTOR_KIND, SKILL_MEANING_FLOOR, SKILL_SUMMARY_CHARS, SKILL_WORD_FLOOR, SKILLS_SHOWN, TOOL_MEANING_SPREAD, TOOL_TEXT_BUDGET, AMBIGUITY_BAND, DEFAULT_MENU_FLOOR, DEFAULT_THRESHOLD, DENSE_WEIGHT, MATCHES_SHOWN, MIN_PHRASE_WORDS, NOT_A_PROMPT, PLATFORM_BONUS, PLATFORM_FOLDERS, PLATFORM_WORDS, SHORT_PROMPT_WORDS, STOP_WORDS, TOOL_INDEX_FILE, TOOL_SYNONYMS, VIEW_PREFIX, VIEWS_FILE, WORD_AMBIGUITY_BAND, WORD_MENU_FLOOR, WORD_THRESHOLD } from './types'
+import { ASK_HEAD_WORDS, ASK_TAIL_WORDS, PHRASE_SLACK_WORDS, PLAY_ROUTE_BUDGET_MS, NOT_A_NAME, TEMPLATE_BONUS, TEMPLATE_SCORE, TEMPLATE_SLOT_WORDS, EMBED_BATCH, FUSED_TOOLS_SHOWN, TOOLS_SHOWN, PLAY_MEANING_FLOOR, ROUTER_BUDGET_MS, ROUTER_INDEX_NAME, ROUTER_VECTOR_KIND, SKILL_MEANING_FLOOR, SKILL_SUMMARY_CHARS, SKILL_WORD_FLOOR, SKILLS_SHOWN, TOOL_MEANING_SPREAD, TOOL_TEXT_BUDGET, AMBIGUITY_BAND, DEFAULT_MENU_FLOOR, DEFAULT_THRESHOLD, DENSE_WEIGHT, MATCHES_SHOWN, MIN_PHRASE_WORDS, NOT_A_PROMPT, PLATFORM_BONUS, PLATFORM_FOLDERS, PLATFORM_WORDS, SHORT_PROMPT_WORDS, STOP_WORDS, TOOL_INDEX_FILE, TOOL_SYNONYMS, VIEW_PREFIX, VIEWS_FILE, WORD_AMBIGUITY_BAND, WORD_MENU_FLOOR, WORD_THRESHOLD } from './types'
 import type { ToolFusion, CatalogItem, CatalogKind, EmbedTexts, FusedTools, MeaningAnswer, MeaningIndex, RouterMeaning, RouterSection, SkillFacts, PlayMatch, RoutableUseCase, RouteContext, RouteDecision, RouteIndex, Thresholds, ToolFacts, ToolMatch, Utterance, ViewRoute } from './types'
 
 const PLACEHOLDER = /<[^<>]*>/g
@@ -20,8 +20,12 @@ export function stem(word: string): string {
   return plain
 }
 
+function plainWords(text: string): string[] {
+  return text.toLowerCase().replace(/https?:\/\/\S+/g, ' ').replace(PLACEHOLDER, ' ').replace(/['’]/g, '').match(/[a-z0-9]+/g) ?? []
+}
+
 export function contentWords(text: string): string[] {
-  return (text.toLowerCase().replace(/https?:\/\/\S+/g, ' ').replace(PLACEHOLDER, ' ').replace(/['’]/g, '').match(/[a-z0-9]+/g) ?? []).filter((w) => !STOP_WORDS.has(w)).map(stem)
+  return plainWords(text).filter((w) => !STOP_WORDS.has(w)).map(stem)
 }
 
 const STEMMED_PLATFORM_WORDS: ReadonlyMap<string, string> = new Map(Object.entries(PLATFORM_WORDS).flatMap(([word, platform]) => [[word, platform], [stem(word), platform]]))
@@ -162,12 +166,32 @@ export async function buildRouteIndex(plays: readonly RoutableUseCase[], embed: 
   return { model, useCases: [...useCases], utterances, extra: [...extra], vectors, vocabulary, titles: new Map(useCases.map((u) => [u.id, u.title])) }
 }
 
+function closestWords(places: ReadonlyMap<string, readonly number[]>, words: readonly string[], span: number): Set<string> {
+  const hits = words.flatMap((word) => (places.get(word) ?? []).map((at) => ({ word, at }))).sort((a, b) => a.at - b.at)
+  let best = new Set<string>()
+  hits.forEach((first, i) => {
+    const near = new Set<string>()
+    for (let j = i; j < hits.length && hits[j].at - first.at < span; j++) near.add(hits[j].word)
+    if (near.size > best.size) best = near
+  })
+  return best
+}
+
 export function sparseScores(prompt: string, utterances: readonly Utterance[]): Map<string, { score: number; text: string }> {
-  const words = new Set(contentWords(prompt))
+  const said = plainWords(prompt)
+  const places = new Map<string, number[]>()
+  said.forEach((word, at) => {
+    if (!STOP_WORDS.has(word)) places.set(stem(word), [...(places.get(stem(word)) ?? []), at])
+  })
+  const everyWord = new Set(places.keys())
   const out = new Map<string, { score: number; text: string }>()
   for (const u of utterances) {
-    const score = phraseScore(words, u.text)
-    if (score > (out.get(u.route)?.score ?? 0)) out.set(u.route, { score, text: u.text })
+    const known = out.get(u.route)?.score ?? 0
+    const loose = phraseScore(everyWord, u.text)
+    if (loose <= known) continue
+    const words = [...new Set(contentWords(u.text))]
+    const score = words.length < MIN_PHRASE_WORDS ? loose : phraseScore(closestWords(places, words, plainWords(u.text).length + PHRASE_SLACK_WORDS), u.text)
+    if (score > known) out.set(u.route, { score, text: u.text })
   }
   return out
 }
@@ -249,6 +273,12 @@ export async function withinBudget<T>(work: Promise<T>, budgetMs: number = ROUTE
   }
 }
 
+export async function routeInTime(work: Promise<RouteDecision>, words: () => RouteDecision, budgetMs: number = PLAY_ROUTE_BUDGET_MS): Promise<RouteDecision & { overBudget?: boolean }> {
+  const decision = await withinBudget(work, budgetMs)
+  if (decision) return decision
+  return { ...words(), outcome: 'none', play: null, view: null, matches: [], menu: [], overBudget: true }
+}
+
 export async function routePrompt(prompt: string, index: RouteIndex, embed: EmbedTexts, thresholds: Thresholds = {}): Promise<RouteDecision> {
   const started = performance.now()
   if (!isPrompt(prompt)) return emptyDecision(started, 'notAPrompt')
@@ -268,20 +298,13 @@ export function outcomeOf(decision: Pick<RouteDecision, 'play' | 'menu' | 'skipp
   return decision.menu.length ? 'menu' : 'none'
 }
 
-export function playMatchText(matches: readonly PlayMatch[], menu: readonly PlayMatch[] = []): string {
+export function playMatchText(matches: readonly PlayMatch[]): string {
   const draft = "In a play, every message is drafted from that person's own thread and the owner's real replies (`search`, `voice` with no text), and no two read alike."
-  const none = 'Building, fixing or talking about log itself is not a play.'
-  if (matches.length) {
-    const [top] = matches
-    return [
-      `>>> PLAY MATCH: the prompt matches the log play ${top.id} (${top.title}), closest to "${top.phrase}" (${Math.round(top.score * 100)}%). Its steps load with getGuide({ useCase: "${top.id}" }). ${none}`,
-      draft,
-    ].join('\n')
-  }
-  if (!menu.length) return ''
+  const [top] = matches
+  if (!top) return ''
   return [
-    `>>> MAYBE A PLAY: the prompt is close to these log plays, and none of them is a clear match. A play loads with getGuide({ useCase }). ${none}`,
-    ...menu.map((m) => `  ${m.id}: ${m.title}`),
+    `>>> PLAY MATCH: the prompt matches the log play ${top.id} (${top.title}), closest to "${top.phrase}" (${Math.round(top.score * 100)}%). Its steps load with getGuide({ useCase: "${top.id}" }). Building, fixing or talking about log itself is not a play.`,
+    draft,
   ].join('\n')
 }
 

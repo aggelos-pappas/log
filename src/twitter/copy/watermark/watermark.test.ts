@@ -18,8 +18,17 @@ describe('what a Claude-made message can carry, read before it is sent', () => {
     if (!plan.ok) expect(plan.problem.code).toBe('aiArtifacts')
   })
 
-  test('an em dash or curly quote is only stylistic and the reading goes with the plan', () => {
-    const plan = planSend({ action: 'dm', userId: '1', text: 'yo lad — made a tool', approvedBy: 'the owner', live: true, skipStyleCheck: true })
+  test('a dash used as punctuation is refused even when the style check is skipped, and a range is not', () => {
+    for (const text of ['yo lad — made a tool', 'yo lad – made a tool', 'yo lad -- made a tool']) {
+      const plan = planSend({ action: 'dm', userId: '1', text, approvedBy: 'the owner', live: true, skipStyleCheck: true })
+      expect(plan.ok).toBe(false)
+      if (!plan.ok) expect(plan.problem.detail).toContain('Em dashes ×1')
+    }
+    expect(watermarkReadingOf('10–20 mins with --overGate').level).toBe('clean')
+  })
+
+  test('a curly quote is only stylistic and the reading goes with the plan', () => {
+    const plan = planSend({ action: 'dm', userId: '1', text: 'yo lad it’s a tool', approvedBy: 'the owner', live: true, skipStyleCheck: true })
     expect(plan.ok).toBe(true)
     if (plan.ok) expect(plan.watermark?.level).toBe('stylistic')
   })

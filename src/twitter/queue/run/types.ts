@@ -6,6 +6,17 @@ export const POLL_SECONDS = 5
 export const DROP_WAIT_MIN_SECONDS = 60
 export const DROP_WAIT_MAX_SECONDS = 180
 export const MAX_DROPS = 3
+export const MAX_TAKEN = 3
+export const TAKEN_WAIT_MIN_SECONDS = 5 * 60
+export const TAKEN_WAIT_MAX_SECONDS = 10 * 60
+export const HOLD_AFTER_BUSY_MS = 5000
+
+export interface KeptWrites {
+  write: (work: () => void) => void
+  retry: () => void
+  settle: (sleep?: (ms: number) => Promise<void>) => Promise<void>
+  held: () => number
+}
 
 export type RunEvent = { type: 'BEGIN' }
 
@@ -24,7 +35,7 @@ export interface RunDeps {
   cancelled?: () => boolean
 }
 
-export type FailureKind = 'auth' | 'gone' | 'tooBig' | 'dmsClosed' | 'refused' | 'network' | 'broken'
+export type FailureKind = 'auth' | 'gone' | 'tooBig' | 'dmsClosed' | 'taken' | 'refused' | 'network' | 'broken'
 
 export interface XRefusal {
   code: string

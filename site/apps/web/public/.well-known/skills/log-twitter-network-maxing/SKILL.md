@@ -34,7 +34,7 @@ Say: **"go on docs/useCases/twitter/networkMaxing.md"**. The agent reads this pa
 | 3 | How the owner writes to this person | `voice` { to, with, context: "<what they said>" } | the owner's own lines to draft from |
 | 4 | Draft something nice that keeps it going and asks for nothing: answer what they said, say something true about them or their work, and get to know them (what they're doing, how it's going). Leave the door open. Never a pitch, never "let's hop on a call". Every draft reads differently | the agent | one draft per person |
 | 5 | Gate each draft, rewrite until it passes | `voice` { to, with, context, text } | the gate passes |
-| 6 | Send them, one message per line. One person: dry run, then live. Two or more go into the account's one queue, never a loop of sends (rule 105): `twitterQueueAdd` { queue, targets, action: "dm", by } adds them, even while it runs, at least minGap apart; if no run is going, `twitterQueueRunLive` { queue, keepOpen: true, confirmLive: true } starts it. Right before each send the queue reads that person again and holds the item when anything changed (rule 109) | `twitterDm`, then `twitterDmLive` { userId, text, approvedBy, confirmLive: true }, or `twitterQueueAdd` and `twitterQueueRunLive` | X's answer is `sent` for every part |
+| 6 | Send them, one message per line. One person: dry run, then live. Two or more go into the account's one queue, never a loop of sends (rule 105): `twitterQueueSendLive` { account, targets, by, confirmLive: true } joins the run already going or starts it, at least minGap apart. Right before each send the queue reads that person again and holds the item when anything changed (rule 109) | `twitterDm`, then `twitterDmLive` { userId, text, approvedBy, confirmLive: true }, or `twitterQueueSendLive` | X's answer is `sent` for every part |
 
 ### Everyone who opened it
 
@@ -45,7 +45,7 @@ Someone who opened the owner's message without typing back is an open door, so t
 flowchart TD
   s0["6a. Who opened it: twitterDms waiting: true, limit: 200 lists them…<br/><i>twitterDms</i>"]
   s1["6b. Read the thread and what they've posted lately, then follow up…<br/><i>twitterDms, voice</i>"]
-  s2["6c. Send them the same way as step 6: one person directly, two or m…<br/><i>twitterDmLive, twitterQueueAdd, twitterQueueRunLive</i>"]
+  s2["6c. Send them the same way as step 6: one person directly, two or m…<br/><i>twitterDmLive, twitterQueueSendLive</i>"]
   s0 --> s1
   s1 --> s2
 ```
@@ -55,7 +55,7 @@ flowchart TD
 | --- | --- | --- | --- |
 | 6a | Who opened it: `twitterDms` { waiting: true, limit: 200 } lists them apart, after the people waiting on a reply (the default 20 only looks at the newest threads) | `twitterDms` { account, waiting: true, limit: 200 } | the opened list |
 | 6b | Read the thread and what they've posted lately, then follow up about them and what they're doing: pick up where it left off, never repeat the opener, never the ask | `twitterDms` { with }, [treg](https://treg.to/?ref=matthewdonse-aebsh)'s posts read, `voice` | the gate passes |
-| 6c | Send them the same way as step 6: one person directly, two or more through the account's one queue (rule 105) | `twitterDmLive`, or `twitterQueueAdd` and `twitterQueueRunLive` | X's answer is `sent` |
+| 6c | Send them the same way as step 6: one person directly, two or more through the account's one queue (rule 105) | `twitterDmLive`, or `twitterQueueSendLive` | X's answer is `sent` |
 
 ### New people in the mixer
 
@@ -65,8 +65,8 @@ flowchart TD
   s0["7. Who: from the owner's network first (network/whoToTalkTo.md ran…<br/><i>the query in whoToTalkTo.md, then engag…</i>"]
   s1["8. Follow them first<br/><i>twitterFollow, twitterFollowLive</i>"]
   s2["9. Like the tweet the message is about, before the message<br/><i>twitterLike, twitterLikeLive</i>"]
-  s3["10. Then the message: their tweet forwarded first, then one informa…<br/><i>voice, twitterDmLive, twitterQueueAdd, twitterQueueRunLive</i>"]
-  s4["11. Then a brief voice note in the owner's cloned voice, a few minu…<br/><i>voice, twitterQueueAdd</i>"]
+  s3["10. Then the message: their tweet forwarded first, then one informa…<br/><i>voice, twitterDmLive, twitterQueueSendLive</i>"]
+  s4["11. Then a brief voice note in the owner's cloned voice, a few minu…<br/><i>voice, twitterQueueSendLive</i>"]
   s0 --> s1
   s1 --> s2
   s2 --> s3
@@ -79,8 +79,8 @@ flowchart TD
 | 7 | Who: from the owner's network first ([network/whoToTalkTo.md](../log-network-who-to-talk-to/SKILL.md) ranks them from the Relate graph), the people he hasn't talked to yet. Real roles only (founders, agency owners, operators, creators; never `bot_or_spam`), 1500 followers or fewer (bigger accounts aren't worth it yet), the closest first: they follow him, then one hop from his creators, then strong ties. Or another source the owner named (people who engaged with his post, a topic search) | the query in [whoToTalkTo.md](../log-network-who-to-talk-to/SKILL.md), then [engagerDms.md](../log-twitter-engager-dms/SKILL.md) steps 2 to 4 | a short list, each with a user id and one recent post of theirs to open on |
 | 8 | Follow them first. Never send a cold message to someone the owner doesn't follow | `twitterFollow`, then `twitterFollowLive` { userId, approvedBy, confirmLive: true } | X's answer is `sent` (or already followed) |
 | 9 | Like the tweet the message is about, before the message | `twitterLike`, then `twitterLikeLive` { tweet, approvedBy, confirmLive: true } | X's answer is `sent` |
-| 10 | Then the message: their tweet forwarded first, then one informal line about it, the first-DM way in [engagerDms.md](../log-twitter-engager-dms/SKILL.md). The opener only, always relevant to them, never an ask (no pitch, no "you using `<tool>`"). Gated like every send, and sent the same way as step 6: two or more people through the account's one queue | `voice`, then `twitterDmLive`, or `twitterQueueAdd` and `twitterQueueRunLive` | X's answer is `sent` |
-| 11 | Then a brief voice note in the owner's cloned voice, a few minutes after the opener: one spoken question that goes a step further on what they posted, never the ask. Gate it as speech, then add it to the same queue once the openers have gone, so it lands after its own opener | `voice` { to, context, text, spoken: true }, then `twitterQueueAdd` { queue, targets, action: "voice", by } | X's answer is `sent` for the voice note |
+| 10 | Then the message: their tweet forwarded first, then one informal line about it, the first-DM way in [engagerDms.md](../log-twitter-engager-dms/SKILL.md). The opener only, always relevant to them, never an ask (no pitch, no "you using `<tool>`"). Gated like every send, and sent the same way as step 6: two or more people through the account's one queue | `voice`, then `twitterDmLive`, or `twitterQueueSendLive` | X's answer is `sent` |
+| 11 | Then a brief voice note in the owner's cloned voice, a few minutes after the opener: one spoken question that goes a step further on what they posted, never the ask. Gate it as speech, then add it to the same queue once the openers have gone, so it lands after its own opener | `voice` { to, context, text, spoken: true }, then `twitterQueueSendLive` { account, targets, action: "voice", by } | X's answer is `sent` for the voice note |
 
 ## What to know
 

@@ -4,7 +4,7 @@ import { spaceOut } from '../plan/index'
 import type { EventKind, PlanEvent, QueueItem } from '../plan/index'
 import { ADDED, CANCELLED, DMS_CLOSED, atSeconds, awaitAdded, dropPost, failureOf, iso, mergeAdded, refusalOf, saidOf, sentUrlOf, succeeded, uniform, waitUntil } from './helpers/index'
 import type { RunContext, RunDeps, RunEvent, RunInput, RunOutput, RunResult } from './types'
-import { DROP_WAIT_MAX_SECONDS, DROP_WAIT_MIN_SECONDS, LATE_SECONDS, MAX_DROPS } from './types'
+import { DROP_WAIT_MAX_SECONDS, DROP_WAIT_MIN_SECONDS, LATE_SECONDS, MAX_DROPS, MAX_TAKEN, TAKEN_WAIT_MAX_SECONDS, TAKEN_WAIT_MIN_SECONDS } from './types'
 
 type Context = RunContext
 
@@ -25,6 +25,8 @@ const answerOf = ({ event }: { event: { output: TwitterSessionAnswer } }) => eve
 const waitedOf = ({ event }: { event: { output: number } }) => event.output
 
 const changedOf = ({ event }: { event: { output: string[] } }) => event.output
+
+const linesOut = (context: Context) => (context.item?.sentLines?.length ? `, ${context.item.sentLines.length} of its lines already went out and a run carries on after them` : '')
 
 const errorOf = ({ event }: { event: { error: unknown } }) => event.error
 
@@ -81,6 +83,7 @@ export const queueRunMachine = setup({
     notKeptOpen: ({ context }) => !context.deps.keepOpen,
     gotAdded: (_, added: boolean) => added,
     itemMissing: ({ context }) => !context.item,
+    takenOut: ({ context }) => context.event!.skipped === 'dropped',
     tooSoon: ({ context }) => !context.nudged && Boolean(context.lastActed) && dueOf(context) < context.lastActed + context.plan.minGap,
     nudgedNow: ({ context }) => Boolean(context.nudged),
     fellBehind: ({ context }) => waitOf(context) < -LATE_SECONDS,
@@ -97,6 +100,8 @@ export const queueRunMachine = setup({
     postGone: (_, answer: TwitterSessionAnswer) => failureOf(answer) === 'gone',
     authorTooBig: (_, answer: TwitterSessionAnswer) => failureOf(answer) === 'tooBig',
     dmsClosed: (_, answer: TwitterSessionAnswer) => failureOf(answer) === 'dmsClosed',
+    chatTaken: ({ context }, answer: TwitterSessionAnswer) => failureOf(answer) === 'taken' && (context.event!.fails ?? 0) < MAX_TAKEN,
+    chatStillTaken: (_, answer: TwitterSessionAnswer) => failureOf(answer) === 'taken',
     refusedByX: (_, answer: TwitterSessionAnswer) => failureOf(answer) !== 'network',
     droppedTooOften: ({ context }) => context.drops > MAX_DROPS,
   },
@@ -107,7 +112,7 @@ export const queueRunMachine = setup({
     logStart: ({ context }) => context.deps.log(`random run: ${context.todo.length} events from @${context.queue.account}, approved by ${context.queue.approval!.by}, window ${context.plan.window}, stops on any refusal from x`),
     takeFirstNudge: assign(({ context }) => ({ nudged: context.deps.takeNudge() })),
     mergeTakenAdded: ({ context }) => mergeAdded(context.todo, context.deps.takeAdded!()),
-    logKeptOpen: ({ context }) => context.deps.log('[waiting] nothing left to send: kept open for what gets added (queue add), stop it with jobCancel'),
+    logKeptOpen: ({ context }) => context.deps.log('[waiting] nothing left to send: kept open for what gets added (queue send), stop it with jobCancel'),
     logAddedWhileOpen: ({ context }) => context.deps.log(`[waiting] ${context.todo.length} added, next at ${context.todo[0].at}`),
     takeEvent: assign(({ context }) => {
       const event = context.todo.shift()!
@@ -142,7 +147,7 @@ export const queueRunMachine = setup({
       item!.result = gateOnly ? 'voiceGateRefused' : `contextChanged: ${changed.filter((c) => !c.startsWith('voice gate: ')).length} new since the draft`
       event!.skipped = 'held'
       dropPost(todo, event!.n, 'held')
-      deps.alert(`HELD #${event!.n} ${who(context)}: ${gateOnly ? 'the voice gate refused the draft' : 'something happened with them since the draft'}, so it wasn't sent. Redraft it from their full context (\`twitterDms\` { with }) and put it back with \`twitterQueueEdit\`. What changed: ${changed.join(' | ')}`, false)
+      deps.alert(`HELD #${event!.n} ${who(context)}: ${gateOnly ? 'the voice gate refused the draft' : 'something happened with them since the draft'}, so it wasn't sent. Redraft it from their full context (\`twitterDms\` { with }) and send it again with \`twitterQueueSendLive\`, which replaces this one. What changed: ${changed.join(' | ')}`, false)
     },
     keepAnswer: assign(({ context }, answer: TwitterSessionAnswer) => ({ answer, answeredAt: new Date(context.deps.nowMs()).toISOString() })),
     markAttempt: ({ context }) => {
@@ -183,6 +188,22 @@ export const queueRunMachine = setup({
       dropPost(todo, event!.n, 'dmsClosed')
       deps.alert(`DMS CLOSED ${whatOf(context)}: X answered that they take no messages from @${context.queue.account} (code 349), so they are skipped and the run carries on with the rest. Reach them another way (a reply to their post) or leave them.`, false)
     },
+    putOffTaken: ({ context }) => {
+      const { event, todo, deps, answer } = context
+      event!.fails = (event!.fails ?? 0) + 1
+      event!.at = iso(deps.nowMs() / 1000 + uniform(deps.rng, TAKEN_WAIT_MIN_SECONDS, TAKEN_WAIT_MAX_SECONDS))
+      todo.push(event!)
+      todo.sort((a, b) => atSeconds(a) - atSeconds(b))
+      deps.log(`[waiting] ${whatOf(context)}: their chat is taken by another send (${saidOf(answer!)}), so it's put off to ${event!.at} (${event!.fails} of ${MAX_TAKEN}) and the run carries on with the rest${linesOut(context)}`)
+    },
+    holdTaken: ({ context }) => {
+      const { item, event, todo, deps, answer } = context
+      item!.status = 'held'
+      item!.heldFor = [saidOf(answer!)]
+      event!.skipped = 'held'
+      dropPost(todo, event!.n, 'held')
+      deps.alert(`HELD #${event!.n} ${who(context)}: their chat was taken by another send ${MAX_TAKEN + 1} times, so it's held and the run carries on with the rest${linesOut(context)}. Send it again with \`twitterQueueSendLive\` once that chat is free.`, false)
+    },
     skipTooBig: ({ context }) => {
       const { item, event, todo, deps, answer } = context
       if (item!.status === 'pending') item!.status = 'skipped'
@@ -218,6 +239,12 @@ export const queueRunMachine = setup({
     },
     logFinished: ({ context }) => context.deps.log(`[finished] random run done: ${context.plan.events.filter((e) => e.kind === 'reply' && e.done).length} replies sent, ${skippedTotal(context)} skipped`),
     settleFinished: assign(({ context }): { result: RunResult } => ({ result: { state: 'finished', reason: null, sent: context.plan.events.filter((e) => e.kind === 'reply' && e.done).length, skipped: skippedTotal(context) } })),
+    noteCrash: ({ context }) => {
+      const { item, event, deps } = context
+      const said = context.error instanceof Error ? context.error.message : String(context.error)
+      if (item?.status === 'pending') item.result = `crashed: ${said.slice(0, 200)}`
+      deps.alert(`[crashed] ${event && item ? `${whatOf(context)}: ` : ''}${said.slice(0, 200)}.${event && item ? ` #${event.n} is ${item.status}${linesOut(context)}.` : ''} Nothing more goes out until the run is started again (${sentTotal(context)} sent in total)`, true)
+    },
     keepError: assign((_, error: unknown) => ({ crashed: true, error })),
   },
 }).createMachine({
@@ -261,6 +288,7 @@ export const queueRunMachine = setup({
           entry: 'takeEvent',
           always: [
             { guard: 'itemMissing', target: '#twitterQueueRun.halted', actions: 'haltItemMissing' },
+            { guard: 'takenOut', target: 'taking' },
             { guard: 'tooSoon', target: 'taking', actions: ['moveForGap', 'saveQueue'] },
             { guard: 'nudgedNow', target: 'pausing', actions: 'drawPause' },
             { guard: 'fellBehind', target: '#twitterQueueRun.halted', actions: 'haltFellBehind' },
@@ -293,6 +321,7 @@ export const queueRunMachine = setup({
         },
         ready: {
           always: [
+            { guard: 'takenOut', target: '#twitterQueueRun.waiting' },
             { guard: 'closedBefore', target: '#twitterQueueRun.waiting', actions: ['skipDmsClosed', 'saveQueue'] },
             { guard: 'notReady', target: '#twitterQueueRun.halted', actions: 'haltNotReady' },
             { guard: 'cancelled', target: '#twitterQueueRun.stopped', actions: 'stopBeforeSend' },
@@ -324,6 +353,8 @@ export const queueRunMachine = setup({
           { guard: { type: 'postGone', params: answerOf }, target: 'waiting', actions: [{ type: 'keepAnswer', params: answerOf }, 'markAttempt', 'noteFailure', 'skipGone', 'saveQueue'] },
           { guard: { type: 'authorTooBig', params: answerOf }, target: 'waiting', actions: [{ type: 'keepAnswer', params: answerOf }, 'markAttempt', 'noteFailure', 'skipTooBig', 'saveQueue'] },
           { guard: { type: 'dmsClosed', params: answerOf }, target: 'waiting', actions: [{ type: 'keepAnswer', params: answerOf }, 'markAttempt', 'noteFailure', 'skipDmsClosed', 'saveQueue'] },
+          { guard: { type: 'chatTaken', params: answerOf }, target: 'waiting', actions: [{ type: 'keepAnswer', params: answerOf }, 'markAttempt', 'noteFailure', 'putOffTaken', 'saveQueue'] },
+          { guard: { type: 'chatStillTaken', params: answerOf }, target: 'waiting', actions: [{ type: 'keepAnswer', params: answerOf }, 'markAttempt', 'noteFailure', 'holdTaken', 'saveQueue'] },
           { guard: { type: 'refusedByX', params: answerOf }, target: 'halted', actions: [{ type: 'keepAnswer', params: answerOf }, 'markAttempt', 'noteFailure', 'keepRefusal'] },
           { target: 'retrying', actions: [{ type: 'keepAnswer', params: answerOf }, 'markAttempt', 'noteFailure', 'countDrop'] },
         ],
@@ -340,6 +371,8 @@ export const queueRunMachine = setup({
           { guard: { type: 'postGone', params: answerOf }, target: 'waiting', actions: [{ type: 'keepAnswer', params: answerOf }, 'markAttempt', 'noteFailure', 'skipGone', 'saveQueue'] },
           { guard: { type: 'authorTooBig', params: answerOf }, target: 'waiting', actions: [{ type: 'keepAnswer', params: answerOf }, 'markAttempt', 'noteFailure', 'skipTooBig', 'saveQueue'] },
           { guard: { type: 'dmsClosed', params: answerOf }, target: 'waiting', actions: [{ type: 'keepAnswer', params: answerOf }, 'markAttempt', 'noteFailure', 'skipDmsClosed', 'saveQueue'] },
+          { guard: { type: 'chatTaken', params: answerOf }, target: 'waiting', actions: [{ type: 'keepAnswer', params: answerOf }, 'markAttempt', 'noteFailure', 'putOffTaken', 'saveQueue'] },
+          { guard: { type: 'chatStillTaken', params: answerOf }, target: 'waiting', actions: [{ type: 'keepAnswer', params: answerOf }, 'markAttempt', 'noteFailure', 'holdTaken', 'saveQueue'] },
           { guard: { type: 'refusedByX', params: answerOf }, target: 'halted', actions: [{ type: 'keepAnswer', params: answerOf }, 'markAttempt', 'noteFailure', 'keepRefusal'] },
           { target: 'retrying', actions: [{ type: 'keepAnswer', params: answerOf }, 'markAttempt', 'noteFailure', 'countDrop'] },
         ],
@@ -359,7 +392,7 @@ export const queueRunMachine = setup({
     stopped: { type: 'final', entry: ['saveQueue', 'logStopped', 'settleHalted'] },
     halted: { type: 'final', entry: ['saveQueue', 'alertHalted', 'settleHalted'] },
     finished: { type: 'final', entry: ['saveQueue', 'logFinished', 'settleFinished'] },
-    crashed: { type: 'final' },
+    crashed: { type: 'final', entry: ['noteCrash', 'saveQueue'] },
   },
   output: ({ context }) => ({ result: context.result, crashed: context.crashed, ...(context.crashed ? { error: context.error } : {}) }),
 })

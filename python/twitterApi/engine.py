@@ -559,6 +559,10 @@ def media_links_out(spec: dict[str, Any]) -> tuple[str, list[str]]:
     return "\n".join(kept).strip(), media
 
 
+def only_xchat_carries(media: list[str]) -> bool:
+    return any(Path(str(path)).suffix.lower() == ".pdf" for path in media)
+
+
 async def upload_dm_media(client: Any, path: str) -> str:
     category = DM_MEDIA_CATEGORIES.get(Path(path).suffix.lower(), "dm_image")
     media_id = await asyncio.wait_for(
@@ -1416,14 +1420,13 @@ def follower_of(user: Any) -> dict[str, Any]:
         "followers": getattr(user, "followers_count", 0),
         "following": getattr(user, "following_count", 0),
         "posts": getattr(user, "statuses_count", 0),
-        "canDm": bool(getattr(user, "can_dm", False)),
         "protected": bool(getattr(user, "protected", False)),
         "createdAt": getattr(user, "created_at", None),
         "pictureUrl": getattr(user, "profile_image_url", None) or getattr(user, "profile_image_url_https", None),
     }
     if getattr(user, "profile_given", True):
         return row
-    return {**row, "profileMissing": True, **{key: None for key in ("followers", "following", "posts", "canDm", "protected")}}
+    return {**row, "profileMissing": True, **{key: None for key in ("followers", "following", "posts", "protected")}}
 
 
 async def followers(client: Any, cookies: dict[str, str], limit: int, cursor: str | None = None, governor: Any = None) -> dict[str, Any]:
@@ -2194,7 +2197,7 @@ async def send(client: Any, spec: dict[str, Any]) -> dict[str, Any]:
         return await xchat_group_text(client, spec)
     if action == "dm":
         media = list(spec.get("media") or [])
-        if str(spec["userId"]) in XCHAT_DIRECT:
+        if str(spec["userId"]) in XCHAT_DIRECT or only_xchat_carries(media):
             return await xchat_direct_text(client, spec)
         dm_media_id = await upload_dm_media(client, str(media[0])) if media else None
         try:

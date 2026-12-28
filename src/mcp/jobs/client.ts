@@ -4,7 +4,7 @@ import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { db } from "../../inbox/store/index.ts";
+import { db, isBusy } from "../../inbox/store/index.ts";
 import type { CancelVerdict, JobProgressLine, JobRecord, JobStatus, JobView } from "./types.ts";
 import { MAX_WAIT_MS, PUBLISH_PASSED } from "./types.ts";
 import { logHome } from "../../config/logHome/index.ts";
@@ -95,7 +95,7 @@ export function startJob(fields: Pick<JobRecord, "tool" | "argv" | "account" | "
 
 const heldLines: { id: string; line: JobProgressLine }[] = [];
 
-export const isBusy = (error: unknown): boolean => /database is locked|SQLITE_BUSY/i.test(error instanceof Error ? `${error.message} ${(error as { code?: string }).code ?? ""}` : String(error));
+export { isBusy };
 
 function writeHeld(handle: Database): void {
   inWrite(handle, () => {

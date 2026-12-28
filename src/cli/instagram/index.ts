@@ -16,6 +16,7 @@ import { enqueueAttachments } from "../../media/describer/index.ts";
 import { gateDeps } from "../twitter/helpers/voice.ts";
 import { keepSenderPicture, latestSeq, recordPosition } from "../../inbox/store/index.ts";
 import { instagramCatchUp, storeRead, waitCaughtUp } from "../../inbox/catchUp/index.ts";
+import { instagramPlaceOf } from "./helpers/place.ts";
 import { guardSend } from "../../inbox/claims/index.ts";
 import type { PartStep, SendGuard } from "../../inbox/claims/index.ts";
 import type { PlatformEngineRun } from "../../platformKit/session/index.ts";
@@ -207,8 +208,8 @@ export const instagramDmsCommand: Command = {
 };
 
 export const INSTAGRAM_SEND_USAGE = [
-  'Usage: log instagram send --account <accountName> --with <handle|thread> [--text "<message>"] [--photo <file>] [--asOne] [--overGate] [--approvedBy <who>] [--live] [--json]',
-  "Sends to an Instagram DM on the direct-API engine (vendor/instagrapi, no browser): --with is matched to one thread by handle, name or id, or to a new DM with that handle. --photo sends a picture first (direct_send_photo), then the text one message per line (rule 90), --asOne as one message.",
+  'Usage: log instagram send --account <accountName> --with <who> [--text "<message>"] [--photo <file>] [--asOne] [--overGate] [--followUp] [--approvedBy <who>] [--live] [--json]',
+  "Sends to an Instagram DM on the direct-API engine (vendor/instagrapi, no browser): --with is a handle (their one-to-one DM, or a new one), a thread's name or its id. --photo sends a picture first (direct_send_photo), then the text one message per line (rule 90), --asOne as one message.",
   "Without --live it is a dry run and Instagram is not contacted. --live sends it, only when the owner asked, and needs --approvedBy (rule 8). Instagram's answer decides: each message comes back with its id, anything else stops the run with nothing retried (rule 94). The copy is read for what AI chat interfaces leave in text first (rule 111).",
 ].join("\n");
 
@@ -216,7 +217,7 @@ export const INSTAGRAM_SEND_INPUT: CommandInput = {
   forms: [
     {
       words: [],
-      summary: "Send text and a photo to an Instagram DM; a dry run unless --live",
+      summary: "Text and a photo to an Instagram DM; a dry run unless --live",
       positionals: [],
       flags: [
         { name: "account", kind: "string", required: true, description: "The INSTAGRAM socialAccount's accountName (its handle)" },
@@ -224,6 +225,7 @@ export const INSTAGRAM_SEND_INPUT: CommandInput = {
         { name: "text", kind: "string", description: "The message, as the owner gave it; one message per line" },
         { name: "photo", kind: "string", description: "A picture to send first (a meme, a screenshot): the file's path" },
         { name: "asOne", kind: "boolean", description: "Send the text as one message, never split" },
+        { name: "followUp", kind: "boolean", description: "the owner asked for this follow-up, so the already-answered check lets it through; the voice gate still runs" },
         { name: "overGate", kind: "boolean", description: "the owner said to send this exact message over the voice gate's refusal: its SubQ read is skipped, the AI artifact check still runs; only when he said so for this message (rule 152)" },
         { name: "approvedBy", kind: "string", approval: true, description: "Who approved it: needed with --live (rule 8)" },
         { name: "live", kind: "boolean", live: true, description: "Send it on Instagram, only when the owner asked (rule 8); without it a dry run contacts nothing" },
@@ -241,7 +243,7 @@ export const instagramSendCommand: Command = {
   effect: "write",
   input: INSTAGRAM_SEND_INPUT,
   summary: "Send text and a photo to an Instagram DM, on the direct-API engine; a dry run unless --live",
-  args: '--account <a> --with <handle|id> [--text "<message>"] [--photo <file>] [--asOne] [--overGate] [--approvedBy <who>] [--live] [--json]',
+  args: '--account <a> --with <handle|id> [--text "<message>"] [--photo <file>] [--asOne] [--overGate] [--followUp] [--approvedBy <who>] [--live] [--json]',
   async run(context, argv) {
     const parsed = parseArgs(argv, parserSpecOf(INSTAGRAM_SEND_INPUT));
     if (!parsed.ok) return refuseInput("instagram send", parsed.error, INSTAGRAM_SEND_USAGE);
@@ -264,10 +266,13 @@ export const instagramSendCommand: Command = {
       const gate = instagramGate(account);
       if (!gate.ok) return refuse("instagram send", gate.code === "accountDeactivated" ? "accountNotUsable" : gate.code, gate.detail);
       if (!context.directInstagram) return { code: 1, stderr: "log instagram send: the direct-API engine isn't wired in this context" };
+      const place = instagramPlaceOf(account.accountName, said);
+      if (!place.ok) return refuse("instagram send", "chatAmbiguous", place.detail);
+      const { label, chatId, sendTo } = place;
       if (text) context.err(`${account.accountName}: ${watermarkLine(watermark)}`);
       if (!live && parsed.flags["json"]) return { code: 0, stdout: JSON.stringify({ engine: "directApi", platform: "instagram", account: account.accountName, ok: true, dryRun: true, with: said, plan, watermark }, null, 2) };
-      if (!live) return { code: 0, stdout: [`log instagram send: dry run: ${account.accountName} would send to ${said}, ${plan.length} message(s):`, ...plan.map((p, i) => `  ${i + 1}. ${p}`), "Nothing was sent. --live --approvedBy <who> sends it (rule 8); --asOne sends the text as one message."].join("\n") };
-      context.err(`${account.accountName}: send to ${said}, ${plan.length} message(s), on the direct-API engine (instagrapi), approved by ${approvedBy}`);
+      if (!live) return { code: 0, stdout: [`log instagram send: dry run: ${account.accountName} would send to ${label}, ${plan.length} message(s):`, ...plan.map((p, i) => `  ${i + 1}. ${p}`), "Nothing was sent. --live --approvedBy <who> sends it (rule 8); --asOne sends the text as one message."].join("\n") };
+      context.err(`${account.accountName}: send to ${label}, ${plan.length} message(s), on the direct-API engine (instagrapi), approved by ${approvedBy}`);
       const direct = context.directInstagram;
       const whole = text.trim() || "(photo)";
       const acted = await runAction<HeldGuard, { step: PartStep; run?: PlatformEngineRun }>({
@@ -276,21 +281,21 @@ export const instagramSendCommand: Command = {
           if (!caught.ok) return { ok: false, code: "accountBehind", detail: caught.refused };
           const readUpTo = latestSeq();
           if (text.trim() && parsed.flags["overGate"] === true) {
-            const same = gateDeps.same({ platform: "instagram", account: account.accountName, to: said, text });
+            const same = gateDeps.same({ platform: "instagram", account: account.accountName, to: label, text });
             if (!same.ok) return { ok: false, code: "sameAsSent", detail: same.refused };
             context.err(`${account.accountName}: --overGate: the owner said to send this message over the voice gate, so its read is skipped; the AI artifact check passed (rule 152)`);
           } else if (text.trim()) {
-            const voiced = await gateDeps.gate(context, { platform: "instagram", account: account.accountName, to: said, text, handle: said });
+            const voiced = await gateDeps.gate(context, { platform: "instagram", account: account.accountName, to: label, text, ...place.who, ...(parsed.flags["followUp"] === true ? { followUp: true } : {}) });
             if (!voiced.ok) return { ok: false, code: "voiceGateFailed", detail: voiced.refused };
             context.err(voiced.line);
           }
-          const guard = guardSend({ platform: "instagram", account: account.accountName, conversationId: said, with: said }, undefined, { readUpTo });
+          const guard = guardSend({ platform: "instagram", account: account.accountName, conversationId: chatId, with: label }, undefined, { readUpTo });
           return guard.ok ? { ok: true, held: guard } : { ok: false, code: "chatClaimedElsewhere", detail: guard.refused };
         },
         act: async (guard) => {
           const step = guard.part(0, whole);
           if (step !== "go") return { step };
-          return { step, run: direct(account, { action: "send", with: said, text, ...(photo ? { photo } : {}), asOne, live: true, approvedBy }) };
+          return { step, run: direct(account, { action: "send", with: sendTo, text, ...(photo ? { photo } : {}), asOne, live: true, approvedBy }) };
         },
         confirm: ({ step, run }) => {
           if (step === "alreadySent") return { ok: true };
@@ -307,7 +312,7 @@ export const instagramSendCommand: Command = {
       if (step !== "go" || !acted.answer.run) {
         guard.done("failed", step === "alreadySent" ? "it had already gone out before" : step === "movedOn" ? "they wrote after the gate read the chat" : "the claim on this chat was lost");
         if (step === "movedOn") return refuse("instagram send", "chatMovedOn", `>>> THEY WROTE AFTER THE GATE READ THE CHAT: nothing was sent, so answer what they said first.\n${guard.heard().map((m) => `  ${m}`).join("\n")}`);
-        if (step === "alreadySent") return { code: 0, stdout: `log instagram send: ${account.accountName}: this message already went out to ${said} before (its echo is in the chat), so it was not sent again.` };
+        if (step === "alreadySent") return { code: 0, stdout: `log instagram send: ${account.accountName}: this message already went out to ${label} before (its echo is in the chat), so it was not sent again.` };
         return refuse("instagram send", "chatClaimLost", "the claim on this chat was lost before anything was sent, so nothing went out");
       }
       const run = acted.answer.run;
@@ -319,7 +324,7 @@ export const instagramSendCommand: Command = {
       if (!run.answer.ok) return { code, stdout: [`log instagram send: ${account.accountName}: ${sent.length} of ${plan.length} sent, then ${run.answer.code}: ${run.answer.detail ?? ""}. What was sent stays sent; nothing is retried (rule 94).`, ...(dmsFailed(account, run.answer).stdout ?? "").split("\n").slice(1)].join("\n") };
       const heard = (run.answer.interrupted as InboxMessage[] | undefined) ?? [];
       if (heard.length) return { code: 1, stdout: interruptedLines(account.accountName, heard, (run.answer.held as string[] | undefined) ?? [], sent.length, plan.length).join("\n") };
-      return { code, stdout: [`log instagram send: ${account.accountName} sent ${sent.length} message(s) to ${said}:`, ...sent.map((s) => `  ${s.kind === "photo" ? "(photo)" : s.text} · ${s.id}`)].join("\n") };
+      return { code, stdout: [`log instagram send: ${account.accountName} sent ${sent.length} message(s) to ${label}:`, ...sent.map((s) => `  ${s.kind === "photo" ? "(photo)" : s.text} · ${s.id}`)].join("\n") };
     } catch (error) {
       return refuseError("instagram send", error);
     }

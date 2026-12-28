@@ -29,7 +29,7 @@ function identityOf(handle: Database, platform: string, userId: string) {
   return handle.prepare("SELECT handle, displayName FROM identities WHERE platform = ? AND userId = ?").get(platform, userId) as { handle: string | null; displayName: string | null } | null;
 }
 
-const fakeFollower = { userId: "9001", handle: "fakeBird", name: "Fake Bird", bio: "builds small tools", location: "Somewhere", followers: 1234, following: 56, posts: 789, canDm: true, protected: false, createdAt: "2020-01-01T00:00:00Z", pictureUrl: "https://pbs.example/fakeBird_normal.jpg" };
+const fakeFollower = { userId: "9001", handle: "fakeBird", name: "Fake Bird", bio: "builds small tools", location: "Somewhere", followers: 1234, following: 56, posts: 789, protected: false, createdAt: "2020-01-01T00:00:00Z", pictureUrl: "https://pbs.example/fakeBird_normal.jpg" };
 
 describe("migration 19 adds identityProfiles", () => {
   test("a fresh database ends at version 19 with the table and its index", () => {
@@ -116,7 +116,7 @@ describe("writers keep the profile fields the engines already return", () => {
     expect(rememberProfiles("twitter", "fakeAccount", [twitterFollowerProfile(fakeFollower)], NOW, handle)).toBe(1);
     const row = profileOf(handle, "twitter", "9001")!;
     expect(row).toMatchObject({ bio: "builds small tools", followerCount: 1234, verified: null, fetchedAt: NOW.toISOString() });
-    expect(JSON.parse(row.extra!)).toEqual({ location: "Somewhere", followingCount: 56, postCount: 789, canDm: true, protected: false, joinedAt: "2020-01-01T00:00:00Z", pictureUrl: "https://pbs.example/fakeBird_normal.jpg" });
+    expect(JSON.parse(row.extra!)).toEqual({ location: "Somewhere", followingCount: 56, postCount: 789, protected: false, joinedAt: "2020-01-01T00:00:00Z", pictureUrl: "https://pbs.example/fakeBird_normal.jpg" });
     expect(identityOf(handle, "twitter", "9001")).toEqual({ handle: "fakeBird", displayName: "Fake Bird" });
   });
 

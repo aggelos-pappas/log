@@ -40,7 +40,7 @@ export function queueContext(events: readonly QueueEvent[]): string | null {
   const trouble = events.filter((e) => e.kind === 'stopped' || e.kind === 'fellBehind')
   const lines = [`>>> QUEUE (${events.length} new): what the account's queue did since the last look. Tell the owner in plain words.`]
   if (refused.length) lines.push(`  >>> QUEUE STOPPED: A SEND WAS REFUSED (${refused.length}). The run stopped at the answer and the item stays pending, nothing was sent. Nothing goes out on that account until the owner says so (rule 94): tell him X's answer (the code and its message, in the line) and the time, and never start the run again yourself.`)
-  if (held.length) lines.push(`  ${held.length} HELD: something happened with that person since the draft, so it wasn't sent. For each: read them again (\`twitterDms\` { with }), redraft from what changed, gate it (\`voice\`), stop the run (\`jobCancel\`), put it back (\`twitterQueueEdit\`) and run it again (rule 109).`)
+  if (held.length) lines.push(`  ${held.length} HELD: something happened with that person since the draft, so it wasn't sent. For each: read them again (\`twitterDms\` { with }), redraft from what changed, gate it (\`voice\`) and send it again (\`twitterQueueSendLive\`), which replaces the held one, even while the run goes on (rule 109).`)
   if (trouble.length) lines.push(`  ${trouble.length} STOPPED: the run ended, the line says why. Nothing more goes out on that account until the owner says so (rule 94); tell him what stopped it and the time.`)
   for (const e of events) lines.push(`  ${e.at} UTC ${e.queue} ${e.kind}: ${e.line.slice(0, 260)}`)
   return lines.join('\n')

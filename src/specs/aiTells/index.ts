@@ -87,6 +87,8 @@ export const aiTells = {
     'REQ-AITELLS-14': [
       { kind: 'symbol', file: CORPUS, name: 'agentSessionDrafts' },
       { kind: 'symbol', file: CORPUS, name: 'ownerMessages' },
+      { kind: 'symbol', file: CORPUS, name: 'ownerBursts' },
+      { kind: 'symbol', file: CORPUS, name: 'unrecordedSends' },
       { kind: 'symbol', file: CORPUS, name: 'saveCorpus' },
       { kind: 'symbol', file: TRAIN, name: 'ownerSample' },
       { kind: 'symbol', file: TRAIN_CLI, name: 'recordDrafts' },
@@ -132,7 +134,7 @@ export const aiTells = {
     ],
   },
   rubrics: {
-    'REQ-AITELLS-01': noul('Does watermarkReadingOf set level to artifacts when any finding is deterministic, stylistic when there are only non-deterministic findings, clean when there are none, and always set statistical to unknown?'),
+    'REQ-AITELLS-01': noul('Does watermarkReadingOf count a dash used as punctuation as a deterministic finding, set level to artifacts when any finding is deterministic, stylistic when there are only non-deterministic findings, clean when there are none, and always set statistical to unknown?'),
     'REQ-AITELLS-02': noul('Does planSend return ok false, naming what was found, when watermarkReadingOf gives level artifacts for the text?'),
     'REQ-AITELLS-03': noul('Does planSend put the watermark reading on an allowed plan, and do both the direct send command and the queue run send log watermarkLine(plan.watermark)?'),
     'REQ-AITELLS-04': noul('Does valeRules read the substitution and existence rules from the vale-ai-tells styles folder, and does readAiTells run ruleHits on the text and set pass to false when there is any hit?'),
@@ -144,7 +146,7 @@ export const aiTells = {
     'REQ-AITELLS-10': noul('Does readAiTells cut the text with chunksOf into lines and word windows, find each chunk\'s best phrase by cosine, and rerank the closest with embedder.rerank?'),
     'REQ-AITELLS-11': noul("Does readAiTells set flagged when the closest cosine score is above the baseline p99, and pass only when there are no hits and it is not flagged?"),
     'REQ-AITELLS-12': noul('Does gateReadings call ensureAiIndex and openAiIndex only when aiTellsMode() is jina, and otherwise read the frontier-conventions detector instead?'),
-    'REQ-AITELLS-14': noul('Is the AI side of the corpus stored in conventionCorpus by saveCorpus from agentSessionDrafts, recordDrafts, draftsFromFile and runFresh, and does ownerMessages leave out texts in the AI set and messages within SEND_WINDOW_MS of a send span, with ownerSample weighting recent messages more?'),
+    'REQ-AITELLS-14': noul('Is the AI side of the corpus stored in conventionCorpus by saveCorpus from agentSessionDrafts, recordDrafts, draftsFromFile and runFresh, and does ownerMessages leave out texts in the AI set and messages within SEND_WINDOW_MS of a send span or inside unrecordedSends, with ownerSample weighting recent messages more, and does trainConventions add a sample of ownerBursts to his side?'),
     'REQ-AITELLS-15': noul('Does trainConventions print the planFresh estimate before any model call, refuse with spendOverCap when it is over the spend cap, and does runFresh stop before a call that would pass the cap and store each option with its model and family beside the real reply for the same moment?'),
     'REQ-AITELLS-16': noul('Does buildProfile keep only n-grams with ratio at least NGRAM_MIN_RATIO, seen in NGRAM_MIN_CHATS chats and in at most GRAM_MAX_OWNER_SHARE of his messages, with his nearest real message, and does a habit flag only under HABIT_MAX_OWNER_SHARE for him and at HABIT_MIN_RATIO or more?'),
     'REQ-AITELLS-17': noul('Does train.py fit char 2-4 gram tf-idf plus the embedding with GroupKFold by chat for out-of-fold probabilities, and does probabilityOf apply the exported vocabulary, idf, weights and bias the same way as scikit-learn?'),

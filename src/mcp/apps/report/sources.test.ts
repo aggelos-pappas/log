@@ -19,7 +19,7 @@ const PNG = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2
 function storedProfiles(): Database {
   const handle = new Database(":memory:");
   migrate(handle);
-  rememberProfiles("twitter", "fakeAccount", [twitterFollowerProfile({ userId: "9001", handle: "fakeBird", name: "Fake Bird", bio: "builds small tools", location: "Somewhere", followers: 1234, following: 5, posts: 6, canDm: true, protected: false })], new Date("2026-11-14T10:00:00Z"), handle);
+  rememberProfiles("twitter", "fakeAccount", [twitterFollowerProfile({ userId: "9001", handle: "fakeBird", name: "Fake Bird", bio: "builds small tools", location: "Somewhere", followers: 1234, following: 5, posts: 6, protected: false })], new Date("2026-11-14T10:00:00Z"), handle);
   const avatar = putBlob(handle, "avatar", PNG);
   rememberProfiles("twitter", "fakeAccount", [{ userId: "9001", handle: null, displayName: null, fields: { avatarHash: avatar } }], new Date("2026-11-14T11:00:00Z"), handle);
   return handle;
@@ -78,7 +78,7 @@ describe("identityProfile draws one person from the stored row", () => {
     expect(engineCalls).toBe(0);
     expect(answer.isError).toBeUndefined();
     const person = (answer.structuredContent as { data: { person: IdentityProfileView } }).data.person;
-    expect(person).toMatchObject({ source: "identityProfile", platform: "twitter", userId: "9001", handle: "fakeBird", name: "Fake Bird", bio: "builds small tools", followerCount: 1234, extra: { location: "Somewhere", canDm: true } });
+    expect(person).toMatchObject({ source: "identityProfile", platform: "twitter", userId: "9001", handle: "fakeBird", name: "Fake Bird", bio: "builds small tools", followerCount: 1234, extra: { location: "Somewhere" } });
     expect(person.avatar).toBe(`data:image/png;base64,${Buffer.from(PNG).toString("base64")}`);
     expect(text(answer)).toContain("Fake Bird @fakeBird on twitter");
     expect(text(answer)).toContain("builds small tools");
