@@ -45,6 +45,7 @@ export const desktop = {
       { kind: 'symbol', file: STACK, name: 'CardStack' },
       { kind: 'symbol', file: LIGHT, name: 'holdLight' },
       { kind: 'uses', file: STACK, name: 'makeDraggable' },
+      { kind: 'uses', file: STACK, name: 'deckPlace' },
     ],
     'REQ-DESKTOP-06': [
       { kind: 'symbol', file: INITIALS, name: 'initialsOf' },
