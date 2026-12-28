@@ -2,6 +2,25 @@
 
 Every release, newest first. release-please writes each new section from the commits; `bun run docs:releases` adds its `Models:` line from `src/models/manifest` and rebuilds the Releases table in the README.
 
+## [0.10.0](https://github.com/matthewdonsemail-lab/log/compare/v0.9.0...v0.10.0) (2026-12-28)
+
+
+### Features
+
+* every platform can send over the voice gate when the owner says so ([063d10e](https://github.com/matthewdonsemail-lab/log/commit/063d10e4d4bd1bc1a668a6eeca9ea086743b04df))
+* send over the voice gate on every platform, plus update and Gmail watch fixes ([7856155](https://github.com/matthewdonsemail-lab/log/commit/785615552aec21f10c079ddd8024796a18b22195))
+
+
+### Bug Fixes
+
+* a new message lands on the map as the same card, stacked three deep ([5126014](https://github.com/matthewdonsemail-lab/log/commit/5126014fcbd2728e79027d21274d5546cb15df39))
+* a new message lands on the map as the same card, stacked three deep ([0f1ee60](https://github.com/matthewdonsemail-lab/log/commit/0f1ee607bbe9c355aaaeb6e087ca23b28caaac60))
+* a stacked card slides forward instead of resizing in jumps ([fdb1c5f](https://github.com/matthewdonsemail-lab/log/commit/fdb1c5f4abcdc36fbb762811ae04b9a9e28958fc))
+* an update is no longer cut off when log reloads its own new code ([fbeea17](https://github.com/matthewdonsemail-lab/log/commit/fbeea17fbf66f2c0a15fc4f5c44335739183cbcc))
+* new cards show over the 3D map, and the Instagram watch tests stop racing ([b8ae9a1](https://github.com/matthewdonsemail-lab/log/commit/b8ae9a1c43a568741c5f73aadeb444d6ae2028c0))
+* new cards show over the 3D map, and the Instagram watch tests stop racing ([3441713](https://github.com/matthewdonsemail-lab/log/commit/3441713a80a58dab24c970ecb3bdcc727388f439))
+* the Gmail watch opens new email together, so it stops using up the day's requests ([c1f579e](https://github.com/matthewdonsemail-lab/log/commit/c1f579e9c7377ddb5404fd15e0643dfc6132730b))
+
 ## [0.9.0](https://github.com/matthewdonsemail-lab/log/compare/v0.8.1...v0.9.0) (2026-12-28)
 
 Models: patronus-studio/wolf-defender-prompt-injection-small@2484cc9a13550aa4f2c29b577ff3ef331dc6ba07, Xenova/all-MiniLM-L6-v2@751bff37182d3f1213fa05d7196b954e230abad9, SamLowe/roberta-base-go_emotions-onnx@90ee0c1c4796d370e68968687b8ba51fc11224f4, onnx-community/LFM2.5-VL-450M-ONNX@24e63007ff1aaafbde27c89eb01a0513f4f61482, myuri@5.0.0, fastino/gliner2.5-small-v1@b5d42bf7dc7d01c40304ae4ed43c2f13c325a75b, ggml-org/Qwen3.5-0.8B-GGUF@1c0b5292de5ccd62235595d1557c0d70d46c3d9d, ggml-org/llama.cpp@b12909
