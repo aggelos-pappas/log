@@ -46,6 +46,9 @@ export const instagram = {
     ],
     'REQ-INSTAGRAM-07': [
       { kind: 'symbol', file: COMMAND, name: 'instagramSendCommand' },
+      { kind: 'symbol', file: 'src/cli/instagram/helpers/place.ts', name: 'instagramPlaceOf' },
+      { kind: 'symbol', file: 'src/inbox/saidChat/client.ts', name: 'chatOfSaid' },
+      { kind: 'symbol', file: ENGINE, name: 'only_shared_groups' },
       { kind: 'string', file: ENGINE, includes: 'nothingToSend' },
       { kind: 'string', file: ENGINE, includes: 'photoMissing' },
       { kind: 'string', file: COMMAND, includes: 'aiArtifacts' },

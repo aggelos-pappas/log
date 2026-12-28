@@ -27,8 +27,8 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 |---|---|---|
 | `instagramSessionCheck` | Check that Instagram still accepts one account's saved session… | `log instagram session check --account <accountName> [--json]` |
 | `instagramDms` | An Instagram account's DM threads, or one thread's messages with… | `log instagram dms --account <accountName> [--with <handle\|thread name\|thread id>] [--limit <n>] [--json]` |
-| `instagramSend` | Send text and a photo to an Instagram DM | `log instagram send --account <accountName> --with <handle\|thread> [--text "<message>"] [--photo <file>] [--asOne] [--overGate] [--approvedBy <who>] [--live] [--json]` |
-| `instagramSendLive` | Send text and a photo to an Instagram DM, live on Instagram | `log instagram send --account <accountName> --with <handle\|thread> [--text "<message>"] [--photo <file>] [--asOne] [--overGate] [--approvedBy <who>] [--live] [--json]` |
+| `instagramSend` | Text and a photo to an Instagram DM | `log instagram send --account <accountName> --with <who> [--text "<message>"] [--photo <file>] [--asOne] [--overGate] [--followUp] [--approvedBy <who>] [--live] [--json]` |
+| `instagramSendLive` | Text and a photo to an Instagram DM, live on Instagram | `log instagram send --account <accountName> --with <who> [--text "<message>"] [--photo <file>] [--asOne] [--overGate] [--followUp] [--approvedBy <who>] [--live] [--json]` |
 | `instagramWatch` | Every Instagram DM as Instagram's realtime connection pushes it… | `log instagram watch --account <accountName> [--seconds <s>] [--inbox] [--json]` |
 | `instagramPost` | Post one video as an Instagram Reel with no browser | `log instagram post --account <accountName> --video <path> --caption "<caption>" [--cover <image.jpg>] [--tag <handle> ...] [--aiLabel] [--approvedBy <who>] [--live] [--json]` |
 | `instagramPostLive` | Post one video as an Instagram Reel with no browser, live on Instagram | `log instagram post --account <accountName> --video <path> --caption "<caption>" [--cover <image.jpg>] [--tag <handle> ...] [--aiLabel] [--approvedBy <who>] [--live] [--json]` |

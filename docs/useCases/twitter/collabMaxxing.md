@@ -20,7 +20,7 @@ flowchart TD
   s2["3. Sort each person: keen (said yes to working together), scoping…<br/><i>the agent</i>"]
   s3["4. Draft the one next move for their bucket, in the owner's words…<br/><i>voice</i>"]
   s4["5. Gate each draft against the same person, and rewrite until it p…<br/><i>voice</i>"]
-  s5["6. Send<br/><i>twitterDmLive, twitterQueueAdd, twitterQueueRunLive, discordSendLive</i>"]
+  s5["6. Send<br/><i>twitterDmLive, twitterQueueSendLive, discordSendLive</i>"]
   s6["7. When they answer, answer straight away if it fits the conversat…<br/><i>twitterDms, voice, twitterDmLive</i>"]
   s0 --> s1
   s1 --> s2
@@ -38,7 +38,7 @@ flowchart TD
 | 3 | Sort each person: **keen** (said yes to working together), **scoping** (has a need, hasn't said what), **skint** (said they can't pay), **friend** (crew, not a lead), **cold** (never talked). Each gets a different next message | the agent | one bucket per person |
 | 4 | Draft the one next move for their bucket, in the owner's words for that person. **Scoping:** get them talking about what they do, how they sell and what they spend, with one question and often none. Ask what it looks like in 6 months. **Keen:** position the collab: it's all open source and free, you get the outcome, I make content about us doing it, would be lit to properly collab. Let them lead on what's first. **Skint:** be nice, no pressure, ask nothing about money, and leave the door open. **Friend:** react to what they said and share something of the owner's, never a script. **Cold:** the opener only ([networkMaxing.md](networkMaxing.md) step 10) | `voice` { to, with, context } | one draft per person |
 | 5 | Gate each draft against the same person, and rewrite until it passes. A draft with a price, a retainer figure or a meeting waits for the owner: say what it would offer and let him give the number | `voice` { to, with, context, text } | the gate passes, or it's held for the owner with why |
-| 6 | Send. One person: `twitterDmLive`. Two or more: the account's one queue, never a loop. On Discord: `discordSendLive`. The recipient is the numeric X user id. A handle is refused (`userIdInvalid`), so look it up first with [treg](https://treg.to/?ref=matthewdonse-aebsh)'s X profile read | `twitterDmLive` { userId, text, approvedBy, confirmLive: true }, or `twitterQueueAdd` and `twitterQueueRunLive`, or `discordSendLive` | the platform's answer is `sent` |
+| 6 | Send. One person: `twitterDmLive`. Two or more: the account's one queue, never a loop. On Discord: `discordSendLive`. The recipient is the numeric X user id. A handle is refused (`userIdInvalid`), so look it up first with [treg](https://treg.to/?ref=matthewdonse-aebsh)'s X profile read | `twitterDmLive` { userId, text, approvedBy, confirmLive: true }, or `twitterQueueSendLive`, or `discordSendLive` | the platform's answer is `sent` |
 | 7 | When they answer, answer straight away if it fits the conversation. When they're keen, the ask comes next: a few quid so the owner can make a video about it, or the retainer he priced. Then tell the owner what they said and what went out | `twitterDms` { with }, `voice`, `twitterDmLive` | the owner knows where each collab stands |
 
 ## What to know

@@ -144,7 +144,7 @@ describe("reload proxy", () => {
   test("a running job never holds the new code back: the old server keeps the job and stops when it ends", () => {
     const r = rig();
     r.init();
-    r.setJobs(["job job1 (twitterQueueRunLive)"]);
+    r.setJobs(["job job1 (twitterQueueSendLive)"]);
     r.setStamp(200);
     r.proxy.tick();
     expect(r.children).toHaveLength(2);

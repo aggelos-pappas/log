@@ -217,6 +217,6 @@ export const FAMILY_PATTERNS: readonly (readonly [string, RegExp])[] = [
   ['qwen', /qwen/i],
   ['glm', /glm|zhipu/i],
 ]
-export const SEND_TOOLS = /SendLive|DmLive|QueueRunLive|VoiceLive|^cli (twitter dm|twitter queue run|discord send|slack send|instagram send)/
+export const SEND_TOOLS = /SendLive|DmLive|QueueRunLive|VoiceLive|^cli (twitter dm|twitter queue run|twitter queue send|discord send|slack send|instagram send)/
 export const CONNECTIVES = /\b(however|additionally|moreover|furthermore|that said|in addition|ultimately|overall|indeed|consequently|nevertheless)\b/i
 export const HEDGES = /\b(honestly|genuinely|definitely|absolutely|totally get|happy to|feel free|no worries at all|let me know if|i appreciate|i'd love|would love to|really appreciate)\b/i

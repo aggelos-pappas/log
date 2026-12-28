@@ -10,7 +10,6 @@ When the owner asks for one of these, follow its page step by step.
 
 | Use case | What it is | How the owner asks for it |
 |---|---|---|
-| `getGuide({ useCase: "inbox/voiceNote" })` | Sending a voice note | "send <person> a voice note saying …", "voice note him that …", "send a vn to the group saying …" |
 | `getGuide({ useCase: "instagram/newPlatform" })` | Bringing a new platform up, then vendoring its client | "make a new platform via the MCP for <platform>", "open <platform> in AdsPower", "find me via the gh api the most likely to go into the vendor", "make it work" |
 | `getGuide({ useCase: "log/localModels" })` | Local models | "which models does log use", "fetch the models" |
 | `getGuide({ useCase: "log/secretStore" })` | Secret store status | "are my sessions encrypted", "show what is still plain" |
@@ -18,7 +17,6 @@ When the owner asks for one of these, follow its page step by step.
 | `getGuide({ useCase: "log/updateLog" })` | Update log | "update log", "which version is this" |
 | `getGuide({ useCase: "people/describe" })` | Describing people from their bios | "who in my network runs a business", "describe my followers", "who follows me that I haven't messaged and runs an agency". |
 | `getGuide({ useCase: "twitter/dmInbox" })` | Reading the DM inbox: who is waiting on you | "check my x dms", "go through my twitter inbox and tell me who needs a reply", "who am I waiting on in my dms". |
-| `getGuide({ useCase: "twitter/getTheAction" })` | Getting people to do the thing: retweet, like, try it | "get me all them people who liked it ... yo cool to see that you liked that, would you give that a wee retweet", "notifications: people who like, comment, reply", "go through all the people there who need a message", "get them to retweet the thing", "would you do me a favour and give it a wee retweet", "I need them to retweet it so I can get some inbound leads", "I don't know what they're even talking about, explain the context", "make them do the action I need", "get the full context of everything on the account at the time of sending the message". |
 
 ## The tools in this guide
 

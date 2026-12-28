@@ -87,6 +87,7 @@ export const telegram = {
     'REQ-TELEGRAM-14': [
       { kind: 'symbol', file: SEND, name: 'telegramSendCommand' },
       { kind: 'string', file: SEND, includes: 'voiceGateFailed' },
+      { kind: 'string', file: SEND, includes: 'followUp' },
       { kind: 'string', file: SEND, includes: 'chatClaimedElsewhere' },
     ],
     'REQ-TELEGRAM-15': [

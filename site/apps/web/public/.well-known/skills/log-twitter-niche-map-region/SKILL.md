@@ -34,7 +34,7 @@ Say: **"go on docs/useCases/twitter/nicheMapRegion.md for <the world>, <the area
 | 7 | One recent post of each person's own to open on: the index holds their posts, and one fresh search each confirms they posted this week. Nothing new: they wait | the index (`search_index.json`, `search_posts.jsonl`), treg's posts search | each with a user id and a post from the last few days |
 | 8 | Whether they follow the owner and he follows them | `twitterFollows` | the relationship, for the opener's wording |
 | 9 | Each opener the first-DM way ([engagerDms.md](../log-twitter-engager-dms/SKILL.md)): their tweet first, then one line about it, never an ask | the agent | one draft per person |
-| 10 | Queue them as dms and check them: house style, and nobody he already talks to on X Chat | `twitterQueueBuild` { action: "dm" }, `twitterQueueCheck` | all pending, none dropped or failed |
+| 10 | Queue them as dms and check them: house style, and nobody he already talks to on X Chat | `twitterQueueSend` { newPeopleOnly: true } | the dry run lists everyone, nobody refused |
 | 11 | Gate every opener with the voice gate (his writing across all his conversations), rewriting until it passes | `voice` { to, context, text } | every draft passes |
 | 12 | Follow, like the post, then the opener, a few people a day, minutes apart (rule 94) | `twitterFollowLive`, `twitterLikeLive`, the queue run | X's answer is `sent` for each |
 

@@ -37,7 +37,7 @@ const flat = (text: string, max: number) => {
 function line(f: TwitterFollower, i: number): string {
   if (f.profileMissing) return `  ${i + 1}. @${f.handle ?? f.userId} · X gave no profile`;
   const links = [...new Set([f.website, ...(f.bioLinks ?? [])].filter(Boolean))];
-  return `  ${i + 1}. @${f.handle ?? f.userId} · ${f.followers} followers${f.location ? ` · ${flat(f.location, 40)}` : ""}${f.canDm ? "" : " · no dms"}${f.bio ? `\n     ${flat(f.bio, 140)}` : ""}${links.length ? `\n     ${links.join(" · ")}` : ""}`;
+  return `  ${i + 1}. @${f.handle ?? f.userId} · ${f.followers} followers${f.location ? ` · ${flat(f.location, 40)}` : ""}${f.bio ? `\n     ${flat(f.bio, 140)}` : ""}${links.length ? `\n     ${links.join(" · ")}` : ""}`;
 }
 
 const BATCH = 500;

@@ -39,7 +39,7 @@ flowchart TD
   s3["3. Qualify them with the five checks<br/><i>by hand, or a model scoring fit, region…</i>"]
   s4["4. Write one line per person, in their language, opening on their…<br/><i>house style</i>"]
   s5["5. Show the owner the table: handle, location, why, post url, the…<br/><i>wherever the owner reads</i>"]
-  s6["6. Queue it: each target carries its own text, build, check, appro…<br/><i>twitterQueueBuild, twitterQueueRunLive</i>"]
+  s6["6. Queue it: each target carries its own text, dry run, then live<br/><i>twitterQueueSend, twitterQueueSendLive</i>"]
   s7["7. Log and report every reply url, or X's event<br/><i>the queue file, a send log</i>"]
   s8["8. Check applicants<br/><i>wherever the job page sends applications</i>"]
   s0 --> s1
@@ -59,9 +59,9 @@ flowchart TD
 | 1 | Search: the role's language plus one work word per query, last few days, `-filter:retweets` | [treg](https://treg.to/?ref=matthewdonse-aebsh)'s X post search, many queries in parallel | a pool of authors, minus everyone already contacted |
 | 2 | Read every profile | treg's X profile read, in parallel | location, bio and followers for each one |
 | 3 | Qualify them with the five checks | by hand, or a model scoring fit, region and real person | a keep list, plus a "no location" hold list |
-| 4 | Write one line per person, in their language, opening on their own post, ending with the link | house style | every line passes `twitterQueueCheck` |
+| 4 | Write one line per person, in their language, opening on their own post, ending with the link | house style | every line passes `twitterQueueSend` |
 | 5 | Show the owner the table: handle, location, why, post url, the line | wherever the owner reads | the owner says yes |
-| 6 | Queue it: each target carries its own `text`, build, check, approve, plan with likes, dry run, live run | the README's queue steps: `twitterQueueBuild`, `twitterQueueRunLive` | the run is `finished` |
+| 6 | Queue it: each target carries its own `text`, dry run, then live | `twitterQueueSend`, then `twitterQueueSendLive` | the run is `finished` |
 | 7 | Log and report every reply url, or X's event | the queue file, a send log | every item says sent, skipped or blocked |
 | 8 | Check applicants | wherever the job page sends applications | new applicants reported |
 
@@ -90,7 +90,7 @@ Opening on their own post, then the offer and the link:
 
 ## Running it unattended
 
-The same steps can run on a schedule with nobody watching: search, skip anyone seen or contacted, read profiles, let a model score fit, region and real person against thresholds, have a model write one line per person about their post, then build, approve under the owner's standing yes, plan and run the queue. Keep each run's candidates, decisions, targets and queue together, and read its result with `twitterQueueStatus`. Make sure only one sender runs on an account at a time.
+The same steps can run on a schedule with nobody watching: search, skip anyone seen or contacted, read profiles, let a model score fit, region and real person against thresholds, have a model write one line per person about their post, then send them through the queue under the owner's standing yes. Keep each run's candidates, decisions and targets together, and read what went out with `twitterQueueShow`. An account has one run, so a second send joins it.
 
 ## Next
 

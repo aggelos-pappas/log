@@ -171,7 +171,7 @@ A play covers a tool (`playCovers`) when its steps name the tool or its dry-run 
 - `ifPlay`: every other acting tool (ungated on main) runs with no play loaded, as on main, with its other gates (`confirmLive`, `approvedBy`, the voice gate, claims, the governor). With an active play that doesn't cover it, it is refused with `playNotCovering`, which names both ways out: `getGuide({ clearPlay: true })`, or loading the play that fits.
 - `none`: everything else.
 
-`playRequiredTools` lists the tools that never run with no play (the eight). `unnamedActingTools` lists the acting tools no use case's steps name (13 today); the agnostic scorecard counts them as `actingToolsInNoUseCase`. Refusals name the use cases whose steps name the tool or that are filed under its platform. Every acting tool takes `playHandle` in its schema. X replies and posts in the X plays go through the queue (`twitterQueueRunLive`); a direct `twitterReplyLive` or `twitterPostLive` runs under any `twitter/*` play, or `twitterPostLive` with no play at all. the owner, 2026-11-07: the guides were not being called for actions.
+`playRequiredTools` lists the tools that never run with no play (the eight). `unnamedActingTools` lists the acting tools no use case's steps name (13 today); the agnostic scorecard counts them as `actingToolsInNoUseCase`. Refusals name the use cases whose steps name the tool or that are filed under its platform. Every acting tool takes `playHandle` in its schema. X replies and posts in the X plays go through the queue (`twitterQueueSendLive`); a direct `twitterReplyLive` or `twitterPostLive` runs under any `twitter/*` play, or `twitterPostLive` with no play at all. the owner, 2026-11-07: the guides were not being called for actions.
 
 Checked by: code and SubQ
 

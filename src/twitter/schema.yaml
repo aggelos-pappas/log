@@ -24,17 +24,11 @@ actions:
   - {tool: twitterPost, kind: account, effect: write}
   - {tool: twitterPostLive, kind: account, effect: write, fills: x.post.create}
   - {tool: twitterPosts, kind: account, effect: read}
-  - {tool: twitterQueueAdd, kind: account, effect: write}
-  - {tool: twitterQueueApprove, kind: account, effect: write}
-  - {tool: twitterQueueBuild, kind: account, effect: write}
-  - {tool: twitterQueueCheck, kind: account, effect: write}
-  - {tool: twitterQueueEdit, kind: account, effect: write}
-  - {tool: twitterQueueNudge, kind: account, effect: write}
-  - {tool: twitterQueuePlan, kind: account, effect: write}
-  - {tool: twitterQueueRun, kind: account, effect: write}
-  - {tool: twitterQueueRunLive, kind: account, effect: write}
-  - {tool: twitterQueueShow, kind: account, effect: write}
-  - {tool: twitterQueueStatus, kind: account, effect: write}
+  - {tool: twitterQueueChange, kind: account, effect: write}
+  - {tool: twitterQueueDrop, kind: account, effect: write}
+  - {tool: twitterQueueSend, kind: account, effect: write}
+  - {tool: twitterQueueSendLive, kind: account, effect: write}
+  - {tool: twitterQueueShow, kind: account, effect: read}
   - {tool: twitterQuote, kind: account, effect: write}
   - {tool: twitterQuoteLive, kind: account, effect: write}
   - {tool: twitterReact, kind: account, effect: write}

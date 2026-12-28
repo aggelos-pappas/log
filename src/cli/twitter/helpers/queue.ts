@@ -24,6 +24,8 @@ import {
   itemProblems,
   linesOf,
   loadQueue,
+  MIN_GAP_FLOOR,
+  seededRandom,
   editItem,
   keptPostLink,
   liveLock,
@@ -41,8 +43,10 @@ import {
   targetOfItem,
   targetsOf,
 } from "../../../twitter/queue/plan/index.ts";
-import type { EventKind, Queue, QueueAction, QueueItem } from "../../../twitter/queue/plan/index.ts";
-import { addQueueNudge, queueExists, queueLogLine, releaseQueueLock, takeQueueLock, takeQueueNudge } from "../../../twitter/queue/store/index.ts";
+import type { EventKind, PlanEvent, Queue, QueueAction, QueueAddition, QueueItem } from "../../../twitter/queue/plan/index.ts";
+import { accountOf, accountQueuePath, additionsOf, applyHandoff, DEFAULT_MIN_GAP, hasIncoming, loadAccountQueue, PICKED_UP_WITHIN_SECONDS, readyRun, resumeWaiting, tryHandoff, waitingItems } from "../../../twitter/queue/one/index.ts";
+import type { GivenTarget, QueueChange, QueueHandoff } from "../../../twitter/queue/one/index.ts";
+import { addQueueNudge, allAtOnce, otherQueues, queueExists, queueLabel, queueName, runOnAccount, sendAllIncoming, queueLogLine, releaseQueueLock, takeQueueLock, takeQueueNudge } from "../../../twitter/queue/store/index.ts";
 import { keptWrites, orWhenBusy, runQueue } from "../../../twitter/queue/run/index.ts";
 import { createInspector, formatTraceLine } from "../../../observability/trace/index.ts";
 import { JSON_FLAG, parseArgs, parserSpecOf, refuse, refuseError } from "../../runner/helpers/index.ts";
@@ -56,8 +60,14 @@ import { findTwitterAccount } from "../../../twitter/account/session/index.ts";
 const QUEUE: PositionalSpec = { name: "queue", kind: "string", required: true, description: "The queue file (.json)" };
 
 export const QUEUE_USAGE = [
-  "Usage: log twitter queue build --targets <targets.json> [--variations <a.json,b.json>] --out <queue.json> --account <accountName> [--action reply|quote|dm|voice] [--seed <n>]",
-  "       log twitter queue show <queue.json> [--json]",
+  "Usage: log twitter queue send --account <accountName> --targets <targets.json|JSON|waiting> --by <who> [--action reply|quote|dm|voice] [--window <2h|90m>] [--minGap <s>] [--newPeopleOnly] [--force] [--live] [--json]",
+  "       log twitter queue show --account <accountName> [--all] [--json]",
+  "       log twitter queue change --account <accountName> --n <n> --by <who> --text \"<new words>\" [--window <30m>] [--followUp]",
+  "       log twitter queue drop --account <accountName> --n <n> --by <who>",
+  "An account has one queue and one run. send puts people in it: with a run going they join it, else --live starts one, which ends once everything is out. Someone still waiting gets the newer words, never both. What a stopped run left waiting goes out only with --targets waiting. Stop a run with jobCancel.",
+  "The older words below work on a queue file by name, by hand only:",
+  "       log twitter queue build --targets <targets.json> [--variations <a.json,b.json>] --out <queue.json> --account <accountName> [--action reply|quote|dm|voice] [--seed <n>]",
+  "       log twitter queue read <queue.json> [--json]",
   "       log twitter queue check <queue.json> [--skipXChatCheck] [--json]",
   "       log twitter queue status <queue.json> [--json]",
   "       log twitter queue approve <queue.json> --by <who>",
@@ -73,15 +83,63 @@ export const QUEUE_USAGE = [
 
 const flag = (name: string, kind: FlagSpec["kind"], description: string, extra: Partial<FlagSpec> = {}): FlagSpec => ({ name, kind, description, ...extra });
 
+const ACCOUNT = flag("account", "string", "The TWITTER socialAccount that sends", { required: true });
+
 export const QUEUE_INPUT: CommandInput = {
   forms: [
     {
-      words: ["build"],
+      words: ["send"],
+      effect: "write",
+      summary: "Send dms, replies, quotes or voice notes from an account, to one person or many: they go into the account's one queue, a few minutes apart, and join the run already going or start it. The dry run shows who gets what and when, saving nothing",
+      positionals: [],
+      flags: [
+        ACCOUNT,
+        flag("targets", "string", "Who gets what: a JSON list, or a file with one, of {handle, user_id (a dm or voice) | tweet_url (a reply or quote), text, post_text, media, follow_up, action}. Each carries its own text; a line break is a new message. The word waiting instead sends what a stopped run left waiting", { required: true }),
+        flag("by", "string", "Who approved these words", { required: true }),
+        flag("action", "enum", "What each target is when it doesn't say (default: a reply for a tweet_url, a dm for a user_id)", { values: QUEUE_ACTIONS }),
+        flag("window", "string", "How long to spread them over: 2h or 90m (default about 3 minutes per person)", { pattern: "^\\d+(?:\\.\\d+)?[hm]$", takes: "a span in hours or minutes, e.g. 2h or 90m" }),
+        flag("minGap", "integer", "Seconds between any two sends, at least 30 (default 120)"),
+        flag("newPeopleOnly", "boolean", "Read the account's X Chat inbox first and drop anyone already in a conversation (rule 87)"),
+        flag("force", "boolean", "Go past the account's governor (its pause and caps) for every send, only when the owner asked (rule 86)"),
+        flag("live", "boolean", "Send on X, only when the owner asked (rule 8)", { live: true }),
+        JSON_FLAG,
+      ],
+    },
+    {
+      words: ["show"],
+      effect: "read",
+      summary: "Show an account's one queue: whether it is running, who is next and when, what is waiting or held and why, and what went out last",
+      positionals: [],
+      flags: [ACCOUNT, flag("all", "boolean", "Every item ever, not just the latest"), JSON_FLAG],
+    },
+    {
+      words: ["change"],
+      effect: "write",
+      summary: "Put new words on one item still waiting or held in an account's queue, even while it runs",
+      positionals: [],
+      flags: [
+        ACCOUNT,
+        flag("n", "integer", "The item's number, from queue show", { required: true }),
+        flag("by", "string", "Who approved the change", { required: true }),
+        flag("text", "string", "The new words, gated with voice first", { required: true }),
+        flag("window", "string", "For a held item, how soon to send it again (default 30m)", { pattern: "^\\d+(?:\\.\\d+)?[hm]$", takes: "a span in hours or minutes, e.g. 30m or 2h" }),
+        flag("followUp", "boolean", "the owner asked for this follow-up, so the already-answered check lets it through; the voice gate still runs"),
+      ],
+    },
+    {
+      words: ["drop"],
+      effect: "write",
+      summary: "Take one item still waiting or held out of an account's queue, even while it runs: it is never sent",
+      positionals: [],
+      flags: [ACCOUNT, flag("n", "integer", "The item's number, from queue show", { required: true }), flag("by", "string", "Who dropped it", { required: true })],
+    },
+    {
+      words: ["build"], cliOnly: true,
       effect: "write",
       summary: "Build a queue file pairing each target with one unique approved line, sending nothing",
       positionals: [],
       flags: [
-        flag("targets", "string", "The targets file: a list (or items) of {handle, tweet_url | post_url | user_id, post_text, text}; text is that target's own line", { required: true }),
+        flag("targets", "string", "The targets, as JSON or a file's path: a list of {handle, tweet_url | post_url | user_id, post_text, text}; text is that target's own line", { required: true, json: true }),
         flag("variations", "list", "The copy files, comma-separated: each a list (or messages) of lines; not needed when every target carries its own text"),
         flag("out", "string", "The queue file to write (never overwritten)", { required: true }),
         flag("account", "string", "The TWITTER socialAccount that will send it", { required: true }),
@@ -89,12 +147,12 @@ export const QUEUE_INPUT: CommandInput = {
         flag("seed", "integer", "The shuffle's seed (default 1)"),
       ],
     },
-    { words: ["show"], summary: "Show a queue: who, which post, what copy, and its approval", positionals: [QUEUE], flags: [JSON_FLAG] },
-    { words: ["check"], summary: "Check every pending item's target and house style; for a dm queue, read the account's X Chat inbox and drop anyone already in a conversation", positionals: [QUEUE], flags: [flag("skipXChatCheck", "boolean", "Skip the X Chat prior-conversation drop, only when the owner asked (rule 87)"), JSON_FLAG] },
-    { words: ["status"], summary: "Count a queue's items by status", positionals: [QUEUE], flags: [JSON_FLAG] },
-    { words: ["approve"], effect: "write", summary: "Record who approved the queue as it stands now", positionals: [QUEUE], flags: [flag("by", "string", "Who approved it", { required: true })] },
+    { words: ["read"], cliOnly: true, summary: "Read one older queue by name: who, which post, what copy, and its approval", positionals: [QUEUE], flags: [JSON_FLAG] },
+    { words: ["check"], cliOnly: true, summary: "Check every pending item's target and house style; for a dm queue, read the account's X Chat inbox and drop anyone already in a conversation", positionals: [QUEUE], flags: [flag("skipXChatCheck", "boolean", "Skip the X Chat prior-conversation drop, only when the owner asked (rule 87)"), JSON_FLAG] },
+    { words: ["status"], cliOnly: true, summary: "Count a queue's items by status", positionals: [QUEUE], flags: [JSON_FLAG] },
+    { words: ["approve"], cliOnly: true, effect: "write", summary: "Record who approved the queue as it stands now", positionals: [QUEUE], flags: [flag("by", "string", "Who approved it", { required: true })] },
     {
-      words: ["plan"],
+      words: ["plan"], cliOnly: true,
       effect: "write",
       summary: "Draw a random time for every like and reply inside a window, contacting nothing",
       positionals: [QUEUE],
@@ -108,7 +166,7 @@ export const QUEUE_INPUT: CommandInput = {
       ],
     },
     {
-      words: ["run"],
+      words: ["run"], cliOnly: true,
       effect: "write",
       summary: "Run a queue's plan as an XState machine; a dry run lists what it would send unless --live",
       positionals: [QUEUE],
@@ -123,21 +181,21 @@ export const QUEUE_INPUT: CommandInput = {
       ],
     },
     {
-      words: ["add"],
+      words: ["add"], cliOnly: true,
       effect: "write",
       summary: "Add approved dms, replies or quotes to an account's queue, even while it runs: each is fitted between what is already planned, at least the queue's minGap apart, and sent through the same run and the account's one X session",
       positionals: [QUEUE],
       flags: [
-        flag("targets", "string", "The targets file: a list (or items) of {handle, tweet_url | post_url | user_id, post_text, text}; each target carries its own text", { required: true }),
+        flag("targets", "string", "The targets, as JSON or a file's path: a list of {handle, tweet_url | post_url | user_id, post_text, text}, each with its own text", { required: true, json: true }),
         flag("action", "enum", "What each added item sends (default reply)", { values: QUEUE_ACTIONS }),
         flag("by", "string", "Who approved what is added (the queue is approved again as it then stands)", { required: true }),
         flag("window", "string", "How far ahead to fit them: 2h or 90m (default 2h)", { pattern: "^\\d+(?:\\.\\d+)?[hm]$", takes: "a span in hours or minutes, e.g. 2h or 90m" }),
         flag("minGap", "integer", "Seconds from any other planned send, at least 30 (default the queue's own)"),
       ],
     },
-    { words: ["nudge"], effect: "write", summary: "Tell a running queue to send its next ones", positionals: [QUEUE], flags: [flag("replies", "integer", "How many replies to send now (default 1)")] },
+    { words: ["nudge"], cliOnly: true, effect: "write", summary: "Tell a running queue to send its next ones", positionals: [QUEUE], flags: [flag("replies", "integer", "How many replies to send now (default 1)")] },
     {
-      words: ["edit"],
+      words: ["edit"], cliOnly: true,
       effect: "write",
       summary: "Put new copy on a held or pending item (redrafted from their full context), plan a held one and approve the queue as it stands",
       positionals: [QUEUE],
@@ -165,6 +223,17 @@ export function wholeFlag(flags: Record<string, unknown>, name: string, fallback
 function readJson(path: string): unknown {
   if (!existsSync(path)) throw Object.assign(new Error(`no file at ${path}`), { code: "queueInvalid" });
   return JSON.parse(readFileSync(path, "utf8"));
+}
+
+const isInline = (said: string): boolean => /^\s*[[{]/.test(said);
+
+function targetsGiven(said: string): unknown {
+  if (!isInline(said)) return readJson(said);
+  try {
+    return JSON.parse(said);
+  } catch (error) {
+    throw Object.assign(new Error(`the targets given aren't valid JSON: ${error instanceof Error ? error.message : String(error)}`), { code: "queueInvalid" });
+  }
 }
 
 function load(path: string): Queue {
@@ -235,21 +304,40 @@ export function linesOut(queue: Queue, item: QueueItem): { lines: string[]; out:
   return { lines, out: upTo((hash) => recorded.has(hash) || kept.has(hash)), begun: begun > 0 };
 }
 
-async function runCommand(context: CommandContext, path: string, flags: Record<string, unknown>): Promise<CommandResult> {
-  const queue = load(path);
-  const refused = approvalProblem(queue);
+interface OneRun {
+  queue: () => Queue;
+  begin: (queue: Queue) => void;
+}
+
+async function runCommand(context: CommandContext, path: string, flags: Record<string, unknown>, one?: OneRun): Promise<CommandResult> {
+  let queue = one ? one.queue() : load(path);
+  const refused = one ? null : approvalProblem(queue);
   if (refused) return refuse("twitter queue run", "queueNotApproved", refused);
-  if (!queue.randomRun) return refuse("twitter queue run", "queueNoPlan", `${path} has no plan`);
+  if (!one && !queue.randomRun) return refuse("twitter queue run", "queueNoPlan", `${path} has no plan`);
   if (flags["live"] !== true) {
     const lines = dryRunLines(queue);
-    if (flags["json"]) return { code: 0, stdout: JSON.stringify({ dryRun: true, account: queue.account, approvedBy: queue.approval!.by, events: queue.randomRun.events.filter((e) => !e.done && !e.skipped) }, null, 2) };
+    if (flags["json"]) return { code: 0, stdout: JSON.stringify({ dryRun: true, account: queue.account, approvedBy: queue.approval!.by, events: queue.randomRun!.events.filter((e) => !e.done && !e.skipped) }, null, 2) };
     return { code: 0, stdout: [`log twitter queue run: dry run: @${queue.account}, approved by ${queue.approval!.by}, ${lines.length} events would fire:`, ...lines, "X was not contacted. --live sends them at these times (rule 8)."].join("\n") };
   }
   const opened = await openTwitterAccount(context, "twitter queue run", queue.account);
   if (!opened.ok) return opened.result;
   const sleep = context.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const going = await whenFree(() => runOnAccount(queue.account, pidAlive), sleep);
+  if (going && going.name !== queueName(path)) return refuse("twitter queue run", "queueBusy", `a run (pid ${going.pid}, queue ${queueLabel(going.name)}) is already going on @${queue.account}: one account has one run`);
   const taken = await whenFree(() => takeQueueLock(path, process.pid, pidAlive), sleep);
   if (!taken.ok) return refuse("twitter queue run", "queueBusy", `a run (pid ${taken.holder}) is already going on this queue`);
+  if (one) {
+    try {
+      await whenFree(() => allAtOnce(() => {
+        queue = one.queue();
+        one.begin(queue);
+        saveQueue(path, queue);
+      }), sleep);
+    } catch (error) {
+      await whenFree(() => releaseQueueLock(path, process.pid), sleep);
+      throw error;
+    }
+  }
   const alertArgs = { channel: typeof flags["alertChannel"] === "string" ? (flags["alertChannel"] as string) : undefined, replyTo: typeof flags["alertReplyTo"] === "string" ? (flags["alertReplyTo"] as string) : undefined, mentions: Array.isArray(flags["alertMention"]) ? (flags["alertMention"] as string[]) : [] };
   const nowMs = () => (context.now?.() ?? new Date()).getTime();
   const writes = keptWrites();
@@ -274,6 +362,13 @@ async function runCommand(context: CommandContext, path: string, flags: Record<s
   const contextChanged = async (item: QueueItem): Promise<string[]> => {
     const since = item.draftedAt ?? queue.created;
     if (!item.handle && !item.userId) return ["no handle or user id, so their context could not be read before sending"];
+    if (item.action !== "voice" && item.text?.trim()) {
+      const plan = specFor(item, item.action as EventKind, approvedBy, opened.account.copyStyle);
+      if (!plan.ok) {
+        log(`#${item.n} @${item.handle ?? "?"}: held, ${plan.problem.code}: ${plan.problem.detail}`);
+        return [`${plan.problem.code}: ${plan.problem.detail}`];
+      }
+    }
     const caught = await waitCaughtUp("twitter", queue.account);
     if (!caught.ok) {
       log(`#${item.n}: ${caught.refused}`);
@@ -417,8 +512,8 @@ async function runCommand(context: CommandContext, path: string, flags: Record<s
         },
         takeNudge: () => orWhenBusy(() => takeNudge(path), 0),
         takeAdded: () => {
-          const additions = orWhenBusy(() => takeIncoming(path), []);
-          const events = additions.flatMap((addition) => addToQueue(queue, addition, systemRandom, new Date(nowMs())));
+          const additions = orWhenBusy(() => takeIncoming<QueueHandoff>(path), []);
+          const events = additions.flatMap((addition) => takeHandoff(queue, addition, new Date(nowMs()), log));
           if (additions.length) save();
           return events;
         },
@@ -437,6 +532,183 @@ async function runCommand(context: CommandContext, path: string, flags: Record<s
   }
 }
 
+function takeHandoff(queue: Queue, handoff: QueueHandoff, now: Date, log: (line: string) => void): PlanEvent[] {
+  const tried = tryHandoff(queue, handoff, seededRandom(1), now);
+  if (!tried.refused) return applyHandoff(queue, handoff, systemRandom, now);
+  log(`couldn't take in what ${handoff.approvedBy} handed over, nothing of it is sent: ${tried.refused}`);
+  return [];
+}
+
+const invalid = (said: string) => refuse("twitter queue", "queueInvalid", said);
+
+const eventLines = (queue: Queue, events: readonly PlanEvent[]): string[] => {
+  const byN = new Map(queue.items.map((it) => [it.n, it]));
+  return [...events].sort((a, b) => a.at.localeCompare(b.at)).flatMap((e) => {
+    const it = byN.get(e.n)!;
+    return [`  ${e.at}  #${e.n} ${it.action} @${it.handle ?? "?"}  ${targetOfItem(it)}`, ...it.text.split("\n").map((l) => `      ${l}`)];
+  });
+};
+
+async function newPeople(context: CommandContext, account: string, targets: GivenTarget[]): Promise<{ targets: GivenTarget[]; dropped: GivenTarget[] } | { refused: CommandResult }> {
+  const opened = await openTwitterAccount(context, "twitter queue send", account);
+  if (!opened.ok) return { refused: opened.result };
+  const run = await opened.engine({ action: "xchatContacts" });
+  if (!run.answer.ok) return { refused: refuse("twitter queue send", "xChatCheckFailed", run.answer.detail ?? run.answer.code ?? "the X Chat inbox read failed") };
+  const contacts = new Set(run.answer.contacts ?? []);
+  const known = (t: GivenTarget) => t.userId !== undefined && contacts.has(String(t.userId));
+  return { targets: targets.filter((t) => !known(t)), dropped: targets.filter(known) };
+}
+
+async function sendOne(context: CommandContext, flags: Record<string, unknown>): Promise<CommandResult> {
+  const nowOf = () => context.now?.() ?? new Date();
+  const sleep = context.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  const now = nowOf();
+  const by = String(flags["by"]);
+  const resume = String(flags["targets"]).trim() === "waiting";
+  const window = typeof flags["window"] === "string" ? flags["window"] : undefined;
+  const minGap = wholeFlag(flags, "minGap", DEFAULT_MIN_GAP);
+  if (minGap < MIN_GAP_FLOOR) return invalid(`--minGap must be at least ${MIN_GAP_FLOOR} s`);
+  const found = await findTwitterAccount(context.accounts, accountOf(String(flags["account"])));
+  const account = found.accountName;
+  const path = accountQueuePath(account);
+  let dropped: GivenTarget[] = [];
+  let additions: QueueAddition[] = [];
+  if (!resume) {
+    let targets: GivenTarget[];
+    try {
+      targets = targetsOf(targetsGiven(String(flags["targets"]))) as GivenTarget[];
+      if (flags["newPeopleOnly"] === true && targets.some((t) => t.userId !== undefined)) {
+        const checked = await newPeople(context, account, targets);
+        if ("refused" in checked) return checked.refused;
+        ({ targets, dropped } = checked);
+        if (!targets.length) return { code: 0, stdout: `log twitter queue send: all ${dropped.length} are already in an X Chat conversation with @${account}, so nothing was sent.` };
+      }
+      additions = additionsOf(targets, { action: flags["action"] as QueueAction | undefined, approvedBy: by, window, minGap, now });
+    } catch (error) {
+      return invalid(error instanceof Error ? error.message : String(error));
+    }
+  }
+  const running = liveLock(path);
+  const trial = structuredClone(loadAccountQueue(account, now));
+  if (!running) readyRun(trial, minGap, now);
+  const leftover = waitingItems(trial).filter((i) => !trial.randomRun?.events.some((e) => e.n === i.n && !e.done && !e.skipped)).length;
+  let draft = trial;
+  const events: PlanEvent[] = [];
+  for (const addition of additions) {
+    const tried = tryHandoff(draft, addition, systemRandom, now);
+    if (tried.refused) return invalid(tried.refused);
+    draft = tried.queue;
+    events.push(...tried.events);
+  }
+  if (resume && !running) events.push(...resumeWaiting(draft, by, window, systemRandom, now));
+  const mine = new Set(events.map((e) => e.n));
+  const problems = itemProblems({ ...draft, items: draft.items.filter((i) => mine.has(i.n)) }, found.copyStyle);
+  const asked = additions.reduce((sum, a) => sum + a.targets.length, 0);
+  const notes = [
+    ...dropped.map((t) => `  left out @${t.handle ?? t.userId}: already in an X Chat conversation`),
+    ...(asked && events.length < asked ? [`  ${asked - events.length} of them already got, or are already waiting for, exactly these words, so they aren't sent again`] : []),
+    ...(leftover && !resume ? [`  ${leftover} left waiting by a stopped run stay where they are: queue send --targets waiting sends them`] : []),
+  ];
+  if (problems.length) return { code: 1, error: "queueInvalid", stdout: [`log twitter queue send: nothing was sent, ${problems.length} of ${mine.size} need new words first:`, ...problems.map((p) => `  @${draft.items.find((i) => i.n === p.n)?.handle ?? "?"}: ${p.detail}`)].join("\n") };
+  if (!events.length) return { code: 0, stdout: [`log twitter queue send: nothing new to send on @${account}.`, ...notes].join("\n") };
+  if (flags["live"] !== true) {
+    if (flags["json"]) return { code: 0, stdout: JSON.stringify({ dryRun: true, account, running, events, items: draft.items.filter((i) => mine.has(i.n)) }, null, 2) };
+    return { code: 0, stdout: [`log twitter queue send: a dry run for @${account}, ${events.length} would go out${running ? ", joining the run already going" : ""}:`, ...eventLines(draft, events), ...notes, "Nothing was saved and X was not contacted. --live sends them (rule 8)."].join("\n") };
+  }
+  if (!running) {
+    const opened = await openTwitterAccount(context, "twitter queue send", account);
+    if (!opened.ok) return opened.result;
+  }
+  await whenFree(() => sendAllIncoming(path, additions), sleep);
+  let first = true;
+  let last: CommandResult | null = null;
+  try {
+    while (first || hasIncoming(account)) {
+    if (liveLock(path)) return last ?? (await handedOver(context, account, additions.length ? events.length : 0, notes));
+    const resuming = first && resume;
+    first = false;
+    last = await runCommand(context, path, flags, {
+      queue: () => loadAccountQueue(account, now),
+      begin: (queue) => {
+        readyRun(queue, minGap, nowOf());
+        for (const handoff of takeIncoming<QueueHandoff>(path)) takeHandoff(queue, handoff, nowOf(), (line) => context.err(queueLog(path, line, nowOf())));
+        if (resuming) resumeWaiting(queue, by, window, systemRandom, nowOf());
+        queue.approval ??= approveQueue(queue, by, nowOf()).approval;
+      },
+    });
+    if (last.code !== 0) break;
+    }
+    return notes.length && flags["json"] !== true ? { ...last!, stdout: [last!.stdout, ...notes].join("\n") } : last!;
+  } finally {
+    if (last?.code !== 0) await whenFree(() => allAtOnce(() => parkIncoming(context, account, path, nowOf())), sleep);
+  }
+}
+
+function parkIncoming(context: CommandContext, account: string, path: string, now: Date): void {
+  if (liveLock(path) || !hasIncoming(account)) return;
+  const queue = loadAccountQueue(account, now);
+  readyRun(queue, queue.randomRun?.minGap ?? DEFAULT_MIN_GAP, now);
+  for (const handoff of takeIncoming<QueueHandoff>(path)) takeHandoff(queue, handoff, now, (line) => context.err(queueLog(path, line, now)));
+  readyRun(queue, queue.randomRun!.minGap, now);
+  saveQueue(path, queue);
+}
+
+async function handedOver(context: CommandContext, account: string, count: number, notes: string[]): Promise<CommandResult> {
+  const sleep = context.sleep ?? ((ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
+  if (!count) return refuse("twitter queue send", "queueBusy", `a run is already going on @${account}, so there is nothing to resume: queue show says what is next`);
+  for (let waited = 0; waited < PICKED_UP_WITHIN_SECONDS && hasIncoming(account); waited++) await sleep(1000);
+  const taken = !hasIncoming(account);
+  return { code: 0, stdout: [`log twitter queue send: ${count} handed to the run already going on @${account}${taken ? ", which took them in" : ". It is in the middle of a send and takes them in right after"}: queue show says when each goes out.`, ...notes].join("\n") };
+}
+
+function showOne(context: CommandContext, flags: Record<string, unknown>): CommandResult {
+  const account = accountOf(String(flags["account"]));
+  const path = accountQueuePath(account);
+  const now = context.now?.() ?? new Date();
+  const queue = loadAccountQueue(account, now);
+  const running = liveLock(path);
+  const next = (queue.randomRun?.events ?? []).filter((e) => !e.done && !e.skipped).sort((a, b) => a.at.localeCompare(b.at));
+  const planned = new Set(next.map((e) => e.n));
+  const left = running ? [] : waitingItems(queue);
+  const unplanned = waitingItems(queue).filter((i) => !planned.has(i.n));
+  const older = otherQueues(path, account).filter((q) => q.waiting);
+  const olderWaiting = older.reduce((sum, q) => sum + q.waiting, 0);
+  if (flags["json"]) return { code: 0, stdout: JSON.stringify({ account: queue.account, running, counts: statusCounts(queue), next: running ? next : [], left: left.map((i) => i.n), older, items: flags["all"] ? queue.items : queue.items.filter((i) => i.status !== "sent").slice(-50) }, null, 2) };
+  const row = (i: QueueItem, tail = "") => [`  #${i.n} ${i.status} ${i.action} @${i.handle ?? "?"}${tail}`, ...i.text.split("\n").map((l) => `      ${l}`)];
+  const held = queue.items.filter((i) => i.status === "held");
+  const sent = queue.items.filter((i) => i.status === "sent").sort((a, b) => (a.attemptedAt ?? "").localeCompare(b.attemptedAt ?? "")).slice(-10);
+  const lines = [
+    `@${queue.account}'s queue: ${running ? "running" : "not running"}. ${JSON.stringify(statusCounts(queue))}`,
+    ...(running && next.length ? ["Next:", ...eventLines(queue, next)] : []),
+    ...(running && unplanned.length ? [`${unplanned.length} more waiting from before, not planned.`] : []),
+    ...(left.length ? [`Left waiting, sent only with queue send --targets waiting:`, ...left.flatMap((i) => row(i))] : []),
+    ...(held.length ? ["Held, not sent. Send that person new words and they replace these:", ...held.flatMap((i) => row(i, `: ${(i.heldFor ?? []).join(" | ") || (i.result ?? "")}`))] : []),
+    ...(flags["all"] ? ["Everything:", ...queue.items.flatMap((i) => row(i))] : sent.length ? ["Sent last:", ...sent.map((i) => `  #${i.n} ${i.action} @${i.handle ?? "?"} ${i.attemptedAt ?? ""}`)] : []),
+    ...(olderWaiting ? [`${older.length} older queues still name ${olderWaiting} people. Nothing sends those by itself.`] : []),
+  ];
+  return { code: 0, stdout: lines.join("\n") };
+}
+
+async function changeOne(context: CommandContext, flags: Record<string, unknown>, drop: boolean): Promise<CommandResult> {
+  const now = context.now?.() ?? new Date();
+  const account = accountOf(String(flags["account"]));
+  const path = accountQueuePath(account);
+  const n = wholeFlag(flags, "n", 0);
+  const text = String(flags["text"] ?? "").trim();
+  const handoff: QueueChange = { change: { n, ...(drop ? { drop: true as const } : { text }), ...(flags["followUp"] === true ? { followUp: true } : {}) }, approvedBy: String(flags["by"]), window: typeof flags["window"] === "string" ? flags["window"] : "30m", at: now.toISOString() };
+  const queue = loadAccountQueue(account, now);
+  const tried = tryHandoff(queue, handoff, systemRandom, now);
+  if (tried.refused) return invalid(tried.refused);
+  const item = tried.queue.items.find((i) => i.n === n)!;
+  const what = drop ? `#${n} @${item.handle ?? "?"} is taken out` : `#${n} @${item.handle ?? "?"} now reads:\n${item.text.split("\n").map((l) => `  ${l}`).join("\n")}\n`;
+  if (!liveLock(path)) {
+    saveQueue(path, tried.queue);
+    return { code: 0, stdout: `log twitter queue ${drop ? "drop" : "change"}: ${what}${drop ? "." : "No run is going: queue send --targets waiting --live sends it."}` };
+  }
+  sendIncoming(path, handoff);
+  return { code: 0, stdout: `log twitter queue ${drop ? "drop" : "change"}: ${what}${drop ? ", as soon as the run looks, within seconds unless it is sending it right now." : "The run takes it in within seconds, unless it is sending it right now."}` };
+}
+
 export const queueCommand: Command = {
   usage: QUEUE_USAGE,
   platform: "twitter",
@@ -444,17 +716,26 @@ export const queueCommand: Command = {
   longRunning: true,
   effect: "write",
   input: QUEUE_INPUT,
-  summary: "Build, approve, plan and run a queue of approved X replies, quotes or dms at random moments, on the direct-API engine",
-  args: "build|show|check|status|approve|plan|run|add|nudge|edit <queue.json> …",
+  summary: "Send X dms, replies, quotes and voice notes through the account's one queue, at random moments, on the direct-API engine",
+  args: "send|show|change|drop --account <a> …",
   async run(context, argv) {
     const parsed = parseArgs(argv, parserSpecOf(QUEUE_INPUT));
     if (!parsed.ok) return fail(parsed.error);
     const [word, path, ...extra] = parsed.positionals;
     const form = QUEUE_INPUT.forms.find((f) => f.words[0] === word);
-    if (!form) return fail("give build, show, check, status, approve, plan, run, add, nudge or edit");
+    if (!form) return fail("give send, show, change or drop");
     const allowed = new Set(form.flags.map((f) => f.name));
     const stray = Object.keys(parsed.flags).filter((name) => !allowed.has(name));
     if (stray.length) return fail(`${word} doesn't take --${stray.join(", --")}`);
+    if (word === "send" || word === "show" || word === "change" || word === "drop") {
+      if (path !== undefined) return fail(`${word} takes only flags: an account has one queue, so there is no queue to name`);
+      try {
+        if (word === "send") return await sendOne(context, parsed.values);
+        return word === "show" ? showOne(context, parsed.values) : await changeOne(context, parsed.values, word === "drop");
+      } catch (error) {
+        return refuseError(`twitter queue ${word}`, error);
+      }
+    }
     if (extra.length || (word === "build" ? path !== undefined : typeof path !== "string")) return fail(word === "build" ? "build takes only flags" : `${word} needs the queue file`);
     const flags = parsed.values;
     const now = context.now?.() ?? new Date();
@@ -466,7 +747,7 @@ export const queueCommand: Command = {
         let targets;
         let lines: string[];
         try {
-          targets = targetsOf(readJson(flags["targets"] as string));
+          targets = targetsOf(targetsGiven(flags["targets"] as string));
           lines = files.flatMap((f) => linesOf(readJson(f)));
         } catch (error) {
           return refuse("twitter queue build", "queueInvalid", error instanceof Error ? error.message : String(error));
@@ -474,7 +755,7 @@ export const queueCommand: Command = {
         const action = (flags["action"] as QueueAction | undefined) ?? "reply";
         let queue: Queue;
         try {
-          queue = buildQueue({ account: flags["account"] as string, action, targets, lines, sources: [flags["targets"] as string, ...files], seed: wholeFlag(flags, "seed", 1), now });
+          queue = buildQueue({ account: flags["account"] as string, action, targets, lines, sources: [isInline(flags["targets"] as string) ? "inline" : flags["targets"] as string, ...files], seed: wholeFlag(flags, "seed", 1), now });
         } catch (error) {
           return refuse("twitter queue build", "queueInvalid", error instanceof Error ? error.message : String(error));
         }
@@ -482,7 +763,7 @@ export const queueCommand: Command = {
         return { code: 0, stdout: `log twitter queue build: ${out}: ${queue.items.length} ${action} items from ${new Set(lines).size} lines, nothing sent. Next: show, check, approve.` };
       }
       const file = path as string;
-      if (word === "show") {
+      if (word === "read") {
         const queue = load(file);
         return { code: 0, stdout: flags["json"] ? JSON.stringify(queue, null, 2) : showQueue(queue) };
       }
@@ -544,7 +825,7 @@ export const queueCommand: Command = {
       if (word === "add") {
         let targets;
         try {
-          targets = targetsOf(readJson(flags["targets"] as string));
+          targets = targetsOf(targetsGiven(flags["targets"] as string));
         } catch (error) {
           return refuse("twitter queue add", "queueInvalid", error instanceof Error ? error.message : String(error));
         }

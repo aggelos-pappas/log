@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { marketplaceFixture } from "../../accounts/store/index.ts";
 import type { PlatformEngineRun } from "../../platformKit/session/index.ts";
 import { TELEGRAM_PLATFORM } from "../../telegram/account/session/index.ts";
+import { gateDeps } from "../twitter/helpers/voice.ts";
 import { runCli } from "../runner/index.ts";
 
 function fixture() {
@@ -63,5 +64,23 @@ describe("log telegram session check", () => {
     const engine = spawnSync(process.env.LOG_PYTHON || "python", [TELEGRAM_PLATFORM.engine, spec], { encoding: "utf8" });
     if (engine.error) return;
     expect(JSON.parse(engine.stdout.trim().split("\n").pop()!)).toMatchObject({ ok: false, code: "noPlatformSession" });
+  });
+});
+
+describe("log telegram send", () => {
+  test("--followUp tells the gate the owner asked for this message on top of his last one", async () => {
+    const gate = gateDeps.gate;
+    const gated: Record<string, unknown>[] = [];
+    gateDeps.gate = async (_context, send) => {
+      gated.push(send as Record<string, unknown>);
+      return { ok: false, refused: "held (test)" };
+    };
+    try {
+      const found: PlatformEngineRun = { answer: { ok: true, chat: { id: "user:1", kind: "dm", title: "Robin" } }, refreshed: null };
+      for (const extra of [["--followUp"], []]) await run(["telegram", "send", "--account", "telegramOne", "--chat", "Robin", "--text", "yo", ...extra, "--approvedBy", "the owner", "--live"], found);
+      expect(gated.map((g) => g.followUp)).toEqual([true, undefined]);
+    } finally {
+      gateDeps.gate = gate;
+    }
   });
 });

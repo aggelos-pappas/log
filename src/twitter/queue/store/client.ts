@@ -25,6 +25,10 @@ function inWrite<T>(handle: Database, work: () => T): T {
   }
 }
 
+export function allAtOnce<T>(work: () => T, handle: Database = db()): T {
+  return inWrite(handle, work)
+}
+
 const stamp = (at: Date) => at.toISOString().replace('T', ' ').slice(0, 19)
 
 export function importQueueFile(path: string, handle: Database = db(), now: Date = new Date()): boolean {
@@ -161,6 +165,25 @@ export function takeQueueNudge(path: string, handle: Database = db()): number {
 
 export function addQueueIncoming(path: string, addition: unknown, handle: Database = db(), now: Date = new Date()): void {
   inWrite(handle, () => handle.prepare('INSERT INTO queueIncoming (name, addition, addedAt) VALUES (?, ?, ?)').run(queueName(path), JSON.stringify(addition), now.toISOString()))
+}
+
+export function sendAllIncoming(path: string, additions: readonly unknown[], handle: Database = db(), now: Date = new Date()): void {
+  inWrite(handle, () => {
+    for (const addition of additions) handle.prepare('INSERT INTO queueIncoming (name, addition, addedAt) VALUES (?, ?, ?)').run(queueName(path), JSON.stringify(addition), now.toISOString())
+  })
+}
+
+export function waitingIncoming(path: string, handle: Database = db()): number {
+  return (handle.prepare('SELECT count(*) AS n FROM queueIncoming WHERE name = ? AND takenAt IS NULL').get(queueName(path)) as { n: number }).n
+}
+
+export function runOnAccount(account: string, alive: (pid: number) => boolean, handle: Database = db()): { name: string; pid: number } | null {
+  const rows = handle.prepare("SELECT l.name, l.pid FROM queueLocks l JOIN queues q ON q.name = l.name WHERE lower(ltrim(q.account, '@')) = lower(ltrim(?, '@'))").all(account) as { name: string; pid: number }[]
+  return rows.find((r) => alive(r.pid)) ?? null
+}
+
+export function otherQueues(path: string, account: string, handle: Database = db()): { name: string; waiting: number }[] {
+  return handle.prepare("SELECT name, (SELECT count(*) FROM json_each(queues.body, '$.items') WHERE json_extract(value, '$.status') = 'pending') AS waiting FROM queues WHERE name <> ? AND lower(ltrim(account, '@')) = lower(?)").all(queueName(path), account) as { name: string; waiting: number }[]
 }
 
 export function takeQueueIncoming(path: string, handle: Database = db(), now: Date = new Date()): unknown[] {

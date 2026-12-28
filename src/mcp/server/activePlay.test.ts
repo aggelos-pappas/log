@@ -16,7 +16,7 @@ describe("the active play", () => {
     const steps = stepsOf(page("twitter/getTheAction"));
     expect(steps.length).toBeGreaterThan(5);
     expect(steps[0].n).toBe("1");
-    expect(steps.some((s) => s.tools.includes("twitterQueueRunLive"))).toBe(true);
+    expect(steps.some((s) => s.tools.includes("twitterQueueSendLive"))).toBe(true);
   });
 
   test("both Facebook plays have steps the code can read", () => {

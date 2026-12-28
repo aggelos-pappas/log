@@ -47,6 +47,7 @@ export const voiceGate = {
     ],
     'REQ-VOICE-15': [
       { kind: 'symbol', file: 'src/voice/room/index.ts', name: 'roomOf' },
+      { kind: 'symbol', file: 'src/inbox/saidChat/client.ts', name: 'chatKindOf' },
     ],
     'REQ-VOICE-14': [
       { kind: 'symbol', file: 'src/cli/twitter/helpers/send.ts', name: 'OVER_GATE' },
@@ -56,6 +57,7 @@ export const voiceGate = {
       { kind: 'string', file: COMMAND, includes: 'spoken' },
     ],
     'REQ-VOICE-12': [
+      { kind: 'string', file: COMMAND, includes: 'chatAmbiguous' },
       { kind: 'symbol', file: COMMAND, name: 'chatIdFor' },
       { kind: 'symbol', file: COMMAND, name: 'chatEvidence' },
       { kind: 'symbol', file: VOICE, name: 'alreadyTalkedIn' },

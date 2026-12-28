@@ -4,7 +4,7 @@ title: "X queue"
 
 # X queue
 
-An X account sends more than one thing only through its queue (`log twitter queue build|plan|run|add|edit`, MCP `twitterQueue…`), at random times, one queue and one run per account, a refusal from X stops the run, and the queue hook puts what the run did in front of the agent. Rules 94, 104, 107 and 114.
+An X account sends more than one thing only through its queue (`log twitter queue send|show|change|drop`, MCP `twitterQueueSend`, `twitterQueueSendLive`, `twitterQueueShow`, `twitterQueueChange`, `twitterQueueDrop`), at random times, one queue and one run per account, a refusal from X stops the run, and the queue hook puts what the run did in front of the agent. Rules 94, 104, 107 and 114.
 
 ## Planning
 
@@ -74,6 +74,24 @@ With `--keepOpen`, a run that has sent everything stays running and takes in wha
 
 Checked by: code and SubQ
 
+### REQ-QUEUE-21: An account has one queue and one run, and send is the only way in
+
+`queue send` puts people in the account's own queue (`accountQueuePath`), so nobody names a queue. With a run going on it, what is sent is handed to that run (`sendAllIncoming`); without one, `--live` starts it. A run refuses to start while any queue of the same account has a run (`runOnAccount`). Agents get `queue send`, `queue show`, `queue change` and `queue drop`; the older words are kept for a person at a terminal.
+
+Checked by: code
+
+### REQ-QUEUE-22: Nobody gets two versions, and nobody gets the same words twice
+
+New words for someone who still has an item waiting or held replace it (`applyHandoff`); one that is part-way through is refused instead. Words already sent or waiting for that person are not added again. An item dropped or replaced while the run waits on it is passed over (`takenOut`), and the run goes on.
+
+Checked by: code
+
+### REQ-QUEUE-23: What a stopped run left waiting goes out only when asked
+
+A new run starts with no leftover times (`readyRun`): items an earlier run left waiting stay pending and are named in the answer, and go out only with `--targets waiting`, or when the same words are sent to the same person again. When a run stops, what was handed to it and not yet taken in is put in the queue the same way, unsent.
+
+Checked by: code
+
 ## Queue hook
 
 ### REQ-QUEUE-11: The hook reads each queue's log since this session's last look
@@ -90,7 +108,7 @@ Checked by: code and SubQ
 
 ### REQ-QUEUE-13: The hook says what to do
 
-For a held item the hook says to read the person again, redraft, gate it, stop the run, put it back with `twitterQueueEdit` and run again. For a refusal it says loudly that the run stopped at X's answer, that the item stays pending and that nothing goes out on that account until the owner says so; for any other stop it says the same.
+For a held item the hook says to read the person again, redraft, gate it, and send it again with `twitterQueueSendLive`, which replaces the held one. For a refusal it says loudly that the run stopped at X's answer, that the item stays pending and that nothing goes out on that account until the owner says so; for any other stop it says the same.
 
 Checked by: code and SubQ
 
@@ -110,9 +128,15 @@ the owner (2026-11-03): an account that is too large isn't worth it yet, and und
 
 Checked by: code and SubQ
 
+### REQ-QUEUE-20: The house-style check leaves version numbers and addresses alone, and a local problem holds the item, not the run
+
+`houseProblems` in `src/twitter/copy/style/client.ts` strips URLs, version numbers (`VERSION`) and web addresses (`ADDRESS`) before it looks for a banned character, so the full stops inside `16.1.2` or `example.com` are not read as sentence ends; a real full stop elsewhere is still caught. In the queue run, `contextChanged` in `src/cli/twitter/helpers/queue.ts` runs `specFor` (which calls `planSend`) on a worded, non-voice item before the gate; when the plan is refused for a local reason such as `styleFailed`, it logs `held, <code>` and returns that reason, so the item is held and the run goes on instead of halting as it would for a refusal from X. `itemProblems` runs the same `planSend`, so `queue check` reports the problem before the run starts.
+
+Checked by: code
+
 ### REQ-QUEUE-16: A queue sends voice notes, and a dm or voice item is judged against its tweet
 
-`QUEUE_ACTIONS` in `src/twitter/queue/plan/types.ts` includes `voice`, and `toAPerson` treats `dm` and `voice` alike: a voice item is built with the person's user id (`buildQueue`), aimed at that id (`targetOfItem`), planned as one send with no like, and checked for an id and words rather than through `planSend`. In `src/cli/twitter/helpers/queue.ts` a voice item waits for the account to catch up, reads the account's X Chat PIN (`xchatPinMissing` without one), says its text with the clone (`voiceNoteDeps.render`), claims the chat (`guardSend`) and sends it with the engine's `xchatVoice`, releasing the claim after. The send-time gate passes `spoken` for a voice item, and `said` from the item's `postText` whenever it has one, which a dm or voice item built from a target with `post_text` keeps. Rule 156.
+`QUEUE_ACTIONS` in `src/twitter/queue/plan/types.ts` includes `voice`, and `toAPerson` treats `dm` and `voice` alike: a voice item is built with the person's user id (`buildQueue`), aimed at that id (`targetOfItem`), planned as one send with no like, and checked for an id and words rather than through `planSend`. In `src/cli/twitter/helpers/queue.ts` a voice item waits for the account to catch up, reads the account's X Chat PIN (`xchatPinMissing` without one), says its text with the clone (`voiceNoteDeps.render`), claims the chat (`guardSend`) and sends it with the engine's `xchatVoice`, releasing the claim after. `queue build` and `queue add` take `--targets` as a file's path or as the list itself in JSON (`targetsGiven`). The send-time gate passes `spoken` for a voice item, and `said` from the item's `postText` whenever it has one, which a dm or voice item built from a target with `post_text` keeps. Rule 156.
 
 Checked by: code and SubQ
 

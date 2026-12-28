@@ -4,7 +4,7 @@ title: "Specs"
 
 # Specs
 
-What log-cli must do, in order by domain: 66 domains, 775 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
+What log-cli must do, in order by domain: 66 domains, 779 requirements. Each one's anchors are proved against its code by the syntax tree on every commit, push and pull request (`bun run check:specs`). SubQ reads a requirement against its code only when asked (`bun run check:specs --subq`, rule 170). AGENTS.md keeps the rules by date; these pages are the same rules as they stand today. Written by `bun run docs:build` from the spec pages, not edited by hand.
 
 ## [Command shape](./commandShape.md)
 
@@ -449,7 +449,7 @@ How many times an account may write on its platform in a day, how the owner can 
 
 ## [X queue](./xQueue.md)
 
-An X account sends more than one thing only through its queue (`log twitter queue build|plan|run|add|edit`, MCP `twitterQueue…`), at random times, one queue and one run per account, a refusal from X stops the run, and the queue hook puts what the run did in front of the agent. Rules 94, 104, 107 and 114.
+An X account sends more than one thing only through its queue (`log twitter queue send|show|change|drop`, MCP `twitterQueueSend`, `twitterQueueSendLive`, `twitterQueueShow`, `twitterQueueChange`, `twitterQueueDrop`), at random times, one queue and one run per account, a refusal from X stops the run, and the queue hook puts what the run did in front of the agent. Rules 94, 104, 107 and 114.
 
 - **REQ-QUEUE-01** Every planned send gets a random time at least minGap apart
 - **REQ-QUEUE-02** A run refuses a queue that is not approved as it stands
@@ -461,11 +461,15 @@ An X account sends more than one thing only through its queue (`log twitter queu
 - **REQ-QUEUE-08** An addition due sooner goes first
 - **REQ-QUEUE-09** One queue holds every kind of send
 - **REQ-QUEUE-10** --keepOpen keeps the run going for more
+- **REQ-QUEUE-21** An account has one queue and one run, and send is the only way in
+- **REQ-QUEUE-22** Nobody gets two versions, and nobody gets the same words twice
+- **REQ-QUEUE-23** What a stopped run left waiting goes out only when asked
 - **REQ-QUEUE-11** The hook reads each queue's log since this session's last look
 - **REQ-QUEUE-12** Held items, sends, refusals, stops and starts go into the agent's context
 - **REQ-QUEUE-13** The hook says what to do
 - **REQ-QUEUE-14** A refusal from X stops the run, and only a network drop is tried again
 - **REQ-QUEUE-15** A reply goes only to an author with 1500 followers or fewer
+- **REQ-QUEUE-20** The house-style check leaves version numbers and addresses alone, and a local problem holds the item, not the run
 - **REQ-QUEUE-16** A queue sends voice notes, and a dm or voice item is judged against its tweet
 - **REQ-QUEUE-17** A locked log.db is waited out, and a dm that stopped part-way carries on at the next line
 - **REQ-QUEUE-18** A chat that is taken is put off, and the run goes on

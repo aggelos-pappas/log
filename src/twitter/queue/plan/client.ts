@@ -265,7 +265,7 @@ export function spaceOut(events: PlanEvent[], minGap: number, fixed: ReadonlySet
 
 export function addToQueue(queue: Queue, addition: QueueAddition, rng: Rng, now: Date): PlanEvent[] {
   const built = buildQueue({ account: queue.account, action: addition.action, targets: addition.targets, lines: [], sources: [], seed: 1, now })
-  const taken = new Set(queue.items.map((i) => `${i.action}:${targetOfItem(i)}:${i.text}`))
+  const taken = new Set(queue.items.filter((i) => i.status === 'sent' || i.status === 'pending').map((i) => `${i.action}:${targetOfItem(i)}:${i.text}`))
   let next = Math.max(0, ...queue.items.map((i) => i.n)) + 1
   const fresh = built.items.filter((i) => !taken.has(`${i.action}:${targetOfItem(i)}:${i.text}`)).map((i) => ({ ...i, n: next++ }))
   queue.items.push(...fresh)
@@ -329,10 +329,10 @@ export function editItem(queue: Queue, n: number, text: string, by: string, rng:
   return event
 }
 
-export function takeIncoming(path: string): QueueAddition[] {
-  return takeQueueIncoming(path) as QueueAddition[]
+export function takeIncoming<T = QueueAddition>(path: string): T[] {
+  return takeQueueIncoming(path) as T[]
 }
 
-export function sendIncoming(path: string, addition: QueueAddition): void {
+export function sendIncoming(path: string, addition: unknown): void {
   addQueueIncoming(path, addition)
 }

@@ -136,6 +136,7 @@ export async function gradeOptions(context: CommandContext, input: { to: string;
   let hisHere: string[] = [];
   if (input.chat) {
     const found = await evidenceFor(context, said || input.options[0], input.chat, input.options[0]);
+    if (!found.ok && found.result.error === "chatAmbiguous") return found.result;
     if (found.ok) {
       evidence = found.evidence;
       card = found.card;

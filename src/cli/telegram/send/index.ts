@@ -27,7 +27,7 @@ export const telegramSendDeps: { profiles: () => Record<string, VoiceProfile>; w
 };
 
 export const TELEGRAM_SEND_USAGE = [
-  'Usage: log telegram send --account <accountName> --chat <id|@username|title> --text "<message>" [--asOne] [--approvedBy <who>] [--live] [--json]',
+  'Usage: log telegram send --account <accountName> --chat <id|@username|title> --text "<message>" [--asOne] [--followUp] [--approvedBy <who>] [--live] [--json]',
   "Sends a message to a Telegram DM, group or channel on the direct-API engine (messages.sendMessage, no browser). The chat is found first (its id from log telegram chats, an @username, or a title that matches one chat; rule 79).",
   "A draft written on several lines goes out one message per line (rule 90); a one-line draft is split the way the owner writes in that chat, and --asOne always sends one. Without --live it is a dry run and Telegram is not contacted for the send. --live sends it, only when the owner asked, and needs --approvedBy (rule 8). Before sending it waits for the account's watcher to catch up, passes the voice gate (rule 137) and claims the chat (rule 133); if they write while it is going out, the rest is held (rule 109). Telegram's answer decides: a message id is sent, anything else stops the run with nothing retried (rule 94). The governor counts each message as a write. The copy is read for what AI chat interfaces leave in text first (rule 111).",
 ].join("\n");
@@ -37,13 +37,14 @@ export const TELEGRAM_SEND_INPUT: CommandInput = {
     {
       words: [],
       effect: "write",
-      summary: "Send a message on Telegram, on the direct-API engine; a dry run unless --live",
+      summary: "Send a message on Telegram; a dry run unless --live",
       positionals: [],
       flags: [
         ACCOUNT_FLAG,
         CHAT_FLAG,
         { name: "text", kind: "string", required: true, description: "The message, as the owner gave it" },
         { name: "asOne", kind: "boolean", description: "Send it as one message, never split" },
+        { name: "followUp", kind: "boolean", description: "the owner asked for this follow-up, so the already-answered check lets it through; the voice gate still runs" },
         APPROVED_FLAG,
         LIVE_FLAG,
         JSON_FLAG,
@@ -59,7 +60,7 @@ export const telegramSendCommand: Command = {
   effect: "write",
   input: TELEGRAM_SEND_INPUT,
   summary: "Send a message to a Telegram DM, group or channel through the claim, governor and voice gate; a dry run unless --live",
-  args: '--account <a> --chat <id|@username|title> --text "<message>" [--asOne] [--approvedBy <who>] [--live] [--json]',
+  args: '--account <a> --chat <id|@username|title> --text "<message>" [--asOne] [--followUp] [--approvedBy <who>] [--live] [--json]',
   async run(context, argv) {
     const parsed = parseArgs(argv, parserSpecOf(TELEGRAM_SEND_INPUT));
     if (!parsed.ok) return refuseInput("telegram send", parsed.error, TELEGRAM_SEND_USAGE);
@@ -95,7 +96,7 @@ export const telegramSendCommand: Command = {
           const caught = await waitCaughtUp("telegram", account.accountName);
           if (!caught.ok) return { ok: false, code: "accountBehind", detail: caught.refused };
           const readUpTo = latestSeq();
-          const voiced = await gateDeps.gate(context, { platform: "telegram", account: account.accountName, to: chat.title, text, conversationId: chat.id });
+          const voiced = await gateDeps.gate(context, { platform: "telegram", account: account.accountName, to: chat.title, text, conversationId: chat.id, ...(parsed.flags["followUp"] === true ? { followUp: true } : {}) });
           if (!voiced.ok) return { ok: false, code: "voiceGateFailed", detail: voiced.refused };
           context.err(voiced.line);
           const guard = guardSend({ platform: "telegram", account: account.accountName, conversationId: chat.id }, undefined, { readUpTo });

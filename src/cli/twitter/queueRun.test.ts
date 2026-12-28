@@ -6,7 +6,7 @@ import { marketplaceFixture } from "../../accounts/store/index.ts";
 import type { TwitterEngineRun, TwitterEngineSpec, TwitterSessionAnswer } from "../../twitter/account/session/index.ts";
 import { approveQueue, buildQueue, loadQueue, pidAlive, saveQueue } from "../../twitter/queue/plan/index.ts";
 import type { EventKind, Queue, QueueAction } from "../../twitter/queue/plan/index.ts";
-import { queueLockHolder, queueLogLines, takeQueueLock } from "../../twitter/queue/store/index.ts";
+import { queueLockHolder, queueLogLines, releaseQueueLock, takeQueueLock } from "../../twitter/queue/store/index.ts";
 import { runCli } from "../runner/index.ts";
 import type { CommandContext } from "../runner/types.ts";
 import { gateDeps } from "./helpers/voice.ts";
@@ -203,7 +203,11 @@ describe("log twitter queue run --live, recorded end to end on a stubbed engine 
     takeQueueLock(path, process.ppid, pidAlive);
     await cli(run(path));
     world.lines.push(`lock ${queueLockHolder(path, pidAlive) === process.ppid}`);
-    await check("lockBusy", path);
+    try {
+      await check("lockBusy", path);
+    } finally {
+      releaseQueueLock(path, process.ppid);
+    }
   });
 
   test("cancelMidWaitThenResume", async () => {

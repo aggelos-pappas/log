@@ -101,14 +101,14 @@ def test_a_follower_is_read_from_the_groups_x_answers_in_now():
         website={"url": "https://t.co/bbb"}, relationship_counts={"followers": 12, "following": 3}, tweet_counts={"tweets": 44}, dm_permissions={"can_dm": True}, privacy={"protected": False}, location={"location": "Somewhere"},
     )))
     assert row["bio"] == "i make https://made.example/one" and row["bioLinks"] == ["https://made.example/one"] and row["website"] == "https://home.example"
-    assert (row["followers"], row["following"], row["posts"], row["canDm"], row["location"]) == (12, 3, 44, True, "Somewhere") and "profileMissing" not in row
+    assert (row["followers"], row["following"], row["posts"], row["location"]) == (12, 3, 44, "Somewhere") and "canDm" not in row and "profileMissing" not in row
 
 
 def test_a_follower_x_gave_no_profile_for_says_so_instead_of_0():
     from twikit.user import User
 
     row = engine.follower_of(User(None, x_user()))
-    assert row["profileMissing"] and row["followers"] is None and row["canDm"] is None
+    assert row["profileMissing"] and row["followers"] is None and "canDm" not in row
 
 
 def test_a_followers_read_stopped_by_a_429_keeps_its_rows_and_its_place(monkeypatch):

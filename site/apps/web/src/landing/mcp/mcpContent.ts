@@ -40,7 +40,7 @@ export const MCP_PLATFORMS: McpPlatform[] = [
       { name: 'twitterNotifications', title: 'See who engaged with your posts', does: 'Shows everyone who liked, reposted, replied to, quoted or followed you.', acts: false },
       { name: 'twitterDmLive', title: 'Send a DM', does: 'Sends a DM in your voice, one message per line.', acts: true },
       { name: 'twitterReplyLive', title: 'Reply to a post', does: 'Replies under someone’s post.', acts: true },
-      { name: 'twitterQueueRunLive', title: 'Message many people, slowly', does: 'Sends replies or DMs to many people, approved first and sent one at a time.', acts: true },
+      { name: 'twitterQueueSendLive', title: 'Message many people, slowly', does: 'Sends replies or DMs to many people, approved first and sent one at a time.', acts: true },
     ],
   },
   {
