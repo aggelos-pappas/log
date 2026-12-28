@@ -1,6 +1,6 @@
 import { getState, putState } from '../../storage/state/index'
 import { passKey } from '../passes/index'
-import { CALIBRATION_KEY, DEFAULT_THRESHOLD, HELD_OUT_PASS, NEAREST_HIGH, NEAREST_LOW, NOT_HERE_COST, RULE_HIT_COST, SCORE_WEIGHTS, SIGNAL_FIX, SIGNAL_WORDS, THRESHOLD_CEILING, THRESHOLD_FLOOR, VERDICTS_KEPT } from './types'
+import { CALIBRATION_KEY, DEFAULT_THRESHOLD, HELD_OUT_PASS, NEAREST_HIGH, NEAREST_LOW, NEW_SUBJECT_LIKE_HIM, NOT_HERE_COST, RULE_HIT_COST, SCORE_WEIGHTS, SIGNAL_FIX, SIGNAL_WORDS, THRESHOLD_CEILING, THRESHOLD_FLOOR, VERDICTS_KEPT } from './types'
 import type { Calibration, ScoreRow, ScoreSignals, SignalName, Verdict, VoiceScore } from './types'
 
 export interface ScoreInput {
@@ -37,7 +37,9 @@ export function signalsOf(input: ScoreInput): ScoreSignals {
   const notAiTell = input.conventions ? (input.conventions.value === null ? null : clamp(input.conventions.value)) : ai ? (closeness === null && !ai.hits.length ? null : clamp((closeness ?? 1) - RULE_HIT_COST * ai.hits.length)) : null
   const subqVoice = mean([input.voice, input.friendLike, ...(input.toThem === null ? [] : [input.toThem])])
   const owed = [...(input.answerRequired && !input.nobodyToAnswer ? [input.inContext] : []), ...(typeof input.fitsTheRoom === 'number' ? [input.fitsTheRoom] : []), ...(input.buildsOn === null ? [] : [input.buildsOn])]
-  return { phrasing, nearest, notAiTell, subqVoice, answersThem: owed.length ? mean(owed) : null, convergence: typeof input.convergence === 'number' ? clamp(input.convergence) : null }
+  const signals: ScoreSignals = { phrasing, nearest, notAiTell, subqVoice, answersThem: owed.length ? mean(owed) : null, convergence: typeof input.convergence === 'number' ? clamp(input.convergence) : null }
+  const newSubject = !owed.length && notAiTell !== null && notAiTell >= NEW_SUBJECT_LIKE_HIM
+  return newSubject && nearest !== null && nearest < scoreOf({ ...signals, nearest: null }, [], 0).score ? { ...signals, nearest: null } : signals
 }
 
 export function hardBlocks(input: Pick<ScoreInput, 'neverSays' | 'watermark' | 'scrambler' | 'firstContact' | 'openerOnly' | 'theyWrote'>, openerPass = 0.7): string[] {

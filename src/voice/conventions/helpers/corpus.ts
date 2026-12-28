@@ -5,7 +5,7 @@ import { join } from 'node:path'
 import { db } from '../../../inbox/store/index'
 import { NOT_SAID, REACTION } from '../../../inbox/lastWord/index'
 import { hermesHome } from '../../../agentHooks/hermes/client'
-import { FAMILY_PATTERNS, MAX_TEXT_CHARS, SEND_TOOLS, SEND_WINDOW_MS } from '../types'
+import { ABSTAIN_BELOW_WORDS, BURST_GAP_MS, BURST_MAX_LINES, FAMILY_PATTERNS, MAX_TEXT_CHARS, SEND_TOOLS, SEND_WINDOW_MS } from '../types'
 import type { CorpusRow, CorpusSide } from '../types'
 
 export interface OwnerMessage {
@@ -78,6 +78,16 @@ export function sendWindows(handle: Database = db()): [number, number][] {
   }
 }
 
+export function unrecordedSends(handle: Database = db()): [number, number] | null {
+  try {
+    const from = (handle.prepare('SELECT MIN(atMs) AS ms FROM ledger').get() as { ms: number | null }).ms
+    const to = (handle.prepare('SELECT MIN(startedAt) AS ms FROM spans').get() as { ms: number | null }).ms
+    return from !== null && to !== null && from < to ? [from, to] : null
+  } catch {
+    return null
+  }
+}
+
 function inWindow(ms: number, windows: readonly [number, number][]): boolean {
   let low = 0
   let high = windows.length - 1
@@ -93,6 +103,7 @@ function inWindow(ms: number, windows: readonly [number, number][]): boolean {
 export function ownerMessages(handle: Database = db(), aiTexts: ReadonlySet<string> = new Set()): { messages: OwnerMessage[]; droppedAsSends: number; sent: string[] } {
   const rows = handle.prepare("SELECT m.text AS text, m.sentAt AS at, m.sentAtMs AS ms, c.platform AS platform, c.conversationId AS conversationId, c.name AS name FROM messages m JOIN chats c USING (chatId) WHERE m.fromOwner = 1 AND m.text <> '' ORDER BY m.sentAt").all() as { text: string; at: string; ms: number | null; platform: string; conversationId: string; name: string | null }[]
   const windows = sendWindows(handle)
+  const gap = unrecordedSends(handle)
   const seen = new Set<string>()
   const sent = new Set<string>()
   const messages: OwnerMessage[] = []
@@ -102,7 +113,7 @@ export function ownerMessages(handle: Database = db(), aiTexts: ReadonlySet<stri
     const key = normalText(row.text)
     sent.add(row.text.trim())
     const ms = row.ms ?? Date.parse(row.at)
-    if (aiTexts.has(key) || (Number.isFinite(ms) && inWindow(ms, windows))) {
+    if (aiTexts.has(key) || (Number.isFinite(ms) && (inWindow(ms, windows) || (gap !== null && ms >= gap[0] && ms < gap[1])))) {
       droppedAsSends++
       continue
     }
@@ -116,6 +127,34 @@ export function ownerMessages(handle: Database = db(), aiTexts: ReadonlySet<stri
 interface ToolCall {
   name: string
   args: Record<string, unknown>
+}
+
+export function burstsOf(rows: readonly { chatId: string | number; fromOwner: number; text: string; ms: number | null; at: string; chatKey: string; platform: string }[], his: ReadonlySet<string>): OwnerMessage[] {
+  const bursts: OwnerMessage[] = []
+  let lines: (typeof rows)[number][] = []
+  const close = () => {
+    if (lines.length > 1 && lines.every((l) => his.has(normalText(l.text)))) {
+      const text = lines.map((l) => l.text.trim()).join('\n')
+      if (usableText(text) && text.split(/\s+/).length >= ABSTAIN_BELOW_WORDS) bursts.push({ text, at: lines[0].at, chatKey: lines[0].chatKey, platform: lines[0].platform })
+    }
+    lines = []
+  }
+  for (const row of rows) {
+    const last = lines[lines.length - 1]
+    if (!row.fromOwner || !row.text.trim()) {
+      close()
+      continue
+    }
+    if (last && (last.chatId !== row.chatId || row.ms === null || last.ms === null || row.ms - last.ms > BURST_GAP_MS || lines.length >= BURST_MAX_LINES)) close()
+    lines.push(row)
+  }
+  close()
+  return bursts
+}
+
+export function ownerBursts(messages: readonly OwnerMessage[], handle: Database = db()): OwnerMessage[] {
+  const rows = handle.prepare('SELECT m.chatId AS chatId, m.fromOwner AS fromOwner, m.text AS text, m.sentAtMs AS ms, m.sentAt AS at, c.platform AS platform, c.conversationId AS conversationId, c.name AS name FROM messages m JOIN chats c USING (chatId) WHERE m.sentAtMs IS NOT NULL ORDER BY m.chatId, m.sentAtMs').all() as { chatId: string; fromOwner: number; text: string | null; ms: number; at: string; platform: string; conversationId: string; name: string | null }[]
+  return burstsOf(rows.map((r) => ({ ...r, text: r.text ?? '', chatKey: chatKeyOf(r.name ?? `${r.platform}:${r.conversationId}`) })), new Set(messages.map((m) => normalText(m.text))))
 }
 
 function callsIn(raw: string): ToolCall[] {

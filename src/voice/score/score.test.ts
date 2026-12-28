@@ -28,6 +28,15 @@ describe('one calibrated voice score over the signals the gate already has', () 
     expect(signals.notAiTell).toBeNull()
   })
 
+  test('a new subject is not marked down for having no near line in the chat, unless it reads like a model wrote it', () => {
+    const fresh = { ...base, answerRequired: false, nearestCosine: 0.2 }
+    expect(signalsOf({ ...fresh, conventions: { value: 0.9 } }).nearest).toBeNull()
+    expect(signalsOf({ ...fresh, nearestCosine: 0.99, conventions: { value: 0.9 } }).nearest).toBe(1)
+    expect(signalsOf({ ...fresh, conventions: { value: 0.1 } }).nearest).toBe(0)
+    expect(signalsOf({ ...fresh, conventions: { value: null } }).nearest).toBe(0)
+    expect(signalsOf({ ...fresh, answerRequired: true, conventions: { value: 0.9 } }).nearest).toBe(0)
+  })
+
   test('the hard blocks fail a draft whatever its score: never-said, watermark, an ask in a first message', () => {
     const signals = signalsOf(base)
     expect(scoreOf(signals, hardBlocks(base), 0.5).pass).toBe(true)
