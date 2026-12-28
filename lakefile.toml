@@ -1,0 +1,16 @@
+name = "logSdk"
+defaultTargets = ["LogSdk"]
+
+[[lean_lib]]
+name = "LemmaScript"
+srcDir = "src/sdk/client/helpers/lean"
+
+[[lean_lib]]
+name = "MethodsTable"
+srcDir = "src/sdk/client/generated"
+roots = ["«methods.table»"]
+
+[[lean_lib]]
+name = "LogSdk"
+srcDir = "src/sdk/client/helpers"
+roots = ["«methods.proof»", "«decisions.types»", "«decisions.proof»"]

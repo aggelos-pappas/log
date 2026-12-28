@@ -74,6 +74,7 @@
     "check:layout": "bun scripts/checks/checkLayout.ts",
     "check:oneDatabase": "bun scripts/checks/checkOneDatabase.ts",
     "check:hiddenWindows": "bun scripts/checks/checkHiddenWindows.ts",
+    "prove:sdk": "bun scripts/sdk/proveSdk.ts",
     "check:noComments": "bun scripts/checks/checkNoComments.ts",
     "check:twikitTransport": "bun scripts/checks/checkTwikitTransport.ts",
     "check:linkedinTransport": "bun scripts/checks/checkLinkedinTransport.ts",
