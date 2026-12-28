@@ -38,6 +38,10 @@ def watched(monkeypatch, script: list, refuse_connect: Exception | None = None) 
     try:
         return engine.watch_sync({}, 0), events, connects
     finally:
+        engine.STOPPING.set()
+        held = engine.REALTIME.get("held")
+        if held and held.thread:
+            held.thread.join(5)
         engine.STOPPING.clear()
 
 

@@ -1,3 +1,4 @@
+import { cardRadius } from "../appCard.ts";
 import { askedStart } from "../start.ts";
 
 const dark = `html[data-kit-theme="dark"]`;
@@ -27,7 +28,8 @@ body[data-map-panning],body[data-map-panning] *{cursor:grabbing!important;user-s
 .mapPlate{position:absolute;z-index:4;display:flex;align-items:center;gap:2px;padding:4px;border-radius:999px;background:var(--mapCard);box-shadow:var(--mapCardShadow)}
 body[data-map-open] canvas:not(.mapDots){visibility:hidden}
 body[data-map-open] .screenBack{background:var(--mapCard);backdrop-filter:none;-webkit-backdrop-filter:none;box-shadow:var(--mapCardShadow)}
-body[data-map-open] .liveCards .cardSlot>*{background:var(--mapCard)!important;box-shadow:var(--mapCardShadow)!important}
+.liveCards .cardSlot[data-flat]{overflow:hidden;border-radius:${cardRadius}px;corner-shape:squircle;background:var(--mapCard);box-shadow:var(--mapCardShadow)}
+.liveCards .cardSlot[data-flat]>*{background:none!important;box-shadow:none!important}
 .mapPlate button{appearance:none;border:0;background:none;color:var(--ink);font:600 14px/20px "Satoshi",sans-serif;border-radius:999px;cursor:pointer;white-space:nowrap}
 .mapPlate button:focus-visible,.mapPlate input:focus-visible,.mapName:focus-visible{outline:2px solid #3291FF;outline-offset:-2px}
 .mapCrumbs{top:20px;left:50%;transform:translateX(-50%);max-width:min(620px,calc(100vw - 430px))}

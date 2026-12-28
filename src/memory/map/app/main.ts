@@ -965,23 +965,36 @@ const live = mountLive({
     const shown = noticeCard(screen);
     return { key, card: opensOnClick(shown.element, openingOfShown(shown), deps) };
   },
+  overMap: () => mapView.isOpen(),
   add: (card, parent) => {
+    if (mapView.isOpen()) {
+      const slot = Object.assign(document.createElement("div"), { className: "cardSlot" });
+      slot.dataset.flat = "";
+      slot.append(card);
+      parent.append(slot);
+      slot.style.width = `${card.offsetWidth}px`;
+      slot.style.height = `${card.offsetHeight}px`;
+      wantInside(card);
+      return slot;
+    }
     const home = glassScene.add(new Container({ ...glassOptions, zIndex: liveOver, opacity: 0 }));
     const slot = addGlassCard(card, parent, undefined, home);
     liveHomes.set(slot, home);
     return slot;
   },
   drop: (slot) => {
+    if ("flat" in slot.dataset) return forgetInside(slot);
     dropGlass(slot);
     liveHomes.get(slot)?.remove();
     liveHomes.delete(slot);
   },
   pose: (slot, { depth, zoom, opacity }) => {
+    if ("flat" in slot.dataset) return void Object.assign(slot.style, { scale: String(zoom), opacity: String(opacity), zIndex: String(liveOver - 1 - depth) });
     slot.dataset.zoom = String(zoom);
     const home = liveHomes.get(slot);
     if (home) Object.assign(home, { zIndex: liveOver - 1 - depth, opacity });
   },
-  ready: slotReady,
+  ready: (slot) => ("flat" in slot.dataset ? picturesDecoded(slot) : slotReady(slot)),
 });
 const screenEntry = document.createElement("nav");
 screenEntry.className = "screenBar screenEntry";
