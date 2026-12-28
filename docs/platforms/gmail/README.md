@@ -27,7 +27,7 @@ The shared tools work too: `chatsList`, `messagesRead`, `messagesWatch` and `mes
 
 ## New email
 
-The watch asks Gmail for new email every 5 minutes, so an alert can be up to 5 minutes behind. Gmail's web page has no push connection log can listen to yet, and every request counts towards the account's 500 a day.
+The watch asks Gmail for new email every 5 minutes, so an alert can be up to 5 minutes behind. Gmail's web page has no push connection log can listen to yet, and every request counts towards the account's 500 a day. That is about 300 a day for looking, and one more for each look that finds new email, however many arrived.
 
 - Email from a person is told to you, like a message on X.
 - Promotions, social, forums, updates and automated senders are kept in log.db without waking anyone. A conversation you have written in is always told, unless the sender is automated.

@@ -44,6 +44,9 @@ class FakeGmail:
     async def thread(self, thread: str) -> dict:
         return {"id": thread, "subject": "Subject", "messages": [m for m in self.mail if m["thread"] == thread]}
 
+    async def several(self, threads: list[str]) -> dict:
+        return {t: await self.thread(t) for t in threads}
+
 
 def run(work: object) -> dict:
     try:

@@ -173,6 +173,16 @@ class GmailClient:
     async def thread(self, thread: str) -> dict[str, Any]:
         return shapes.thread_detail(await self.call("fd", [[[thread, 1]], 2]), thread)
 
+    async def several(self, threads: list[str]) -> dict[str, dict[str, Any]]:
+        answer = await self.call("fd", [[[thread, 1] for thread in threads], 2])
+        found: dict[str, dict[str, Any]] = {}
+        for thread in threads:
+            try:
+                found[thread] = shapes.thread_detail(answer, thread)
+            except (LookupError, ValueError):
+                continue
+        return found
+
     async def write(self, thread: str, op: list[Any], sends: bool = False) -> None:
         now = shapes.now_ms()
         earlier, self.last_write = self.last_write or now, now

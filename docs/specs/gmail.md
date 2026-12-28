@@ -42,7 +42,7 @@ Checked by: code and SubQ
 
 ### REQ-GMAIL-07: New email reaches the owner live
 
-`log gmail watch` is the account's one owner (rule 105), kept running by the inbox hook like every other platform's watch. Every 5 minutes it asks Gmail for the inbox and Sent, and reads only the conversations that changed, marking nothing read. Each request is counted by the account's governor. Email from a person goes to the inbox. Email from an automated address, or in Gmail's promotions, social, forums or updates tab where the owner has never written, is kept in log.db and wakes nobody. Drafts, spam and trash are left out. The first watch starts from now and brings in no older email.
+`log gmail watch` is the account's one owner (rule 105), kept running by the inbox hook like every other platform's watch. Every 5 minutes it asks Gmail for the inbox and Sent, and reads only the conversations that changed, up to 20 in one request (`details`, `OPEN_AT_ONCE`), marking nothing read. One that Gmail leaves out of that answer, or answers only in part, is read by itself. Each request is counted by the account's governor. Email from a person goes to the inbox. Email from an automated address, or in Gmail's promotions, social, forums or updates tab where the owner has never written, is kept in log.db and wakes nobody. Drafts, spam and trash are left out. The first watch starts from now and brings in no older email.
 
 Checked by: code and SubQ
 

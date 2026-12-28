@@ -29,6 +29,7 @@ WATCH_QUERY = "in:inbox OR in:sent"
 WATCH_EVERY_S = 300
 WATCH_REOPEN_MS = 60 * 60 * 1000
 WATCH_THREADS = 50
+OPEN_AT_ONCE = 20
 WATCH_LOOK_BACK_MS = 10 * 60 * 1000
 WATCH_TEXT_CHARS = 20_000
 CATCH_UP_PAGES = 4
@@ -175,6 +176,22 @@ def live_message(detail: dict[str, Any], m: dict[str, Any], me: str, joined: boo
     return {**base, **({"content": sent} if sent else {}), "chat": detail["id"], "title": detail["subject"], "fromId": m["from"]["email"].lower(), "bot": by_machine or crowd, "quiet": by_machine or crowd}
 
 
+async def details(client: GmailClient, wanted: list[str], count: Callable[[], None]) -> dict[str, dict[str, Any]]:
+    found: dict[str, dict[str, Any]] = {}
+    for start in range(0, len(wanted), OPEN_AT_ONCE):
+        together = wanted[start : start + OPEN_AT_ONCE]
+        count()
+        found.update(await client.several(together))
+        left = [thread for thread in together if thread not in found]
+        for thread in left if len(together) > 1 else []:
+            count()
+            try:
+                found[thread] = await client.thread(thread)
+            except LookupError:
+                continue
+    return found
+
+
 async def changed(client: GmailClient, since: int, count: Callable[[], None], pages: int = 1, seen: dict[str, tuple[int, int]] | None = None, told: set[str] | None = None) -> dict[str, Any]:
     me = client.me["email"].lower()
     seen, told = {} if seen is None else seen, set() if told is None else told
@@ -187,14 +204,12 @@ async def changed(client: GmailClient, since: int, count: Callable[[], None], pa
             count()
         listed = await client.threads(WATCH_QUERY, WATCH_THREADS, page)
         newer = [t for t in listed["threads"] if int(t["time"] or 0) > floor]
-        for t in newer:
-            if t["id"] in read or seen.get(t["id"]) == state_of(t):
-                continue
-            count()
-            try:
-                detail = await client.thread(t["id"])
-            except LookupError:
-                read[t["id"]] = state_of(t)
+        fresh = {t["id"]: t for t in newer if t["id"] not in read and seen.get(t["id"]) != state_of(t)}
+        opened_now = await details(client, list(fresh), count)
+        for thread, t in fresh.items():
+            detail = opened_now.get(thread)
+            if detail is None:
+                read[thread] = state_of(t)
                 continue
             joined = any(m["from"]["email"].lower() == me and not m["draft"] for m in detail["messages"])
             for m in detail["messages"]:
