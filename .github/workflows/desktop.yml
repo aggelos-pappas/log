@@ -16,7 +16,7 @@ concurrency:
 
 jobs:
   mac:
-    runs-on: macos-26
+    runs-on: nscloud-macos-tahoe-arm64-6x14
     timeout-minutes: 30
     defaults:
       run:
