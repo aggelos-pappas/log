@@ -1,10 +1,10 @@
-import { existsSync, mkdirSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { BM25, tokenize } from 'bm25s'
 import { VectorDB } from 'verso-db'
 import type { Collection } from 'verso-db'
 import { buildPhraseIndex, writePhraseIndex } from '../../voice/phrases/index'
-import { profilesOf, readProfiles, voiceDir, writeJsonAtomic } from '../../voice/pairs/index'
+import { buildVoiceIndex, newestAt, openVoiceIndex, profilesOf, readJsonTolerant, readProfiles, voiceDir, voiceIndexProblem, voiceVectorsProblem, writeJsonAtomic } from '../../voice/pairs/index'
 import type { VoicePair, VoiceProfile } from '../../voice/pairs/types'
 import type { Conversation, Embedder } from '../../search/conversations/types'
 import { pairsOf } from '../../voice/pairs/index'
@@ -18,6 +18,7 @@ export interface VoiceStageReport {
   embedded: number
   profiles: number
   created: boolean
+  repaired?: string
   ms: number
 }
 
@@ -50,8 +51,11 @@ export class VoiceStage {
   private load(): VoicePair[] {
     if (this.held) return this.held
     const file = join(this.dir, 'pairs.json')
+    const held = existsSync(file) ? readJsonTolerant<VoicePair[] | null>(file, null) : []
+    const torn = held ? voiceVectorsProblem(this.dir) : 'pairs.json is unreadable'
+    if (torn) throw Object.assign(new Error(`the voice index is malformed: ${torn}`), { code: 'CORRUPT_VOICE_INDEX' })
     this.created = !existsSync(file) || !existsSync(join(this.dir, 'profiles.json')) || !existsSync(join(this.dir, 'vectors'))
-    this.held = existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as VoicePair[]) : []
+    this.held = held ?? []
     return this.held
   }
 
@@ -123,8 +127,7 @@ export class VoiceStage {
     writeJsonAtomic(join(this.dir, 'pairs.json'), pairs)
     writeJsonAtomic(join(this.dir, 'profiles.json'), profiles)
     writePhraseIndex(buildPhraseIndex(pairs.filter((p) => p.reply.trim()).map((p) => p.reply)), this.dir)
-    const newest = pairs.reduce((latest, p) => (String(p.at ?? '') > latest ? String(p.at ?? '') : latest), '')
-    writeJsonAtomic(join(this.dir, 'model.json'), { model: this.embedder.model, dimensions: this.embedder.dimensions, builtAt: newest || new Date().toISOString() })
+    writeJsonAtomic(join(this.dir, 'model.json'), { model: this.embedder.model, dimensions: this.embedder.dimensions, builtAt: newestAt(pairs) })
     const keyword = new BM25()
     keyword.index(tokenize(pairs.map(situationOf)))
     await keyword.save(join(this.dir, 'bm25'))
@@ -145,7 +148,21 @@ export class VoiceStage {
   }
 }
 
+async function problemIn(embedder: Embedder, dir: string): Promise<string | null> {
+  if (!existsSync(join(dir, 'pairs.json'))) return null
+  const seen = voiceIndexProblem(dir)
+  if (seen) return seen
+  const index = await openVoiceIndex(embedder, dir)
+  await index.close()
+  return index.problem ?? null
+}
+
 export async function updateVoiceFor(conversations: readonly Conversation[], embedder: Embedder, dir = voiceDir()): Promise<VoiceStageReport> {
+  const problem = await problemIn(embedder, dir)
+  if (problem) {
+    const built = await buildVoiceIndex(conversations, embedder, dir)
+    return { pairs: built.pairs, paired: 0, embedded: built.pairs, profiles: built.profiles, created: true, repaired: problem, ms: built.ms }
+  }
   const stage = new VoiceStage(embedder, dir)
   try {
     await stage.add(conversations)

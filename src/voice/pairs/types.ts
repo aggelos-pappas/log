@@ -53,3 +53,8 @@ export const VOICE_DEPTH = 400
 export const TIER_ORDER = ['sameChat', 'samePerson', 'samePlatform', 'anywhere'] as const
 
 export const VOICE_INDEX_RETIRE_MS = 120_000
+
+
+export const VOICE_SWAP_TRIES = 20
+
+export const VOICE_SWAP_WAIT_MS = 500

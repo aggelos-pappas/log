@@ -13,6 +13,7 @@ import { runIndexPass } from './client'
 import { chatOffsetOf } from './helpers/facts'
 import { tickLine } from './helpers/tick'
 import { voiceMissedOf } from './helpers/voiceGuard'
+import { voiceRepairDeps } from '../voice/pairs/helpers/repair'
 import { keepCorrection, examplesOf, correctionsOf } from './helpers/corrections'
 import { datasetOf, latestRevision, revisionsOf, recordRevision } from './helpers/train'
 import { EMPTY_TICK, PASS_SETTING } from './types'
@@ -250,6 +251,7 @@ describe('a signed-out account', () => {
 describe('a torn voice index', () => {
   test('search and the cursor go on without it, and the chats it missed are read once it opens again', async () => {
     const { on } = world('torn')
+    const startRepair = voiceRepairDeps.start
     const before = process.env.LOG_SEARCH_DIR
     const searchDir = mkdtempSync(join(root, 'tornSearch-'))
     process.env.LOG_SEARCH_DIR = searchDir
@@ -265,12 +267,15 @@ describe('a torn voice index', () => {
       saveCursor(on, 0, NOW)
       let clock = NOW
       const said: string[] = []
+      let repairs = 0
+      voiceRepairDeps.start = () => void repairs++
       const stream = indexStream(on, { env: { LOG_FACTS_SCREEN: 'off' }, log: (line) => said.push(line), signedIn: session, embedder: () => hashEmbedder(), clock: () => clock, sliceMs: 60_000 })!
       const tick = await stream.tick()
       expect(said.filter((line) => line.includes('the pass stopped'))).toEqual([])
       expect(tick!.embedded).toBeGreaterThan(0)
       expect(tick!.voiceProblem).toContain('malformed')
       expect(tickLine(tick)).toContain('voice index stopped')
+      expect(repairs).toBe(1)
       expect(cursorOf(on)).toBe(headOf(on))
       expect(voiceMissedOf(on)).toEqual([dm])
       rmSync(voice, { recursive: true, force: true })
@@ -283,6 +288,7 @@ describe('a torn voice index', () => {
       expect(voiceMissedOf(on)).toEqual([])
       stream.stop()
     } finally {
+      voiceRepairDeps.start = startRepair
       if (before === undefined) delete process.env.LOG_SEARCH_DIR
       else process.env.LOG_SEARCH_DIR = before
       on.close()

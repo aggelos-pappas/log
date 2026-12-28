@@ -173,6 +173,14 @@ export const voiceGate = {
       { kind: 'value', file: 'src/twitter/copy/voice/types.ts', name: 'VOICE_READS', equals: 3 },
       { kind: 'symbol', file: 'src/twitter/copy/voice/client.ts', name: 'medianAnswers' },
     ],
+    'REQ-VOICE-39': [
+      { kind: 'symbol', file: 'src/voice/pairs/helpers/health.ts', name: 'voiceIndexProblem' },
+      { kind: 'symbol', file: 'src/voice/pairs/helpers/health.ts', name: 'shortIndexProblem' },
+      { kind: 'symbol', file: 'src/voice/pairs/helpers/health.ts', name: 'voiceIndexNotice' },
+      { kind: 'symbol', file: 'src/voice/pairs/helpers/repair.ts', name: 'repairVoiceIndex' },
+      { kind: 'symbol', file: 'src/voice/pairs/client.ts', name: 'buildVoiceIndex' },
+      { kind: 'symbol', file: 'src/indexPass/helpers/voice.ts', name: 'updateVoiceFor' },
+    ],
     'REQ-VOICE-38': [
       { kind: 'symbol', file: 'src/discord/chat/channelGate/client.ts', name: 'channelHabitsOf' },
       { kind: 'uses', file: 'src/cli/discord/index.ts', name: 'channelHabitsOf' },
@@ -204,6 +212,7 @@ export const voiceGate = {
     'REQ-VOICE-35': noul('Does voice resolve --with given as an X conversation id in any form (colon, dash, either pair order) to the same chat through personKeyOf, fall back to the --to handle when --with is missing or names no chat, and call a draft a first message only when log.db holds no messages between them (cardOfHandle, messagesHere)?'),
     'REQ-VOICE-36': noul('Does gateReadings count a draft whose every line matches or near-matches (NEAR_OWN character overlap) a message the owner sent in log.db as his own, never an AI tell, compare the nearest real reply against his messages in this chat first, leave held-out replies out of both, and does voice train keep his sent messages off the model-written side?'),
     'REQ-VOICE-37': noul('Does the discord send, for a server channel, read the channel live once (CHANNEL_GATE_READ messages) and gate on channelGateOf over that read, so what is answered is what the tagged person said since the owner last answered them there, with no card and no ranked moments from log.db, the verdict keyed to the live last message id, and the rewrite steps pointing at a fresh discordRead and voice with to and context, never with the channel; and does the voice command, given a server channel name it cannot find, gate for the person against the context given instead of refusing?'),
+    'REQ-VOICE-39': noul('Does openVoiceIndex set problem when a pointer file is unreadable, the store reports corruption or too few vectors are held, do the gate and the index pass then call repairVoiceIndex, which starts at most one log voice index per VOICE_REPAIR_GRACE_MS, and does buildVoiceIndex read the new index back before swapping it in and leave the one in use alone when the build fails?'),
     'REQ-VOICE-38': noul('Does the discord send, for a server channel, run channelHabitsOf on the live read before the voice gate, refusing an answer of more than CHANNEL_MAX_LINES lines with channelAnswerTooLong and one whose words were mostly already said to that person by others after they asked with channelAnswerRepeats, and say how old their message is when it is CHANNEL_LATE_HOURS or older?'),
     'REQ-VOICE-33': noul('Does convergenceOf compare the draft reuse of their words and its style shift toward them with his own in this chat (or everywhere when this chat is thin), and does the not-mirroring signal drop as that gap grows?'),
     'REQ-VOICE-07': noul('Does buildPhraseIndex count every word pair in the replies of the owner and set a p10 baseline from his replies with the own pairs of each reply left out, does readPhrases leave out pairs using words from what they said and fail a draft whose share of pairs the owner wrote at least FAMILIAR_MIN_USES times is below that floor, and does the voice command fail the draft then and hand the unfamiliar pairs to readVoice?'),
@@ -261,6 +270,7 @@ export const voiceGate = {
     'REQ-VOICE-36': MET,
     'REQ-VOICE-37': MET,
     'REQ-VOICE-38': MET,
+    'REQ-VOICE-39': MET,
     unspecifiedBehavior: NOT_VIOLATED,
   },
 }
