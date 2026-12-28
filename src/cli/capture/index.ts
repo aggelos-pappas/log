@@ -51,11 +51,13 @@ export const CAPTURE_INPUT: CommandInput = {
 
 export const platformClientDocs = (platform: string): string => (process.env.LOG_CLIENT_DOCS_ROOT ? join(process.env.LOG_CLIENT_DOCS_ROOT, platform) : fileURLToPath(new URL(`../../../docs/platforms/${platform}`, import.meta.url)));
 
+export const captureDeps: { rea: ReaRunner } = { rea: defaultReaRunner };
+
 export async function runCapture(argv: string[], runner?: ReaRunner, log: (line: string) => void = () => {}): Promise<CommandResult> {
   const parsed = parseArgs(argv, parserSpecOf(CAPTURE_INPUT));
   if (!parsed.ok) return refuseInput("capture", parsed.error, CAPTURE_USAGE);
   const [form, target] = parsed.positionals;
-  let reaRunner = parsed.flags.noRea ? null : (runner ?? defaultReaRunner);
+  let reaRunner = parsed.flags.noRea ? null : (runner ?? captureDeps.rea);
   if (form === "docs") {
     const browserPlatforms = PLATFORMS.filter((p) => PLATFORM_SITES[p].browser);
     const only = typeof parsed.flags.platform === "string" ? parsed.flags.platform : null;
