@@ -17,7 +17,7 @@
 
 ## Tests
 
-- `bun run test:full` (and `bun test`, which `bun run check` runs) is the whole TypeScript suite: about 3,750 tests in 436 files, 5-8 minutes on a busy Windows box. CI adds `--parallel --no-isolate` (`scripts/tests/run.ts`).
+- `bun run test:full` (the same as `bun run test`, which `bun run check` runs) is the whole TypeScript suite: about 3,750 tests in 436 files, 5-8 minutes on a busy Windows box. Each test has 20 seconds (`TEST_MS` in `scripts/tests/timeouts.ts`), here and in CI; a bare `bun test` gives it only 5, too few on a busy machine. CI adds `--parallel --no-isolate` (`scripts/tests/run.ts`).
 - `bun run test:python` runs the Python engines' own tests (`python/**/test_*.py`, `hermesPlugin/`) with `LOG_PYTHON`, which needs `pytest`. The hosted service's (`python/controlService/`) need its `requirements.txt` and run in CI's hosted job.
 - A test that can't run says so: `test.skipIf` for a package this machine may lack, or an error when Python doesn't start. It never returns early, because that counts as a pass.
 - Before adding a test, check that it can fail for a reason someone would fix. Don't repeat what the types prove, pin a count or a full list that every new entry changes, or check that a removed feature is still gone.

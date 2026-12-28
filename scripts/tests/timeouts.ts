@@ -1,3 +1,4 @@
+export const TEST_MS = 20_000;
 export const FRESH_DB_MS = 20_000;
 export const SPAWNS_PROCESS_MS = 30_000;
 export const SCANS_REPO_MS = 30_000;

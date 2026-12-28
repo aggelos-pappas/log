@@ -62,7 +62,7 @@
     "mcp": "bun run bin/logMcp.ts",
     "typecheck": "tsc --noEmit --incremental --tsBuildInfoFile .cache/tsc/root.tsbuildinfo && tsc -p src/mcp/apps/browserView/widget --incremental --tsBuildInfoFile .cache/tsc/widget.tsbuildinfo && tsc -p src/mcp/apps/report/view --incremental --tsBuildInfoFile .cache/tsc/report.tsbuildinfo && tsc -p src/mcp/apps/blocks/widget --incremental --tsBuildInfoFile .cache/tsc/blocks.tsbuildinfo && tsc -p src/mcp/apps/logMap/widget --incremental --tsBuildInfoFile .cache/tsc/logMap.tsbuildinfo",
     "test": "bun scripts/tests/run.ts",
-    "test:full": "bun test",
+    "test:full": "bun scripts/tests/run.ts",
     "test:python": "$LOG_PYTHON -m pytest -q -p no:cacheprovider --import-mode=importlib python hermesPlugin --ignore=python/controlService",
     "test:affected": "bun scripts/tests/affectedTests.ts",
     "check:privacy": "node scripts/privacy/checkPrivacy.mjs",
