@@ -47,7 +47,7 @@ export async function hookAnswer(input: HookInput, route: RouteFn, useCases: Use
   const tools = routerSection(prompt, known, meaning?.meaning ?? null, { decision: answer.ranked ? { ranked: answer.ranked } : null, playShown: Boolean(play || menu.length), noPlay: Boolean(skip || view), facts: toolFacts(), play: play?.id ?? null })
   const fallback = !served ? 'noService' : meaning?.meaning ? null : meaning ? (meaning.fallback ?? 'nothingToEmbed') : 'notLoaded'
   logTiming({ event, provider: 'router', ms: (meaning?.ms ?? 0) + performance.now() - sectionStarted, chars: tools.text.length, outcome: fallback ? `lexical:${fallback}` : 'fused', attrs: { ...(skip ? { playSkipped: skip } : {}), meaning: fallback ?? 'used', meaningMs: Math.round((meaning?.ms ?? 0) * 10) / 10, play: tools.play, tools: tools.tools, skills: tools.skills } })
-  const text = [served ? '' : ROUTER_OFF_TEXT, [view ? viewText(view) : playMatchText(play ? [play] : [], menu), tools.text].filter(Boolean).join('\n'), named].filter(Boolean).join('\n\n')
+  const text = [served ? '' : ROUTER_OFF_TEXT, [view ? viewText(view) : playMatchText(play ? [play] : []), tools.text].filter(Boolean).join('\n'), named].filter(Boolean).join('\n\n')
   return { event, text, outcome: `${served ? outcome : `wordsOnly ${outcome}`}${named ? ' named' : ''}`, namesMs, ...(menu.length && !play ? { menu: menu.map((m) => m.id) } : {}), ...(tools.tools.length ? { tools: tools.tools } : {}), ...(tools.skills.length ? { skills: tools.skills } : {}) }
 }
 

@@ -5,7 +5,7 @@ import { hookAnswer } from '../../contextLayer/hook/index'
 import { askAnswer } from '../../mcp/server/helpers/guideAnswer.ts'
 import { clearActivePlay, playScope } from '../../mcp/server/helpers/activePlay.ts'
 import { listUseCases } from '../../mcp/server/helpers/guides.ts'
-import { askOf, buildMeaningIndex, isView, viewRoutes, playToolsOf, contentWords, folderOf, fuseSkills, fuseTools, isPlatformFolder, loadToolFacts, meaningWithin, openMeaningIndex, outcomeOf, phrasesOf, platformsOf, playMatchText, rankTools, route, routerCatalog, routerIndexState, routerSection, shippedSkills, toolMatchText } from './client'
+import { askOf, buildMeaningIndex, routeInTime, isView, viewRoutes, playToolsOf, contentWords, folderOf, fuseSkills, fuseTools, isPlatformFolder, loadToolFacts, meaningWithin, openMeaningIndex, outcomeOf, phrasesOf, platformsOf, playMatchText, rankTools, route, routerCatalog, routerIndexState, routerSection, shippedSkills, toolMatchText } from './client'
 import { asksToWrite, callOf, catalogHash, fillOf, meaningRanks, playSkipOf, reciprocalRankFusion, skillOf, stepRowsOf, writesToAccount } from './helpers'
 import { GOLDEN_FILE, ROUTER_INDEX_NAME, ROUTER_MEANING_FILE, TOOL_GOLDEN_FILE, TOOL_TEXT_BUDGET } from './types'
 import type { CatalogKind, GoldenPrompt, RouterGolden, RouterMeaning, RouterMeaningFixture, ToolFusion, ToolGolden } from './types'
@@ -125,15 +125,12 @@ describe('the scoring', () => {
 })
 
 describe('the router text', () => {
-  test('is written as statements, names getGuide for a clear match and lists a menu otherwise', () => {
+  test('is written as statements and names getGuide for a clear match', () => {
     const decision = decide('message the people who are new to following me')
     const text = playMatchText(decision.matches)
     expect(text).toContain('>>> PLAY MATCH')
     expect(text).toContain('getGuide({ useCase: "twitter/replyGuyFunnel" })')
     expect(text).not.toMatch(/\b(load it|follow its steps|decide in one line|before any tool)\b/i)
-    const menu = playMatchText([], decide('reply to her').menu)
-    expect(menu).toContain('>>> MAYBE A PLAY')
-    expect(menu).toContain('none of them is a clear match')
     expect(ownerNameIn([{ path: 'router', text }], loadDenylist().filter((term) => /^[A-Za-z]+$/.test(term)))).toEqual([])
   })
 })
@@ -367,6 +364,33 @@ describe('a long prompt is routed by its ask, not by every word pasted after it'
     expect(asked[119]).toBe('w119')
     expect(asked[120]).toBe('w1960')
     expect(asked.at(-1)).toBe('w1999')
+  })
+})
+
+describe('the prompt hook names a play only when it is sure', () => {
+  const words = (prompt: string) => hookAnswer({ hook_event_name: 'UserPromptSubmit', prompt }, async (p) => decide(p), undefined, noNames)
+
+  test('close plays are recorded but never shown to the agent', async () => {
+    const result = await words('reply to her')
+    expect(result.outcome).toBe('menu')
+    expect(result.menu?.length).toBeGreaterThan(1)
+    for (const id of result.menu ?? []) expect(result.text).not.toContain(id)
+  })
+
+  test('a phrase scattered over a long message is not that phrase', () => {
+    expect(top('log me in here')).toBe('inbox/signIn')
+    expect(top('okay so before we do that, log me in here, then carry on with the cards and the other work from earlier')).toBe('inbox/signIn')
+    expect(top('put the log on the left of the picture, then make the text bigger and tell me once the whole page is done in here')).toBeNull()
+    expect(top('I know the drawing is late, so finish that first and then tell me what the other session said about it')).toBeNull()
+  })
+
+  test('a route that runs out of time names no play, and one in time is kept', async () => {
+    const quick = decide('sign me in')
+    expect(quick.play?.id).toBe('inbox/signIn')
+    const late = await routeInTime(new Promise(() => {}), () => quick, 5)
+    expect(late).toMatchObject({ outcome: 'none', play: null, view: null, menu: [], overBudget: true })
+    expect(late.ranked).toEqual(quick.ranked)
+    expect(await routeInTime(Promise.resolve(quick), () => quick, 50)).toBe(quick)
   })
 })
 

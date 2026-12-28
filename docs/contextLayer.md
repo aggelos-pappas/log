@@ -15,7 +15,7 @@ flowchart LR
   P["the owner's prompt"] --> C["Claude Code: one http hook<br/>(p50 9.6 ms, no process)<br/>Codex: curl"]
   C --> S["context layer service<br/>127.0.0.1:47317, one per machine,<br/>model kept loaded"]
   S --> R["router: typo fix, meaning match<br/>over his own asks, fitted threshold"]
-  R --> O[">>> PLAY MATCH, >>> MAYBE A PLAY, or nothing"]
+  R --> O[">>> PLAY MATCH, or nothing"]
   C -. "Codex, service down" .-> B["bun fallback: starts the service, injects nothing"]
   K["SessionStart (startup, resume, compact)"] --> T["the session's own transcript:<br/>last play loaded, last step run"]
   T --> A[">>> ACTIVE PLAY with steps done and to do"]
@@ -30,9 +30,9 @@ flowchart LR
 1. **A hook is a provider with a contract.** It declares its event(s), its matcher, what it reads, its latency budget and its outcomes. It writes one timing line per run to `~/.logCli/contextLayer/timings.jsonl`: `event`, `provider`, `ms`, `chars` and `outcome`.
 2. **Outcomes are named states, in camelCase.** A run ends in one of a fixed set. For the router these are `notAPrompt`, `trivial` (no content word at all), `serviceDown`, `serviceTimeout`, `none`, `menu` or a play id. For the re-injection they are `noPlay` or `reinjected <play>`. A new outcome is added to the provider's types, never made up inline.
 3. **Only the owner's words are routed.** Task notifications, system text, compaction summaries and anything starting with `<` are `notAPrompt` (`NOT_A_PROMPT`). Before this, the router matched a research agent's report to `facebook/marketplaceListings`.
-4. **Silence beats a guess.** The hook and `getGuide({ ask })` call the same `route` (`src/useCases/router/client.ts`), the hook adding the meaning score. Below the threshold nothing is said. When two plays are within the ambiguity band (0.03 with the meaning score, 0.1 on words alone), or the best phrase names a platform the prompt doesn't, no play is named and the closest few are listed as a menu. A prompt that names a platform never gets a play filed under another platform. The text is statements of fact, not instructions.
+4. **Silence beats a guess.** The hook and `getGuide({ ask })` call the same `route` (`src/useCases/router/client.ts`), the hook adding the meaning score. Below the threshold nothing is said. When two plays are within the ambiguity band (0.03 with the meaning score, 0.1 on words alone), or the best phrase names a platform the prompt doesn't, no play is named: `getGuide({ ask })` lists the closest few, and the hook records them (`menu`) but shows nothing, because over 371 such lists the agent loaded a listed play 6 times. A play's phrase has to be said together, not scattered over a long message (`PHRASE_SLACK_WORDS`), and a prompt whose meaning match runs out of time (`PLAY_ROUTE_BUDGET_MS`) names no play rather than one picked on words alone. A prompt that names a platform never gets a play filed under another platform. The text is statements of fact, not instructions.
 5. **Budgets:**
-   - per-prompt hooks: p95 under 100 ms inside the service, under 300 ms end to end;
+   - per-prompt hooks: p95 under 100 ms inside the service, under 300 ms end to end. The meaning match has to embed a prompt it has never seen (270 to 510 ms measured on 2026-12-28), so it may take up to 1.5 s (`ROUTER_BUDGET_MS`, `PLAY_ROUTE_BUDGET_MS`): at 150 ms it was late for 2,291 of 2,722 prompts;
    - SessionStart: under 1 s;
    - a provider injects at most 2,000 characters;
    - an event injects at most 4,000 in all, well under Claude Code's 10,000 cap;

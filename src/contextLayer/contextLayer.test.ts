@@ -27,11 +27,10 @@ describe('the router hears the owner the way he types', () => {
     expect(isPrompt('check my x dms')).toBe(true)
   })
 
-  test('a confident pick names getGuide; an unsure one asks the model to choose or say none; nothing says nothing', () => {
+  test('a confident pick names getGuide, and no pick says nothing', () => {
     const play = { id: 'twitter/dmInbox', title: 'Reading the DM inbox', score: 0.7, phrase: 'x' }
     expect(playMatchText([play])).toContain('getGuide({ useCase: "twitter/dmInbox" })')
-    expect(playMatchText([], [play])).toContain('>>> MAYBE A PLAY')
-    expect(playMatchText([], [])).toBe('')
+    expect(playMatchText([])).toBe('')
   })
 })
 

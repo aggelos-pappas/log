@@ -58,7 +58,7 @@ Where a process-per-event prompt hook spends its time, now that it has stages: `
 
 *Today:* the play router embedded every 14-word window of the prompt (step 7). A 2,000-word prompt (a pasted brief) is 285 windows: 562 ms idle for the embedding alone, and `hookAnswer` 1.47 s p50 for a 3,000-word prompt. `routeService` p99 was 3.41 s and the prompt hook's `useCases` p99 1.36 s.
 
-*Changed:* the router reads the ask, not everything pasted after it: `askOf` keeps the first 120 and last 40 words for routing, names and tools. Inside the service the play route has a 200 ms budget (`PLAY_ROUTE_BUDGET_MS`, `withinBudget`); past it, the hook answers from the word router and the meaning router, which already had a 150 ms budget.
+*Changed:* the router reads the ask, not everything pasted after it: `askOf` keeps the first 120 and last 40 words for routing, names and tools. Inside the service the play route and the meaning router each have a 1.5 s budget (`PLAY_ROUTE_BUDGET_MS`, `ROUTER_BUDGET_MS`); past it, the hook names no play (`routeInTime`).
 
 *Measured:* through the service, 2,000-word prompts went from `hookAnswer` 1.47 s p50 (3,000 words) to 106 ms p50, 155 ms p99 for the whole hook.
 

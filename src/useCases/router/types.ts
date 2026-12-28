@@ -4,6 +4,8 @@ export const MIN_PHRASE_WORDS = 2
 
 export const SHORT_PROMPT_WORDS = 3
 
+export const PHRASE_SLACK_WORDS = 4
+
 export const TEMPLATE_SCORE = 0.9
 
 export const TEMPLATE_BONUS = 0.1
@@ -319,9 +321,9 @@ export const ROUTER_VECTOR_KIND = 'routerCatalog'
 
 export const ROUTER_MEANING_FILE = 'routerMeaning.json'
 
-export const ROUTER_BUDGET_MS = 150
+export const ROUTER_BUDGET_MS = 1500
 
-export const PLAY_ROUTE_BUDGET_MS = 200
+export const PLAY_ROUTE_BUDGET_MS = 1500
 
 export const RRF_K = 60
 
