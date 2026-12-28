@@ -7,7 +7,7 @@ const read = (path: string) => readFileSync(join(import.meta.dir, "../../..", pa
 
 describe("every place that installs the Python engines", () => {
   test("gives Instagram its curl transport, with the curl_cffi the other engines need", () => {
-    for (const install of [PYTHON_VENDORS.join(" "), read("docker/hostedWorkspace/Dockerfile"), read(".github/workflows/check.yml")]) {
+    for (const install of [PYTHON_VENDORS.join(" "), read("docker/hostedWorkspace/Dockerfile"), read(".github/actions/setup/action.yml")]) {
       expect(install).toContain("./vendor/instagrapi[curl]");
       expect(install).toContain("--overrides vendor/pythonOverrides.txt");
     }

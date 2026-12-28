@@ -1,0 +1,41 @@
+name: Set up log
+description: Bun, Node, uv, the X Chat wheel, Python for the engines and the packages
+
+runs:
+  using: composite
+  steps:
+    - uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: 1.4.0
+
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 24
+
+    - uses: astral-sh/setup-uv@v6
+
+    - name: The X Chat wheel built before from the same source
+      uses: actions/cache@v4
+      id: chatXdk
+      with:
+        path: .cache/chatXdkWheel
+        key: chatXdkWheel-linux-${{ hashFiles('vendor/chatXdk/**') }}
+
+    - name: Build the X Chat wheel from vendor/chatXdk, as docker/hostedWorkspace does
+      if: steps.chatXdk.outputs.cache-hit != 'true'
+      shell: bash
+      run: |
+        git clone --quiet --depth 1 --branch 0.3.7 https://github.com/juicebox-systems/juicebox-sdk vendor/juicebox-sdk
+        cd vendor/chatXdk/crates/pyo3
+        uvx --python 3.12 maturin build --release --out "$GITHUB_WORKSPACE/.cache/chatXdkWheel"
+
+    - name: Python for the engines
+      shell: bash
+      run: |
+        uv venv --python 3.12 .venv
+        uv pip install --python .venv --overrides vendor/pythonOverrides.txt -r vendor/twikit/requirements.txt ./vendor/fbk ./vendor/endcord ./vendor/openLinkedinApi "./vendor/instagrapi[curl]" brotli pycurl "cryptography>=42" "scikit-learn>=1.5,<2" "myuri==5.0.0" "camoufox==0.5.8" .cache/chatXdkWheel/*.whl
+        echo "LOG_PYTHON=$PWD/.venv/bin/python" >> "$GITHUB_ENV"
+
+    - name: Install
+      shell: bash
+      run: bun install --frozen-lockfile

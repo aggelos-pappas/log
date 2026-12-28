@@ -59,6 +59,6 @@ describe('the models manifest', () => {
   test('the pip-pinned model is installed at its exact version by update, install and CI alike', () => {
     expect(pipSpecs()).toEqual(['myuri==5.0.0'])
     expect(PYTHON_VENDORS).toContain('myuri==5.0.0')
-    expect(read('.github/workflows/check.yml')).toContain('"myuri==5.0.0"')
+    expect(read('.github/actions/setup/action.yml')).toContain('"myuri==5.0.0"')
   })
 })
