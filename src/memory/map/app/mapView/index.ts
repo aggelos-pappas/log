@@ -352,7 +352,7 @@ export function mountMapView(deps: MapDeps) {
     dirty = true;
   };
   const wheel = (event: WheelEvent): void => {
-    if (!shown || (event.target instanceof Element && event.target.closest(".mapPlate,.mapOpenedLayer"))) return;
+    if (!shown || (event.target instanceof Element && event.target.closest(".mapPlate,.mapOpenedLayer,.liveCards"))) return;
     event.preventDefault();
     if (event.timeStamp - spunAt > spinPauseMs) crossed = false;
     spunAt = event.timeStamp;

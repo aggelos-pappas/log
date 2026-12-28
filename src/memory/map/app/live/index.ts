@@ -26,6 +26,7 @@ export interface LivePose {
 
 export interface LiveDeps {
   draw: (screen: NotificationScreen) => Promise<LiveDrawn>;
+  overMap: () => boolean;
   add: (card: HTMLElement, parent: HTMLElement) => HTMLElement;
   drop: (slot: HTMLElement) => void;
   pose: (slot: HTMLElement, pose: LivePose) => void;
@@ -75,7 +76,7 @@ function flag(card: HTMLElement, name: "behind" | "unseen", on: boolean): void {
   else delete card.dataset[name];
 }
 
-export function mountLive({ draw, add, drop, pose, ready }: LiveDeps) {
+export function mountLive({ draw, overMap, add, drop, pose, ready }: LiveDeps) {
   const room = Object.assign(document.createElement("div"), { className: "liveCards" });
   room.setAttribute("role", "status");
   document.body.append(room);
@@ -87,6 +88,7 @@ export function mountLive({ draw, add, drop, pose, ready }: LiveDeps) {
   let since = "";
   let timer = 0;
   let stopped = false;
+  let flat = false;
 
   const letGo = (one: Held) => {
     window.clearTimeout(one.leaves);
@@ -139,7 +141,28 @@ export function mountLive({ draw, add, drop, pose, ready }: LiveDeps) {
     pose(slot, { depth, zoom, opacity });
   };
 
+  const deal = (one: Held, then: () => void = () => undefined): void => {
+    const { slot } = one;
+    one.ready = false;
+    void ready(slot).then(() => {
+      if (one.slot !== slot) return;
+      one.ready = true;
+      then();
+    });
+  };
+
+  const moveHome = (): void => {
+    flat = overMap();
+    for (const one of deck) {
+      drop(one.slot);
+      one.slot.remove();
+      one.slot = add(one.card, room);
+      deal(one);
+    }
+  };
+
   const tick = (deltaMilliseconds: number): boolean => {
+    if (flat !== overMap()) moveHome();
     if (!deck.length) return false;
     const share = calm.matches ? 1 : 1 - Math.exp((-deltaMilliseconds / 1000) * settleRate);
     const wanted = targets();
@@ -223,10 +246,7 @@ export function mountLive({ draw, add, drop, pose, ready }: LiveDeps) {
     comesForward(one);
     mark();
     for (const old of deck.slice(heldMost)) letGo(old);
-    void ready(one.slot).then(() => {
-      one.ready = true;
-      leaveLater(one);
-    });
+    deal(one, () => leaveLater(one));
   };
 
   const show = async (screen: NotificationScreen) => {
