@@ -12,7 +12,7 @@
 - Pre-commit runs its checks in parallel, and each check runs only when a staged file is one it reads (`glob`/`exclude` in `lefthook.yml`): a commit of Markdown alone skips the code checks, and one of code alone skips the docs-site sync. The Python transport checks run only when a file they guard is staged (the vendored client, its engine under `python/`, `python/identity/` or the check itself). Pre-push does not run the checks again, since each one already passed at commit: it runs `check:clientDocs`, `typecheck` and `test:affected`.
 - `agentHooks`, `specs`, `siteDocs` and `agnostic` run through `scripts/checks/cachedCheck.ts`: a check that already passed on exactly the same files (every tracked file's staged content, every edited or untracked file, `.env.local`, the Bun version and the command) says so and isn't run again, which makes a retried commit and the push after a commit fast. `LOG_CHECK_CACHE=off` runs them anyway. Each pass is kept as a git ref under `refs/logCheckCache/`, shared by the worktrees and never pushed.
 - `bun run typecheck` is incremental: `tsc` keeps its build info in `.cache/tsc/` (gitignored), so a second run only rechecks what changed.
-- CI runs `bun run check`: every check without the cache and without path filters, the full typecheck and the full test suite, on every pull request. Every workflow runs through GitHub Actions on Namespace's Linux machines (`nscloud-ubuntu-24.04-amd64-4x8`). Windows is covered by the hooks on the Windows machine log is written on, not by CI: Namespace has Windows machines only on its Team plan.
+- CI runs `bun run check`: every check without the cache and without path filters, the full typecheck and the full test suite, on every pull request. Every workflow runs through GitHub Actions on GitHub's own Linux machines (`ubuntu-latest`), which are free for a public repository; the desktop build uses GitHub's macOS one. Windows is covered by the hooks on the Windows machine log is written on, not by CI.
 - Title the pull request as a conventional commit (`feat: …`, `fix: …`, `docs: …`, `feat!: …` for a breaking change). release-please reads these titles from the merge commits to pick the next version and write the changelog.
 
 ## Tests
@@ -47,7 +47,7 @@ Releases are cut from `main` by release-please; nobody tags or publishes by hand
 
 A release that changes a local model changes `src/models/manifest` (and `MODEL_REVISION` in `python/judge/server.py` for the judge) in an ordinary pull request before the release; its README row then says which model changed. Never point a loader at a model without a pinned revision.
 
-The workflow needs the repository secret `NPM_TOKEN`: an npm automation token with publish rights on `@listeningkit/log` (Settings → Secrets and variables → Actions). Provenance needs nothing else: the job has `id-token: write`.
+The workflow needs no npm key. npm trusts this repository's `release.yml` and `nightly.yml` directly (npmjs.com, the package's Settings, Trusted publishing), and the job proves who it is with `id-token: write`. That only works on GitHub's own runners, so both jobs run on `ubuntu-latest`. Renaming either file or moving the repository means changing the entry on npm too.
 
 Installs hear about the release within a day through the update check; see [updates.md](updates.md).
 

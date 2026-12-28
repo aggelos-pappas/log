@@ -22,9 +22,8 @@ jobs:
       github.event.workflow_run.head_branch == 'main' &&
       !contains(github.event.workflow_run.head_commit.message, 'release-please--branches--') &&
       !startsWith(github.event.workflow_run.head_commit.message, 'chore(main): release')
-    runs-on: nscloud-ubuntu-24.04-amd64-4x8
+    runs-on: ubuntu-latest
     env:
-      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
       GH_TOKEN: ${{ github.token }}
       SHA: ${{ github.event.workflow_run.head_sha }}
     steps:
@@ -48,13 +47,11 @@ jobs:
         run: echo "version=$(bun scripts/release/nightlyVersion.ts --sha "$SHA" --message "$MESSAGE" --write)" >> "$GITHUB_OUTPUT"
 
       - name: Publish to npm under the next dist-tag
-        if: ${{ steps.version.outputs.version != 'skip' && env.NPM_TOKEN != '' }}
+        if: ${{ steps.version.outputs.version != 'skip' }}
         run: npm publish --tag next --access public --ignore-scripts
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
 
       - name: GitHub prerelease for the nightly
-        if: ${{ steps.version.outputs.version != 'skip' && env.NPM_TOKEN != '' }}
+        if: ${{ steps.version.outputs.version != 'skip' }}
         env:
           VERSION: ${{ steps.version.outputs.version }}
         run: |

@@ -106,7 +106,7 @@ The pinned models, where their files live, how each one is fetched and verified,
 
 A nightly sorts above the stable release it follows and below the next one, so moving back to `stable` waits for the next release rather than going down a version. A nightly lives on npm only: its version is set in CI and never committed, so a clone keeps following its branch with `git pull`, and `log update --apply` refuses to move a clone to one.
 
-`.github/workflows/nightly.yml` makes them. It runs when the `check` workflow finishes on a push to `main` and does nothing unless that check passed; a release-please commit (the release PR's merge) is skipped, since the release workflow publishes that one. `bun scripts/release/nightlyVersion.ts --sha <sha> --write` (`nightlyVersion` in `src/release/nightly`) sets the version in `package.json` and the Hermes dashboard manifest, then `npm publish --tag next --provenance --ignore-scripts` and `gh release create --prerelease --latest=false`. Without `NPM_TOKEN` neither is made.
+`.github/workflows/nightly.yml` makes them. It runs when the `check` workflow finishes on a push to `main` and does nothing unless that check passed; a release-please commit (the release PR's merge) is skipped, since the release workflow publishes that one. `bun scripts/release/nightlyVersion.ts --sha <sha> --write` (`nightlyVersion` in `src/release/nightly`) sets the version in `package.json` and the Hermes dashboard manifest, then `npm publish --tag next --provenance --ignore-scripts` and `gh release create --prerelease --latest=false`. npm trusts the workflow file itself, so there is no key; if npm refuses the publish, the prerelease isn't made.
 
 ## How a release is made
 
@@ -117,7 +117,7 @@ Releases come from `main` with [release-please](https://github.com/googleapis/re
 3. Merging the release PR tags `vX.Y.Z` and creates the GitHub Release with its notes.
 4. The same workflow (`.github/workflows/release.yml`) then runs `npm publish --provenance --access public --ignore-scripts` for that tag (`--ignore-scripts` because the `prepare` script installs git hooks with bun and lefthook, which the publish runner doesn't have). From then on the install scripts install that version, and `log update` moves installs to it.
 
-The workflow needs one repository secret, `NPM_TOKEN` (an npm automation token for `@listeningkit/log`). Without it the tag and the GitHub Release are still made, and the check still finds them; only the npm half is skipped. The contributor steps are in [contributing.md](contributing.md).
+The workflow needs no npm key: npm trusts `release.yml` and `nightly.yml` in this repository (trusted publishing), and both run on GitHub's own runners because npm accepts no others. If npm refuses the publish, the tag and the GitHub Release are still made, and the check still finds them; only the npm half is missing. The contributor steps are in [contributing.md](contributing.md).
 
 ## Later: a compiled build and Velopack
 

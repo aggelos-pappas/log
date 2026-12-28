@@ -20,7 +20,7 @@ permissions:
 
 jobs:
   deploy:
-    runs-on: nscloud-ubuntu-24.04-amd64-4x8
+    runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
