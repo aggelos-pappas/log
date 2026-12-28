@@ -38,7 +38,7 @@ import { attachedOf, briefFailedParts, briefLine, readBrief } from "../../../voi
 import type { DecisionsClient } from "../../../subq/decisions/index.ts";
 import { CONTEXT_PASS, guidePath, nobodyToAnswer, RANKED_CONTEXT, RANKED_POOL, RANKED_SHORTLIST, readGuide, readVoices, VOICE_PASS } from "../../../twitter/copy/voice/index.ts";
 import type { VoiceEvidence, VoiceReading } from "../../../twitter/copy/voice/index.ts";
-import { closestWording, NEAR_PAIRS, nearestPairs, offProfile, openSharedVoiceIndex, profileFor, recentInChat, voiceDir } from "../../../voice/pairs/index.ts";
+import { closestWording, NEAR_PAIRS, nearestPairs, offProfile, openSharedVoiceIndex, profileFor, recentInChat, repairVoiceIndex, voiceDir, voiceIndexProblem } from "../../../voice/pairs/index.ts";
 import { updateVoiceFor } from "../../../indexPass/helpers/voice.ts";
 import type { VoicePair } from "../../../voice/pairs/index.ts";
 import type { NearPair, VoiceProfile, VoiceTarget } from "../../../voice/pairs/index.ts";
@@ -235,6 +235,16 @@ export function cardOfHandle(to: string): ConversationCard | null {
   }
 }
 
+async function openIndexTold(context: CommandContext) {
+  const index = await timed("voice.openIndex", () => openSharedVoiceIndex(voiceDeps.embedder())).catch((error) => {
+    const problem = voiceIndexProblem(voiceDir());
+    if (problem) repairVoiceIndex(problem, context.err);
+    throw error;
+  });
+  if (index.problem) repairVoiceIndex(index.problem, context.err);
+  return index;
+}
+
 export async function evidenceFor(context: CommandContext, said: string, chat: string, draft = "", nearLimit = NEAR_PAIRS): Promise<ChatEvidence | { ok: false; result: CommandResult }> {
   const conversations = timedSync("voice.conversations", () => loadConversations());
   const chats = timedSync("voice.chats", () => chatsOf(conversations));
@@ -245,7 +255,7 @@ export async function evidenceFor(context: CommandContext, said: string, chat: s
   const label = `${found.label} (${picked.platform} ${picked.kind})`;
   context.err(`voice: "${chat}" is ${label}; reading its conversation card and the owner's real replies there`);
   const card = cardOrNull(picked.platform, picked.account, { conversationId: picked.conversationId });
-  const index = await timed("voice.openIndex", () => openSharedVoiceIndex(voiceDeps.embedder()));
+  const index = await openIndexTold(context);
   try {
     const [near, wording] = await timed("voice.near", () => Promise.all([nearestPairs(index, said, picked.target, nearLimit), draft.trim() ? closestWording(index, draft, picked.target) : Promise.resolve([] as NearPair[])]));
     const recent = recentInChat(index, picked.target);
@@ -281,7 +291,7 @@ export async function evidenceFor(context: CommandContext, said: string, chat: s
 export async function evidenceAnywhere(context: CommandContext, said: string, to: string, draft: string): Promise<VoiceEvidence | undefined> {
   const handle = to.replace(/^@/, "");
   const target: VoiceTarget = { with: [handle] };
-  const index = await timed("voice.openIndex", () => openSharedVoiceIndex(voiceDeps.embedder())).catch(() => null);
+  const index = await openIndexTold(context).catch(() => null);
   if (!index) {
     context.err("voice: no voice index yet, so the owner's writing everywhere isn't compared: build it with `log voice index`");
     return undefined;
@@ -382,7 +392,9 @@ export const voiceCommand: Command = {
         context.err(`voice: pairing the owner's replies in ${conversations.length} saved conversations and embedding them with ${embedder.model}`);
         const built = await updateVoiceFor(conversations, embedder);
         embedder.stop?.();
-        const line = built.embedded === 0 && !built.created
+        const line = built.repaired
+          ? `log voice index: it was broken (${built.repaired}), so it was built again from the saved conversations and swapped in once it read back whole: ${built.pairs} messages, ${built.profiles} profiles, in ${(built.ms / 1000).toFixed(1)} s at ${voiceDir()}`
+          : built.embedded === 0 && !built.created
           ? `log voice index: already current, so nothing was re-paired: ${built.pairs} messages indexed across every chat the owner has written in, ${built.profiles} profiles, at ${voiceDir()}`
           : `log voice index: ${built.pairs} messages indexed across every chat the owner has written in, each of the owner's replies paired with what was said before it, ${built.embedded} new pair(s) embedded, ${built.profiles} profiles (chat, person, platform), in ${(built.ms / 1000).toFixed(1)} s at ${voiceDir()}`;
         return { code: 0, stdout: parsed.flags["json"] ? JSON.stringify(built, null, 2) : line };

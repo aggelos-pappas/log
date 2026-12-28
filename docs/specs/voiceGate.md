@@ -244,6 +244,12 @@ log.db keeps only mentions of the account and replies to it from a server channe
 
 Checked by: code and SubQ
 
+### REQ-VOICE-39: A broken index of his replies is said and built again
+
+The index of his past replies is broken when `pairs.json` or one of the vector store's pointer files can't be read (`voiceIndexProblem`, `voiceVectorsProblem`), when the store itself reports corruption (`tornVectors`), or when it holds under `VOICE_WHOLE_SHARE` of the vectors its pairs need (`shortIndexProblem`). `openVoiceIndex` carries that as `problem`. A gate that opens a broken index says so on its own line, a new agent session is told (`voiceIndexNotice`), and the background index pass logs it. The gate and the pass then start one `log voice index` in the background (`repairVoiceIndex`, marked in `state` for `VOICE_REPAIR_GRACE_MS`, off with `LOG_VOICE_REPAIR=off`), and neither waits for it. `log voice index` on a broken index builds it again from the saved conversations instead of adding to it (`updateVoiceFor`). `buildVoiceIndex` writes the new index in its own folder beside the one in use, reads it back, and only then swaps it in; a build that fails leaves the one in use alone, and files log didn't write are carried over. On 2026-12-21 a zeroed `manifest.json` left every gate without his other chats for a week, with only a line in the background log.
+
+Checked by: code and SubQ
+
 ### REQ-VOICE-38: A server channel answer is short, new and knows its age
 
 Before the voice gate, a send to a server channel runs `channelHabitsOf` (`src/discord/chat/channelGate/client.ts`) on the same live read. An answer of more than `CHANNEL_MAX_LINES` (2) lines is refused with `channelAnswerTooLong`: each line is its own message, only the first is the reply, and other people's messages land between the rest. An answer whose words were mostly (`CHANNEL_REPEAT_SHARE`, 0.6) already said to that person by others after they asked is refused with `channelAnswerRepeats`, naming who said what. When their message is `CHANNEL_LATE_HOURS` (6) or older the send says its age, so the answer is written as a late one. `--overGate` skips these with the rest of the gate.

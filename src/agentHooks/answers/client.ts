@@ -10,6 +10,8 @@ import { accountsFingerprint, freshBlock, numbersOut } from '../sessionBlocks/in
 import type { BlockStore } from '../sessionBlocks/index'
 import { pageStateTurn } from '../pageState/client'
 import { readOpenBrowsers } from '../../browser/inspect/index'
+import { voiceIndexNotice } from '../../voice/pairs/helpers/health'
+import { voiceDir } from '../../voice/pairs/client'
 import { diskFree, servedRunsBytes, storageVerdict } from '../../browser/runStore/index'
 import { extraWorktreeCount, worktreeNotice } from '../../release/worktrees/index'
 import { agentNotice, refreshInBackground } from '../../release/check/index'
@@ -55,7 +57,7 @@ export function resumedSession(event: HookEvent | undefined, raw: string): boole
 }
 
 export function storageAndWorktrees(): string | null {
-  const said = [storageVerdict(servedRunsBytes(), diskFree()), worktreeNotice(extraWorktreeCount(process.cwd()))].filter(Boolean)
+  const said = [storageVerdict(servedRunsBytes(), diskFree()), voiceIndexNotice(voiceDir()), worktreeNotice(extraWorktreeCount(process.cwd()))].filter(Boolean)
   return said.length ? said.join(' ') : null
 }
 

@@ -1,12 +1,12 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { openDatabase } from "../../storage/schema";
 import { appendEvent } from "../../inbox/store/index.ts";
 import { hashEmbedder, loadConversations } from "../../search/conversations/index.ts";
 import type { Conversation } from "../../search/conversations/index.ts";
-import { buildVoiceIndex, closeSharedVoiceIndex, voiceDir } from "../../voice/pairs/index.ts";
+import { buildVoiceIndex, closeSharedVoiceIndex, voiceDir, voiceRepairDeps } from "../../voice/pairs/index.ts";
 import { buildProfile, saveConventions } from "../../voice/conventions/index.ts";
 import type { ConventionsModel } from "../../voice/conventions/index.ts";
 import type { DecisionRequest, DecisionsClient } from "../../subq/decisions/index.ts";
@@ -140,4 +140,27 @@ describe("the gate reads the owner's own replies as his", () => {
     const { reading } = await gate(["--to", "grace_ships", "--text", "yo saw your post on the launch"]);
     expect(reading.firstContact).toBe(true);
   });
+});
+
+describe("a gate on a broken voice index", () => {
+  test("still reads the draft, says what is broken and starts one rebuild", async () => {
+    const manifest = join(voiceDir(), "vectors", "manifest.json");
+    const whole = readFileSync(manifest);
+    const start = voiceRepairDeps.start;
+    const said: string[] = [];
+    let started = 0;
+    voiceRepairDeps.start = () => void started++;
+    await closeSharedVoiceIndex();
+    writeFileSync(manifest, Buffer.alloc(whole.length));
+    try {
+      const telling = { err: (line: string) => void said.push(line), out: () => {} } as never;
+      for (let i = 0; i < 2; i++) expect((await voiceCommand.run(telling, ["--to", "linus_k", "--with", COLON, "--text", SICK, "--json"])).stdout).toContain("score");
+      expect(said.some((line) => line.includes("past replies is broken (vectors/manifest.json is unreadable)"))).toBe(true);
+      expect(started).toBe(1);
+    } finally {
+      voiceRepairDeps.start = start;
+      await closeSharedVoiceIndex();
+      writeFileSync(manifest, whole);
+    }
+  }, 60000);
 });

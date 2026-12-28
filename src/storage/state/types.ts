@@ -24,6 +24,7 @@ export type StateScope =
   | 'voiceCalibration'
   | 'voiceConventions'
   | 'voiceConventionsBuilding'
+  | 'voiceIndexRepair'
   | 'consoleAccountCheck'
   | 'browserCheckProof'
   | 'signIn'

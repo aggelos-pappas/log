@@ -1,14 +1,14 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 import { BM25, tokenize } from 'bm25s'
 import { VectorDB } from 'verso-db'
 import type { Collection } from 'verso-db'
 import { reciprocalRankFusion, searchRoot } from '../../search/conversations/index'
 import type { Conversation, Embedder } from '../../search/conversations/index'
-import { profileOf, startRatesOf, wordCounts } from './helpers/index'
+import { profileOf, shortIndexProblem, startRatesOf, tornVectors, voiceVectorsProblem, wordCounts } from './helpers/index'
 import { buildPhraseIndex, writePhraseIndex } from '../phrases/index'
 import { sameChatId } from '../../twitter/dm/person/client'
-import { NEAR_PAIRS, SAID_MESSAGES, TIER_ORDER, VOICE_DEPTH, VOICE_INDEX_RETIRE_MS } from './types'
+import { NEAR_PAIRS, SAID_MESSAGES, TIER_ORDER, VOICE_DEPTH, VOICE_INDEX_RETIRE_MS, VOICE_SWAP_TRIES, VOICE_SWAP_WAIT_MS } from './types'
 import type { NearPair, VoicePair, VoiceProfile, VoiceTarget } from './types'
 
 type PairMeta = { platform: string; conversationId: string }
@@ -22,6 +22,7 @@ export interface VoiceIndex {
   embedder: Embedder
   vectors?: Collection<PairMeta>
   wording?: Collection<PairMeta>
+  problem?: string
   close(): Promise<void>
 }
 
@@ -122,43 +123,113 @@ function situationOf(pair: VoicePair): string {
   return pair.said || pair.reply
 }
 
+export function newestAt(pairs: readonly VoicePair[]): string {
+  const newest = pairs.reduce((latest, p) => Math.max(latest, Date.parse(p.at ?? '') || 0), 0)
+  return new Date(newest || Date.now()).toISOString()
+}
+
+const INDEX_FILES = ['pairs.json', 'profiles.json', 'phrases.json', 'model.json', 'bm25', 'vectors']
+
+async function moveFolder(from: string, to: string): Promise<void> {
+  for (let tries = 1; ; tries++) {
+    try {
+      return renameSync(from, to)
+    } catch (error) {
+      if (tries >= VOICE_SWAP_TRIES) throw error
+      await new Promise((done) => setTimeout(done, VOICE_SWAP_WAIT_MS))
+    }
+  }
+}
+
+function running(pid: number): boolean {
+  try {
+    return process.kill(pid, 0)
+  } catch (error) {
+    return (error as { code?: string }).code === 'EPERM'
+  }
+}
+
+function clearAbandoned(dir: string): void {
+  const started = `${basename(dir)}.building-`
+  if (!existsSync(dirname(dir))) return
+  for (const name of readdirSync(dirname(dir))) {
+    const pid = name.startsWith(started) ? Number(name.slice(started.length)) : 0
+    if (pid && pid !== process.pid && !running(pid)) rmSync(join(dirname(dir), name), { recursive: true, force: true })
+  }
+}
+
+async function swapIn(fresh: string, dir: string): Promise<void> {
+  if (!existsSync(dir)) return moveFolder(fresh, dir)
+  const replaced = `${dir}.replaced-${process.pid}`
+  await moveFolder(dir, replaced)
+  try {
+    await moveFolder(fresh, dir)
+  } catch (error) {
+    await moveFolder(replaced, dir)
+    throw error
+  }
+  for (const name of readdirSync(replaced)) if (!INDEX_FILES.includes(name)) await moveFolder(join(replaced, name), join(dir, name))
+  rmSync(replaced, { recursive: true, force: true })
+}
+
+async function vectorsOf(texts: readonly string[], embedder: Embedder, batch: number): Promise<Map<string, Float32Array>> {
+  const wanted = [...new Set(texts)].sort((a, b) => a.length - b.length)
+  const vectors = new Map<string, Float32Array>()
+  for (let start = 0; start < wanted.length; start += batch) {
+    const slice = wanted.slice(start, start + batch)
+    const embedded = await embedder.embed(slice)
+    slice.forEach((text, i) => vectors.set(text, embedded[i]))
+  }
+  return vectors
+}
+
 export async function buildVoiceIndex(conversations: readonly Conversation[], embedder: Embedder, dir = voiceDir(), batch = 64): Promise<{ pairs: number; profiles: number; ms: number; current?: boolean }> {
   const started = performance.now()
   await closeSharedVoiceIndex()
   const pairs = pairsOf(conversations)
   const answered = pairs.filter((p) => p.reply.trim())
-  const newest = pairs.reduce((latest, p) => (String(p.at ?? '') > latest ? String(p.at ?? '') : latest), '')
-  const meta = join(dir, 'model.json')
-  if (existsSync(join(dir, 'pairs.json')) && existsSync(meta)) {
-    const built = readJsonTolerant<{ builtAt?: string }>(meta, {})
-    const held = readJsonTolerant<VoicePair[] | null>(join(dir, 'pairs.json'), null)
-    if (built.builtAt && held && held.length === pairs.length && newest && newest <= built.builtAt) return { pairs: pairs.length, profiles: Object.keys(readProfiles(dir)).length, ms: performance.now() - started, current: true }
+  const newest = newestAt(pairs)
+  const built = readJsonTolerant<{ builtAt?: string }>(join(dir, 'model.json'), {})
+  const held = readJsonTolerant<VoicePair[] | null>(join(dir, 'pairs.json'), null)
+  if (built.builtAt && held && held.length === pairs.length && Date.parse(newest) <= Date.parse(built.builtAt)) {
+    const index = await openVoiceIndex(embedder, dir)
+    await index.close()
+    if (!index.problem) return { pairs: pairs.length, profiles: Object.keys(readProfiles(dir)).length, ms: performance.now() - started, current: true }
   }
   const profiles = profilesOf(pairs)
-  rmSync(dir, { recursive: true, force: true })
-  mkdirSync(dir, { recursive: true })
-  writeJsonAtomic(join(dir, 'pairs.json'), pairs)
-  writeJsonAtomic(join(dir, 'profiles.json'), profiles)
-  writePhraseIndex(buildPhraseIndex(answered.map((p) => p.reply)), dir)
-  writeJsonAtomic(meta, { model: embedder.model, dimensions: embedder.dimensions, builtAt: newest || new Date().toISOString() })
-  const keyword = new BM25()
-  keyword.index(tokenize(pairs.map(situationOf)))
-  await keyword.save(join(dir, 'bm25'))
-  const db = await VectorDB.open({ path: join(dir, 'vectors') })
-  const collection = await db.createCollection<PairMeta>('pairs', { vector: { dimensions: embedder.dimensions, metric: 'cosine' }, index: { type: 'hnsw', profile: 'balanced' } })
-  const wording = await db.createCollection<PairMeta>('wording', { vector: { dimensions: embedder.dimensions, metric: 'cosine' }, index: { type: 'hnsw', profile: 'balanced' } })
-  const metaOf = (p: VoicePair) => ({ platform: p.platform, conversationId: p.conversationId })
-  for (let start = 0; start < pairs.length; start += batch) {
-    const slice = pairs.slice(start, start + batch)
-    const situations = await embedder.embed(slice.map(situationOf))
-    await collection.insert(slice.map((p, i) => ({ id: p.id, vector: situations[i], metadata: metaOf(p) })))
+  const fresh = `${dir}.building-${process.pid}`
+  clearAbandoned(dir)
+  rmSync(fresh, { recursive: true, force: true })
+  try {
+    mkdirSync(fresh, { recursive: true })
+    writeJsonAtomic(join(fresh, 'pairs.json'), pairs)
+    writeJsonAtomic(join(fresh, 'profiles.json'), profiles)
+    writePhraseIndex(buildPhraseIndex(answered.map((p) => p.reply)), fresh)
+    writeJsonAtomic(join(fresh, 'model.json'), { model: embedder.model, dimensions: embedder.dimensions, builtAt: newest })
+    const keyword = new BM25()
+    keyword.index(tokenize(pairs.map(situationOf)))
+    await keyword.save(join(fresh, 'bm25'))
+    const vectors = await vectorsOf([...pairs.map(situationOf), ...answered.map((p) => p.reply)], embedder, batch)
+    const db = await VectorDB.open({ path: join(fresh, 'vectors') })
+    try {
+      const shape = { vector: { dimensions: embedder.dimensions, metric: 'cosine' as const }, index: { type: 'hnsw' as const, profile: 'balanced' as const } }
+      const fill = async (name: string, list: readonly VoicePair[], textOf: (pair: VoicePair) => string) => {
+        const collection = await db.createCollection<PairMeta>(name, shape)
+        for (let start = 0; start < list.length; start += batch) await collection.insert(list.slice(start, start + batch).map((p) => ({ id: p.id, vector: vectors.get(textOf(p))!, metadata: { platform: p.platform, conversationId: p.conversationId } })))
+      }
+      await fill('pairs', pairs, situationOf)
+      await fill('wording', answered, (p) => p.reply)
+    } finally {
+      await db.close()
+    }
+    const written = await openVoiceIndex(embedder, fresh)
+    await written.close()
+    if (written.problem) throw new Error(`voiceIndexBuildFailed: the new voice index doesn't read back (${written.problem}); the one in use was left as it is`)
+    await swapIn(fresh, dir)
+  } catch (error) {
+    rmSync(fresh, { recursive: true, force: true })
+    throw error
   }
-  for (let start = 0; start < answered.length; start += batch) {
-    const slice = answered.slice(start, start + batch)
-    const replies = await embedder.embed(slice.map((p) => p.reply))
-    await wording.insert(slice.map((p, i) => ({ id: p.id, vector: replies[i], metadata: metaOf(p) })))
-  }
-  await db.close()
   return { pairs: pairs.length, profiles: Object.keys(profiles).length, ms: performance.now() - started }
 }
 
@@ -212,17 +283,24 @@ export async function openVoiceIndex(embedder: Embedder, dir = voiceDir()): Prom
   })
   let vectors: Collection<PairMeta> | undefined
   let wording: Collection<PairMeta> | undefined
+  let problem = voiceVectorsProblem(dir)
   let close = async (): Promise<void> => {}
+  const note = (error: unknown) => {
+    if (tornVectors(error)) problem ??= error instanceof Error ? error.message : String(error)
+    return undefined
+  }
   try {
     const db = await VectorDB.open({ path: join(dir, 'vectors') })
     close = () => db.close()
-    vectors = await db.collection<PairMeta>('pairs').catch(() => undefined)
-    wording = await db.collection<PairMeta>('wording').catch(() => undefined)
-  } catch {
+    vectors = await db.collection<PairMeta>('pairs').catch(note)
+    wording = await db.collection<PairMeta>('wording').catch(note)
+    if (vectors && wording) problem ??= shortIndexProblem({ pairs: vectors.count(), wording: wording.count() }, { pairs: pairs.length, wording: pairs.filter((p) => p.reply.trim()).length })
+  } catch (error) {
+    note(error)
     vectors = undefined
     wording = undefined
   }
-  return { dir, pairs, byId: new Map(pairs.map((p) => [p.id, p])), profiles, keyword, embedder, vectors, wording, close }
+  return { dir, pairs, byId: new Map(pairs.map((p) => [p.id, p])), profiles, keyword, embedder, vectors, wording, ...(problem ? { problem } : {}), close }
 }
 
 export function isOneToOneWith(pair: VoicePair, target: VoiceTarget): boolean {
