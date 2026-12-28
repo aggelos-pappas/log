@@ -2,6 +2,65 @@
 
 Every release, newest first. release-please writes each new section from the commits; `bun run docs:releases` adds its `Models:` line from `src/models/manifest` and rebuilds the Releases table in the README.
 
+## [0.9.0](https://github.com/matthewdonsemail-lab/log/compare/v0.8.1...v0.9.0) (2026-12-28)
+
+Models: patronus-studio/wolf-defender-prompt-injection-small@2484cc9a13550aa4f2c29b577ff3ef331dc6ba07, Xenova/all-MiniLM-L6-v2@751bff37182d3f1213fa05d7196b954e230abad9, SamLowe/roberta-base-go_emotions-onnx@90ee0c1c4796d370e68968687b8ba51fc11224f4, onnx-community/LFM2.5-VL-450M-ONNX@24e63007ff1aaafbde27c89eb01a0513f4f61482, myuri@5.0.0, fastino/gliner2.5-small-v1@b5d42bf7dc7d01c40304ae4ed43c2f13c325a75b, ggml-org/Qwen3.5-0.8B-GGUF@1c0b5292de5ccd62235595d1557c0d70d46c3d9d, ggml-org/llama.cpp@b12909
+
+
+### Features
+
+* a pdf can go on an X message to one person ([3040b3e](https://github.com/matthewdonsemail-lab/log/commit/3040b3ebff7c9da126bda4a5fd5c3c62d195f362))
+* an X account has one queue with one send, and the false "no dms" mark is gone ([70ed5f1](https://github.com/matthewdonsemail-lab/log/commit/70ed5f17782f11a1654f07de32084ba984f9be04))
+* an X follower read brings each profile's bio, links and counts, and carries on where it stopped ([f6ab797](https://github.com/matthewdonsemail-lab/log/commit/f6ab797eb9d77e114a60dda7a1eae87d0fb7593f))
+* an X follower read brings each profile's bio, links and counts, and carries on where it stopped ([a4f0bc9](https://github.com/matthewdonsemail-lab/log/commit/a4f0bc976e565f3a77090539ca7e6bbddc0210c1))
+* cards and sign-in work inside the chat, watchers come back, and voice notes are searchable ([5ef9560](https://github.com/matthewdonsemail-lab/log/commit/5ef9560f55388f9449e4f9b39fa61e1553428c6e))
+* every card starts as one small card, opens on a press, and carries log's icon ([18b8f60](https://github.com/matthewdonsemail-lab/log/commit/18b8f60e0f41da015e74c87a63d35887ef271573))
+* every card starts as one small card, opens on a press, and carries log's icon ([28d6c91](https://github.com/matthewdonsemail-lab/log/commit/28d6c9140bffac8c464fe43a77e6ee2393cc3b04))
+* every message type shows on its card, and a desktop app brings new messages to the screen ([fe593e6](https://github.com/matthewdonsemail-lab/log/commit/fe593e666e46ba2de1f90eaf92f25d581c1acc02))
+* every message type shows on its card, and a desktop app brings new messages to the screen ([8d73051](https://github.com/matthewdonsemail-lab/log/commit/8d730510be358b9dede4466f18b67af0121f0b22))
+* every voice note is transcribed in the background and becomes searchable ([bf8d535](https://github.com/matthewdonsemail-lab/log/commit/bf8d53551ee257d62b293f9563b87c3841235489))
+* **hosted:** every push to main builds the hosted image and moves each hosted machine onto it ([68c89b7](https://github.com/matthewdonsemail-lab/log/commit/68c89b70047d59148aa67017db35053f9c5f9127))
+* **hosted:** hosted machines update themselves from npm with a heartbeat, instead of a GitHub workflow ([cbed0e5](https://github.com/matthewdonsemail-lab/log/commit/cbed0e5d9b9032cef766c1baf8e2c3d293dff8b0))
+* **hosted:** the hosted machine runs the account's own browser ([367dc08](https://github.com/matthewdonsemail-lab/log/commit/367dc08970c53c3ab8816dea3e8ce2ca7df66d51))
+* log's cards draw, load and sign in inside the chat ([94ad797](https://github.com/matthewdonsemail-lab/log/commit/94ad7972c9856a7e910ad76fd406d1eb6f1aaf5e))
+* new Gmail messages arrive live, and every platform is held to the same outline ([cd59efc](https://github.com/matthewdonsemail-lab/log/commit/cd59efc8d2faf08da2d1c20c13b4e4489ef1388f))
+* one X queue, safer sends, a better voice score and log's own SDK ([a5c9ae8](https://github.com/matthewdonsemail-lab/log/commit/a5c9ae8ee9d42dfe33bc7abb81974345a82f348a))
+* sign in to a platform on its live page, and the browser closes itself after ([35479f4](https://github.com/matthewdonsemail-lab/log/commit/35479f4d1b52fb80a3e09cfe31bcef410e16000f))
+* the first slice of an SDK for log, with SocialAPI's schema vendored and mapped onto log's tools ([29ad253](https://github.com/matthewdonsemail-lab/log/commit/29ad253fc3c7413bec66cd962b731122850ea77b))
+* what every SDK method does is proven in Lean, and the bugs that turned up are fixed ([fb7bdd6](https://github.com/matthewdonsemail-lab/log/commit/fb7bdd6b019a240ae80a11cd041814b7e7ffedb3))
+
+
+### Bug Fixes
+
+* a broken index of his past replies is said out loud and built again by itself ([f0d01f8](https://github.com/matthewdonsemail-lab/log/commit/f0d01f88c6905b4db54f5329137e0ad87ac9ff46))
+* a follower read reports canDm as unknown, not false, when X's followers list leaves it out ([0ded830](https://github.com/matthewdonsemail-lab/log/commit/0ded830ae5eac248e7ec7008050eef0191f95480))
+* a long message lists a tool only when its words and its meaning both pick it ([76f2798](https://github.com/matthewdonsemail-lab/log/commit/76f2798305280ce60202de8176fecdb5e6c305a0))
+* a message with a dash used as punctuation is never sent, with or without the voice gate ([0bfe5f1](https://github.com/matthewdonsemail-lab/log/commit/0bfe5f1ac425e76c5e812e7b29e28666f997478a))
+* a paid plan can be changed and canceled, stays online, and keeps to its accounts ([#604](https://github.com/matthewdonsemail-lab/log/issues/604)) ([bb97630](https://github.com/matthewdonsemail-lab/log/commit/bb97630282fdb63cefc21b049791a9fac4844964))
+* a send finds the chat however it is named, Telegram and Instagram take followUp, and queue targets can be given in the call ([47599bc](https://github.com/matthewdonsemail-lab/log/commit/47599bc2e3d3cd7995a6e4ded70d67f204db85d2))
+* a stale watcher pid from before a reboot never kills the runtime ([#595](https://github.com/matthewdonsemail-lab/log/issues/595)) ([dff2ad7](https://github.com/matthewdonsemail-lab/log/commit/dff2ad764b7db1bdc98226376e44249055ad63f1))
+* an MCP app that asks for no scope can send, not only read ([#596](https://github.com/matthewdonsemail-lab/log/issues/596)) ([6bd4b7f](https://github.com/matthewdonsemail-lab/log/commit/6bd4b7f8051502270fda584bb3a2a1776d498ac5))
+* an open session moves to log's newest code without losing a call ([be7f3c2](https://github.com/matthewdonsemail-lab/log/commit/be7f3c209386227fbf8435d0f9872f3aec2bf784))
+* an X queue run waits out a locked log.db, carries on at the next line and skips a taken chat ([a2f9019](https://github.com/matthewdonsemail-lab/log/commit/a2f90190fca8987a5b891bc9a2e9b5bf72c1abbf))
+* every social can connect from the console, and imports name the right account ([#602](https://github.com/matthewdonsemail-lab/log/issues/602)) ([fad92aa](https://github.com/matthewdonsemail-lab/log/commit/fad92aadad26870ebea505c78f54547447e1cbbd))
+* finding the window in focus no longer waits on WMI, and tests never open the desktop app ([a6dcbd1](https://github.com/matthewdonsemail-lab/log/commit/a6dcbd1809f67d5c2a67e86a94823bd76fd0fbd7))
+* Instagram connects on cloud machines, and the home page shows every connected account ([#606](https://github.com/matthewdonsemail-lab/log/issues/606)) ([85c4cbd](https://github.com/matthewdonsemail-lab/log/commit/85c4cbdf6bf21649c5e6821feef1359a8cbda16c))
+* LinkedIn from the extension carries the browser's identity ([#591](https://github.com/matthewdonsemail-lab/log/issues/591)) ([d33d2b0](https://github.com/matthewdonsemail-lab/log/commit/d33d2b02a716b71687dfd83dc9286f16f78afb0e))
+* log declares the three packages its map cards need ([b33cc13](https://github.com/matthewdonsemail-lab/log/commit/b33cc1394093310758b845e084f8e0bc29389a37))
+* log declares the three packages its map cards need, so a fresh install can draw them ([884b56c](https://github.com/matthewdonsemail-lab/log/commit/884b56c68f9bc543a18f7a098c1f117cda785580))
+* log's cards, map and sign-in work through the hosted service ([2dad53d](https://github.com/matthewdonsemail-lab/log/commit/2dad53d6ea45261f980f3f4bdbd0634f9a680e92))
+* the house-style check leaves version numbers and addresses alone, and a style failure holds one item instead of halting the queue ([370b7bf](https://github.com/matthewdonsemail-lab/log/commit/370b7bfad6bc5c629d33e4c2ee051ca60ddeecfc))
+* the prompt hook names a play only when it is sure, and gives the meaning match time to finish ([6679f41](https://github.com/matthewdonsemail-lab/log/commit/6679f414a712fbba1796354453a16be24b73039f))
+* the voice score stops marking down his own new subjects and his multi-line messages ([f5a22a7](https://github.com/matthewdonsemail-lab/log/commit/f5a22a7232ce9a162e71d009e9c9be9ee4a27cd5))
+* the website builds again, with swap for the docs build ([ba7383c](https://github.com/matthewdonsemail-lab/log/commit/ba7383c4cccf01294ddf5a7e68c6db04af8430ba))
+* the website builds again, with swap for the docs build ([6ca88e4](https://github.com/matthewdonsemail-lab/log/commit/6ca88e4e5de0d6f70fcc6e26873bcc025a27b334))
+* the X watcher stays inside the daily request cap ([#594](https://github.com/matthewdonsemail-lab/log/issues/594)) ([0a1a063](https://github.com/matthewdonsemail-lab/log/commit/0a1a063c21634e75702b2642a95313c88ba51eff))
+* three more server answers the SDK could take for a success, and a prove command that is harder to fool ([718ec38](https://github.com/matthewdonsemail-lab/log/commit/718ec38367edb21b2e780a11055811b80eafc6ee))
+* watchers come back by themselves, and alerts say how long an account was really behind ([f66bf68](https://github.com/matthewdonsemail-lab/log/commit/f66bf681648bf2c0ab4376d4cc912d5318b9af77))
+* X Chat messages that don't open are kept, named and tried again ([6839a89](https://github.com/matthewdonsemail-lab/log/commit/6839a898825268fdc78766fe84420fdfaf3caa56))
+* X Chat messages that don't open are shown, kept and retried, never hidden ([#598](https://github.com/matthewdonsemail-lab/log/issues/598)) ([071b53d](https://github.com/matthewdonsemail-lab/log/commit/071b53d85fc949e73f322760d986e60830df8676))
+* X's transaction key reads only its four numbered animation frames ([#603](https://github.com/matthewdonsemail-lab/log/issues/603)) ([6b1cbf0](https://github.com/matthewdonsemail-lab/log/commit/6b1cbf02fcd21dec1f835333fc0566a2e763234a))
+
 ## [0.8.1](https://github.com/matthewdonsemail-lab/log/compare/v0.8.0...v0.8.1) (2026-12-18)
 
 Models: patronus-studio/wolf-defender-prompt-injection-small@2484cc9a13550aa4f2c29b577ff3ef331dc6ba07, Xenova/all-MiniLM-L6-v2@751bff37182d3f1213fa05d7196b954e230abad9, SamLowe/roberta-base-go_emotions-onnx@90ee0c1c4796d370e68968687b8ba51fc11224f4, onnx-community/LFM2.5-VL-450M-ONNX@24e63007ff1aaafbde27c89eb01a0513f4f61482, myuri@5.0.0, fastino/gliner2.5-small-v1@b5d42bf7dc7d01c40304ae4ed43c2f13c325a75b, ggml-org/Qwen3.5-0.8B-GGUF@1c0b5292de5ccd62235595d1557c0d70d46c3d9d, ggml-org/llama.cpp@b12909
