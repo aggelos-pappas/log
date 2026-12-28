@@ -337,6 +337,16 @@ describe('the meaning router', () => {
     expect(wrong).toEqual([])
   })
 
+  test('a long message lists a tool only when the words and the meaning both pick it, a short one when either does', () => {
+    const meaning: RouterMeaning = { model: 'test', ms: 0, play: [], skill: [], tool: [{ id: 'balance', score: 0.6 }, { id: 'discordRead', score: 0.55 }] }
+    const names = (prompt: string) => fuseTools(prompt, useCases, meaning, 'rrf', loadToolFacts()).matches.map((m) => m.name)
+    const short = 'summarise the discord convo with linus_k'
+    const long = `${short} ${'and then carry on with that '.repeat(8)}`
+    expect(names(short)).toContain('balance')
+    expect(names(short)).toContain('discordRead')
+    expect(names(long)).toEqual(['discordRead'])
+  })
+
   test('a clear play puts the tools its steps name first, and adds nothing without one', () => {
     const prompt = 'log me into discord here'
     expect(playToolsOf(useCases, 'inbox/signIn')).toEqual(['sessionsCheck', 'showAround', 'sessionsSignIn', 'browserView'])

@@ -331,6 +331,8 @@ export const MEANING_DEPTH = 10
 
 export const MEANING_STEP_DISCOUNT = 0.9
 
+export const LONG_ASK_WORDS = 40
+
 export const TOOL_MEANING_FLOOR = 0.42
 
 export const SKILL_MEANING_FLOOR = 0.45
