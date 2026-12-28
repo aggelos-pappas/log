@@ -3,6 +3,7 @@ import { CARD_GREW } from "../../../memory/map/app/elements/wait.ts";
 import { makeDraggable } from "../../../memory/map/app/drag.ts";
 import { cardLight, tickLightRing } from "../../../memory/map/app/lightRing.ts";
 import { cardRadius } from "../../../memory/map/app/appCard.ts";
+import { deckPlace, heldMost } from "../../../memory/map/app/live/deck.ts";
 import { dropLight, holdLight, moveLight, tickHeldLight } from "./heldLight.ts";
 import { ask, holdPointer } from "./host.ts";
 import type { DesktopCard } from "./types.ts";
@@ -14,8 +15,6 @@ const throwPx = 90;
 const throwFar = 640;
 const throwMs = 350;
 const pressPx = 6;
-const shownDeep = 3;
-const heldMost = 6;
 const gatherMs = 450;
 const behindTall = 132;
 const betweenMs = 460;
@@ -130,15 +129,15 @@ export class CardStack {
   }
 
   private arrange(): void {
-    const front = Math.max(0, Math.min(shownDeep - 1, this.raised ? this.notices.indexOf(this.raised) : 0));
+    const front = this.raised ? this.notices.indexOf(this.raised) : 0;
     this.notices.forEach((notice, at) => {
       const { box, move } = notice;
       const card = move.firstElementChild as HTMLElement;
-      const depth = at < shownDeep ? Math.abs(at - front) : shownDeep;
-      box.style.setProperty("--slot", String(Math.min(at, shownDeep)));
+      const { slot, depth, unseen } = deckPlace(at, front);
+      box.style.setProperty("--slot", String(slot));
       box.style.setProperty("--depth", String(depth));
       box.dataset.depth = String(depth);
-      box.dataset.unseen = String(at >= shownDeep);
+      box.dataset.unseen = String(unseen);
       const tall = Number(card.dataset.tall ?? 0) || card.offsetHeight;
       card.dataset.tall = String(tall);
       card.style.height = `${depth === 0 ? tall : behindTall}px`;

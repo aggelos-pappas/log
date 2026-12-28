@@ -33,6 +33,7 @@ import type { GrowthRect } from "../../../mcp/apps/widgetKit/condensed/types.ts"
 import { connectCss, connectOffer, liveTitle, needsSignIn, readConnect, renderConnectAsk, renderConnectLive, tickOver, viewOfNeed, watchNeeds, type ConnectStart, type ConnectView } from "./connect/index.ts";
 import { askedStart, openingFailed, openingLanded, showAddress } from "./start.ts";
 import { notificationCardCss } from "./screens/notificationCard.ts";
+import { noticeLookCss } from "./screens/noticeLook.ts";
 
 const overhangPad = 14;
 applyTheme();
@@ -44,6 +45,7 @@ style.textContent = `${glassCss({ surface: ".glass", dark: [`html[data-kit-theme
 .appCard{pointer-events:auto;cursor:pointer}
 ${cardsCss}
 ${notificationCardCss}
+${noticeLookCss}
 ${screenPlayerCss}
 ${liveCss}
 ${mapViewCss}
@@ -75,6 +77,8 @@ const glassOptions = { specularOpacity: 0, blur: 22, spacing: 28, tint: { r: 1, 
 const container = glassScene.add(new Container(glassOptions));
 const waitingRoom = glassScene.add(new Container({ ...glassOptions, opacity: 0 }));
 initFloatPanel(glassScene);
+const liveOver = 20;
+const liveHomes = new Map<HTMLElement, Container>();
 const glassOf = new Map<HTMLElement, { group: Group; glass: Glass }>();
 const glassObserver = new ResizeObserver(() => placeGlass());
 
@@ -95,8 +99,8 @@ const pressRate = 23;
 const resettle = new Map<HTMLElement, (size: CardSize) => void>();
 const contentOf = new Map<HTMLElement, { card: HTMLElement; html: Html; overhang: Html | null; release: () => void }>();
 
-function addGlass(element: HTMLElement, live: HTMLElement = element): { group: Group; glass: Glass } {
-  const group = container.add(new Group());
+function addGlass(element: HTMLElement, live: HTMLElement = element, home: Container = container): { group: Group; glass: Glass } {
+  const group = home.add(new Group());
   const glass = group.add(new Glass({ cornerRadius: cardRadius }));
   glassOf.set(element, { group, glass });
   glassObserver.observe(element);
@@ -122,7 +126,7 @@ function addGlass(element: HTMLElement, live: HTMLElement = element): { group: G
   live.addEventListener("pointerup", release);
   live.addEventListener("pointercancel", release);
   live.addEventListener("lostpointercapture", release);
-  unhover.set(element, makeHoverable(element, group, glassScene, container, glassOptions, live, () => liftOverhang(element)));
+  unhover.set(element, makeHoverable(element, group, glassScene, home, glassOptions, live, () => liftOverhang(element)));
   return { group, glass };
 }
 
@@ -162,7 +166,7 @@ function liftOverhang(element: HTMLElement): void {
   if (overhang) glassScene.add(overhang);
 }
 
-function addGlassCard(card: HTMLElement, parent: HTMLElement, overhangSelector?: string): HTMLElement {
+function addGlassCard(card: HTMLElement, parent: HTMLElement, overhangSelector?: string, home: Container = container): HTMLElement {
   const slot = document.createElement("div");
   slot.className = "cardSlot";
   parent.append(slot);
@@ -183,7 +187,7 @@ function addGlassCard(card: HTMLElement, parent: HTMLElement, overhangSelector?:
   const shapeCorners = ({ width, height }: { width: number; height: number }) => card.style.setProperty("--corners", cornerShapeOf(width, height, cardRadius));
   shapeCorners(first);
   const unswap = swapPictures(card);
-  const { glass } = addGlass(slot, card);
+  const { glass } = addGlass(slot, card, home);
   const html = glass.add(new Html({ width: first.width, height: first.height, element: card }));
   registerCardHtml(card, html);
   const overhang = overhangHolder ? glassScene.add(new Html({ width: first.width + overhangPad * 2, height: first.height + overhangPad * 2, element: overhangHolder })) : null;
@@ -207,7 +211,7 @@ function addGlassCard(card: HTMLElement, parent: HTMLElement, overhangSelector?:
     const next = size();
     if (!next.width || !next.height) return;
     slot.style.width = `${next.width}px`;
-    slot.style.height = `${next.height}px`;
+    if (!liveHomes.has(slot)) slot.style.height = `${next.height}px`;
     shapeCorners(next);
     resettle.get(slot)?.(next);
     placeGlass();
@@ -428,7 +432,7 @@ function placeGlassCards(): void {
         overhang.opacity = showing && !waiting.has(element) ? (flight?.badge ?? 1) * (seen?.opacity ?? 1) : 0;
       }
       html.x = (width - html.width) / 2;
-      html.y = (height - html.height) / 2;
+      html.y = liveHomes.has(element) ? 0 : (height - html.height) / 2;
       html.origin = { x: html.width / 2, y: html.height / 2 };
       html.blur = (flight?.blur ?? 0) + (seen?.blur ?? 0);
       html.opacity = waiting.has(element) ? 0 : (flight?.opacity ?? 1) * (seen?.opacity ?? 1);
@@ -945,20 +949,39 @@ function showScreen(shown: ShownCard[], turn: RingTurn, title: string): void {
 }
 
 const player = mountScreenPlayer({ show: showScreen, left: showPlatforms, opening: () => leaveHome(true) });
-const liveZoom = 0.82;
+const spokenIn: ReadonlySet<string> = new Set(["message", "mention", "reply"]);
 const glassAfterMs = 1200;
 const live = mountLive({
   draw: async (screen) => {
+    const chatId = spokenIn.has(screen.example?.action ?? "") ? screen.example?.place?.chatId : null;
+    const key = chatId ? `chat:${chatId}` : screen.example!.id;
+    const deps = { ...openDeps, open: (opening: Opening) => {
+      live.drop(key);
+      void openAround(opening);
+    } };
+    const talk = chatId ? (await loadAround({ chatId }).catch(() => null))?.cards.find((one) => one.type === "talk" && one.chatId === chatId) : null;
+    if (talk) return { key, card: opensOnClick(renderCard(talk), openingOf(talk), deps) };
     await gatherNotice(screen);
     const shown = noticeCard(screen);
-    return opensOnClick(shown.element, openingOfShown(shown), openDeps);
+    return { key, card: opensOnClick(shown.element, openingOfShown(shown), deps) };
   },
-  add: addGlassCard,
-  drop: dropGlass,
-  zoom: (slot) => {
-    slot.dataset.zoom = String(liveZoom);
-    placeGlass();
+  add: (card, parent) => {
+    const home = glassScene.add(new Container({ ...glassOptions, zIndex: liveOver, opacity: 0 }));
+    const slot = addGlassCard(card, parent, undefined, home);
+    liveHomes.set(slot, home);
+    return slot;
   },
+  drop: (slot) => {
+    dropGlass(slot);
+    liveHomes.get(slot)?.remove();
+    liveHomes.delete(slot);
+  },
+  pose: (slot, { depth, zoom, opacity }) => {
+    slot.dataset.zoom = String(zoom);
+    const home = liveHomes.get(slot);
+    if (home) Object.assign(home, { zIndex: liveOver - 1 - depth, opacity });
+  },
+  ready: slotReady,
 });
 const screenEntry = document.createElement("nav");
 screenEntry.className = "screenBar screenEntry";
@@ -1097,7 +1120,8 @@ function easeLight(): void {
   if (easePresses(Math.min(64, now - lastFrame))) placeGlass();
   const seeing = tickLens(Math.min(64, now - lastFrame));
   const leaned = push.tick(Math.min(64, now - lastFrame));
-  if (tickRing(performance.now()) || leaned || seeing || growing || floating()) placeGlass();
+  const dealt = live.tick(Math.min(64, now - lastFrame));
+  if (tickRing(performance.now()) || leaned || seeing || growing || dealt || floating()) placeGlass();
   tickOver(glassScene);
   tickLightRing();
   lastFrame = now;
