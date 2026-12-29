@@ -11,6 +11,8 @@ actions:
   - {tool: redditReadSubreddits, kind: account, effect: read}
   - {tool: redditReply, kind: account, effect: write}
   - {tool: redditReplyLive, kind: account, effect: write}
+  - {tool: redditSearch, kind: account, effect: read}
+  - {tool: redditSearchLive, kind: account, effect: write}
   - {tool: redditSessionCheck, kind: account, effect: read}
   - {tool: redditVote, kind: account, effect: write}
   - {tool: redditVoteLive, kind: account, effect: write}

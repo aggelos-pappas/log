@@ -10,7 +10,7 @@ import { confirmAnswer, rethrowFailure, runAction } from "../../platformKit/acti
 import type { PlatformEngineRun } from "../../platformKit/session/index.ts";
 
 export const REDDIT_SESSION_USAGE = [
-  "Usage: log reddit session check --account <accountName> [--json]",
+  "Usage: log reddit session check --account <name> [--json]",
   "Checks that Reddit still accepts the account's saved session, on the direct-API engine (no browser). Sends nothing.",
   "Reddit's own answer decides. The result goes to socialAccounts.sessionState, and refreshed cookies are merged back into the row.",
 ].join("\n");
@@ -19,10 +19,10 @@ export const REDDIT_SESSION_INPUT: CommandInput = {
   forms: [
     {
       words: ["check"],
-      summary: "Check that Reddit still accepts one account's saved session, sending nothing",
+      summary: "Check the session",
       positionals: [],
       flags: [
-        { name: "account", kind: "string", required: true, description: "The REDDIT socialAccount's accountName (its handle)" },
+        { name: "account", kind: "string", required: true, description: "Saved Reddit account" },
         JSON_FLAG,
       ],
     },
@@ -66,23 +66,23 @@ export const redditSessionCommand: Command = {
 };
 
 export const REDDIT_READ_USAGE = [
-  "Usage: log reddit read subreddits --account <accountName> --query <words> [--json]",
-  "       log reddit read posts --account <accountName> --subreddit <name> [--days <n>] [--linksTo <host>] [--json]",
-  "       log reddit read home --account <accountName> [--json]",
-  "       log reddit read post --account <accountName> --url <permalink> [--limit <n>] [--json]",
+  "Usage: log reddit read subreddits --account <name> --query <words> [--json]",
+  "       log reddit read posts --account <name> --subreddit <name> [--days <n>] [--linksTo <host>] [--json]",
+  "       log reddit read home --account <name> [--json]",
+  "       log reddit read post --account <name> --url <permalink> [--limit <n>] [--keepPartial] [--json]",
   "Reads Reddit through the account's direct-API engine (no browser), paced as reads. Sends nothing.",
-  "home is the account's home feed, one page. post is one post with its comments (--limit, default 50), each comment with the id log reddit reply takes to answer it.",
-  "subreddits finds communities by words. posts reads a subreddit's newest posts back --days (default 7), each with every link in it;",
-  "--linksTo keeps only the posts linking to that host (github.com) and ranks them by score, then comments. A 429 stops the read and keeps what was read (rule 94).",
+  "home reads one feed page. post reads a thread with reply IDs and up to 50 comments by default.",
+  "subreddits finds communities. posts lists recent links (default 7 days).",
+  "--linksTo ranks matching posts by score then comments. Stop on 429 and retain partial reads.",
 ].join("\n");
 
-const REDDIT_ACCOUNT_FLAG: FlagSpec = { name: "account", kind: "string", required: true, description: "The REDDIT socialAccount's accountName (its handle)" };
+const REDDIT_ACCOUNT_FLAG: FlagSpec = { name: "account", kind: "string", required: true, description: "Saved Reddit account" };
 
 export const REDDIT_READ_INPUT: CommandInput = {
   forms: [
     {
       words: ["subreddits"],
-      summary: "Find subreddits by words, with their members and what each is about",
+      summary: "Find communities by keyword",
       positionals: [],
       flags: [
         REDDIT_ACCOUNT_FLAG,
@@ -92,7 +92,7 @@ export const REDDIT_READ_INPUT: CommandInput = {
     },
     {
       words: ["posts"],
-      summary: "A subreddit's newest posts back a number of days, each with its links, optionally only those linking to one host",
+      summary: "List recent posts with links, optionally by host",
       positionals: [],
       flags: [
         REDDIT_ACCOUNT_FLAG,
@@ -104,17 +104,18 @@ export const REDDIT_READ_INPUT: CommandInput = {
     },
     {
       words: ["home"],
-      summary: "The account's home feed, one page, each post with its links",
+      summary: "Read one home feed page",
       positionals: [],
       flags: [REDDIT_ACCOUNT_FLAG, JSON_FLAG],
     },
     {
       words: ["post"],
-      summary: "One post with its comments, each comment with the id a reply takes",
+      summary: "Read a thread with comment IDs",
       positionals: [],
       flags: [
         REDDIT_ACCOUNT_FLAG,
         { name: "url", kind: "string", required: true, description: "The post's link (its permalink)" },
+        { name: "keepPartial", kind: "boolean", description: "Retain partial comments on failure" },
         { name: "limit", kind: "integer", min: 1, max: 500, description: "How many comments, default 50, at most 500" },
         JSON_FLAG,
       ],
@@ -180,7 +181,7 @@ export const redditReadCommand: Command = {
   longRunning: true,
   effect: "read",
   input: REDDIT_READ_INPUT,
-  summary: "Find subreddits, and read a subreddit's newest posts with their links, through the account's direct-API engine",
+  summary: "Read communities and threads through the direct-API engine",
   args: "subreddits --account <a> --query <words> | posts --account <a> --subreddit <name> [--days <n>] [--linksTo <host>] [--json]",
   async run(context, argv) {
     const parsed = parseArgs(argv, parserSpecOf(REDDIT_READ_INPUT));
@@ -223,9 +224,15 @@ export const redditReadCommand: Command = {
         if (typeof url !== "string" || !url.trim()) return { code: 1, error: "inputInvalid", stderr: `log reddit read post: --url is needed\n${REDDIT_READ_USAGE}` };
         const limit = numberOf(parsed, "limit") ?? 50;
         context.err(`${account.accountName}: reading ${url} and its comments`);
-        const run = context.directReddit(account, { action: "post", url, limit });
+        const run = context.directReddit(account, { action: "post", url, limit, ...(parsed.flags.keepPartial ? { keepPartial: true } : {}) });
         for (const line of await recordRedditSession(context.accounts, account, run, now)) context.err(line);
         const answer = run.answer as typeof run.answer & { post?: RedditPost; comments?: RedditThreadComment[] };
+        if (parsed.flags.keepPartial && !answer.ok && answer.post) {
+          const comments = answer.comments ?? [];
+          const stdout = json ? JSON.stringify({ platform: "reddit", account: account.accountName, post: answer.post, comments, complete: false, stopped: answer.code })
+            : [answer.post.title, ...comments.map(comment => comment.text)].join("\n");
+          return { ...refuseGated("reddit read post", answer, "commandFailed"), stdout };
+        }
         if (!answer.ok || !answer.post) return { code: 1, stderr: `log reddit read post: ${answer.code}: ${answer.detail ?? ""}` };
         const comments = answer.comments ?? [];
         if (json) return { code: 0, stdout: JSON.stringify({ platform: "reddit", account: account.accountName, post: answer.post, comments }, null, 2) };
@@ -383,7 +390,7 @@ const REDDIT_POST_INPUT: CommandInput = {
   forms: [
     {
       words: [],
-      summary: "Post a text post to a subreddit; a dry run unless --live",
+      summary: "Post text; a dry run unless --live",
       positionals: [],
       flags: [
         REDDIT_ACCOUNT_FLAG,
@@ -431,7 +438,7 @@ const REDDIT_REPLY_INPUT: CommandInput = {
   forms: [
     {
       words: [],
-      summary: "Comment on a post or reply to one of its comments; a dry run unless --live",
+      summary: "Comment or reply; a dry run unless --live",
       positionals: [],
       flags: [
         REDDIT_ACCOUNT_FLAG,
@@ -471,7 +478,7 @@ export const redditReplyCommand = redditWriteCommand({
 });
 
 export const REDDIT_VOTE_USAGE = [
-  "Usage: log reddit vote --account <accountName> (--url <post permalink> | --target <t3_id|t1_id>) [--direction up|down|none] [--approvedBy <who>] [--live] [--json]",
+  "Usage: log reddit vote --account <name> (--url <post permalink> | --target <t3_id|t1_id>) [--direction up|down|none] [--approvedBy <who>] [--live] [--json]",
   "Votes on a post or comment through the account's direct-API engine (no browser): up (the default), down, or none to take a vote back.",
   "A dry run unless --live, which needs --approvedBy (rule 8). The governor counts it as a write; a refusal stops it with nothing retried (rule 94).",
 ].join("\n");
@@ -480,7 +487,7 @@ const REDDIT_VOTE_INPUT: CommandInput = {
   forms: [
     {
       words: [],
-      summary: "Vote on a post or comment; a dry run unless --live",
+      summary: "Vote; a dry run unless --live",
       positionals: [],
       flags: [
         REDDIT_ACCOUNT_FLAG,
@@ -517,3 +524,5 @@ export const redditVoteCommand = redditWriteCommand({
     return `voted ${voted?.direction ?? "?"} on ${voted?.target ?? "?"}`;
   },
 });
+
+export { redditSearchCommand } from "./search.ts";

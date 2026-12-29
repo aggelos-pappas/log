@@ -285,11 +285,13 @@ export interface ToolInputs {
   redditPost: { account: string; subreddit: string; title: string; text?: string; flair?: string; overGate?: boolean; approvedBy?: string; json?: boolean }
   redditPostLive: { account: string; subreddit: string; title: string; text?: string; flair?: string; overGate?: boolean; approvedBy: string; json?: boolean; confirmLive: true; playHandle?: string }
   redditReadHome: { account: string; json?: boolean; waitMs?: number }
-  redditReadPost: { account: string; url: string; limit?: number; json?: boolean; waitMs?: number }
+  redditReadPost: { account: string; url: string; keepPartial?: boolean; limit?: number; json?: boolean; waitMs?: number }
   redditReadPosts: { account: string; subreddit: string; days?: number; linksTo?: string; json?: boolean; waitMs?: number }
   redditReadSubreddits: { account: string; query: string; json?: boolean; waitMs?: number }
   redditReply: { account: string; url: string; text: string; comment?: string; overGate?: boolean; approvedBy?: string; json?: boolean }
   redditReplyLive: { account: string; url: string; text: string; comment?: string; overGate?: boolean; approvedBy: string; json?: boolean; confirmLive: true; playHandle?: string }
+  redditSearch: { account: string; query: string; absolute?: boolean; limit?: number; communities?: number; days?: number; json?: boolean; waitMs?: number }
+  redditSearchLive: { account: string; query: string; absolute?: boolean; limit?: number; communities?: number; days?: number; json?: boolean; confirmLive: true; waitMs?: number; playHandle?: string }
   redditSessionCheck: { account: string; json?: boolean }
   redditVote: { account: string; url?: string; target?: string; direction?: "up" | "down" | "none"; approvedBy?: string; json?: boolean }
   redditVoteLive: { account: string; url?: string; target?: string; direction?: "up" | "down" | "none"; approvedBy: string; json?: boolean; confirmLive: true; playHandle?: string }
@@ -794,6 +796,8 @@ export interface LogMethods {
     readSubreddits: Method<"redditReadSubreddits">
     reply: Method<"redditReply">
     replyLive: Method<"redditReplyLive">
+    search: Method<"redditSearch">
+    searchLive: Method<"redditSearchLive">
     sessionCheck: Method<"redditSessionCheck">
     vote: Method<"redditVote">
     voteLive: Method<"redditVoteLive">
@@ -1270,6 +1274,8 @@ export const METHODS: Readonly<Record<ToolName, { path: string; json: boolean; c
   redditReadSubreddits: { path: "reddit.readSubreddits", json: true, confirm: false },
   redditReply: { path: "reddit.reply", json: true, confirm: false },
   redditReplyLive: { path: "reddit.replyLive", json: true, confirm: true },
+  redditSearch: { path: "reddit.search", json: true, confirm: false },
+  redditSearchLive: { path: "reddit.searchLive", json: true, confirm: true },
   redditSessionCheck: { path: "reddit.sessionCheck", json: true, confirm: false },
   redditVote: { path: "reddit.vote", json: true, confirm: false },
   redditVoteLive: { path: "reddit.voteLive", json: true, confirm: true },

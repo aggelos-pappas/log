@@ -5,7 +5,7 @@ Generated from the code by `bun run docs:build`, so it always matches what `log`
 <!-- surface:start · written by `bun run docs:build` from the code. Not edited by hand. -->
 ## Commands, MCP tools and hooks
 
-log-cli is platform-agnostic: 12 platforms so far, Facebook (22 commands of its own), X (21 commands of its own), Reddit (5 commands of its own), Discord (16 commands of its own), LinkedIn (12 commands of its own), Slack (9 commands of its own), Instagram (9 commands of its own), TikTok (6 commands of its own), YouTube (4 commands of its own), Fiverr (1 command of its own), Telegram (7 commands of its own), Gmail (7 commands of its own), and a new one is made by `log new platform <name>` (rule 83). A command that acts on one platform names it first, `log <platform> <command> …` (`log facebook listings`, `log twitter session`, `log reddit session`, `log discord session`, `log linkedin session`, `log slack session`, `log instagram session`, `log tiktok session`, `log youtube session`, `log fiverr session`, `log telegram session`, `log gmail session`), in every form; one that works on any platform takes none (the Platform column, rule 63).
+log-cli is platform-agnostic: 12 platforms so far, Facebook (22 commands of its own), X (21 commands of its own), Reddit (6 commands of its own), Discord (16 commands of its own), LinkedIn (12 commands of its own), Slack (9 commands of its own), Instagram (9 commands of its own), TikTok (6 commands of its own), YouTube (4 commands of its own), Fiverr (1 command of its own), Telegram (7 commands of its own), Gmail (7 commands of its own), and a new one is made by `log new platform <name>` (rule 83). A command that acts on one platform names it first, `log <platform> <command> …` (`log facebook listings`, `log twitter session`, `log reddit session`, `log discord session`, `log linkedin session`, `log slack session`, `log instagram session`, `log tiktok session`, `log youtube session`, `log fiverr session`, `log telegram session`, `log gmail session`), in every form; one that works on any platform takes none (the Platform column, rule 63).
 Each command runs on the platform's direct API first where it has one, and on the account's browser otherwise (the Engine and Browser columns). log-cli is browser-agnostic too: each account's browser is a driver (AdsPower first, Camoufox kept, more browser providers to come), and every driver opens through the same gates.
 Every command is a CLI command (`log [<platform>] <command>`) and, unless it only works in a terminal, an MCP tool on the `log` server (Facebook's take the command's name, every other platform's start with the platform: `twitterReply`, `redditSessionCheck`).
 The same hooks fire whether it runs from a shell or over MCP, and both write the same live log, `~/.logCli/mcp/<day>.log`.
@@ -33,10 +33,12 @@ flowchart LR
   e_twikit --> api
   p_twitter -->|"browser: the any-platform commands"| b_twitter["X's browser path: no proxy: this machine's own exit, the profile's timezone follows it (rule 84)"]
   b_twitter --> drivers
-  p_reddit["Reddit (REDDIT): 5 commands of its own"]
+  p_reddit["Reddit (REDDIT): 6 commands of its own"]
   accounts --> p_reddit
   p_reddit -->|"direct API: reddit session, reddit read, reddit post, reddit reply, reddit vote"| e_reverseChud["reverseChud (vendor/reverseChud): the saved session, a governor per account"]
   e_reverseChud --> api
+  p_reddit -->|"direct API: reddit session, reddit read, reddit post, reddit reply, reddit vote"| e_shared_inspect_browser["shared inspect browser"]
+  e_shared_inspect_browser --> api
   p_reddit -->|"browser: the any-platform commands"| b_reddit["Reddit's browser path: no proxy: this machine's own exit, the profile's timezone follows it (rule 84)"]
   b_reddit --> drivers
   p_discord["Discord (DISCORD): 16 commands of its own"]
@@ -155,13 +157,13 @@ Source: [`docs/diagrams/browsers.mmd`](diagrams/browsers.mmd).
 
 - **The account's browser, through the driver:** `facebook host`, `inspect`, `flow`, `<platform> warmup`, `facebook join`, `facebook read`, `facebook poll`, `facebook check`, `reddit read`, `discord read`, `slack read`, `telegram read`, `gmail read`. They run on whichever browser the account uses: whatever `socialAccounts.browserDriver` names (Camoufox, AdsPower, Brave, Camouwolf), else AdsPower when it has a linked profile (`socialAccounts.adsPowerProfileId`), else `LOG_BROWSER_DRIVER`, else Camoufox.
 - **Camoufox only, not on the driver yet:** `facebook doctor`, `facebook connect`, `facebook profile`, `facebook scan`, `facebook status`, `facebook watch`, `facebook publish`, `facebook campaign`, `discord watch`, `linkedin connect`, `slack watch`, `instagram watch`, `instagram profile`, `telegram watch`, `gmail watch`. They launch Camoufox themselves (facebook-camofox-client's worker, or the publish, connect and profile sessions), so on an AdsPower account they don't open its AdsPower profile. Moving one onto the driver is moving it into `OPENER_ACTIONS` (`src/browser/run`).
-- **No browser:** `launch`, `setup`, `console`, `credentials`, `facebook listings`, `facebook listing`, `facebook accounts`, `facebook account`, `adsPower`, `localAccount`, `accounts`, `facebook lifecycle`, `facebook preflight`, `repl`, `proxy`, `facebook conversations`, `facebook conversation`, `facebook messenger`, `errors`, `graph`, `capture`, `router`, `runs`, `storage`, `version`, `update`, `models`, `relate`, `people`, `network`, `timing`, `tool`, `inbox`, `harness`, `appHost`, `media`, `browsers`, `browser`, `report`, `job`, `twitter session`, `twitter follows`, `twitter dms`, `twitter chat`, `twitter cookies`, `voice`, `search`, `index`, `facts`, `memory`, `runtime`, `memelord`, `treg`, `balance`, `governor`, `sessions`, `chats`, `messages`, `watchers`, `desktop`, `voiceNotes`, `clone`, `transcribe`, `twitter followers`, `twitter posts`, `twitter own`, `twitter notifications`, `twitter reply`, `twitter quote`, `twitter post`, `twitter like`, `twitter list`, `twitter repost`, `twitter delete`, `twitter follow`, `twitter dm`, `twitter react`, `twitter queue`, `new`, `platform`, `reddit session`, `reddit post`, `reddit reply`, `reddit vote`, `discord session`, `discord secrets`, `discord chats`, `discord servers`, `discord channels`, `discord away`, `discord room`, `discord posts`, `discord search`, `discord send`, `discord delete`, `discord friend`, `discord react`, `discord voice`, `linkedin session`, `linkedin cookies`, `linkedin post`, `linkedin delete`, `linkedin suggestions`, `linkedin like`, `linkedin repost`, `linkedin message`, `linkedin inbox`, `linkedin posts`, `linkedin messages`, `slack session`, `slack workspaces`, `slack chats`, `slack send`, `slack cookies`, `slack react`, `slack voice`, `instagram session`, `instagram dms`, `instagram send`, `instagram post`, `instagram comment`, `instagram react`, `instagram voice`, `twitter voice`, `tiktok session`, `saidBy`, `tiktok stats`, `tiktok post`, `tiktok delete`, `tiktok search`, `tiktok scrape`, `youtube session`, `youtube post`, `youtube delete`, `youtube cookies`, `fiverr session`, `telegram session`, `telegram chats`, `telegram group`, `telegram api`, `telegram send`, `gmail session`, `gmail list`, `gmail send`, `gmail reply`, `gmail change`.
+- **No browser:** `launch`, `setup`, `console`, `credentials`, `facebook listings`, `facebook listing`, `facebook accounts`, `facebook account`, `adsPower`, `localAccount`, `accounts`, `facebook lifecycle`, `facebook preflight`, `repl`, `proxy`, `facebook conversations`, `facebook conversation`, `facebook messenger`, `errors`, `graph`, `capture`, `router`, `runs`, `storage`, `version`, `update`, `models`, `relate`, `people`, `network`, `timing`, `tool`, `inbox`, `harness`, `appHost`, `media`, `browsers`, `browser`, `report`, `job`, `twitter session`, `twitter follows`, `twitter dms`, `twitter chat`, `twitter cookies`, `voice`, `search`, `index`, `facts`, `memory`, `runtime`, `memelord`, `treg`, `balance`, `governor`, `sessions`, `chats`, `messages`, `watchers`, `desktop`, `voiceNotes`, `clone`, `transcribe`, `twitter followers`, `twitter posts`, `twitter own`, `twitter notifications`, `twitter reply`, `twitter quote`, `twitter post`, `twitter like`, `twitter list`, `twitter repost`, `twitter delete`, `twitter follow`, `twitter dm`, `twitter react`, `twitter queue`, `new`, `platform`, `reddit session`, `reddit search`, `reddit post`, `reddit reply`, `reddit vote`, `discord session`, `discord secrets`, `discord chats`, `discord servers`, `discord channels`, `discord away`, `discord room`, `discord posts`, `discord search`, `discord send`, `discord delete`, `discord friend`, `discord react`, `discord voice`, `linkedin session`, `linkedin cookies`, `linkedin post`, `linkedin delete`, `linkedin suggestions`, `linkedin like`, `linkedin repost`, `linkedin message`, `linkedin inbox`, `linkedin posts`, `linkedin messages`, `slack session`, `slack workspaces`, `slack chats`, `slack send`, `slack cookies`, `slack react`, `slack voice`, `instagram session`, `instagram dms`, `instagram send`, `instagram post`, `instagram comment`, `instagram react`, `instagram voice`, `twitter voice`, `tiktok session`, `saidBy`, `tiktok stats`, `tiktok post`, `tiktok delete`, `tiktok search`, `tiktok scrape`, `youtube session`, `youtube post`, `youtube delete`, `youtube cookies`, `fiverr session`, `telegram session`, `telegram chats`, `telegram group`, `telegram api`, `telegram send`, `gmail session`, `gmail list`, `gmail send`, `gmail reply`, `gmail change`.
 
 Each browser's capabilities, built or not: [`docs/browsers.md`](browsers.md) (generated, `bun run check:browsers`). AdsPower's setup: [`docs/adsPower.md`](adsPower.md).
 
 ### Engines: the direct API first, the browser behind it
 
-A command on the direct-API engine calls the platform's internal API with the account's saved session, paced by its own governor, and opens no browser. Each platform has its own vendored client: Facebook through fbk (`vendor/fbk`), X through twikit (`vendor/twikit`), Reddit through reverseChud (`vendor/reverseChud`), Discord through endcord (`vendor/endcord`), LinkedIn through openLinkedinApi (`vendor/openLinkedinApi`), Slack through gabrielSlack (`vendor/gabrielSlack`), Instagram through instagrapi (`vendor/instagrapi`), TikTok through shared inspect browser (`vendor/shared inspect browser`), bundled omkarcloud/tiktok-scraper (`vendor/bundled omkarcloud/tiktok-scraper`), tiktokApi (curl_cffi, TikTok Studio calls) (`vendor/tiktokApi (curl_cffi, TikTok Studio calls)`), YouTube through youtubeApi (curl_cffi, YouTube Studio calls) (`vendor/youtubeApi (curl_cffi, YouTube Studio calls)`), youtubeApi (curl_cffi) for the session check, then the youtubeDelete browser flow (`vendor/youtubeApi (curl_cffi) for the session check, then the youtubeDelete browser flow`), youtubeApi (curl_cffi) for the session check, then the youtubePublish browser flow (`vendor/youtubeApi (curl_cffi) for the session check, then the youtubePublish browser flow`), Fiverr through no client vendored yet (`vendor/no client vendored yet`), Telegram through telegramClient (`vendor/telegramClient`), telegramClient (Telegram Web A schema) (`vendor/telegramClient (Telegram Web A schema)`), Gmail through working (workingGmail, a Python port) (`vendor/working (workingGmail, a Python port)`). Every one reaches the network through one pinned browser-impersonating session: curl_cffi for the Python clients (`check:twikitTransport`), wreq-js for reverseChud (`check:reverseChudTransport`). Which engine runs each command is code (`DIRECT_ROUTES` and `commandEngine` in `src/directApi/engine`), and this section, the Engine column and every MCP tool's description are generated from it (17 clients, 96 commands).
+A command on the direct-API engine calls the platform's internal API with the account's saved session, paced by its own governor, and opens no browser. Each platform has its own vendored client: Facebook through fbk (`vendor/fbk`), X through twikit (`vendor/twikit`), Reddit through reverseChud (`vendor/reverseChud`), shared inspect browser (`vendor/shared inspect browser`), Discord through endcord (`vendor/endcord`), LinkedIn through openLinkedinApi (`vendor/openLinkedinApi`), Slack through gabrielSlack (`vendor/gabrielSlack`), Instagram through instagrapi (`vendor/instagrapi`), TikTok through shared inspect browser (`vendor/shared inspect browser`), bundled omkarcloud/tiktok-scraper (`vendor/bundled omkarcloud/tiktok-scraper`), tiktokApi (curl_cffi, TikTok Studio calls) (`vendor/tiktokApi (curl_cffi, TikTok Studio calls)`), YouTube through youtubeApi (curl_cffi, YouTube Studio calls) (`vendor/youtubeApi (curl_cffi, YouTube Studio calls)`), youtubeApi (curl_cffi) for the session check, then the youtubeDelete browser flow (`vendor/youtubeApi (curl_cffi) for the session check, then the youtubeDelete browser flow`), youtubeApi (curl_cffi) for the session check, then the youtubePublish browser flow (`vendor/youtubeApi (curl_cffi) for the session check, then the youtubePublish browser flow`), Fiverr through no client vendored yet (`vendor/no client vendored yet`), Telegram through telegramClient (`vendor/telegramClient`), telegramClient (Telegram Web A schema) (`vendor/telegramClient (Telegram Web A schema)`), Gmail through working (workingGmail, a Python port) (`vendor/working (workingGmail, a Python port)`). Every one reaches the network through one pinned browser-impersonating session: curl_cffi for the Python clients (`check:twikitTransport`), wreq-js for reverseChud (`check:reverseChudTransport`). Which engine runs each command is code (`DIRECT_ROUTES` and `commandEngine` in `src/directApi/engine`), and this section, the Engine column and every MCP tool's description are generated from it (17 clients, 96 commands).
 
 **Facebook.** Facebook's own page decides, not accountStatus: loggedIn reads; checkpoint stops and deactivates the account; loggedOut or accountWarning hands over to the browser path. Each account has its own governor (gaps of 4 s or more, 120 an hour, 500 a day, 40 writes a day, a 15-minute pause on a soft block, 6 hours on a checkpoint) and its result is written to socialAccounts.sessionState.
 
@@ -304,12 +306,12 @@ flowchart LR
   agent["Agent (Claude Code, Codex)"]
   owner["the owner, in a terminal"]
   shell["Bash / PowerShell / Monitor"]
-  mcp["MCP server log: 386 command tools + saved flows"]
+  mcp["MCP server log: 388 command tools + saved flows"]
   bin["bin/log.ts"]
-  runCli["runCli: 174 commands (COMMANDS)"]
+  runCli["runCli: 175 commands (COMMANDS)"]
   live[("~/.logCli/mcp/day.log: the live log")]
   engine{"commandEngine: DIRECT_ROUTES"}
-  direct["Direct-API engine: fbk, twikit, reverseChud, endcord, openLinkedinApi, gabrielSlack, instagrapi, shared inspect browser, bundled omkarcloud/tiktok-scraper, tiktokApi (curl_cffi, TikTok Studio calls), youtubeApi (curl_cffi, YouTube Studio calls), youtubeApi (curl_cffi) for the session check, then the youtubeDelete browser flow, youtubeApi (curl_cffi) for the session check, then the youtubePublish browser flow, no client vendored yet, telegramClient, telegramClient (Telegram Web A schema), working (workingGmail, a Python port) (vendor/), the account's saved session, a governor per account"]
+  direct["Direct-API engine: fbk, twikit, reverseChud, shared inspect browser, endcord, openLinkedinApi, gabrielSlack, instagrapi, bundled omkarcloud/tiktok-scraper, tiktokApi (curl_cffi, TikTok Studio calls), youtubeApi (curl_cffi, YouTube Studio calls), youtubeApi (curl_cffi) for the session check, then the youtubeDelete browser flow, youtubeApi (curl_cffi) for the session check, then the youtubePublish browser flow, no client vendored yet, telegramClient, telegramClient (Telegram Web A schema), working (workingGmail, a Python port) (vendor/), the account's saved session, a governor per account"]
   browser["The account's browser (one per day, rule 35)"]
   api["The platform's internal API: its answer decides (rule 73)"]
   accounts[("Account store: socialAccounts.sessionState, refreshed cookies")]
@@ -460,11 +462,12 @@ Every command also takes `--proxyMs <ms>` (this run's proxy speed limit, rule 33
 | [`log twitter queue`](#log-twitter-queue) | Send X dms, replies, quotes and voice notes through the account's one queue, at random moments, on the direct-API engine | `twitter` first | `--account <accountName>` `--targets <targets.json|JSON|waiting>` `--by <who>` `[--action <reply|quote|dm|voice>]` `[--window <2h|90m>]` `[--minGap <integer>]` `[--newPeopleOnly]` `[--force]` `[--live]` `[--json]` `[--all]` `--n <integer>` `--text <text>` `[--followUp]` `[--variations <a.json,b.json,…>]` `--out <queue.json>` `[--seed <integer>]` `[--skipXChatCheck]` `[--limit <integer>]` `[--start <time>]` `[--like]` `[--likeChance <number 0..1>]` `[--alertChannel <uuid>]` `[--alertReplyTo <eventId>]` `[--alertMention <hex,hex,…>]` `[--keepOpen]` `[--replies <integer>]` | direct API only | none | `twitterQueueSend`, `twitterQueueSendLive`, `twitterQueueShow`, `twitterQueueChange`, `twitterQueueDrop` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 8, 26, 53, 73, 86, 109, 94, 105, 137, 133, 138, 30, 38, 39, 40, 41 |
 | [`log new`](#log-new) | Make a new platform (session, command, MCP tool, engine, docs), wired into the repo through its syntax tree | any (none) | `[--label <shown name>]` `[--accountPlatform <ENUM>]` `[--library <vendor/folder>]` `[--sessionCookies <a,b,…>]` `[--cookieDomain <.site.com>]` `[--hosts <a.com,b.com,…>]` `[--home <https://…>]` `[--noProxy]` `[--noBrowser]` `[--apply]` `[--json]` | none | none | `newPlatform`, `newPlatformLive` | PreToolUse, PostToolUse · PostToolUse | no | 1, 2, 63, 83, 30, 38, 39, 40, 41 |
 | [`log platform`](#log-platform) | What log can do and read on each platform, from its schema.yaml: account actions and the cookies they need, public reads through treg | any (none) | `[--thing <name>]` `[--json]` | none | none | `platformSchema` | PreToolUse, PostToolUse · PostToolUse | no | 39, 30, 38, 39, 40, 41 |
-| [`log reddit session`](#log-reddit-session) | Check that Reddit still accepts an account's saved session, on the direct-API engine, sending nothing; the answer is saved | `reddit` first | `--account <accountName>` `[--json]` | direct API only | none | `redditSessionCheck` | PreToolUse, PostToolUse · PostToolUse | no | 73, 30, 38, 39, 40, 41 |
-| [`log reddit read`](#log-reddit-read) | Find subreddits, and read a subreddit's newest posts with their links, through the account's direct-API engine | `reddit` first | `--account <accountName>` `--query <words>` `[--json]` `--subreddit <name>` `[--days <number ..365>]` `[--linksTo <host>]` `--url <permalink>` `[--limit <integer 1..500>]` | direct API only | the account's | `redditReadSubreddits`, `redditReadPosts`, `redditReadHome`, `redditReadPost` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 8, 53, 73, 94, 109, 30, 38, 39, 40, 41 |
+| [`log reddit session`](#log-reddit-session) | Check that Reddit still accepts an account's saved session, on the direct-API engine, sending nothing; the answer is saved | `reddit` first | `--account <name>` `[--json]` | direct API only | none | `redditSessionCheck` | PreToolUse, PostToolUse · PostToolUse | no | 73, 30, 38, 39, 40, 41 |
+| [`log reddit read`](#log-reddit-read) | Read communities and threads through the direct-API engine | `reddit` first | `--account <name>` `--query <words>` `[--json]` `--subreddit <name>` `[--days <number ..365>]` `[--linksTo <host>]` `--url <permalink>` `[--keepPartial]` `[--limit <integer 1..500>]` | direct API only | the account's | `redditReadSubreddits`, `redditReadPosts`, `redditReadHome`, `redditReadPost` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 8, 53, 73, 94, 109, 30, 38, 39, 40, 41 |
+| [`log reddit search`](#log-reddit-search) | Preview or run a global post search | `reddit` first | `--account <name>` `--query <text>` `[--absolute]` `[--limit <integer 1..100>]` `[--communities <integer 1..5>]` `[--days <integer 1..365>]` `[--live]` `[--json]` | browser | none | `redditSearch`, `redditSearchLive` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 8, 19, 26, 29, 35, 73, 94, 30, 38, 39, 40, 41 |
 | [`log reddit post`](#log-reddit-post) | Post a text post to a subreddit through the account's direct-API engine; a dry run unless --live | `reddit` first | `--account <a>` `--subreddit <name>` `--title <title>` `[--text <text>]` `[--flair <flair>]` `[--overGate]` `[--approvedBy <who>]` `[--live]` `[--json]` | direct API only | none | `redditPost`, `redditPostLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 41, 73, 94, 30, 38, 39, 40, 41 |
 | [`log reddit reply`](#log-reddit-reply) | Comment on a Reddit post or reply to one of its comments through the account's direct-API engine; a dry run unless --live | `reddit` first | `--account <a>` `--url <permalink>` `--text <text>` `[--comment <t1_id>]` `[--overGate]` `[--approvedBy <who>]` `[--live]` `[--json]` | direct API only | none | `redditReply`, `redditReplyLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 41, 73, 94, 30, 38, 39, 40, 41 |
-| [`log reddit vote`](#log-reddit-vote) | Vote on a Reddit post or comment through the account's direct-API engine; a dry run unless --live | `reddit` first | `--account <accountName>` `[--url <post permalink>]` `[--target <t3_id|t1_id>]` `[--direction <up|down|none>]` `[--approvedBy <who>]` `[--live]` `[--json]` | direct API only | none | `redditVote`, `redditVoteLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 73, 94, 30, 38, 39, 40, 41 |
+| [`log reddit vote`](#log-reddit-vote) | Vote on a Reddit post or comment through the account's direct-API engine; a dry run unless --live | `reddit` first | `--account <name>` `[--url <post permalink>]` `[--target <t3_id|t1_id>]` `[--direction <up|down|none>]` `[--approvedBy <who>]` `[--live]` `[--json]` | direct API only | none | `redditVote`, `redditVoteLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 73, 94, 30, 38, 39, 40, 41 |
 | [`log discord session`](#log-discord-session) | Check that Discord still accepts an account's saved session, on the direct-API engine, sending nothing; the answer is saved | `discord` first | `--account <accountName>` `[--json]` | direct API only | none | `discordSessionCheck` | PreToolUse, PostToolUse · PreToolUse, PostToolUse | no | 73, 94, 30, 38, 39, 40, 41 |
 | [`log discord secrets`](#log-discord-secrets) | The Discord account's email, password and 2FA secret, asked in a Clack prompt and saved for its sign-in, never printed | `discord` first | `--account <accountName>` `--show` | direct API only | none | terminal only: asks for a Discord account's email, password and 2FA secret in a Clack prompt (masked). Run `log discord secrets --account <a>` in a terminal. | PreToolUse, PostToolUse · n/a | no | 35, 94, 30, 38, 39, 40, 41 |
 | [`log discord chats`](#log-discord-chats) | The account's chats with their ids, on the direct-API engine; sends nothing | `discord` first | `--account <accountName>` `[--kind <kinds,…>]` `[--name <text>]` `[--json]` | direct API only | none | `discordChats` | PreToolUse, PostToolUse · PreToolUse, PostToolUse | no | 73, 94, 30, 38, 39, 40, 41 |
@@ -688,6 +691,7 @@ flowchart TB
   subgraph g_reddit["Reddit"]
     c_redditSession["session"]
     c_redditRead["read"]
+    c_redditSearch["search"]
     c_redditPost["post"]
     c_redditReply["reply"]
     c_redditVote["vote"]
@@ -999,6 +1003,9 @@ flowchart TB
   cli --> c_redditRead
   mcp --> c_redditRead
   c_redditRead --> live
+  cli --> c_redditSearch
+  mcp --> c_redditSearch
+  c_redditSearch --> live
   cli --> c_redditPost
   mcp --> c_redditPost
   cli --> c_redditReply
@@ -2514,24 +2521,32 @@ Without a platform it lists every platform. --thing shows one thing (user, post,
 Check that Reddit still accepts an account's saved session, on the direct-API engine, sending nothing; the answer is saved MCP tools: `redditSessionCheck`, one per form, with named fields.
 
 ```text
-log reddit session check --account <accountName> [--json]
+log reddit session check --account <name> [--json]
 Checks that Reddit still accepts the account's saved session, on the direct-API engine (no browser). Sends nothing.
 Reddit's own answer decides. The result goes to socialAccounts.sessionState, and refreshed cookies are merged back into the row.
 ```
 
 #### log reddit read
 
-Find subreddits, and read a subreddit's newest posts with their links, through the account's direct-API engine MCP tools: `redditReadSubreddits`, `redditReadPosts`, `redditReadHome`, `redditReadPost`, one per form, with named fields.
+Read communities and threads through the direct-API engine MCP tools: `redditReadSubreddits`, `redditReadPosts`, `redditReadHome`, `redditReadPost`, one per form, with named fields.
 
 ```text
-log reddit read subreddits --account <accountName> --query <words> [--json]
-log reddit read posts --account <accountName> --subreddit <name> [--days <n>] [--linksTo <host>] [--json]
-log reddit read home --account <accountName> [--json]
-log reddit read post --account <accountName> --url <permalink> [--limit <n>] [--json]
+log reddit read subreddits --account <name> --query <words> [--json]
+log reddit read posts --account <name> --subreddit <name> [--days <n>] [--linksTo <host>] [--json]
+log reddit read home --account <name> [--json]
+log reddit read post --account <name> --url <permalink> [--limit <n>] [--keepPartial] [--json]
 Reads Reddit through the account's direct-API engine (no browser), paced as reads. Sends nothing.
-home is the account's home feed, one page. post is one post with its comments (--limit, default 50), each comment with the id log reddit reply takes to answer it.
-subreddits finds communities by words. posts reads a subreddit's newest posts back --days (default 7), each with every link in it;
---linksTo keeps only the posts linking to that host (github.com) and ranks them by score, then comments. A 429 stops the read and keeps what was read (rule 94).
+home reads one feed page. post reads a thread with reply IDs and up to 50 comments by default.
+subreddits finds communities. posts lists recent links (default 7 days).
+--linksTo ranks matching posts by score then comments. Stop on 429 and retain partial reads.
+```
+
+#### log reddit search
+
+Preview or run a global post search MCP tools: `redditSearch`, `redditSearchLive`, one per form, with named fields.
+
+```text
+log reddit search --account <name> --query <text> [--absolute] [--limit <1-100>] [--communities <1-5>] [--days <1-365>] [--live] [--json]
 ```
 
 #### log reddit post
@@ -2559,7 +2574,7 @@ A dry run unless --live, which needs --approvedBy (rule 8). Reddit asks for a re
 Vote on a Reddit post or comment through the account's direct-API engine; a dry run unless --live MCP tools: `redditVote`, `redditVoteLive`, one per form, with named fields.
 
 ```text
-log reddit vote --account <accountName> (--url <post permalink> | --target <t3_id|t1_id>) [--direction up|down|none] [--approvedBy <who>] [--live] [--json]
+log reddit vote --account <name> (--url <post permalink> | --target <t3_id|t1_id>) [--direction up|down|none] [--approvedBy <who>] [--live] [--json]
 Votes on a post or comment through the account's direct-API engine (no browser): up (the default), down, or none to take a vote back.
 A dry run unless --live, which needs --approvedBy (rule 8). The governor counts it as a write; a refusal stops it with nothing retried (rule 94).
 ```
