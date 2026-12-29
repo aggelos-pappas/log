@@ -1,6 +1,6 @@
 # reddit
 
-A Reddit account: its session, reading subreddits, the home feed and posts with their comments, and posting, commenting and voting.
+Reddit discovery and posting.
 
 Written by `bun run docs:build` from the code, the skills and AGENTS.md. Not edited by hand: change the command's usage, its skill or the rule, and rebuild.
 
@@ -18,24 +18,30 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 
 | Tool | What it does | Usage |
 |---|---|---|
-| `redditSessionCheck` | Check that Reddit still accepts one account's saved session, sending… | `log reddit session check --account <accountName> [--json]` |
-| `redditReadSubreddits` | Find subreddits by words, with their members and what each is about | `log reddit read subreddits --account <accountName> --query <words> [--json]` |
-| `redditReadPosts` | A subreddit's newest posts back a number of days, each with its… | `log reddit read posts --account <accountName> --subreddit <name> [--days <n>] [--linksTo <host>] [--json]` |
-| `redditReadHome` | The account's home feed, one page, each post with its links | `log reddit read home --account <accountName> [--json]` |
-| `redditReadPost` | One post with its comments, each comment with the id a reply takes | `log reddit read post --account <accountName> --url <permalink> [--limit <n>] [--json]` |
-| `redditPost` | Post a text post to a subreddit | `log reddit post --account <a> --subreddit <name> --title <title> [--text <text>] [--flair <flair>] [--overGate] [--approvedBy <who>] [--live] [--json]` |
-| `redditPostLive` | Post a text post to a subreddit, live on Reddit | `log reddit post --account <a> --subreddit <name> --title <title> [--text <text>] [--flair <flair>] [--overGate] [--approvedBy <who>] [--live] [--json]` |
-| `redditReply` | Comment on a post or reply to one of its comments | `log reddit reply --account <a> --url <permalink> --text <text> [--comment <t1_id>] [--overGate] [--approvedBy <who>] [--live] [--json]` |
-| `redditReplyLive` | Comment on a post or reply to one of its comments, live on Reddit | `log reddit reply --account <a> --url <permalink> --text <text> [--comment <t1_id>] [--overGate] [--approvedBy <who>] [--live] [--json]` |
-| `redditVote` | Vote on a post or comment | `log reddit vote --account <accountName> (--url <post permalink> \| --target <t3_id\|t1_id>) [--direction up\|down\|none] [--approvedBy <who>] [--live] [--json]` |
-| `redditVoteLive` | Vote on a post or comment, live on Reddit | `log reddit vote --account <accountName> (--url <post permalink> \| --target <t3_id\|t1_id>) [--direction up\|down\|none] [--approvedBy <who>] [--live] [--json]` |
+| `redditSessionCheck` | Check the session | `log reddit session check --account <name> [--json]` |
+| `redditReadSubreddits` | Find communities by keyword | `log reddit read subreddits --account <name> --query <words> [--json]` |
+| `redditReadPosts` | List recent posts with links, optionally by host | `log reddit read posts --account <name> --subreddit <name> [--days <n>] [--linksTo <host>] [--json]` |
+| `redditReadHome` | Read one home feed page | `log reddit read home --account <name> [--json]` |
+| `redditReadPost` | Read a thread with comment IDs | `log reddit read post --account <name> --url <permalink> [--limit <n>] [--keepPartial] [--json]` |
+| `redditSearch` | Find posts | `log reddit search --account <name> --query <text> [--absolute] [--limit <1-100>] [--communities <1-5>] [--days <1-365>] [--live] [--json]` |
+| `redditSearchLive` | Find posts, live on Reddit | `redditSearch` with `--live` |
+| `redditPost` | Post text: a dry run unless --live | `log reddit post --account <a> --subreddit <name> --title <title> [--text <text>] [--flair <flair>] [--overGate] [--approvedBy <who>] [--live] [--json]` |
+| `redditPostLive` | Post text: a dry run unless --live, live on Reddit | `redditPost` with `--live` |
+| `redditReply` | Comment or reply | `log reddit reply --account <a> --url <permalink> --text <text> [--comment <t1_id>] [--overGate] [--approvedBy <who>] [--live] [--json]` |
+| `redditReplyLive` | Comment or reply, live on Reddit | `redditReply` with `--live` |
+| `redditVote` | Vote: a dry run unless --live | `log reddit vote --account <name> (--url <post permalink> \| --target <t3_id\|t1_id>) [--direction up\|down\|none] [--approvedBy <who>] [--live] [--json]` |
+| `redditVoteLive` | Vote: a dry run unless --live, live on Reddit | `redditVote` with `--live` |
 
 ## The rules these tools fall under
 
 Each by its number and first line. The full text is in AGENTS.md (`log://agents`); the core rules are in full in `getGuide({ topic: "logMcpInstructions" })`.
 
 - **Rule 8.** Platform actions require the user authorization their tool defines.
+- **Rule 19.** Every browser action records its raw HAR and timed step evidence, with no switch to disable capture.
+- **Rule 26.** Stream progress while work runs, one meaningful line per stage, with the run log retained.
+- **Rule 29.** Record a browser page with the existing inspect tool before implementing actions on it.
 - **Rule 30.** Complete the authorized task.
+- **Rule 35.** Browser work uses one account browser through its day, with actions as tabs/steps; close only for a logged lifecycle reason.
 - **Rule 38.** Do not introduce discussions of Meta/Facebook rules, terms, eligibility or account ownership unless The owner raises them.
 - **Rule 39.** Use only the scope, options and intent The owner stated or implied.
 - **Rule 40.** Do not propose physical infrastructure unless The owner asks.

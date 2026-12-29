@@ -131,7 +131,7 @@ Each tool's description names its guide. Load it with `getGuide({ topic })` befo
 | `xSending` | Sending as an X account: original posts with a video or images, dms one message per line, replies, quotes, likes, deleting a post, follows, lists, queues and voice notes |
 | `xAccount` | An X account's session: saving and checking its cookies, who follows whom, its notifications (who liked, reposted, replied to, quoted or followed it), what the owner did on it himself by hand, and reading one person's posts |
 | `discord` | A Discord account: session, DMs, servers, forums, search, reading, watching, sending, friend requests and deleting |
-| `reddit` | A Reddit account: its session, reading subreddits, the home feed and posts with their comments, and posting, commenting and voting |
+| `reddit` | Reddit discovery and posting |
 | `slack` | A Slack account: its session and workspaces, chats, reading, the live websocket watch and sending |
 | `linkedin` | A LinkedIn account: saving its cookies, checking its session, posting or deleting its own posts, inviting people LinkedIn suggests, liking and reposting posts, seeing how its own posts are doing, and reading and writing in its conversations |
 | `accountsAndProxies` | Every account in the workspace with its session state, and each account's proxy: checking it, giving it one from a provider in its home city, and providers' traffic; and the interactive launcher and agent setup command that set log up and add accounts |
@@ -143,7 +143,7 @@ Each tool's description names its guide. Load it with `getGuide({ topic })` befo
 | `newPlatform` | Making a new platform whole with one command, and where every new file goes |
 | `instagram` | An Instagram account: its session, reading its DMs, sending text and photos, posting a video as a Reel, commenting, changing its profile, and the live realtime watch |
 | `ui` | Generative UI in the chat: the log Map first for people, chats, memories and the network, with their context, then log's cards (showCards, report) for the rest; text only where a host can't draw |
-| `tiktok` | TikTok search, full video exports, account sessions and TikTok Studio commands |
+| `tiktok` | TikTok video tools |
 | `youtube` | A YouTube account's session, its cookies, and posting or deleting a video through YouTube Studio |
 | `fiverr` | A Fiverr account's session |
 | `telegram` | A Telegram account: its session, its chats, reading a chat, the live watch, sending, a group's info, leaving or joining a group, and any Telegram Web A method through the account's governor |

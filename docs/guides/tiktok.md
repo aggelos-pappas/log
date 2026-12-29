@@ -1,6 +1,6 @@
 # tiktok
 
-TikTok search, full video exports, account sessions and TikTok Studio commands.
+TikTok video tools.
 
 Written by `bun run docs:build` from the code, the skills and AGENTS.md. Not edited by hand: change the command's usage, its skill or the rule, and rebuild.
 
@@ -11,7 +11,7 @@ When the owner asks for one of these, follow its page step by step.
 | Use case | What it is | How the owner asks for it |
 |---|---|---|
 | `getGuide({ useCase: "tiktok/post" })` | Posting a video on TikTok, and deleting it | "post this on tiktok", "put the video on tiktok", "post it to tiktok with this caption", "delete that tiktok", "take the tiktok down" |
-| `getGuide({ useCase: "tiktok/videoResearch" })` | Researching public TikTok videos | "export videos with this hashtag", "search TikTok for this query", "get full data from these TikTok videos" |
+| `getGuide({ useCase: "tiktok/videoResearch" })` | Researching public TikTok videos | "export videos with this hashtag", "search TikTok for this query" |
 
 ## The tools in this guide
 
@@ -19,14 +19,16 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 
 | Tool | What it does | Usage |
 |---|---|---|
-| `tiktokSessionCheck` | Check that TikTok still accepts one account's saved session, sending… | `log tiktok session check --account <accountName> [--json]` |
-| `tiktokStats` | Read the account's followers and its own posts' views, likes… | `log tiktok stats --account <accountName> [--limit <n>] [--json]` |
-| `tiktokPost` | Post one video on TikTok with no browser | `log tiktok post --account <accountName> --video <path> --caption "<caption>" [--visibility everyone\|friends\|onlyMe] [--approvedBy <who>] [--live] [--json]` |
-| `tiktokPostLive` | Post one video on TikTok with no browser, live on TikTok | `log tiktok post --account <accountName> --video <path> --caption "<caption>" [--visibility everyone\|friends\|onlyMe] [--approvedBy <who>] [--live] [--json]` |
-| `tiktokDelete` | Delete one of the account's own TikTok posts with no browser | `log tiktok delete --account <accountName> --id <postId> [--approvedBy <who>] [--live] [--json]` |
-| `tiktokDeleteLive` | Delete one of the account's own TikTok posts with no…, live on TikTok | `log tiktok delete --account <accountName> --id <postId> [--approvedBy <who>] [--live] [--json]` |
-| `tiktokSearch` | Search TikTok videos in the open account browser | `log tiktok search --account <name> --query <text or #hashtag> [--limit <1-100>] [--pages <1-10>] [--json]` |
-| `tiktokScrape` | Export full TikTok video details from a query, hashtag or video link | `log tiktok scrape --account <name> (--query <text or #hashtag> \| --url <video link>) [--limit <1-100>] [--pages <1-10>] [--output <file.json>] [--json]` |
+| `tiktokSessionCheck` | Check the saved session | `log tiktok session check --account <name> [--json]` |
+| `tiktokStats` | Read follower and post stats | `log tiktok stats --account <name> [--limit <n>] [--json]` |
+| `tiktokPost` | Post a video | `log tiktok post --account <name> --video <path> --caption "<caption>" [--visibility everyone\|friends\|onlyMe] [--approvedBy <who>] [--live] [--json]` |
+| `tiktokPostLive` | Post a video, live on TikTok | `log tiktok post --account <name> --video <path> --caption "<caption>" [--visibility everyone\|friends\|onlyMe] [--approvedBy <who>] [--live] [--json]` |
+| `tiktokDelete` | Delete your post | `log tiktok delete --account <name> --id <postId> [--approvedBy <who>] [--live] [--json]` |
+| `tiktokDeleteLive` | Delete your post, live on TikTok | `log tiktok delete --account <name> --id <postId> [--approvedBy <who>] [--live] [--json]` |
+| `tiktokSearch` | Find videos | `log tiktok search --account <name> --query <text> [--limit <n>] [--pages <n>] [--live] [--json]` |
+| `tiktokSearchLive` | Find videos, live on TikTok | `log tiktok search --account <name> --query <text> [--limit <n>] [--pages <n>] [--live] [--json]` |
+| `tiktokScrape` | Export videos | `log tiktok scrape --account <a> (--query <q> --live \| --url <u>) [--mode <m>] [--limit <n>] [--pages <n>] [--output <f>] [--resume] [--json]` |
+| `tiktokScrapeLive` | Export videos, live on TikTok | `log tiktok scrape --account <a> (--query <q> --live \| --url <u>) [--mode <m>] [--limit <n>] [--pages <n>] [--output <f>] [--resume] [--json]` |
 
 ## The rules these tools fall under
 

@@ -48,6 +48,7 @@ export const DIRECT_ROUTES: Readonly<Record<string, DirectRoute>> = {
   twitterDm: { platform: 'twitter', library: 'twikit', only: true, surface: 'messages', method: 'send_dm', when: 'dm', seam: 'directTwitter' },
   twitterQueue: { platform: 'twitter', library: 'twikit', only: true, surface: 'tweets', method: 'create_tweet', when: 'queue run --live (each like and reply)', seam: 'directTwitter' },
   redditSession: { platform: 'reddit', library: 'reverseChud', only: true, surface: 'account', method: 'ping', when: 'session check', seam: 'directReddit' },
+  redditSearch: { engine: 'browser', platform: 'reddit', library: 'shared inspect browser', only: false, surface: 'search', method: 'posts', when: 'global post search with optional direct community listings', seam: 'sendInspect' },
   redditRead: { platform: 'reddit', library: 'reverseChud', only: true, surface: 'account', method: 'posts', when: 'subreddits, posts, the home feed and one post', seam: 'directReddit' },
   redditPost: { platform: 'reddit', library: 'reverseChud', only: true, surface: 'posts', method: 'create', when: 'a text post', seam: 'directReddit' },
   redditReply: { platform: 'reddit', library: 'reverseChud', only: true, surface: 'posts', method: 'reply', when: 'a comment or reply', seam: 'directReddit' },

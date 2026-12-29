@@ -18,6 +18,7 @@ export interface GuideTopic {
   flows?: boolean;
   serverTools?: string[];
   next?: string[];
+  shareUsage?: boolean;
 }
 
 export const GUIDE_TOPICS: Readonly<Record<string, GuideTopic>> = {
@@ -36,7 +37,7 @@ export const GUIDE_TOPICS: Readonly<Record<string, GuideTopic>> = {
   xSending: { about: "Sending as an X account: original posts with a video or images, dms one message per line, replies, quotes, likes, deleting a post, follows, lists, queues and voice notes", commands: ["twitter:post", "twitter:dm", "twitter:react", "twitter:list", "twitter:reply", "twitter:quote", "twitter:like", "twitter:repost", "twitter:delete", "twitter:follow", "twitter:queue", "twitter:voice"], skills: ["xPosting"], next: ["voiceGate", "inbox", "xInbox"] },
   xAccount: { about: "An X account's session: saving and checking its cookies, who follows whom, its notifications (who liked, reposted, replied to, quoted or followed it), what the owner did on it himself by hand, and reading one person's posts", commands: ["twitter:session", "twitter:cookies", "twitter:follows", "twitter:followers", "twitter:notifications", "twitter:own", "twitter:posts"], skills: [] },
   discord: { about: "A Discord account: session, DMs, servers, forums, search, reading, watching, sending, friend requests and deleting", commands: ["discord:session", "discord:secrets", "discord:chats", "discord:servers", "discord:channels", "discord:away", "discord:room", "discord:posts", "discord:search", "discord:read", "discord:watch", "discord:send", "discord:friend", "discord:delete", "discord:react", "discord:voice"], skills: ["discordServers"] },
-  reddit: { about: "A Reddit account: its session, reading subreddits, the home feed and posts with their comments, and posting, commenting and voting", commands: ["reddit:session", "reddit:read", "reddit:post", "reddit:reply", "reddit:vote"], skills: [] },
+  reddit: { shareUsage: true, about: "Reddit discovery and posting", commands: ["reddit:session", "reddit:search", "reddit:read", "reddit:post", "reddit:reply", "reddit:vote"], skills: [] },
   slack: { about: "A Slack account: its session and workspaces, chats, reading, the live websocket watch and sending", commands: ["slack:session", "slack:workspaces", "slack:chats", "slack:read", "slack:watch", "slack:send", "slack:react", "slack:voice"], skills: [] },
   linkedin: { about: "A LinkedIn account: saving its cookies, checking its session, posting or deleting its own posts, inviting people LinkedIn suggests, liking and reposting posts, seeing how its own posts are doing, and reading and writing in its conversations", commands: ["linkedin:session", "linkedin:cookies", "linkedin:post", "linkedin:delete", "linkedin:suggestions", "linkedin:connect", "linkedin:like", "linkedin:repost", "linkedin:inbox", "linkedin:posts", "linkedin:messages", "linkedin:message"], skills: [] },
   accountsAndProxies: { about: "Every account in the workspace with its session state, and each account's proxy: checking it, giving it one from a provider in its home city, and providers' traffic; and the interactive launcher and agent setup command that set log up and add accounts", commands: ["any:accounts", "any:proxy", "any:launch", "any:setup"], skills: [], next: ["sessions", "accountBrowser"] },
@@ -48,7 +49,7 @@ export const GUIDE_TOPICS: Readonly<Record<string, GuideTopic>> = {
   newPlatform: { about: "Making a new platform whole with one command, and where every new file goes", commands: ["any:new", "any:tool", "any:platform"], skills: ["layout"] },
   instagram: { about: "An Instagram account: its session, reading its DMs, sending text and photos, posting a video as a Reel, commenting, changing its profile, and the live realtime watch", commands: ["instagram:session", "instagram:dms", "instagram:send", "instagram:react", "instagram:voice", "instagram:watch", "instagram:post", "instagram:profile", "instagram:comment"], skills: ["instagram"] },
   ui: { about: "Generative UI in the chat: the log Map first for people, chats, memories and the network, with their context, then log's cards (showCards, report) for the rest; text only where a host can't draw", commands: ["any:report"], skills: ["report"], serverTools: ["report", "logMap", "showCards"] },
-  tiktok: { about: "TikTok search, full video exports, account sessions and TikTok Studio commands", commands: ["tiktok:session", "tiktok:search", "tiktok:scrape", "tiktok:stats", "tiktok:post", "tiktok:delete"], skills: [] },
+  tiktok: { about: "TikTok video tools", commands: ["tiktok:session", "tiktok:search", "tiktok:scrape", "tiktok:stats", "tiktok:post", "tiktok:delete"], skills: [] },
   youtube: { about: "A YouTube account's session, its cookies, and posting or deleting a video through YouTube Studio", commands: ["youtube:session", "youtube:post", "youtube:delete", "youtube:cookies"], skills: [] },
   fiverr: { about: "A Fiverr account's session", commands: ["fiverr:session"], skills: [] },
   telegram: { about: "A Telegram account: its session, its chats, reading a chat, the live watch, sending, a group's info, leaving or joining a group, and any Telegram Web A method through the account's governor", commands: ["telegram:session", "telegram:chats", "telegram:read", "telegram:group", "telegram:api", "telegram:watch", "telegram:send"], skills: [], next: ["sessions", "accountBrowser"] },
@@ -65,7 +66,7 @@ export function guideOfCommand(command: Pick<Command, "platform" | "name">): str
 export const FLOWS_GUIDE = Object.entries(GUIDE_TOPICS).find(([, t]) => t.flows)![0];
 
 export function guideLine(topic: string): string {
-  return `Before first using this tool, load its guide: ${GUIDE_TOOL}({ topic: "${topic}" }) (${GUIDE_TOPICS[topic].about}).`;
+  return `Before first using this tool, run ${GUIDE_TOOL}({ topic: "${topic}" }). ${GUIDE_TOPICS[topic].about}.`;
 }
 
 export function guidePath(topic: string): string {
@@ -254,6 +255,10 @@ export function renderGuide(input: GuideInput): string {
   if (input.tools.length) {
     const rows = input.tools.map((t) => {
       const usage = usageOf(t.description);
+      if (topic.shareUsage && t.name.endsWith("Live") && usage) {
+        const base = input.tools.find(other => other.name === t.name.slice(0, -4) && usageOf(other.description) === usage);
+        if (base) return `| \`${t.name}\` | ${cell(t.title ?? "")} | \`${base.name}\` with \`--live\` |`;
+      }
       return `| \`${t.name}\` | ${cell(t.title ?? "")} | ${usage ? `\`${cell(usage)}\`` : ""} |`;
     });
     out.push("## The tools in this guide", "", "Each tool's own description carries its full usage, notes, live line and rules; `logGet` gives its exact inputs and a call that works.", "", "| Tool | What it does | Usage |", "|---|---|---|", ...rows, "");

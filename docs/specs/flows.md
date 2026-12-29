@@ -98,6 +98,8 @@ A step waits for the request it must cause (its `expect`, or the first call its 
 
 Checked by: code and SubQ
 
+Global Reddit search verifies the submitted query against the recorded document and checks pagination responses before following another cursor. Stop on a refusal or a repeated cursor. Optional community expansion uses bounded API listings.
+
 ### REQ-FLOW-15: The answer is checked before the next step
 
 A step whose answer checks are set fails when the platform never answered that call, answered it with no 2xx, answered with errors, or answered a value other than the one expected. Rule 73.

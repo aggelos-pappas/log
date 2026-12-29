@@ -12,7 +12,7 @@ export const FLOW_LIVE_TOOL = "flowRunLive";
 
 export const LEGACY_FLOW_LIVE_TOOL = "flowLive";
 
-export const PLAY_GATED_ON_MAIN: ReadonlySet<string> = new Set(["twitterDmLive", "twitterReplyLive", "twitterQuoteLive", "twitterQueueSendLive", "twitterVoiceLive", "discordSendLive", "slackSendLive", "instagramSendLive", "telegramSendLive", "linkedinMessageLive", "discordFriendLive"]);
+export const PLAY_GATED_ON_MAIN: ReadonlySet<string> = new Set(["twitterDmLive", "twitterReplyLive", "twitterQuoteLive", "twitterQueueSendLive", "twitterVoiceLive", "discordSendLive", "slackSendLive", "instagramSendLive", "telegramSendLive", "linkedinMessageLive", "discordFriendLive", "tiktokSearchLive", "tiktokScrapeLive", "redditSearchLive"]);
 
 export type PlayGateMode = "required" | "anyPlay" | "ifPlay" | "none";
 

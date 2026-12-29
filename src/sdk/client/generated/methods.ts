@@ -285,11 +285,13 @@ export interface ToolInputs {
   redditPost: { account: string; subreddit: string; title: string; text?: string; flair?: string; overGate?: boolean; approvedBy?: string; json?: boolean }
   redditPostLive: { account: string; subreddit: string; title: string; text?: string; flair?: string; overGate?: boolean; approvedBy: string; json?: boolean; confirmLive: true; playHandle?: string }
   redditReadHome: { account: string; json?: boolean; waitMs?: number }
-  redditReadPost: { account: string; url: string; limit?: number; json?: boolean; waitMs?: number }
+  redditReadPost: { account: string; url: string; keepPartial?: boolean; limit?: number; json?: boolean; waitMs?: number }
   redditReadPosts: { account: string; subreddit: string; days?: number; linksTo?: string; json?: boolean; waitMs?: number }
   redditReadSubreddits: { account: string; query: string; json?: boolean; waitMs?: number }
   redditReply: { account: string; url: string; text: string; comment?: string; overGate?: boolean; approvedBy?: string; json?: boolean }
   redditReplyLive: { account: string; url: string; text: string; comment?: string; overGate?: boolean; approvedBy: string; json?: boolean; confirmLive: true; playHandle?: string }
+  redditSearch: { account: string; query: string; absolute?: boolean; limit?: number; communities?: number; days?: number; json?: boolean; waitMs?: number }
+  redditSearchLive: { account: string; query: string; absolute?: boolean; limit?: number; communities?: number; days?: number; json?: boolean; confirmLive: true; waitMs?: number; playHandle?: string }
   redditSessionCheck: { account: string; json?: boolean }
   redditVote: { account: string; url?: string; target?: string; direction?: "up" | "down" | "none"; approvedBy?: string; json?: boolean }
   redditVoteLive: { account: string; url?: string; target?: string; direction?: "up" | "down" | "none"; approvedBy: string; json?: boolean; confirmLive: true; playHandle?: string }
@@ -358,8 +360,10 @@ export interface ToolInputs {
   tiktokFlowPostLive: { account: string; video: string; fileName: string; caption: string; now?: boolean; proxyMs?: number; confirmLive: true; waitMs?: number; playHandle?: string }
   tiktokPost: { account: string; video: string; caption: string; visibility?: string; approvedBy?: string; json?: boolean }
   tiktokPostLive: { account: string; video: string; caption: string; visibility?: string; approvedBy?: string; json?: boolean; confirmLive: true; playHandle?: string }
-  tiktokScrape: { account: string; query?: string; url?: string; limit?: number; pages?: number; output?: string; json?: boolean }
-  tiktokSearch: { account: string; query: string; limit?: number; pages?: number; json?: boolean }
+  tiktokScrape: { account: string; query?: string; url?: string; mode?: string; limit?: number; pages?: number; output?: string; resume?: boolean; json?: boolean; waitMs?: number }
+  tiktokScrapeLive: { account: string; query?: string; url?: string; mode?: string; limit?: number; pages?: number; output?: string; resume?: boolean; json?: boolean; confirmLive: true; waitMs?: number; playHandle?: string }
+  tiktokSearch: { account: string; query: string; limit?: number; pages?: number; json?: boolean; waitMs?: number }
+  tiktokSearchLive: { account: string; query: string; limit?: number; pages?: number; json?: boolean; confirmLive: true; waitMs?: number; playHandle?: string }
   tiktokSessionCheck: { account: string; json?: boolean }
   tiktokStats: { account: string; limit?: number; json?: boolean }
   timing: { tool?: string; hours?: number; stages?: number; top?: number; all?: boolean; call?: string; turns?: boolean; landed?: boolean; json?: boolean }
@@ -792,6 +796,8 @@ export interface LogMethods {
     readSubreddits: Method<"redditReadSubreddits">
     reply: Method<"redditReply">
     replyLive: Method<"redditReplyLive">
+    search: Method<"redditSearch">
+    searchLive: Method<"redditSearchLive">
     sessionCheck: Method<"redditSessionCheck">
     vote: Method<"redditVote">
     voteLive: Method<"redditVoteLive">
@@ -880,7 +886,9 @@ export interface LogMethods {
     post: Method<"tiktokPost">
     postLive: Method<"tiktokPostLive">
     scrape: Method<"tiktokScrape">
+    scrapeLive: Method<"tiktokScrapeLive">
     search: Method<"tiktokSearch">
+    searchLive: Method<"tiktokSearchLive">
     sessionCheck: Method<"tiktokSessionCheck">
     stats: Method<"tiktokStats">
   }
@@ -1266,6 +1274,8 @@ export const METHODS: Readonly<Record<ToolName, { path: string; json: boolean; c
   redditReadSubreddits: { path: "reddit.readSubreddits", json: true, confirm: false },
   redditReply: { path: "reddit.reply", json: true, confirm: false },
   redditReplyLive: { path: "reddit.replyLive", json: true, confirm: true },
+  redditSearch: { path: "reddit.search", json: true, confirm: false },
+  redditSearchLive: { path: "reddit.searchLive", json: true, confirm: true },
   redditSessionCheck: { path: "reddit.sessionCheck", json: true, confirm: false },
   redditVote: { path: "reddit.vote", json: true, confirm: false },
   redditVoteLive: { path: "reddit.voteLive", json: true, confirm: true },
@@ -1335,7 +1345,9 @@ export const METHODS: Readonly<Record<ToolName, { path: string; json: boolean; c
   tiktokPost: { path: "tiktok.post", json: true, confirm: false },
   tiktokPostLive: { path: "tiktok.postLive", json: true, confirm: true },
   tiktokScrape: { path: "tiktok.scrape", json: true, confirm: false },
+  tiktokScrapeLive: { path: "tiktok.scrapeLive", json: true, confirm: true },
   tiktokSearch: { path: "tiktok.search", json: true, confirm: false },
+  tiktokSearchLive: { path: "tiktok.searchLive", json: true, confirm: true },
   tiktokSessionCheck: { path: "tiktok.sessionCheck", json: true, confirm: false },
   tiktokStats: { path: "tiktok.stats", json: true, confirm: false },
   timing: { path: "timing", json: true, confirm: false },

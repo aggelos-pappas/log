@@ -13,12 +13,14 @@ const DETAILS = 'src/tiktok/details/client.ts'
 export const tiktok = {
   description: 'TikTok: the account session, its engine, its own answer recorded, and its wiring',
   specPath: 'docs/specs/tiktok.md',
-  codePaths: [SESSION, COMMAND, PLATFORMS, ROUTES, SEARCH, EXTRACTOR, SCRAPE, DETAILS],
+  codePaths: [SESSION, COMMAND, PLATFORMS, ROUTES, SEARCH, EXTRACTOR, SCRAPE, DETAILS, 'src/tiktok/details/machine.ts', 'python/tiktokApi/details.py'],
   anchors: {
     'REQ-TIKTOK-07': [
       { kind: 'symbol', file: SCRAPE, name: 'tiktokScrapeCommand' },
       { kind: 'symbol', file: DETAILS, name: 'fetchDetails' },
       { kind: 'symbol', file: DETAILS, name: 'saveExport' },
+      { kind: 'symbol', file: 'src/tiktok/details/machine.ts', name: 'runScrape' },
+      { kind: 'symbol', file: 'python/tiktokApi/details.py', name: 'collectComments' },
     ],
     'REQ-TIKTOK-05': [
       { kind: 'symbol', file: SEARCH, name: 'tiktokSearchCommand' },

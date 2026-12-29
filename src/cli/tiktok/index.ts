@@ -6,7 +6,7 @@ import { JSON_FLAG, numberOf, parseArgs, parserSpecOf, refuse, refuseError } fro
 import type { Command, CommandInput } from "../runner/types.ts";
 
 export const TIKTOK_SESSION_USAGE = [
-  "Usage: log tiktok session check --account <accountName> [--json]",
+  "Usage: log tiktok session check --account <name> [--json]",
   "Checks that TikTok still accepts the account's saved session, on the direct-API engine (no browser): TikTok Studio's own /tiktokstudio/api/web/user, whose userId is 0 when the cookies aren't signed in. Sends nothing.",
   "TikTok's own answer decides. The result goes to socialAccounts.sessionState, and refreshed cookies are merged back into the row.",
 ].join("\n");
@@ -15,7 +15,7 @@ export const TIKTOK_SESSION_INPUT: CommandInput = {
   forms: [
     {
       words: ["check"],
-      summary: "Check that TikTok still accepts one account's saved session, sending nothing",
+      summary: "Check the saved session",
       positionals: [],
       flags: [
         { name: "account", kind: "string", required: true, description: "The TIKTOK socialAccount's accountName (its handle)" },
@@ -31,7 +31,7 @@ function render(accountName: string, answer: PlatformAnswer): string {
 }
 
 export const TIKTOK_STATS_USAGE = [
-  "Usage: log tiktok stats --account <accountName> [--limit <n>] [--json]",
+  "Usage: log tiktok stats --account <name> [--limit <n>] [--json]",
   "How the account is doing on TikTok, on the direct-API engine (no browser): its followers and following (TikTok Studio's multiGetFollowRelationCount), then its own posts newest first with each one's views, likes, comments, shares and saves (TikTok Studio's creator/manage/item_list/v1, the Content page's own list).",
   "Reads only: nothing is sent. --limit is how many posts to read, default 50, at most 500.",
 ].join("\n");
@@ -40,7 +40,7 @@ const TIKTOK_STATS_INPUT: CommandInput = {
   forms: [
     {
       words: [],
-      summary: "Read the account's followers and its own posts' views, likes, comments, shares and saves",
+      summary: "Read follower and post stats",
       positionals: [],
       flags: [
         { name: "account", kind: "string", required: true, description: "The TIKTOK socialAccount's accountName (its handle)" },
@@ -151,7 +151,7 @@ const VIDEO_MAX_BYTES = 4 * 1024 * 1024 * 1024;
 const VISIBILITIES = ["everyone", "friends", "onlyMe"] as const;
 
 export const TIKTOK_POST_USAGE = [
-  'Usage: log tiktok post --account <accountName> --video <path> --caption "<caption>" [--visibility everyone|friends|onlyMe] [--approvedBy <who>] [--live] [--json]',
+  'Usage: log tiktok post --account <name> --video <path> --caption "<caption>" [--visibility everyone|friends|onlyMe] [--approvedBy <who>] [--live] [--json]',
   "Posts one video on TikTok on the direct-API engine, with no browser, through the calls TikTok Studio's upload page makes (recorded from a real post): GET /api/v1/video/upload/auth/ for the upload's temporary keys, ApplyUploadInner on TikTok's upload gateway (/top/v1, signed AWS4-HMAC-SHA256 with those keys), the video sent to the storage host it names with its CRC32 (in parts above 8 MB, then finished), then POST /tiktok/web/project/post/v1/ with the video id and the caption.",
   "A dry run unless --live, which needs --approvedBy (rule 8). TikTok's answer decides: the new post's item_id is the post, and anything else stops the run with nothing retried (rule 94); a video uploaded but refused at the post step is said with its video id. --visibility defaults to everyone.",
 ].join("\n");
@@ -160,7 +160,7 @@ const TIKTOK_POST_INPUT: CommandInput = {
   forms: [
     {
       words: [],
-      summary: "Post one video on TikTok with no browser; a dry run unless --live",
+      summary: "Post a video; a dry run unless --live",
       positionals: [],
       flags: [
         { name: "account", kind: "string", required: true, description: "The TIKTOK socialAccount's accountName (its handle)" },
@@ -222,7 +222,7 @@ export const tiktokPostCommand: Command = {
 };
 
 export const TIKTOK_DELETE_USAGE = [
-  "Usage: log tiktok delete --account <accountName> --id <postId> [--approvedBy <who>] [--live] [--json]",
+  "Usage: log tiktok delete --account <name> --id <postId> [--approvedBy <who>] [--live] [--json]",
   "Deletes one of the account's own TikTok posts on the direct-API engine, with no browser: POST /tiktok/post/edit/v1/ with delete_type 1, the call TikTok Studio's Delete button makes (recorded from a real delete). TikTok's answer decides: edit_diff names the post and every edit result is 0, or nothing is retried (rule 94).",
   "A dry run unless --live, which needs --approvedBy (rule 8). The id is the number in the post's link (log tiktok stats lists them).",
 ].join("\n");
@@ -231,7 +231,7 @@ const TIKTOK_DELETE_INPUT: CommandInput = {
   forms: [
     {
       words: [],
-      summary: "Delete one of the account's own TikTok posts with no browser; a dry run unless --live",
+      summary: "Delete your post; a dry run unless --live",
       positionals: [],
       flags: [
         { name: "account", kind: "string", required: true, description: "The TIKTOK socialAccount's accountName (its handle)" },
