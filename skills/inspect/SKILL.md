@@ -5,9 +5,7 @@ description: Look at a page step by step in the account's own gated browser (Ads
 
 # inspect
 
-The order is: open the page, look at it, then write the code (rules 25, 29).
-This is camofox-mcp's model (accessibility snapshots with element refs) on
-log-cli's own launch, in the account's own browser (rules 35, 44).
+Inspect first in the account browser (rules 25, 29, 35, 44).
 
 ## Hard boundaries
 
@@ -15,7 +13,7 @@ log-cli's own launch, in the account's own browser (rules 35, 44).
    country, the account's device and locale, the self-check, the raw HAR, the
    launch budget.
 2. **Read-only unless the owner asked** (rule 8): `goto`, `snapshot`, `back`,
-   `wait` read; `click`, `type`, `press` act on the platform and need `--live`
+   `wait` read; `click`, `type`, `submitSearch <ref> <query>`, `press` act on the platform and need `--live`
    (over MCP, `repl` with live: true and confirmLive).
 3. **Live** (rule 26): run `start` through Monitor; every step prints as it
    happens.
