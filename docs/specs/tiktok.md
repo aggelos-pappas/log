@@ -18,7 +18,7 @@ Checked by: code
 
 ### REQ-TIKTOK-05: Text and hashtag searches use the existing account browser
 
-`log tiktok search` accepts a nonempty query, including a leading hashtag, and requires `--live` to submit the exact text in the open account browser. Accept cards only for video IDs confirmed by a matching search response and page URL. The shared inspect command owns navigation, scroll motion and captures. A missing session is refused. The search command does not create an independent authenticated client.
+`log tiktok search` accepts a nonempty query, including a leading hashtag, and previews the request locally. It requires `--live` to submit the exact text in the open account browser. Accept cards only for video IDs confirmed by a matching search response and page URL. The shared inspect command owns navigation, scroll motion and captures. A missing session is refused. The search command does not create an independent authenticated client.
 
 Checked by: code and live browser
 

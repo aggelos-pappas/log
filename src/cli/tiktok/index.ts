@@ -15,7 +15,7 @@ export const TIKTOK_SESSION_INPUT: CommandInput = {
   forms: [
     {
       words: ["check"],
-      summary: "Check that TikTok still accepts one account's saved session, sending nothing",
+      summary: "Check the saved session",
       positionals: [],
       flags: [
         { name: "account", kind: "string", required: true, description: "The TIKTOK socialAccount's accountName (its handle)" },
@@ -40,7 +40,7 @@ const TIKTOK_STATS_INPUT: CommandInput = {
   forms: [
     {
       words: [],
-      summary: "Read the account's followers and its own posts' views, likes, comments, shares and saves",
+      summary: "Read follower and post stats",
       positionals: [],
       flags: [
         { name: "account", kind: "string", required: true, description: "The TIKTOK socialAccount's accountName (its handle)" },
@@ -160,7 +160,7 @@ const TIKTOK_POST_INPUT: CommandInput = {
   forms: [
     {
       words: [],
-      summary: "Post one video on TikTok with no browser; a dry run unless --live",
+      summary: "Post a video; a dry run unless --live",
       positionals: [],
       flags: [
         { name: "account", kind: "string", required: true, description: "The TIKTOK socialAccount's accountName (its handle)" },
@@ -231,7 +231,7 @@ const TIKTOK_DELETE_INPUT: CommandInput = {
   forms: [
     {
       words: [],
-      summary: "Delete one of the account's own TikTok posts with no browser; a dry run unless --live",
+      summary: "Delete your post; a dry run unless --live",
       positionals: [],
       flags: [
         { name: "account", kind: "string", required: true, description: "The TIKTOK socialAccount's accountName (its handle)" },

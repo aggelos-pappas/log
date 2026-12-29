@@ -9,7 +9,8 @@ actions:
   - {tool: tiktokPostLive, kind: account, effect: write, fills: tiktok.video.publish}
   - {tool: tiktokScrape, kind: account, effect: read}
   - {tool: tiktokScrapeLive, kind: account, effect: write}
-  - {tool: tiktokSearch, kind: account, effect: write}
+  - {tool: tiktokSearch, kind: account, effect: read}
+  - {tool: tiktokSearchLive, kind: account, effect: write}
   - {tool: tiktokSessionCheck, kind: account, effect: read}
   - {tool: tiktokStats, kind: account, effect: read}
 treg:

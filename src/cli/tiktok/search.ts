@@ -6,8 +6,8 @@ import { matchingSearchLocation, readSearchStep, searchControl, searchUrl } from
 import { JSON_FLAG, numberOf, parseArgs, parserSpecOf, refuseInput, refuseGated, refuseError } from '../runner/helpers/index'
 import type { Command, CommandInput } from '../runner/types'
 
-export const TIKTOK_SEARCH_USAGE = 'Usage: log tiktok search --account <name> --query <text> [--limit <n>] [--pages <n>] --live [--json]\nVerify video cards against the search response.'
-export const TIKTOK_SEARCH_INPUT: CommandInput = { forms: [{ words: [], alwaysLive: true, liveEffect: 'write', positionals: [], summary: 'Find videos', flags: [
+export const TIKTOK_SEARCH_USAGE = 'Usage: log tiktok search --account <name> --query <text> [--limit <n>] [--pages <n>] [--live] [--json]\nVerify video cards against the search response.'
+export const TIKTOK_SEARCH_INPUT: CommandInput = { forms: [{ words: [], liveEffect: 'write', positionals: [], summary: 'Find videos', flags: [
   { name: 'live', kind: 'boolean', live: true, description: 'Authorize browser input for query discovery' },
   { name: 'account', kind: 'string', required: true, description: 'The saved TikTok account name' },
   { name: 'query', kind: 'string', required: true, description: 'Search text or a hashtag including its leading #' },
@@ -17,8 +17,8 @@ export const TIKTOK_SEARCH_INPUT: CommandInput = { forms: [{ words: [], alwaysLi
 
 export const tiktokSearchCommand: Command = {
   platform: 'tiktok', name: 'search', longRunning: true, effect: 'read', input: TIKTOK_SEARCH_INPUT,
-  usage: TIKTOK_SEARCH_USAGE, args: '--account <name> --query <text> [--limit <n>] [--pages <n>] --live [--json]',
-  summary: 'Search video links and card metadata in the open TikTok browser',
+  usage: TIKTOK_SEARCH_USAGE, args: '--account <name> --query <text> [--limit <n>] [--pages <n>] [--live] [--json]',
+  summary: 'Preview a query or submit it live to find videos',
   async run(context, argv) {
     const parsed = parseArgs(argv, parserSpecOf(TIKTOK_SEARCH_INPUT))
     if (!parsed.ok) return refuseInput('tiktok search', parsed.error, TIKTOK_SEARCH_USAGE)
@@ -26,7 +26,7 @@ export const tiktokSearchCommand: Command = {
     const limit = numberOf(parsed, 'limit') ?? 20
     const pages = numberOf(parsed, 'pages') ?? 1
     if (!query || query === '#' || parsed.positionals.length || !Number.isSafeInteger(limit) || limit < 1 || limit > 100 || !Number.isSafeInteger(pages) || pages < 1 || pages > 10) return refuseInput('tiktok search', 'Invalid query, URL or collection bounds', TIKTOK_SEARCH_USAGE)
-    if (!parsed.flags.live) return refuseInput('tiktok search', 'Searching requires --live')
+    if (!parsed.flags.live) return { code: 0, stdout: JSON.stringify({ preview: true, query, limit, pages, searchUrl: searchUrl(query) }) }
     return runSearch(async () => {
       try {
         const account = await findTiktokAccount(context.accounts, String(parsed.flags.account))

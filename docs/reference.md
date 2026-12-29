@@ -304,7 +304,7 @@ flowchart LR
   agent["Agent (Claude Code, Codex)"]
   owner["the owner, in a terminal"]
   shell["Bash / PowerShell / Monitor"]
-  mcp["MCP server log: 385 command tools + saved flows"]
+  mcp["MCP server log: 386 command tools + saved flows"]
   bin["bin/log.ts"]
   runCli["runCli: 174 commands (COMMANDS)"]
   live[("~/.logCli/mcp/day.log: the live log")]
@@ -517,7 +517,7 @@ Every command also takes `--proxyMs <ms>` (this run's proxy speed limit, rule 33
 | [`log tiktok stats`](#log-tiktok-stats) | Read an account's TikTok followers and its own posts' views, likes, comments, shares and saves, on the direct-API engine | `tiktok` first | `--account <name>` `[--limit <integer 1..500>]` `[--json]` | direct API only | none | `tiktokStats` | PreToolUse, PostToolUse · PostToolUse | no | 73, 94, 30, 38, 39, 40, 41 |
 | [`log tiktok post`](#log-tiktok-post) | Post one video on TikTok on the direct-API engine, with no browser; a dry run unless --live | `tiktok` first | `--account <name>` `--video <path>` `--caption <text>` `[--visibility <text>]` `[--approvedBy <who>]` `[--live]` `[--json]` | direct API only | none | `tiktokPost`, `tiktokPostLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 73, 94, 30, 38, 39, 40, 41 |
 | [`log tiktok delete`](#log-tiktok-delete) | Delete one of the account's own TikTok posts on the direct-API engine, with no browser; a dry run unless --live | `tiktok` first | `--account <name>` `--id <postId>` `[--approvedBy <who>]` `[--live]` `[--json]` | direct API only | none | `tiktokDelete`, `tiktokDeleteLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 73, 94, 30, 38, 39, 40, 41 |
-| [`log tiktok search`](#log-tiktok-search) | Search video links and card metadata in the open TikTok browser | `tiktok` first | `[--live]` `--account <name>` `--query <text>` `[--limit <integer>]` `[--pages <integer>]` `[--json]` | browser | none | `tiktokSearch` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 8, 19, 26, 29, 35, 73, 94, 30, 38, 39, 40, 41 |
+| [`log tiktok search`](#log-tiktok-search) | Preview a query or submit it live to find videos | `tiktok` first | `[--live]` `--account <name>` `--query <text>` `[--limit <integer>]` `[--pages <integer>]` `[--json]` | browser | none | `tiktokSearch`, `tiktokSearchLive` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 8, 19, 26, 29, 35, 73, 94, 30, 38, 39, 40, 41 |
 | [`log tiktok scrape`](#log-tiktok-scrape) | Export video JSON | `tiktok` first | `[--live]` `--account <a>` `[--query <q>]` `[--url <u>]` `[--mode <m>]` `[--limit <integer>]` `[--pages <integer>]` `[--output <f>]` `[--resume]` `[--json]` | browser | none | `tiktokScrape`, `tiktokScrapeLive` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 8, 19, 26, 29, 35, 73, 94, 30, 38, 39, 40, 41 |
 | [`log youtube session`](#log-youtube-session) | Check that YouTube still accepts an account's saved session, on the direct-API engine, sending nothing; the answer goes to the account's row | `youtube` first | `--account <accountName>` `[--json]` | direct API only | none | `youtubeSessionCheck` | PreToolUse, PostToolUse · PostToolUse | no | 73, 30, 38, 39, 40, 41 |
 | [`log youtube post`](#log-youtube-post) | Publish one video to YouTube through the account's own browser, so Studio makes the BotGuard-signed calls; a dry run unless --live | `youtube` first | `--account <accountName>` `--video <path>` `--title <text>` `[--description <text>]` `[--visibility <text>]` `[--short]` `[--madeForKids <text>]` `[--alteredContent]` `[--channel <channelId>]` `[--tags <text>]` `[--approvedBy <who>]` `[--live]` `[--now]` `[--json]` | direct API only | none | `youtubePost`, `youtubePostLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 29, 31, 35, 73, 94, 30, 38, 39, 40, 41 |
@@ -3095,10 +3095,10 @@ A dry run unless --live, which needs --approvedBy (rule 8). The id is the number
 
 #### log tiktok search
 
-Search video links and card metadata in the open TikTok browser MCP tools: `tiktokSearch`, one per form, with named fields.
+Preview a query or submit it live to find videos MCP tools: `tiktokSearch`, `tiktokSearchLive`, one per form, with named fields.
 
 ```text
-log tiktok search --account <name> --query <text> [--limit <n>] [--pages <n>] --live [--json]
+log tiktok search --account <name> --query <text> [--limit <n>] [--pages <n>] [--live] [--json]
 Verify video cards against the search response.
 ```
 

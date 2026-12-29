@@ -2,7 +2,7 @@
 
 Find videos for a literal query or hashtag and export their full details in one JSON file using Log's bundled extractor.
 
-How the owner asks for it: "export TikTok videos by hashtag", "search TikTok", "get TikTok comments"
+How the owner asks for it: "export videos with this hashtag", "search TikTok for this query"
 
 ## The steps
 
@@ -11,7 +11,7 @@ How the owner asks for it: "export TikTok videos by hashtag", "search TikTok", "
 flowchart TD
   s0["0. Read the TikTok guide and select the saved account<br/><i>getGuide</i>"]
   s1["1. Open the saved account browser when querying<br/><i>inspectStart</i>"]
-  s2["2. Preview matching video cards when useful<br/><i>tiktokSearch</i>"]
+  s2["2. Check the query or collect matching video cards<br/><i>tiktokSearch, tiktokSearchLive</i>"]
   s3["3. Export full details<br/><i>tiktokScrapeLive, tiktokScrape</i>"]
   s4["4. Report the evidence and limits<br/><i>the reply to the owner</i>"]
   s0 --> s1
@@ -25,7 +25,7 @@ flowchart TD
 | --- | --- | --- | --- |
 | 0 | Read the TikTok guide and select the saved account | `getGuide` { topic: "tiktok" } | The account and query or canonical video URL are known |
 | 1 | Open the saved account browser when querying | `inspectStart` { account, url: "https://www.tiktok.com/", detach: true } | The existing session is open; any login or checkpoint is resolved by the owner |
-| 2 | Preview matching video cards when useful | `tiktokSearch` { account, query, live: true, confirmLive: true, limit, pages, json: true } | The bounded result includes links, source order and the stopping reason |
+| 2 | Check the query or collect matching video cards | `tiktokSearch` for a plan or `tiktokSearchLive` { account, query, confirmLive: true, limit, pages, json: true } | The bounded result includes links, source order and the stopping reason |
 | 3 | Export full details | `tiktokScrapeLive` { account, query, confirmLive: true, limit, pages, output, json: true }, or `tiktokScrape` { account, url, output, json: true } | The file contains videos, failures, pending links, extractionComplete and coverage metadata |
 | 4 | Report the evidence and limits | the reply to the owner | The file path, extracted count, failures and incomplete coverage are stated |
 
