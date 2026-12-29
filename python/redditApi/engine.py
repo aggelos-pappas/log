@@ -58,7 +58,7 @@ async def home(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]:
 
 
 async def post(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]:
-    return bridge(spec, cookies, url=str(spec.get("url") or ""), limit=int(spec.get("limit") or 50))
+    return bridge(spec, cookies, url=str(spec.get("url") or ""), limit=int(spec.get("limit") or 50), keepPartial=spec.get("keepPartial") is True)
 
 
 async def create(spec: dict[str, Any], cookies: dict[str, str]) -> dict[str, Any]:

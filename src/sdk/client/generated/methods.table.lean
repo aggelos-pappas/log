@@ -297,6 +297,8 @@ def sdkMethods : List SdkMethod := [
   ⟨"redditReadSubreddits", "reddit.readSubreddits", true, false, false⟩,
   ⟨"redditReply", "reddit.reply", true, false, false⟩,
   ⟨"redditReplyLive", "reddit.replyLive", true, true, true⟩,
+  ⟨"redditSearch", "reddit.search", true, false, false⟩,
+  ⟨"redditSearchLive", "reddit.searchLive", true, true, true⟩,
   ⟨"redditSessionCheck", "reddit.sessionCheck", true, false, false⟩,
   ⟨"redditVote", "reddit.vote", true, false, false⟩,
   ⟨"redditVoteLive", "reddit.voteLive", true, true, true⟩,

@@ -16,10 +16,12 @@ flowchart LR
   e_twikit --> api
   p_twitter -->|"browser: the any-platform commands"| b_twitter["X's browser path: no proxy: this machine's own exit, the profile's timezone follows it (rule 84)"]
   b_twitter --> drivers
-  p_reddit["Reddit (REDDIT): 5 commands of its own"]
+  p_reddit["Reddit (REDDIT): 6 commands of its own"]
   accounts --> p_reddit
   p_reddit -->|"direct API: reddit session, reddit read, reddit post, reddit reply, reddit vote"| e_reverseChud["reverseChud (vendor/reverseChud): the saved session, a governor per account"]
   e_reverseChud --> api
+  p_reddit -->|"direct API: reddit session, reddit read, reddit post, reddit reply, reddit vote"| e_shared_inspect_browser["shared inspect browser"]
+  e_shared_inspect_browser --> api
   p_reddit -->|"browser: the any-platform commands"| b_reddit["Reddit's browser path: no proxy: this machine's own exit, the profile's timezone follows it (rule 84)"]
   b_reddit --> drivers
   p_discord["Discord (DISCORD): 16 commands of its own"]

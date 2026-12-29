@@ -14,7 +14,7 @@ Say: **"go on docs/useCases/reddit/contributorMaxxing.md for r/<subreddit>"**. T
 ```mermaid
 flowchart TD
   s0["1. Check the owner's Reddit account still has its session<br/><i>redditSessionCheck</i>"]
-  s1["2. Find the subreddit the owner named (he may spell it loosely: go…<br/><i>redditReadSubreddits, tregCall</i>"]
+  s1["2. Find the subreddit the owner named (he may spell it loosely: go…<br/><i>redditReadSubreddits, redditSearch, redditSearchLive, tregCall</i>"]
   s2["3. Read its posts back the days asked, keeping only the ones that…<br/><i>redditReadPosts</i>"]
   s3["4. Find who else builds on the same internals: search GitHub's cod…<br/><i>gh</i>"]
   s4["5. Show the owner the list, best first: the Reddit posts, then the…<br/><i>the answers from steps 3 and 4</i>"]
@@ -28,7 +28,7 @@ flowchart TD
 | # | Step | Tool | Done when |
 | --- | --- | --- | --- |
 | 1 | Check the owner's Reddit account still has its session | `redditSessionCheck` { account } | Reddit's own answer says loggedIn; anything else is said to the owner and nothing more runs |
-| 2 | Find the subreddit the owner named (he may spell it loosely: "gotomarketengineering" is r/gtmengineering) | `redditReadSubreddits` { account, query }, or `tregCall` { id: "tinyfish.web.search", include_domains reddit.com } (free) when the account can't read | one subreddit, named with its link and what it's about |
+| 2 | Find the subreddit the owner named (he may spell it loosely: "gotomarketengineering" is r/gtmengineering) | `redditReadSubreddits` { account, query }, or `redditSearch` for a plan or `redditSearchLive` { account, query, confirmLive: true } for authorized global post searches, or `tregCall` { id: "tinyfish.web.search", include_domains reddit.com } (free) when the account can't read | one subreddit, named with its link and what it's about |
 | 3 | Read its posts back the days asked, keeping only the ones that link to GitHub, ranked by score then comments | `redditReadPosts` { account, subreddit, days: 7, linksTo: "github.com" } | each post with its author, score, comments, date, Reddit link and GitHub links; a 429 or reset stops the read and keeps what was read (rule 94) |
 | 4 | Find who else builds on the same internals: search GitHub's code for the internal Reddit API names `vendor/reverseChud` uses (`svc/shreddit/token`, `svc/shreddit/search-typeahead`, `gql-fed.reddit.com` ...), about 7 s apart, then read each repo and its owner in parallel. Reddit is never called again for this | `gh api search/code`, `gh api repos/<repo>`, `gh api users/<login>` | every repo with the names it uses, stars, last push, and its owner's name, bio and X handle, saved in `RESEARCH/CONTRIBUTOR_MAXXING/` |
 | 5 | Show the owner the list, best first: the Reddit posts, then the repos closest to ours (most rare names), each with the person behind it | the answers from steps 3 and 4 | the owner has every repo with the person behind it |
@@ -43,3 +43,5 @@ flowchart TD
 - Up: [All use cases](../README.md)
 - [What log does on Reddit](../../platformGuides/reddit.md)
 - [Connect your agent](../../mcp.md) · [Trust](../../trust.md)
+
+For authorized global post discovery use `log reddit search --account <name> --query <text> --live` or `redditSearchLive` with `confirmLive`. Omit `--live` or use `redditSearch` for a local preview. Use `--absolute` for quoted phrases. Request 1–100 unique posts (default 10). Add `--communities 1` through `5` to read the first distinct matched communities through the existing posts API. Setting `--days` alone expands the first matched community. Each listing covers up to 20 pages and 1–365 days (default 7). Report partial coverage and stop on refusals. For individual threads, `log reddit read post --keepPartial` retains received comments on failure and returns a nonzero status.

@@ -203,8 +203,21 @@ async function post(client: RedditClient, request: RedditBridgeRequest): Promise
   if (!url) return { ok: false, code: "postMissing", detail: "give the post's link (its permalink)" };
   const thread = await client.posts.get(url);
   const limit = request.limit ?? 50;
-  const comments = await thread.comments.collect({ maxComments: limit });
-  return { ok: true, loginState: "loggedIn", post: threadPostOf(thread.post), comments: comments.map(commentOf) };
+  if (!request.keepPartial) {
+    const comments = await thread.comments.collect({ maxComments: limit });
+    return { ok: true, loginState: "loggedIn", post: threadPostOf(thread.post), comments: comments.map(commentOf) };
+  }
+  const comments: RedditBridgeComment[] = [];
+  const original = threadPostOf(thread.post);
+  try {
+    for await (const comment of thread.comments.values()) {
+      comments.push(commentOf(comment));
+      if (comments.length >= limit) break;
+    }
+    return { ok: true, loginState: "loggedIn", post: original, comments };
+  } catch (error) {
+    return { ...refusalOf(error), post: original, comments, complete: false };
+  }
 }
 
 async function create(client: RedditClient, request: RedditBridgeRequest): Promise<RedditBridgeAnswer> {

@@ -127,8 +127,9 @@ export const NOTES: Readonly<Record<string, string[]>> = {
   facebookProfileSetup: [`Without --live it only reads the profile and lists its controls in the run's profileFound.txt. facebookProfileSetupLive with --live uploads socialAccounts.profilePhoto and coverPhoto in one run (${cite(28)}): only when the owner asked.`],
 };
 
-function guideLines(command: Command): string[] {
+function guideLines(command: Command, live = false): string[] {
   const topic = guideOfCommand(command);
+  if (topic && live) return [`Before first using this tool, run getGuide({ topic: "${topic}" }).`];
   return topic ? [guideLine(topic)] : [];
 }
 
@@ -159,7 +160,7 @@ function typedTool(entry: CommandTool, form: InputForm, options: ToolOptions): L
       ...(NOTES[entry.tool] ?? []),
       `Fill the named fields; each value goes through whole.${!entry.live && entry.command.input?.forms.some((f) => f.words.join() === form.words.join() && f.flags.some((flag) => flag.live)) ? ` What acts on ${platformLabel(command)} is \`${entry.tool}${LIVE_SUFFIX}\`.` : ""}`,
       ...(isLongRunning(command) ? [longRunLine(options)] : []),
-      ...guideLines(command),
+      ...guideLines(command, entry.live),
       rulesLine(commandKey(command)),
     ].join("\n"),
     annotations: annotationsOf(entry.effect, entry.live, title),
@@ -190,7 +191,7 @@ function argsTool(entry: CommandTool, options: ToolOptions): LogTool {
         ? `Pass the arguments after the command name in \`args\`, with ${liveFlags}.`
         : `Pass the arguments after the command name in \`args\`, e.g. ["--json"].${liveFlags ? ` It never takes ${liveFlags}: that is \`${entry.tool}${LIVE_SUFFIX}\`.` : ""}`,
       ...(isLongRunning(command) ? [longRunLine(options)] : []),
-      ...guideLines(command),
+      ...guideLines(command, entry.live),
       rulesLine(commandKey(command)),
     ].join("\n"),
     annotations: annotationsOf(entry.effect, entry.live, title),
