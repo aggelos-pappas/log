@@ -10,13 +10,15 @@ TikTok account sessions and recorded browser video search. Rules 83, 117 and 123
 
 ### REQ-TIKTOK-07: Full video exports preserve the bundled upstream scraper schema
 
-`log tiktok scrape` accepts either a query or a canonical video/photo link. Query discovery uses the existing browser search command. Each discovered link is extracted sequentially by the shared governed TikTok engine using the bundled omkarcloud signer, single-request transport and `parsers.video` normalizer. The adapter sends the selected account’s cookies and configured proxy. No HTTP service or second checkout is required. Upstream retry and country/identity rotation paths are excluded. Detail records are returned unchanged inside one collection's `videos` array. Missing fields are not synthesized. Collection metadata records failures, pending links and bounded search coverage. An output file is atomically checkpointed after every attempted extraction. Refusals, rate limits, server errors and connection failures stop further engine calls. Platform blocks update the shared governor cooldown.
+`log tiktok scrape` accepts either a query or a canonical video/photo link. Query discovery uses the existing browser search command. Each discovered link is extracted sequentially by the shared governed TikTok engine using the bundled omkarcloud signer, single-request transport and `parsers.video` normalizer. The adapter sends the selected account’s cookies and configured proxy. No HTTP service or second checkout is required. Upstream retry and country/identity rotation paths are excluded. The default metadata mode returns unchanged video details inside one collection's `videos` array. Missing fields are not synthesized. Collection metadata records failures, pending links and bounded search coverage. An output file is atomically checkpointed after every attempted extraction. Refusals, rate limits, server errors and connection failures stop further engine calls. Platform blocks update the shared governor cooldown.
 
-Checked by: code, schema-preservation checks and live bundled extraction
+Use `--live` for query input. Defaults are 20 videos and one batch. The default `metadata` mode returns video details. Choose `--mode broad` for top-level comments, `competitor` for comments and replies, or `profiles` for up to four recent videos per distinct creator from query results. Comment modes keep up to 1,000 unique comments per video across requested levels and report truncation. Resume a version 1.1 checkpoint with `--output` and `--resume` using the same account, mode and input. Only resume after a platform stop with renewed authorization.
+
+Checked by: code
 
 ### REQ-TIKTOK-05: Text and hashtag searches use the existing account browser
 
-`log tiktok search` accepts a nonempty query, including a leading hashtag, and navigates the open TikTok account's inspect session to the Videos search tab. The shared inspect command owns navigation, scroll motion and captures. A missing session is refused. The search command does not create an independent authenticated client.
+`log tiktok search` accepts a nonempty query, including a leading hashtag, and previews the request locally. It requires `--live` to submit the exact text in the open account browser. Accept cards only for video IDs confirmed by a matching search response and page URL. The shared inspect command owns navigation, scroll motion and captures. A missing session is refused. The search command does not create an independent authenticated client.
 
 Checked by: code and live browser
 

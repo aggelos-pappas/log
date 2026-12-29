@@ -1,83 +1,164 @@
+import { readFileSync } from 'node:fs'
 import { fetchDetails, videoId, saveExport } from '../../tiktok/details/index'
+import { runScrape } from '../../tiktok/details/machine'
 import { tiktokSearchCommand } from './search'
 import { findTiktokAccount, tiktokGate } from '../../tiktok/account/session/index'
 import { JSON_FLAG, numberOf, parseArgs, parserSpecOf, refuseInput, refuseGated, refuseError } from '../runner/helpers/index'
 import type { Command, CommandInput } from '../runner/types'
 
-export const TIKTOK_SCRAPE_USAGE = 'Usage: log tiktok scrape --account <name> (--query <text or #hashtag> | --url <video link>) [--limit <1-100>] [--pages <1-10>] [--output <file.json>] [--json]\nSearches the open browser, then extracts sequentially with the bundled scraper. Preserves upstream video JSON and checkpoints output. Reports failures, pending links and bounded coverage; refusals stop.'
-export const TIKTOK_SCRAPE_INPUT: CommandInput = { forms: [{ words: [], positionals: [], summary: 'Export full TikTok video details from a query, hashtag or video link', flags: [
-  { name: 'account', kind: 'string', required: true, description: 'The TikTok account name' },
-  { name: 'query', kind: 'string', description: 'Search text or a hashtag, exclusive with url' },
-  { name: 'url', kind: 'string', description: 'One full TikTok video or photo link, exclusive with query' },
-  { name: 'limit', kind: 'integer', description: 'Maximum videos, default 20, at most 100' },
-  { name: 'pages', kind: 'integer', description: 'Browser search batches, default 1, at most 10' },
-  { name: 'output', kind: 'string', description: 'Save one JSON collection with incremental progress' }, JSON_FLAG,
+export const TIKTOK_SCRAPE_USAGE = 'Usage: log tiktok scrape --account <a> (--query <q> --live | --url <u>) [--mode <m>] [--limit <n>] [--pages <n>] [--output <f>] [--resume] [--json]\nModes: metadata (default), broad, profiles, competitor.'
+export const TIKTOK_SCRAPE_INPUT: CommandInput = { forms: [{ words: [], positionals: [], liveEffect: 'write', summary: 'Export videos', flags: [
+  { name: 'live', kind: 'boolean', live: true, description: 'Authorize browser input' },
+  { name: 'account', kind: 'string', required: true, description: 'Saved account' },
+  { name: 'query', kind: 'string', description: 'Text or hashtag' },
+  { name: 'url', kind: 'string', description: 'Video or photo URL' },
+  { name: 'mode', kind: 'string', description: 'metadata (default), broad, profiles, or competitor' },
+  { name: 'limit', kind: 'integer', description: 'Seed video limit' },
+  { name: 'pages', kind: 'integer', description: 'Search batches' },
+  { name: 'output', kind: 'string', description: 'JSON output path' },
+  { name: 'resume', kind: 'boolean', description: 'Resume saved links' }, JSON_FLAG,
 ] }] }
 
 export const tiktokScrapeCommand: Command = {
-  name: 'scrape', platform: 'tiktok', effect: 'read', input: TIKTOK_SCRAPE_INPUT, usage: TIKTOK_SCRAPE_USAGE,
-  args: '--account <name> (--query <text> | --url <video>) [--output <file.json>] [--json]',
-  summary: 'Export full video JSON with the bundled scraper, from search or one link',
+  name: 'scrape', platform: 'tiktok', longRunning: true, effect: 'read', input: TIKTOK_SCRAPE_INPUT, usage: TIKTOK_SCRAPE_USAGE,
+  args: '--account <a> (--query <q> --live | --url <video>) [--mode <m>] [--output <file.json>] [--resume] [--json]',
+  summary: 'Export video JSON',
   async run(context, argv) {
     const parsed = parseArgs(argv, parserSpecOf(TIKTOK_SCRAPE_INPUT))
     if (!parsed.ok) return refuseInput('tiktok scrape', parsed.error, TIKTOK_SCRAPE_USAGE)
     const query = String(parsed.flags.query ?? '').trim()
     const link = String(parsed.flags.url ?? '').trim()
     const output = parsed.flags.output ? String(parsed.flags.output) : null
+    const mode = String(parsed.flags.mode ?? 'metadata')
+    if (parsed.flags.resume && !output) return refuseInput('tiktok scrape', '--resume requires --output')
+    if (!['metadata', 'broad', 'profiles', 'competitor'].includes(mode)) return refuseInput('tiktok scrape', 'Choose metadata (default), broad, profiles or competitor')
+    if (mode === 'profiles' && !query) return refuseInput('tiktok scrape', 'Profile discovery requires a keyword query')
     const limit = numberOf(parsed, 'limit') ?? 20
     const pages = numberOf(parsed, 'pages') ?? 1
-    if (Boolean(query) === Boolean(link) || parsed.positionals.length || parsed.flags.output === '' || !Number.isInteger(limit) || limit < 1 || limit > 100 || !Number.isInteger(pages) || pages < 1 || pages > 10) return refuseInput('tiktok scrape', 'Invalid query, URL or collection bounds', TIKTOK_SCRAPE_USAGE)
+    if (limit > 100 || pages > 10) return refuseInput('tiktok scrape', 'Requested count exceeds the discovery limits', TIKTOK_SCRAPE_USAGE)
+    if (Boolean(query) === Boolean(link) || parsed.positionals.length || parsed.flags.output === '' || !Number.isSafeInteger(limit) || limit < 1 || !Number.isSafeInteger(pages) || pages < 1) return refuseInput('tiktok scrape', 'Invalid query, URL or collection bounds', TIKTOK_SCRAPE_USAGE)
+    if (query && !parsed.flags.resume && !parsed.flags.live) return refuseInput('tiktok scrape', 'Query discovery requires --live')
     try {
       if (link) videoId(link)
       const account = await findTiktokAccount(context.accounts, String(parsed.flags.account))
       const gate = tiktokGate(account)
       if (!gate.ok) return refuseGated('tiktok scrape', gate, 'accountNotUsable')
       if (!context.directTiktok) return refuseInput('tiktok scrape', 'The TikTok detail engine is not wired in this context')
-      let search: any = null
-      let links = link ? [link] : []
-      if (query) {
-        const args = ['--account', account.accountName, '--query', query, '--json']
-        for (const flag of ['limit', 'pages']) if (parsed.flags[flag] !== undefined) args.push(`--${flag}`, String(parsed.flags[flag]))
-        const result = await tiktokSearchCommand.run(context, args)
-        if (result.code !== 0) return result
-        const { videos, ...metadata } = JSON.parse(result.stdout ?? '{}')
-        search = metadata
-        links = videos.map((video: { url: string }) => video.url)
-      }
-      const collection = {
-        schemaVersion: '1.0', query: query || null, queryType: query ? (query.startsWith('#') ? 'hashtag' : 'text') : 'video',
-        requestedUrl: link || null, collectedAt: (context.now?.() ?? new Date()).toISOString(),
-        source: { repository: 'https://github.com/omkarcloud/tiktok-scraper', revision: '127209e86ae663e2427baf171b8f92933fa12d02', engine: 'bundled', method: 'item/detail + parsers.video' },
-        search, complete: false, extractionComplete: false, stopped: 'inProgress', discoveredCount: links.length,
-        extractedCount: 0, videos: [] as Record<string, unknown>[],
-        failures: [] as { link: string; error: string; status: number | null }[], pending: [...links],
-      }
-      const persist = () => { if (output) saveExport(output, collection) }
-      persist()
-      for (const url of links) {
-        context.err(`${account.accountName}: extracting video ${links.indexOf(url) + 1}/${links.length} through Log’s bundled scraper`)
-        let stop = false
-        try {
-          const result = fetchDetails(url, (id) => context.directTiktok!(account, { action: 'details', videoId: id }).answer)
-          if (result.ok) collection.videos.push(result.data)
-          else {
-            collection.failures.push({ link: url, error: result.error, status: result.status })
-            stop = result.stop
+      const saved = parsed.flags.resume ? JSON.parse(readFileSync(output!, 'utf8')) : null
+      return await runScrape({
+        async discover() {
+          let search: any = null
+          let links = link ? [link] : []
+          if (parsed.flags.resume) {
+            if (saved?.discoveredCount > 100) return { refusal: refuseInput('tiktok scrape', 'This saved discovery exceeds the current limit; use a new output file for a bounded run') }
+            if (!saved || saved.schemaVersion !== '1.1' || (saved.mode ?? 'metadata') !== mode || saved.query !== (query || null) || saved.requestedUrl !== (link || null) || saved.account !== account.accountName || !Array.isArray(saved.pending) || !Array.isArray(saved.failures) || !Array.isArray(saved.videos)) throw Error('Checkpoint does not match this account, mode or input')
+            const capped = new Set(saved.failures.filter((f: { error: string }) => f.error?.startsWith('videoCommentLimitReached:')).map((f: { link: string }) => f.link))
+            links = [...new Set<string>([...saved.failures.filter((f: {status: number | null}) => f.status !== 404).map((f: {link: string}) => f.link), ...saved.pending])].filter(url => !capped.has(url))
+            if (links.length > 100 || !Number.isSafeInteger(saved.discoveredCount) || links.length > saved.discoveredCount || (link && links.some(url => url !== link))) throw Error('Invalid saved discovery')
+            links.forEach(videoId)
+            search = saved.search
+          } else if (query) {
+            const args = ['--account', account.accountName, '--query', query, '--live', '--json']
+            args.push('--limit', String(limit))
+            args.push('--pages', String(pages))
+            const result = await tiktokSearchCommand.run(context, args)
+            if (result.code !== 0) return { refusal: result }
+            const { videos, ...metadata } = JSON.parse(result.stdout ?? '{}')
+            search = metadata
+            links = videos.slice(0, limit).map((video: { url: string }) => video.url)
           }
-        } catch (error) {
-          collection.failures.push({ link: url, error: error instanceof Error ? error.message : String(error), status: null })
-          stop = true
-        }
-        collection.pending.shift()
-        collection.extractedCount = collection.videos.length
-        persist()
-        if (stop) { collection.stopped = 'engineRefusalOrFailure'; break }
-      }
-      if (collection.stopped === 'inProgress') collection.stopped = collection.failures.length ? 'completedWithFailures' : 'completed'
-      collection.extractionComplete = !collection.failures.length && !collection.pending.length
-      collection.complete = collection.extractionComplete && (link ? true : Boolean(search?.complete))
-      persist()
-      return { code: collection.failures.length ? 1 : 0, stdout: JSON.stringify(collection, null, 2) }
+          return { links, search }
+        },
+        async extract({ links, search }) {
+          const start = performance.now()
+          const endpoints: Record<string, { requests: number; ms: number }> = saved?.timings?.endpoints ?? {}
+          const timings = { endpoints, extractionMsThisRun: 0, engineMsThisRun: 0, checkpointMsThisRun: 0 }
+          let engineMs = 0
+          let checkpointMs = 0
+          const collection = {
+            timings,
+            account: account.accountName, mode, requestsUsed: 0, schemaVersion: '1.1', query: query || null, queryType: query ? (query.startsWith('#') ? 'hashtag' : 'text') : 'video',
+            requestedUrl: link || null, collectedAt: (context.now?.() ?? new Date()).toISOString(),
+            source: { repository: 'https://github.com/omkarcloud/tiktok-scraper', revision: '127209e86ae663e2427baf171b8f92933fa12d02', engine: 'bundled', method: 'item/detail + parsers.video' },
+            search, complete: false, extractionComplete: false, stopped: 'inProgress', discoveredCount: links.length,
+            extractedCount: 0, videos: [] as Record<string, unknown>[],
+            failures: [] as { link: string; error: string; code?: string; status: number | null }[], pending: [...links],
+          }
+          if (saved) Object.assign(collection, saved, { timings, account: account.accountName, pending: [...links], stopped: 'inProgress', complete: false, extractionComplete: false })
+          const persist = () => {
+            timings.extractionMsThisRun = Math.round(performance.now() - start)
+            timings.engineMsThisRun = Math.round(engineMs)
+            timings.checkpointMsThisRun = Math.round(checkpointMs)
+            if (output) {
+              const began = performance.now()
+              saveExport(output, collection)
+              checkpointMs += performance.now() - began
+            }
+          }
+          const knownCreators = new Set<string>()
+          const retryIds = new Set(collection.failures.map(f => videoId(f.link)))
+          for (const v of collection.videos) {
+            const creator = (v.author as { sec_uid?: string } | undefined)?.sec_uid
+            if (creator && v.recentVideos && !retryIds.has(String(v.id))) knownCreators.add(creator)
+          }
+          persist()
+          for (const [index, url] of links.entries()) {
+            if (context.cancelled?.()) { collection.stopped = 'cancelled'; break }
+            if (index > 0 && index % 30 === 0) {
+              context.err(`${account.accountName}: pausing 30 seconds before video ${index + 1}/${links.length}`)
+              if (context.sleep) await context.sleep(30_000)
+              else await new Promise(resolve => setTimeout(resolve, 30_000))
+            }
+            if (context.cancelled?.()) { collection.stopped = 'cancelled'; break }
+            context.err(`${account.accountName}: extracting video ${index + 1}/${links.length} in ${mode} mode`)
+            collection.failures = collection.failures.filter(f => f.link !== url)
+            try {
+              const result = fetchDetails(url, (id) => {
+                const began = performance.now()
+                let answer
+                try {
+                  answer = context.directTiktok!(account, { action: 'details', videoId: id, mode, knownCreators: [...knownCreators] }).answer
+                } finally { engineMs += performance.now() - began }
+                for (const [path, metric] of Object.entries((answer.timings ?? {}) as typeof endpoints)) {
+                  const total = endpoints[path] ??= { requests: 0, ms: 0 }
+                  total.requests += metric.requests
+                  total.ms += metric.ms
+                }
+                collection.requestsUsed += Number(answer.requestsUsed ?? 0)
+                return answer
+              })
+              if (mode === 'profiles' && result.ok && result.data?.recentVideos) {
+                knownCreators.add((result.data.author as { sec_uid: string }).sec_uid)
+              }
+              if (result.data) {
+                const previous = saved ? collection.videos.findIndex(v => v.id === result.data?.id) : -1
+                if (previous >= 0) collection.videos[previous] = result.data
+                else collection.videos.push(result.data)
+              }
+              if (result.ok) collection.extractedCount += 1
+              else {
+                collection.failures.push({ link: url, error: result.error, status: result.status, code: result.code })
+                if (result.stop && result.code !== 'videoCommentLimitReached') {
+                  collection.stopped = result.code === 'governorBlocked' || result.code === 'tiktokBlocked'
+                    ? result.code : 'engineRefusalOrFailure'
+                  context.err(`TikTok extraction stopped: ${result.error}`)
+                }
+              }
+            } catch (error) {
+              collection.failures.push({ link: url, error: error instanceof Error ? error.message : String(error), status: null })
+              collection.stopped = 'engineRefusalOrFailure'
+            }
+            if (collection.stopped === 'inProgress') collection.pending.shift()
+            persist()
+            if (collection.stopped !== 'inProgress') break
+          }
+          if (collection.stopped === 'inProgress') collection.stopped = collection.failures.length ? 'completedWithFailures' : 'completed'
+          collection.extractionComplete = !collection.failures.length && !collection.pending.length
+          collection.complete = collection.extractionComplete && (link ? true : Boolean(search?.complete))
+          persist()
+          return { code: collection.extractionComplete ? 0 : 1, stdout: JSON.stringify(collection, null, 2) }
+        },
+      })
     } catch (error) { return refuseError('tiktok scrape', error) }
   },
 }

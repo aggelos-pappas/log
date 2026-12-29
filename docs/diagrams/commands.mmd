@@ -542,8 +542,10 @@ flowchart TB
   mcp --> c_tiktokDelete
   cli --> c_tiktokSearch
   mcp --> c_tiktokSearch
+  c_tiktokSearch --> live
   cli --> c_tiktokScrape
   mcp --> c_tiktokScrape
+  c_tiktokScrape --> live
   cli --> c_youtubeSession
   mcp --> c_youtubeSession
   cli --> c_youtubePost
