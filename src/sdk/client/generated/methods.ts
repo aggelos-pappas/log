@@ -358,8 +358,9 @@ export interface ToolInputs {
   tiktokFlowPostLive: { account: string; video: string; fileName: string; caption: string; now?: boolean; proxyMs?: number; confirmLive: true; waitMs?: number; playHandle?: string }
   tiktokPost: { account: string; video: string; caption: string; visibility?: string; approvedBy?: string; json?: boolean }
   tiktokPostLive: { account: string; video: string; caption: string; visibility?: string; approvedBy?: string; json?: boolean; confirmLive: true; playHandle?: string }
-  tiktokScrape: { account: string; query?: string; url?: string; limit?: number; pages?: number; output?: string; json?: boolean }
-  tiktokSearch: { account: string; query: string; limit?: number; pages?: number; json?: boolean }
+  tiktokScrape: { account: string; query?: string; url?: string; mode?: string; limit?: number; pages?: number; output?: string; resume?: boolean; json?: boolean; waitMs?: number }
+  tiktokScrapeLive: { account: string; query?: string; url?: string; mode?: string; limit?: number; pages?: number; output?: string; resume?: boolean; json?: boolean; confirmLive: true; waitMs?: number; playHandle?: string }
+  tiktokSearch: { live?: boolean; account: string; query: string; limit?: number; pages?: number; json?: boolean; confirmLive?: boolean; waitMs?: number; playHandle?: string }
   tiktokSessionCheck: { account: string; json?: boolean }
   tiktokStats: { account: string; limit?: number; json?: boolean }
   timing: { tool?: string; hours?: number; stages?: number; top?: number; all?: boolean; call?: string; turns?: boolean; landed?: boolean; json?: boolean }
@@ -880,6 +881,7 @@ export interface LogMethods {
     post: Method<"tiktokPost">
     postLive: Method<"tiktokPostLive">
     scrape: Method<"tiktokScrape">
+    scrapeLive: Method<"tiktokScrapeLive">
     search: Method<"tiktokSearch">
     sessionCheck: Method<"tiktokSessionCheck">
     stats: Method<"tiktokStats">
@@ -1335,6 +1337,7 @@ export const METHODS: Readonly<Record<ToolName, { path: string; json: boolean; c
   tiktokPost: { path: "tiktok.post", json: true, confirm: false },
   tiktokPostLive: { path: "tiktok.postLive", json: true, confirm: true },
   tiktokScrape: { path: "tiktok.scrape", json: true, confirm: false },
+  tiktokScrapeLive: { path: "tiktok.scrapeLive", json: true, confirm: true },
   tiktokSearch: { path: "tiktok.search", json: true, confirm: false },
   tiktokSessionCheck: { path: "tiktok.sessionCheck", json: true, confirm: false },
   tiktokStats: { path: "tiktok.stats", json: true, confirm: false },

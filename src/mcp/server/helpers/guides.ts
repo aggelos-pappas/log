@@ -48,7 +48,7 @@ export const GUIDE_TOPICS: Readonly<Record<string, GuideTopic>> = {
   newPlatform: { about: "Making a new platform whole with one command, and where every new file goes", commands: ["any:new", "any:tool", "any:platform"], skills: ["layout"] },
   instagram: { about: "An Instagram account: its session, reading its DMs, sending text and photos, posting a video as a Reel, commenting, changing its profile, and the live realtime watch", commands: ["instagram:session", "instagram:dms", "instagram:send", "instagram:react", "instagram:voice", "instagram:watch", "instagram:post", "instagram:profile", "instagram:comment"], skills: ["instagram"] },
   ui: { about: "Generative UI in the chat: the log Map first for people, chats, memories and the network, with their context, then log's cards (showCards, report) for the rest; text only where a host can't draw", commands: ["any:report"], skills: ["report"], serverTools: ["report", "logMap", "showCards"] },
-  tiktok: { about: "TikTok search, full video exports, account sessions and TikTok Studio commands", commands: ["tiktok:session", "tiktok:search", "tiktok:scrape", "tiktok:stats", "tiktok:post", "tiktok:delete"], skills: [] },
+  tiktok: { about: "TikTok video search, exports and account controls", commands: ["tiktok:session", "tiktok:search", "tiktok:scrape", "tiktok:stats", "tiktok:post", "tiktok:delete"], skills: [] },
   youtube: { about: "A YouTube account's session, its cookies, and posting or deleting a video through YouTube Studio", commands: ["youtube:session", "youtube:post", "youtube:delete", "youtube:cookies"], skills: [] },
   fiverr: { about: "A Fiverr account's session", commands: ["fiverr:session"], skills: [] },
   telegram: { about: "A Telegram account: its session, its chats, reading a chat, the live watch, sending, a group's info, leaving or joining a group, and any Telegram Web A method through the account's governor", commands: ["telegram:session", "telegram:chats", "telegram:read", "telegram:group", "telegram:api", "telegram:watch", "telegram:send"], skills: [], next: ["sessions", "accountBrowser"] },
@@ -65,7 +65,7 @@ export function guideOfCommand(command: Pick<Command, "platform" | "name">): str
 export const FLOWS_GUIDE = Object.entries(GUIDE_TOPICS).find(([, t]) => t.flows)![0];
 
 export function guideLine(topic: string): string {
-  return `Before first using this tool, load its guide: ${GUIDE_TOOL}({ topic: "${topic}" }) (${GUIDE_TOPICS[topic].about}).`;
+  return `Before first using this tool, call ${GUIDE_TOOL}({ topic: "${topic}" }) (${GUIDE_TOPICS[topic].about}).`;
 }
 
 export function guidePath(topic: string): string {

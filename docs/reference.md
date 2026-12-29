@@ -304,7 +304,7 @@ flowchart LR
   agent["Agent (Claude Code, Codex)"]
   owner["the owner, in a terminal"]
   shell["Bash / PowerShell / Monitor"]
-  mcp["MCP server log: 384 command tools + saved flows"]
+  mcp["MCP server log: 385 command tools + saved flows"]
   bin["bin/log.ts"]
   runCli["runCli: 174 commands (COMMANDS)"]
   live[("~/.logCli/mcp/day.log: the live log")]
@@ -512,13 +512,13 @@ Every command also takes `--proxyMs <ms>` (this run's proxy speed limit, rule 33
 | [`log instagram react`](#log-instagram-react) | React to a Instagram message with an emoji, on the direct-API engine; a dry run unless --live | `instagram` first | `--account <accountName>` `--thread <thread>` `--message <id>` `--emoji <emoji>` `[--remove]` `[--approvedBy <who>]` `[--live]` `[--json]` | direct API only | none | `instagramReact`, `instagramReactLive` | PreToolUse, PostToolUse · PreToolUse, PostToolUse | no | 8, 73, 94, 105, 133, 30, 38, 39, 40, 41 |
 | [`log instagram voice`](#log-instagram-voice) | Send a voice note in the owner's cloned voice as Instagram's own voice note, from text; a dry run unless --live | `instagram` first | `--account <accountName>` `--with <with>` `--text <text>` `[--provider <inworld|fishAudio>]` `[--ownersWords]` `[--translationOf <text>]` `[--language <code>]` `[--approvedBy <who>]` `[--live]` `[--json]` | direct API only | none | `instagramVoice`, `instagramVoiceLive` | PreToolUse, PostToolUse · PreToolUse, PostToolUse | no | 8, 73, 94, 105, 133, 109, 137, 142, 30, 38, 39, 40, 41 |
 | [`log twitter voice`](#log-twitter-voice) | Send a voice note in the owner's cloned voice as Twitter's own voice note, from text; a dry run unless --live | `twitter` first | `--account <accountName>` `--with <with>` `--text <text>` `[--provider <inworld|fishAudio>]` `[--ownersWords]` `[--translationOf <text>]` `[--language <code>]` `[--approvedBy <who>]` `[--live]` `[--json]` | direct API only | none | `twitterVoice`, `twitterVoiceLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 73, 89, 94, 105, 133, 109, 137, 142, 30, 38, 39, 40, 41 |
-| [`log tiktok session`](#log-tiktok-session) | Check that TikTok still accepts an account's saved session, on the direct-API engine, sending nothing; the answer is saved | `tiktok` first | `--account <accountName>` `[--json]` | direct API only | none | `tiktokSessionCheck` | PreToolUse, PostToolUse · PostToolUse | no | 73, 30, 38, 39, 40, 41 |
+| [`log tiktok session`](#log-tiktok-session) | Check that TikTok still accepts an account's saved session, on the direct-API engine, sending nothing; the answer is saved | `tiktok` first | `--account <name>` `[--json]` | direct API only | none | `tiktokSessionCheck` | PreToolUse, PostToolUse · PostToolUse | no | 73, 30, 38, 39, 40, 41 |
 | [`log saidBy`](#log-saidby) | Someone's messages on every platform, found by name, newest first | any (none) | `[--name <name>]` `[--limit <integer 1..500>]` `[--json]` | none | none | `saidBy` | PreToolUse, PostToolUse · PostToolUse | no | 30, 163, 30, 38, 39, 40, 41 |
-| [`log tiktok stats`](#log-tiktok-stats) | Read an account's TikTok followers and its own posts' views, likes, comments, shares and saves, on the direct-API engine | `tiktok` first | `--account <accountName>` `[--limit <integer 1..500>]` `[--json]` | direct API only | none | `tiktokStats` | PreToolUse, PostToolUse · PostToolUse | no | 73, 94, 30, 38, 39, 40, 41 |
-| [`log tiktok post`](#log-tiktok-post) | Post one video on TikTok on the direct-API engine, with no browser; a dry run unless --live | `tiktok` first | `--account <accountName>` `--video <path>` `--caption <text>` `[--visibility <text>]` `[--approvedBy <who>]` `[--live]` `[--json]` | direct API only | none | `tiktokPost`, `tiktokPostLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 73, 94, 30, 38, 39, 40, 41 |
-| [`log tiktok delete`](#log-tiktok-delete) | Delete one of the account's own TikTok posts on the direct-API engine, with no browser; a dry run unless --live | `tiktok` first | `--account <accountName>` `--id <postId>` `[--approvedBy <who>]` `[--live]` `[--json]` | direct API only | none | `tiktokDelete`, `tiktokDeleteLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 73, 94, 30, 38, 39, 40, 41 |
-| [`log tiktok search`](#log-tiktok-search) | Search video links and card metadata in the open TikTok browser | `tiktok` first | `--account <name>` `--query <text or #hashtag>` `[--limit <integer>]` `[--pages <integer>]` `[--json]` | browser | none | `tiktokSearch` | PreToolUse, PostToolUse · PostToolUse | no | 8, 19, 26, 29, 35, 73, 94, 30, 38, 39, 40, 41 |
-| [`log tiktok scrape`](#log-tiktok-scrape) | Export full video JSON with the bundled scraper, from search or one link | `tiktok` first | `--account <name>` `[--query <text or #hashtag>]` `[--url <video link>]` `[--limit <integer>]` `[--pages <integer>]` `[--output <file.json>]` `[--json]` | browser | none | `tiktokScrape` | PreToolUse, PostToolUse · PostToolUse | no | 8, 19, 26, 29, 35, 73, 94, 30, 38, 39, 40, 41 |
+| [`log tiktok stats`](#log-tiktok-stats) | Read an account's TikTok followers and its own posts' views, likes, comments, shares and saves, on the direct-API engine | `tiktok` first | `--account <name>` `[--limit <integer 1..500>]` `[--json]` | direct API only | none | `tiktokStats` | PreToolUse, PostToolUse · PostToolUse | no | 73, 94, 30, 38, 39, 40, 41 |
+| [`log tiktok post`](#log-tiktok-post) | Post one video on TikTok on the direct-API engine, with no browser; a dry run unless --live | `tiktok` first | `--account <name>` `--video <path>` `--caption <text>` `[--visibility <text>]` `[--approvedBy <who>]` `[--live]` `[--json]` | direct API only | none | `tiktokPost`, `tiktokPostLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 73, 94, 30, 38, 39, 40, 41 |
+| [`log tiktok delete`](#log-tiktok-delete) | Delete one of the account's own TikTok posts on the direct-API engine, with no browser; a dry run unless --live | `tiktok` first | `--account <name>` `--id <postId>` `[--approvedBy <who>]` `[--live]` `[--json]` | direct API only | none | `tiktokDelete`, `tiktokDeleteLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 73, 94, 30, 38, 39, 40, 41 |
+| [`log tiktok search`](#log-tiktok-search) | Search video links and card metadata in the open TikTok browser | `tiktok` first | `[--live]` `--account <name>` `--query <text>` `[--limit <integer>]` `[--pages <integer>]` `[--json]` | browser | none | `tiktokSearch` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 8, 19, 26, 29, 35, 73, 94, 30, 38, 39, 40, 41 |
+| [`log tiktok scrape`](#log-tiktok-scrape) | Export video JSON | `tiktok` first | `[--live]` `--account <a>` `[--query <q>]` `[--url <u>]` `[--mode <m>]` `[--limit <integer>]` `[--pages <integer>]` `[--output <f>]` `[--resume]` `[--json]` | browser | none | `tiktokScrape`, `tiktokScrapeLive` | PreToolUse, PostToolUse · PostToolUse | yes: watch it | 8, 19, 26, 29, 35, 73, 94, 30, 38, 39, 40, 41 |
 | [`log youtube session`](#log-youtube-session) | Check that YouTube still accepts an account's saved session, on the direct-API engine, sending nothing; the answer goes to the account's row | `youtube` first | `--account <accountName>` `[--json]` | direct API only | none | `youtubeSessionCheck` | PreToolUse, PostToolUse · PostToolUse | no | 73, 30, 38, 39, 40, 41 |
 | [`log youtube post`](#log-youtube-post) | Publish one video to YouTube through the account's own browser, so Studio makes the BotGuard-signed calls; a dry run unless --live | `youtube` first | `--account <accountName>` `--video <path>` `--title <text>` `[--description <text>]` `[--visibility <text>]` `[--short]` `[--madeForKids <text>]` `[--alteredContent]` `[--channel <channelId>]` `[--tags <text>]` `[--approvedBy <who>]` `[--live]` `[--now]` `[--json]` | direct API only | none | `youtubePost`, `youtubePostLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 29, 31, 35, 73, 94, 30, 38, 39, 40, 41 |
 | [`log youtube delete`](#log-youtube-delete) | Delete one of the account's own YouTube videos for good through the account's own browser, checked on YouTube's video/delete answer; a dry run unless --live | `youtube` first | `--account <accountName>` `--id <videoId>` `[--approvedBy <who>]` `[--live]` `[--now]` `[--json]` | direct API only | none | `youtubeDelete`, `youtubeDeleteLive` | PreToolUse, PostToolUse · PostToolUse | no | 8, 29, 31, 35, 73, 94, 30, 38, 39, 40, 41 |
@@ -1116,8 +1116,10 @@ flowchart TB
   mcp --> c_tiktokDelete
   cli --> c_tiktokSearch
   mcp --> c_tiktokSearch
+  c_tiktokSearch --> live
   cli --> c_tiktokScrape
   mcp --> c_tiktokScrape
+  c_tiktokScrape --> live
   cli --> c_youtubeSession
   mcp --> c_youtubeSession
   cli --> c_youtubePost
@@ -3048,7 +3050,7 @@ A voice note goes out only when the owner asks for one (rule 142). The provider 
 Check that TikTok still accepts an account's saved session, on the direct-API engine, sending nothing; the answer is saved MCP tools: `tiktokSessionCheck`, one per form, with named fields.
 
 ```text
-log tiktok session check --account <accountName> [--json]
+log tiktok session check --account <name> [--json]
 Checks that TikTok still accepts the account's saved session, on the direct-API engine (no browser): TikTok Studio's own /tiktokstudio/api/web/user, whose userId is 0 when the cookies aren't signed in. Sends nothing.
 TikTok's own answer decides. The result goes to socialAccounts.sessionState, and refreshed cookies are merged back into the row.
 ```
@@ -3066,7 +3068,7 @@ log saidBy [--name <name>] [--limit <n>] [--json]
 Read an account's TikTok followers and its own posts' views, likes, comments, shares and saves, on the direct-API engine MCP tools: `tiktokStats`, one per form, with named fields.
 
 ```text
-log tiktok stats --account <accountName> [--limit <n>] [--json]
+log tiktok stats --account <name> [--limit <n>] [--json]
 How the account is doing on TikTok, on the direct-API engine (no browser): its followers and following (TikTok Studio's multiGetFollowRelationCount), then its own posts newest first with each one's views, likes, comments, shares and saves (TikTok Studio's creator/manage/item_list/v1, the Content page's own list).
 Reads only: nothing is sent. --limit is how many posts to read, default 50, at most 500.
 ```
@@ -3076,7 +3078,7 @@ Reads only: nothing is sent. --limit is how many posts to read, default 50, at m
 Post one video on TikTok on the direct-API engine, with no browser; a dry run unless --live MCP tools: `tiktokPost`, `tiktokPostLive`, one per form, with named fields.
 
 ```text
-log tiktok post --account <accountName> --video <path> --caption "<caption>" [--visibility everyone|friends|onlyMe] [--approvedBy <who>] [--live] [--json]
+log tiktok post --account <name> --video <path> --caption "<caption>" [--visibility everyone|friends|onlyMe] [--approvedBy <who>] [--live] [--json]
 Posts one video on TikTok on the direct-API engine, with no browser, through the calls TikTok Studio's upload page makes (recorded from a real post): GET /api/v1/video/upload/auth/ for the upload's temporary keys, ApplyUploadInner on TikTok's upload gateway (/top/v1, signed AWS4-HMAC-SHA256 with those keys), the video sent to the storage host it names with its CRC32 (in parts above 8 MB, then finished), then POST /tiktok/web/project/post/v1/ with the video id and the caption.
 A dry run unless --live, which needs --approvedBy (rule 8). TikTok's answer decides: the new post's item_id is the post, and anything else stops the run with nothing retried (rule 94); a video uploaded but refused at the post step is said with its video id. --visibility defaults to everyone.
 ```
@@ -3086,7 +3088,7 @@ A dry run unless --live, which needs --approvedBy (rule 8). TikTok's answer deci
 Delete one of the account's own TikTok posts on the direct-API engine, with no browser; a dry run unless --live MCP tools: `tiktokDelete`, `tiktokDeleteLive`, one per form, with named fields.
 
 ```text
-log tiktok delete --account <accountName> --id <postId> [--approvedBy <who>] [--live] [--json]
+log tiktok delete --account <name> --id <postId> [--approvedBy <who>] [--live] [--json]
 Deletes one of the account's own TikTok posts on the direct-API engine, with no browser: POST /tiktok/post/edit/v1/ with delete_type 1, the call TikTok Studio's Delete button makes (recorded from a real delete). TikTok's answer decides: edit_diff names the post and every edit result is 0, or nothing is retried (rule 94).
 A dry run unless --live, which needs --approvedBy (rule 8). The id is the number in the post's link (log tiktok stats lists them).
 ```
@@ -3096,17 +3098,17 @@ A dry run unless --live, which needs --approvedBy (rule 8). The id is the number
 Search video links and card metadata in the open TikTok browser MCP tools: `tiktokSearch`, one per form, with named fields.
 
 ```text
-log tiktok search --account <name> --query <text or #hashtag> [--limit <1-100>] [--pages <1-10>] [--json]
-Uses the open account browser. Returns deduplicated video cards in source order with bounded coverage. Stops on checkpoints or rate limits.
+log tiktok search --account <name> --query <text> [--limit <n>] [--pages <n>] --live [--json]
+Verify video cards against the search response.
 ```
 
 #### log tiktok scrape
 
-Export full video JSON with the bundled scraper, from search or one link MCP tools: `tiktokScrape`, one per form, with named fields.
+Export video JSON MCP tools: `tiktokScrape`, `tiktokScrapeLive`, one per form, with named fields.
 
 ```text
-log tiktok scrape --account <name> (--query <text or #hashtag> | --url <video link>) [--limit <1-100>] [--pages <1-10>] [--output <file.json>] [--json]
-Searches the open browser, then extracts sequentially with the bundled scraper. Preserves upstream video JSON and checkpoints output. Reports failures, pending links and bounded coverage; refusals stop.
+log tiktok scrape --account <a> (--query <q> --live | --url <u>) [--mode <m>] [--limit <n>] [--pages <n>] [--output <f>] [--resume] [--json]
+Modes: metadata (default), broad, profiles, competitor.
 ```
 
 #### log youtube session

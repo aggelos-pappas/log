@@ -143,7 +143,7 @@ Each tool's description names its guide. Load it with `getGuide({ topic })` befo
 | `newPlatform` | Making a new platform whole with one command, and where every new file goes |
 | `instagram` | An Instagram account: its session, reading its DMs, sending text and photos, posting a video as a Reel, commenting, changing its profile, and the live realtime watch |
 | `ui` | Generative UI in the chat: the log Map first for people, chats, memories and the network, with their context, then log's cards (showCards, report) for the rest; text only where a host can't draw |
-| `tiktok` | TikTok search, full video exports, account sessions and TikTok Studio commands |
+| `tiktok` | TikTok video search, exports and account controls |
 | `youtube` | A YouTube account's session, its cookies, and posting or deleting a video through YouTube Studio |
 | `fiverr` | A Fiverr account's session |
 | `telegram` | A Telegram account: its session, its chats, reading a chat, the live watch, sending, a group's info, leaving or joining a group, and any Telegram Web A method through the account's governor |
