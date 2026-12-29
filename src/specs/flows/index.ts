@@ -59,7 +59,7 @@ export const flows = {
     'REQ-FLOW-10': [{ kind: 'symbol', file: match, name: 'pick' }],
     'REQ-FLOW-11': [{ kind: 'string', file: match, includes: 'controlAmbiguous' }],
     'REQ-FLOW-12': [{ kind: 'string', file: match, includes: 'controlMissing' }],
-    'REQ-FLOW-13': [{ kind: 'string', file: inspectPy, includes: 'controlDisabled' }],
+    'REQ-FLOW-13': [{ kind: 'string', file: inspectPy, includes: 'controlDisabled' }, { kind: 'string', file: inspectPy, includes: 'submitSearch' }],
     'REQ-FLOW-14': [
       { kind: 'symbol', file: session, name: 'runFlowInSession' },
       { kind: 'symbol', file: answers, name: 'answerWait' },

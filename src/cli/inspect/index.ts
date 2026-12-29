@@ -359,10 +359,10 @@ export const inspectCommand: Command = {
 };
 
 export const REPL_USAGE = [
-  "Usage: log repl <goto <url>|snapshot|back|wait [s]|click <ref>|clickEach <refs>|type <ref> <text>|press <key>|upload <ref> <file>|highlight <role> <name>|solve|signIn|code|pin|stop> [--live] [--newPlatform <name>] [--goal <text>] [--timeout <s>] [--quick] [--json] [--account <accountName>]",
-  "  one step into the account's open browser (log inspect start), and its answer is the action's result plus a fresh snapshot of where the page is now: element refs, the requests the step made, and rea's reading of them",
-  "  --live        for the steps that act on the platform: click, clickEach, type, press, solve, upload, signIn, code, pin, clickRole, fillRole, uploadRole, rowMenu, clickAny, setLocation, likePost, postButton; only when the owner asked (rule 8)",
-  "  --newPlatform with goto, when log doesn't know the URL's site: makes it a platform under this name (as log new platform does, its host from the URL, no proxy), then goes there. Needs --live, since it writes into log; on a known site it does nothing",
+  "Usage: log repl <goto <url>|snapshot|back|wait [s]|click <ref>|clickEach <refs>|type <ref> <text>|submitSearch <ref> <query>|press <key>|upload <ref> <file>|highlight <role> <name>|solve|signIn|code|pin|stop> [--live] [--newPlatform <name>] [--goal <text>] [--timeout <s>] [--quick] [--json] [--account <accountName>]",
+  "  Return the step result, fresh snapshot, refs, requests and rea reading.",
+  "  --live        for the steps that act on the platform: click, clickEach, type, submitSearch, press, solve, upload, signIn, code, pin, clickRole, fillRole, uploadRole, rowMenu, clickAny, setLocation, likePost, postButton; only when the owner asked (rule 8)",
+  "  --newPlatform with goto and --live, register an unknown host using log new platform. Known hosts stay unchanged.",
   "  --quick       return once the step ran, with no wait for the page to go quiet: rea and the reading finish later from the recorded step",
   "  --goal        what this step is for, if not the session's goal (rule 74)",
   "  --timeout     seconds to wait for the step, 5 to 900 (default 120)",
@@ -380,7 +380,7 @@ export const REPL_INPUT: CommandInput = {
       summary: "One step into the account's open browser: the answer is the action's result plus a fresh snapshot (tree and diff), the requests it made and rea's reading",
       positionals: [
         { name: "action", kind: "enum", required: true, values: INSPECT_ACTIONS, description: "The step" },
-        { name: "values", kind: "rest", description: "Values in order, each whole: goto [url], wait [s], click [ref], clickEach [refs], type [ref, text], press [key], upload [ref, file], highlight [role, name]" },
+        { name: "values", kind: "rest", description: "Values in order, each whole: goto [url], wait [s], click [ref], clickEach [refs], type [ref, text], submitSearch [ref, query], press [key], upload [ref, file], highlight [role, name]" },
       ],
       flags: [
         { name: "live", kind: "boolean", live: true, description: `Needed for ${LIVE_ACTIONS.join(", ")}: they act on the platform, only when the owner asked (rule 8)` },
@@ -403,7 +403,7 @@ export const replCommand: Command = {
   longRunning: true,
   effect: "browser",
   input: REPL_INPUT,
-  summary: "Drive the account's open browser a step at a time, like a REPL: one exchange is one step, its answer carries a fresh snapshot, and every step is recorded (snapshot, screenshot, HAR, rea) as it happens (rules 25, 29)",
+  summary: "Record one browser step with its snapshot, screenshot, HAR and rea reading (rules 25, 29).",
   args: "<action> [values] [--live]",
   async run(context, argv) {
     const parsed = parseArgs(argv, parserSpecOf(REPL_INPUT));

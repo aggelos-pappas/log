@@ -40,7 +40,7 @@ Each tool's own description carries its full usage, notes, live line and rules; 
 | `inspectGoal` | The session's goal, whether a step's reading says it is reached, and… | `log inspect goal [--set <text>] [--account <accountName>] [--json]   (the session's goal, whether a step's reading says it is reached, and its P.E.E. findings: what went wrong, the evidence, why, and how it was fixed; rule 73)` |
 | `inspectFinding` | Write a P.E.E | `log inspect finding --step <step> --point <text> --explain <text> [--evidence <text>] [--account <accountName>]   (a step that went wrong: Point, the issue in one sentence; Evidence, quoted from the step's reading, plus your own; Explain, why the evidence shows it and what caused it)` |
 | `inspectSessions` | The open sessions | `log inspect sessions   (the open sessions)` |
-| `repl` | One step into the account's open browser, live on the platform | `log repl <goto <url>\|snapshot\|back\|wait [s]\|click <ref>\|clickEach <refs>\|type <ref> <text>\|press <key>\|upload <ref> <file>\|highlight <role> <name>\|solve\|signIn\|code\|pin\|stop> [--live] [--newPlatform <name>] [--goal <text>] [--timeout <s>] [--quick] [--json] [--account <accountName>]` |
+| `repl` | One step into the account's open browser, live on the platform | `log repl <goto <url>\|snapshot\|back\|wait [s]\|click <ref>\|clickEach <refs>\|type <ref> <text>\|submitSearch <ref> <query>\|press <key>\|upload <ref> <file>\|highlight <role> <name>\|solve\|signIn\|code\|pin\|stop> [--live] [--newPlatform <name>] [--goal <text>] [--timeout <s>] [--quick] [--json] [--account <accountName>]` |
 | `browsers` | Where every open browser is, and what resolves its page | `log browsers [--json]   (every open browser: its step and page, the known page state it sits on, the call that resolves it, and what only the owner can clear)` |
 | `browserView` | The account's live browser | `log browser view --account <accountName> [--json]   (the account's live browser: whether it needs a person to sign in, the page state and its revision; an MCP Apps host or Hermes shows it live inline, streamed from the page)` |
 | `browserMove` | Move accounts to another browser with their signed-in session… | `log browser move [<account>] [--to camoufox\|brave] [--all] [--apply --approvedBy <who>] [--release] [--json]   (a dry run unless --apply)` |
@@ -52,9 +52,7 @@ From `skills/inspect/SKILL.md`.
 
 ## inspect
 
-The order is: open the page, look at it, then write the code (rules 25, 29).
-This is camofox-mcp's model (accessibility snapshots with element refs) on
-log-cli's own launch, in the account's own browser (rules 35, 44).
+Inspect first in the account browser (rules 25, 29, 35, 44).
 
 ### Hard boundaries
 
@@ -62,7 +60,7 @@ log-cli's own launch, in the account's own browser (rules 35, 44).
    country, the account's device and locale, the self-check, the raw HAR, the
    launch budget.
 2. **Read-only unless the owner asked** (rule 8): `goto`, `snapshot`, `back`,
-   `wait` read; `click`, `type`, `press` act on the platform and need `--live`
+   `wait` read; `click`, `type`, `submitSearch <ref> <query>`, `press` act on the platform and need `--live`
    (over MCP, `repl` with live: true and confirmLive).
 3. **Live** (rule 26): run `start` through Monitor; every step prints as it
    happens.

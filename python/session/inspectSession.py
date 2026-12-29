@@ -383,7 +383,7 @@ class Inspector:
         except Exception:
             pass
         har = folder / "network.har"
-        har.write_text(json.dumps({"log": {"version": "1.2", "creator": {"name": "log-cli inspect", "version": "1"}, "pages": [], "entries": entries}}), encoding="utf8")
+        har.write_text(json.dumps({"log": {"version": "1.2", "creator": {"name": "log-cli inspect", "version": "1"}, "pages": [], "entries": entries, "_location": self.page.url}}), encoding="utf8")
         try:
             snapshot = redact_fields(await self.page.locator("body").aria_snapshot(mode="ai"))
         except Exception as exc:
@@ -857,6 +857,42 @@ class Inspector:
                     raise RuntimeError("the element has no box on screen")
                 await self.mouse.circle(box)
             return await self.step("highlight", f'{args[0]} "{args[1]}"', highlight)
+        if action == "submitSearch" and len(args) >= 2:
+            query = " ".join(args[1:])
+            field = page.locator(f"aria-ref={args[0]}")
+
+            async def submit_search() -> None:
+                search = page.get_by_role("searchbox").or_(page.get_by_role("search").get_by_role("textbox"))
+                for role in ("textbox", "combobox"):
+                    search = search.or_(page.get_by_role(role, name="Search", exact=True))
+                active = field.and_(search)
+                if not query.strip() or any(char in query for char in "\r\n\t") or await active.count() != 1 or not await active.is_visible() or not await active.is_editable():
+                    raise RuntimeError("Search control unavailable or invalid query")
+                await active.focus(timeout=5000)
+                await active.and_(page.locator(":focus")).wait_for(timeout=5000)
+                value = "(el) => el.value ?? el.textContent"
+                for attempt in range(2):
+                    if attempt:
+                        await active.press("ControlOrMeta+a")
+                    await myuriInput.type_text(page, query, log=log)
+                    if await active.evaluate(value, timeout=5000) == query:
+                        break
+                else:
+                    raise RuntimeError("Search field did not retain the complete query")
+
+                if await active.get_attribute("aria-activedescendant"):
+                    await active.press("Escape")
+                submission = await active.evaluate(
+                    "(el) => ({value: el.value ?? el.textContent, activeSuggestion: el.getAttribute('aria-activedescendant')})",
+                    timeout=5000,
+                )
+                if submission["value"] != query or submission["activeSuggestion"]:
+                    raise RuntimeError("Search field lost the exact query or has an active suggestion")
+                if not await active.and_(page.locator(":focus")).count():
+                    raise RuntimeError("Search field lost focus")
+                await active.press("Enter")
+
+            return await self.step("submitSearch", args[0], submit_search)
         if action == "type" and len(args) >= 2:
             text = " ".join(args[1:])
             async def type_into() -> None:

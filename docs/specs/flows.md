@@ -117,3 +117,5 @@ Checked by: code and SubQ
 An overlay still over the page after its Escape, or one whose answer is not as expected, stops the flow with `overlayNotCleared`.
 
 Checked by: code and SubQ
+
+Use `log repl submitSearch <ref> <query> --account <name> --live` for an authorized search. The recorded field must be editable and focused with the exact query and no active suggestion before Enter. Confirm results against the recorded response. The private HAR keeps the page URL in `log._location`.
